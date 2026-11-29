@@ -624,27 +624,7 @@ function maintainGlobePatch(record, key, uniforms, snippets) {
   patchMaterial(material, key, uniforms, snippets);
 }
 
-// Ganymede's auroral ovals. Hubble found two ovals that rock back and forth as Jupiter's
-// magnetosphere sweeps past, and brighten when the sub-Jovian longitude points the plasma sheet at
-// the moon. The phase here follows Jupiter's System III rotation, which is the driver; the amplitude
-// and the oval's latitude are taken from the observed order of magnitude and are a display
-// approximation, not a replay of any particular observation. The ovals emit rather than reflect, so
-// they are added to the lit result instead of multiplied into it.
 const GANYMEDE_AURORA_PERIOD_SECONDS = 9.925 * 3600;
-function attachGanymedeAurora(record) {
-  // The overview objects name the sphere `mesh`; `globe` is the landing sky's name for its own.
-  if (!record.body.mesh?.material) return;
-  record.uniforms.uGanymedeAurora = {value: 0};
-  record.uniforms.uGanymedeOvalShift = {value: 0};
-  maintainGlobePatch(record, "ganymede-aurora", record.uniforms, {
-    lights_fragment_end: /* glsl */ `
-      #include <lights_fragment_end>
-      float ganymedeLatitude = abs((vActivityUv.y - .5) * 180.0) + uGanymedeOvalShift;
-      float ganymedeOval = smoothstep(62.0, 68.0, ganymedeLatitude) * (1.0 - smoothstep(76.0, 84.0, ganymedeLatitude));
-      reflectedLight.directDiffuse += vec3(.42, .58, 1.0) * ganymedeOval * uGanymedeAurora;
-    `,
-  });
-}
 
 // Mars's seasonal caps: the extent is measured against the planet's own season, the shading is a
 // display approximation (see mars-seasons.js). The residual water-ice remnant means the north edge
@@ -653,8 +633,9 @@ function attachMarsFrost(record) {
   if (!record.body.mesh?.material) return;
   record.uniforms.uMarsFrostNorth = {value: 80};
   record.uniforms.uMarsFrostSouth = {value: -87};
-  maintainGlobePatch(record, "mars-frost", record.uniforms, {
+  patchMaterial(record.body.mesh.material, "mars-frost", record.uniforms, {
     map_fragment: /* glsl */ `
+      #include <map_fragment>
       float marsLatitude = (vActivityUv.y - .5) * 180.0;
       float marsNorthFrost = smoothstep(uMarsFrostNorth - 6.0, uMarsFrostNorth + 2.0, marsLatitude);
       float marsSouthFrost = 1.0 - smoothstep(uMarsFrostSouth - 2.0, uMarsFrostSouth + 6.0, marsLatitude);
@@ -1047,6 +1028,7 @@ export function createDynamics(objects, { defer = false } = {}) {
     const body = record.body;
     refreshTextures(id);
     if (body.id === "sun") attachSolarSurface(record);
+    if (body.id === "mars") attachMarsFrost(record);
     if (body.id === "earth") {
       attachEarthClouds(record);
       attachEarthSurface(record);
@@ -1121,8 +1103,6 @@ export function createDynamics(objects, { defer = false } = {}) {
     }
     if (record.body.id === "mars") {
       attachDust(record);
-      attachMarsFrost(record);
-      attachGanymedeAurora(record);
       createParticles(record, "dust");
     }
     if (record.body.id === "saturn") createParticles(record, "rings");
@@ -1208,19 +1188,6 @@ export function createDynamics(objects, { defer = false } = {}) {
       `,
     });
   }
-  function maintainMarsFrost(record) {
-    record.uniforms.uMarsFrostNorth ??= {value: 80};
-    record.uniforms.uMarsFrostSouth ??= {value: -87};
-    maintainGlobePatch(record, "mars-frost", record.uniforms, {
-      map_fragment: /* glsl */ `
-        float marsLatitude = (vActivityUv.y - .5) * 180.0;
-        float marsNorthFrost = smoothstep(uMarsFrostNorth - 6.0, uMarsFrostNorth + 2.0, marsLatitude);
-        float marsSouthFrost = 1.0 - smoothstep(uMarsFrostSouth - 2.0, uMarsFrostSouth + 6.0, marsLatitude);
-        float marsFrost = max(marsNorthFrost, marsSouthFrost);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .97), marsFrost * .8);
-      `,
-    });
-  }
 
   // The plasma sweep is set by Jupiter's rotation, so the aurora's phase is a function of the
   // simulation date: brightness and a small latitudinal rocking, both at System III's period.
@@ -1264,7 +1231,6 @@ export function createDynamics(objects, { defer = false } = {}) {
       }
       if (id === "mars") updateMarsFrost(date);
       if (id === "ganymede") { maintainGanymedeAurora(record); updateGanymedeAurora(date); }
-      if (id === "mars") maintainMarsFrost(record);
       record.uniforms.uFlowPhase.value = (record.time / FLOW_PERIOD) % 1;
       record.uniforms.uWeatherOffset.value.set(
         Math.sin(record.time * 0.013) * 4,
