@@ -563,9 +563,6 @@ async function loadBaseTextures() {
       $('loading-text').textContent = `首屏纹理 ${loaded} / ${firstScreenTextures.length}`;
     }
   }));
-  try {
-    await loadTitanLakeMask();
-  } catch { recordTextureFailure('titan-north-lakes-mask.png', loadTitanLakeMask); }
   return textureMap;
 }
 
@@ -574,8 +571,8 @@ async function loadTitanLakeMask() {
     { priority: 80, timeout: 15000, longitude: true });
   textureMap.set('titan-north-lakes-mask.png', lakeMask);
   const titan = objects.get('titan');
+  if (titan) titan.titanLakeMask = lakeMask;
   if (titan?.detailReady) {
-    titan.titanLakeMask = lakeMask;
     titan.titanGlintUniforms = bindTitanGlint(titan.mesh.material, lakeMask, titan.sunDirection);
   }
   clearTextureFailure('titan-north-lakes-mask.png');
@@ -788,6 +785,7 @@ function startBackgroundResources() {
   startThumbnails();
   const family = familyOf(selected);
   const related = new Set(family ? systemMembers(family.id).map(body => body.id) : []);
+  void loadTitanLakeMask().catch(() => recordTextureFailure('titan-north-lakes-mask.png', loadTitanLakeMask));
   for (const body of objects.values()) void requestBody(body, body.id === state.selected ? 90 : related.has(body.id) ? 80 : 0);
   for (const key of ['2k_earth_clouds.jpg', 'earth_night_2016.jpg', '2k_saturn_ring_alpha.png', '2k_titan-haze.png'])
     void requestBaseTexture(key, -5);
@@ -2920,6 +2918,18 @@ function animate(now) {
   }
 }
 
+async function prepareFirstScreen(tasks, onProgress) {
+  let next = 0;
+  while (next < tasks.length) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const deadline = performance.now() + 6;
+    do {
+      tasks[next++]();
+      onProgress();
+    } while (next < tasks.length && performance.now() < deadline);
+  }
+}
+
 async function init() {
   mountNavigation("solar-system");
   makeNavigation();
@@ -2970,17 +2980,18 @@ async function init() {
     scene.add(keyLight, keyLight.target, fillLight, fillLight.target);
     createStars();
     const textures = await loadBaseTextures();
+    const uniqueTextures = [...new Set(textures.values())];
     let preparedCount = 0;
-    const preparationCount = new Set(textures.values()).size + firstScreenIds.size;
+    const preparationCount = uniqueTextures.length + firstScreenIds.size;
     const preparationProgress = () => {
       $('loading-progress').style.width = `${preparedCount / preparationCount * 100}%`;
       $('loading-text').textContent = `准备首屏画面 ${preparedCount} / ${preparationCount}`;
     };
     preparationProgress();
-    for (const texture of new Set(textures.values())) {
-      await new Promise(resolve => requestAnimationFrame(() => { renderer.initTexture(texture); resolve(); }));
+    const prepared = () => {
       preparedCount++; preparationProgress();
-    }
+    };
+    await prepareFirstScreen(uniqueTextures.map(texture => () => renderer.initTexture(texture)), prepared);
     createBodies(textures);
     moonTransits = createMoonTransitSystem(objects);
     moonTransitDiscs = createMoonTransitDiscs(objects);
@@ -3006,13 +3017,13 @@ async function init() {
       radio: songbirdRadio,
     });
     dynamics = createDynamics(objects, { defer: true });
-    // Prepare one main body per frame; secondary bodies retain small meshes.
-    for (const id of firstScreenIds) {
-      const prepared = prepareBody(objects.get(id), 100);
-      await new Promise(resolve => requestAnimationFrame(() => { frameWork.drainOne(); resolve(); }));
-      await prepared;
-      preparedCount++; preparationProgress();
-    }
+    // Prepare the main bodies before revealing the scene. Subsequent uploads
+    // and mesh preparation continue to use the per-frame queue in animate().
+    const firstBodies = [...firstScreenIds].map(id => prepareBody(objects.get(id), 100));
+    await Promise.all([
+      prepareFirstScreen(firstBodies.map(() => () => frameWork.drainOne()), prepared),
+      ...firstBodies,
+    ]);
     textureResources.queue.setConcurrency(2);
     landmarkView = createLandmarks(
       objects,
