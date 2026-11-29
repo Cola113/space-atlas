@@ -2,7 +2,7 @@
 
 可交互的太阳系、黑洞与猎户座星云观测站。首页直接进入太阳系，点击左上角的「星际图鉴」切换目的地。三个场景保留各自的三维渲染、相机和观测工具，切换时保存当前标签页的观察位置及设置。
 
-线上地址：[space.colafun.xyz](https://space.colafun.xyz/)，备用地址：[space-atlas-pi.vercel.app](https://space-atlas-pi.vercel.app/)。Vercel 项目已连接本仓库，`main` 分支更新后会自动触发生产部署。
+线上入口为 [space.colafun.xyz](https://space.colafun.xyz/) 和 [atlas.icola.cc](https://atlas.icola.cc/)。主线通过构建、单测及视觉检查后，GitHub Actions 自动发布到 Panstar。[Vercel 备用入口](https://space-atlas-pi.vercel.app/)。
 
 首次访问时，太阳系默认隐藏星体名称、从 1971-08-01 17:00 UTC 以真实时间 1k× 流速运行，地球云层使用动态模拟；可手动切换为卫星观测。背景采用 HYG 真实亮星与经过压暗的 Gaia 银河图，星点保持细小，突出实际天体。黑洞默认开启镜头巡游，拖动或缩放即可接管镜头；系统开启减少动态效果时，初始运动暂停。当前标签页中已保存的观察状态优先恢复。
 
@@ -30,6 +30,8 @@ npm start
 云图会在运行期间自动检查更新；`CLOUD_CACHE_DIR` 可指定持久缓存目录，默认为 `data/clouds/`。缓存不提交到 Git。数据源暂不可用时，接口返回状态并保留已有缓存，前端说明数据是否过期，不用模拟云伪装成实时观测。
 
 仅上传 `dist/` 可提供三个三维场景，但**卫星云图功能还需要 Node 服务**，或将 `/api/clouds` 代理到该服务。当前构建面向域名根路径，不配置到任意深层子目录。
+
+Panstar 的发布配置见 [deploy/panstar](deploy/panstar)。Nginx 直接提供网页和资源，独立的 systemd 服务处理实时云图。发布先归档版本资源、启动并检查新云图服务，再原子切换当前目录。切换后验证三个入口及云图接口，通过后停止并清理上一版本。已打开的页面可继续按提交版本读取站外归档中的资源，部署包记录在对应 GitHub Actions 构建产物中。
 
 ## 结构
 

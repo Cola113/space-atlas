@@ -7,8 +7,9 @@ const { server, clouds } = createAtlasServer({
 });
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || "127.0.0.1";
-server.listen(port, host, () => {
-  console.log(`Space Atlas: http://${host}:${port}`);
+const socket = process.env.ATLAS_SOCKET;
+server.listen(socket ? { path: socket } : { port, host }, () => {
+  console.log(`Space Atlas: ${socket || `http://${host}:${port}`}`);
   void clouds.start().catch(error => console.error("Cloud cache:", error.message));
 });
 const stop = () => { clouds.stop(); server.close(() => process.exit(0)); };

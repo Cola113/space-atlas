@@ -85,3 +85,48 @@ jobs:
           name: visual-evidence-${{ matrix.shard.name }}
           path: test-results/
           retention-days: 14
+
+  deploy-panstar:
+    name: Deploy to Panstar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test-and-build, visual-gate]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: space-atlas-panstar-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Package the release
+        run: |
+          node scripts/prepare-vps-build.mjs "$GITHUB_SHA"
+          tar -czf "$RUNNER_TEMP/space-atlas.tar.gz" dist package.json package-lock.json server platform solar-system/server solar-system/src/cloud-policy.js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: space-atlas-${{ github.sha }}
+          path: ${{ runner.temp }}/space-atlas.tar.gz
+          compression-level: 0
+          retention-days: 30
+      - name: Publish the tested revision
+        env:
+          VPS_KEY: ${{ secrets.ATLAS_VPS_DEPLOY_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.ATLAS_VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo 'A newer revision is on main.'
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/atlas-identity"
+          hosts="$RUNNER_TEMP/atlas-known-hosts"
+          trap 'rm -f -- "$key" "$hosts"' EXIT
+          printf '%s\n' "$VPS_KEY" > "$key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$hosts"
+          ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=8 root@38.189.55.64 "$GITHUB_SHA" < "$RUNNER_TEMP/space-atlas.tar.gz"

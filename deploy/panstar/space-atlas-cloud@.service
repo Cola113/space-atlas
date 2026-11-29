@@ -1,0 +1,28 @@
+[Unit]
+Description=Space Atlas satellite cloud API (%i)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=space-atlas
+Group=www-data
+WorkingDirectory=/srv/space-atlas/releases/%i
+RuntimeDirectory=space-atlas-%i
+RuntimeDirectoryMode=0750
+UMask=0007
+Environment=NODE_ENV=production
+Environment=ATLAS_SOCKET=/run/space-atlas-%i/cloud.sock
+Environment=CLOUD_CACHE_DIR=/srv/space-atlas/releases/%i/cloud-cache
+ExecStart=/opt/space-atlas/node/bin/node server/index.js
+Restart=on-failure
+RestartSec=1s
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/space-atlas/releases/%i/cloud-cache
+
+[Install]
+WantedBy=multi-user.target
