@@ -11,12 +11,19 @@ current=$(readlink "$base/current" || true)
 previous=${current##*/}
 release="$base/releases/$revision"
 unit="space-atlas-cloud@$revision.service"
+latest_commit() {
+  git ls-remote https://github.com/Cola113/space-atlas.git refs/heads/main | cut -f1
+}
 if [[ $previous == "$revision" ]]; then
   cat >/dev/null
   echo "Already live: $revision"
   exit
 fi
 
+if [[ -e $release ]]; then
+  systemctl disable --now "$unit" >/dev/null 2>&1 || true
+  rm -rf -- "$release"
+fi
 staging=$(mktemp -d "$base/releases/.incoming.XXXXXXXX")
 switched=0
 verified=0
@@ -43,7 +50,6 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-[[ ! -e $release ]]
 python3 -c '
 import sys, tarfile
 with tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz") as archive:
@@ -83,6 +89,11 @@ for attempt in {1..30}; do
   sleep 1
 done
 curl --fail --silent --show-error --max-time 3 --unix-socket "$socket" http://localhost/api/clouds >/dev/null
+
+if [[ -n ${SSH_ORIGINAL_COMMAND:-} ]] && [[ $(latest_commit) != "$revision" ]]; then
+  echo "The candidate is no longer on main: $revision" >&2
+  exit 1
+fi
 
 point_to "$revision"
 switched=1

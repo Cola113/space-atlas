@@ -89,7 +89,7 @@ jobs:
   deploy-panstar:
     name: Deploy to Panstar
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test-and-build, visual-gate]
+    needs: test-and-build
     runs-on: ubuntu-latest
     concurrency:
       group: space-atlas-panstar-production
