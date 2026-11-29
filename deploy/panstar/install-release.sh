@@ -12,6 +12,7 @@ previous=${current##*/}
 release="$base/releases/$revision"
 unit="space-atlas-cloud@$revision.service"
 if [[ $previous == "$revision" ]]; then
+  cat >/dev/null
   echo "Already live: $revision"
   exit
 fi
@@ -85,11 +86,17 @@ curl --fail --silent --show-error --max-time 3 --unix-socket "$socket" http://lo
 
 point_to "$revision"
 switched=1
+for domain in space.colafun.xyz atlas.icola.cc; do
+  origin="https://$domain"
+  curl_args=(--fail --silent --show-error --max-time 8 --resolve "$domain:443:127.0.0.1")
+  [[ $(curl "${curl_args[@]}" -o /dev/null -w '%{redirect_url}' "$origin/") == "$origin/solar-system/" ]]
+  [[ $(curl "${curl_args[@]}" "$origin/deploy-revision.txt") == "$revision" ]]
+done
 for scene in solar-system black-hole orion-nebula; do
   html=$(curl --fail --silent --show-error --max-time 8 "http://127.0.0.1:8450/$scene/")
   [[ $html == *"/__atlas/$revision/assets/"* ]]
 done
-[[ $(curl --fail --silent --show-error --max-time 8 http://127.0.0.1:8450/deploy-revision.txt) == "$revision" ]]
+curl --fail --silent --show-error --max-time 8 -o /dev/null "http://127.0.0.1:8450/__atlas/$revision/ephemeris/saturn/1971.bin"
 curl --fail --silent --show-error --max-time 8 http://127.0.0.1:8450/api/clouds >/dev/null
 verified=1
 
