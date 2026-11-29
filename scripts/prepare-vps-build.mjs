@@ -7,7 +7,7 @@ if (!/^[a-f0-9]{40}$/.test(revision ?? '')) {
 }
 
 const prefix = `/__atlas/${revision}`;
-const publicPaths = /(["'`])\/(?=(?:assets|ephemeris|surface|shared|licenses)\/|solar-system\/(?:textures|sky|easter-eggs)(?=[/"'`])|orion-nebula\/[\w-]+\.(?:json|webp))/g;
+const publicPaths = /(["'`]|url\()\/(?=(?:assets|ephemeris|surface|shared|licenses)\/|solar-system\/(?:textures|sky|easter-eggs)(?=[/"'`])|orion-nebula\/[\w-]+\.(?:json|webp))/g;
 const pages = ['index.html', 'solar-system/index.html', 'black-hole/index.html', 'orion-nebula/index.html'];
 const chunks = (await readdir('dist/assets')).filter(name => /\.(?:js|css)$/.test(name));
 for (const relative of [...pages, ...chunks.map(name => join('assets', name))]) {
