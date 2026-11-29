@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Quaternion, Vector3 } from 'three';
 import sharp from 'sharp';
 import { configureDeploymentAccess } from './deployment-access.mjs';
+import saturnRingProfile from '../solar-system/src/ring-regions.json' with { type: 'json' };
 
 const base = process.env.ATLAS_URL || 'http://127.0.0.1:5191';
 const output = new URL(process.env.ATLAS_OUTPUT || '../test-results/saturn-shadows/', import.meta.url);
@@ -163,7 +164,7 @@ try {
       const offset = pole.multiplyScalar(saturn.radius * 11).toArray();
       await context.addInitScript(({ offset, shadows }) => sessionStorage.setItem('space-atlas:scene:solar-system', JSON.stringify({
         version: 1, value: { selected: 'saturn', playing: false, shadows, dynamics: false,
-          followRotation: false, date: Date.UTC(2002, 9, 1), speed: 1000, speedUnit: 'realtime', direction: 1, offset, portrait: false },
+          followRotation: false, orbits: false, date: Date.UTC(2002, 9, 1), speed: 1000, speedUnit: 'realtime', direction: 1, offset, portrait: false },
       })), { offset, shadows });
       const page = await context.newPage();
       await page.goto(base + '/solar-system/');
@@ -175,6 +176,7 @@ try {
       if (shadows) await writeFile(new URL('ring-plane-face-on.png', output), buffer);
       else await writeFile(new URL('ring-plane-face-on-off.png', output), buffer);
       shots[shadows ? 'on' : 'off'] = { buffer, body, state };
+      await context.close();
     }
     const read = async entry => {
       const { data, info } = await sharp(entry.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -193,6 +195,14 @@ try {
     const inPlane = sun.clone().addScaledVector(north, -sun.dot(north)).normalize();
     const axis = { x: inPlane.dot(right), y: -inPlane.dot(up) };
     assert.ok(Math.abs(axis.x) + Math.abs(axis.y) > .5, 'the sun does not project into the ring plane in this framing');
+    // In the face-on view the rings share the planet's pixel scale. Measure from
+    // the C ring to the A ring's outer edge, where the broad bands can be sampled
+    // reliably. The sparse, subpixel F ring is too sensitive to background pixels.
+    const regions = saturnRingProfile.regions;
+    const outerKm = regions.at(-1)[2];
+    const pixelsPerKm = (body.radiusPx / body.renderRadius) * (body.ringOuterRadius / outerKm);
+    const innerMainRing = regions.find(([name]) => name === 'C ring')[1] * pixelsPerKm;
+    const outerMainRing = regions.findLast(([name]) => name === 'A ring edge')[2] * pixelsPerKm;
     let ringPixels = 0, darkened = 0, sunward = 0, widest = 0, farthest = 0;
     for (let y = 0; y < off.info.height; y++) for (let x = 0; x < off.info.width; x++) {
       const i = (y * off.info.width + x) * off.info.channels;
@@ -203,8 +213,8 @@ try {
       // outer edge. The shadow itself is measured on the lit band, which is far above this.
       if (lit < .08) continue;
       const dx = x + .5 - body.x, dy = y + .5 - body.y;
-      const distance = Math.hypot(dx, dy) / body.radiusPx;
-      if (distance < 1.05 || distance > 2.4) continue;
+      const distance = Math.hypot(dx, dy);
+      if (distance < innerMainRing || distance > outerMainRing) continue;
       ringPixels++;
       if ((lit - on.lum(i)) / lit <= .1) continue;
       darkened++;
