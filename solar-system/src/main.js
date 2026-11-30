@@ -51,7 +51,6 @@ import {
   smoothProgress,
 } from "./camera-navigation.js";
 import { updateDisplayState } from './orbits.js';
-import { RING_INNER, RING_OUTER, ringUvAtRatio } from './ring-optical-depth.js';
 import { physicalState, ephemerisBodyIds } from './physics/state.js';
 import { ObservationGate } from './physics/observation-gate.js';
 import { bindPhysicalSun } from './physical-lighting.js';
@@ -63,7 +62,7 @@ import { baseTextureKey } from './body-textures.js';
 import { createBodyGeometry, createNarrowRing } from './body-geometry.js';
 import { createMoonTransitSystem, createMoonTransitUniforms } from './moon-transits.js';
 import { createMoonTransitDiscs } from './moon-transit-discs.js';
-import { createRingSystemGeometry, ringSystemFor, ringSpan } from './ring-systems.js';
+import { createRingSystemGeometry, overviewRingSystems, overviewRingSystemFor as ringSystemFor } from './ring-overview.js';
 import { createObservedClouds } from "./observed-clouds.js";
 import { physicalSubsolarPoint } from './earth-observation.js';
 import { createStarfield } from "./starfield.js";
@@ -76,6 +75,7 @@ import {
 } from './celestial-moments.js';
 import { FrameWorkQueue } from './resource-queue.js';
 import { createTextureResources, firstScreenTextures, firstScreenIds, textureRoot } from './texture-resources.js';
+import { highTextureCandidates, largeTextureKeys, optimizedBaseTextures } from './texture-variants.js';
 import { simulationElapsed, simulationRates, defaultSimulationRate, restoreSimulationRate,
   defaultSimulationDate, restoreSimulationDate, formatSimulationRate, simulationRateEquivalent, restoreSimulationDirection, simulationDirectionLabel } from "./simulation-time.js";
 import { DATA_FIRST_YEAR, DATA_LAST_YEAR, maxMonthIndex, clampMonthIndex, dateFromIndex, dateLabel, dateLabelFromDate, indexFromDate, indexFromYear } from "./time-jump.js";
@@ -136,7 +136,7 @@ const highTextures = new Map();
 const highInFlight = new Map();
 const failedTextures = new Set();
 const textureResources = createTextureResources(configureTexture);
-const frameWork = new FrameWorkQueue();
+const frameWork = new FrameWorkQueue(requestOrbitFrame);
 const textureFailures = new Map();
 const baseJobs = new Map();
 const textureMap = new Map();
@@ -144,6 +144,10 @@ const uploadJobs = new Map();
 const detailSphere = new THREE.SphereGeometry(1, 112, 80);
 let thumbnailObserver;
 let backgroundStarted = false;
+let ringDetails = null;
+let ringDetailJob = null;
+const ringedBodies = Object.keys(overviewRingSystems);
+let orbitFrame = 0;
 let firstFrameAt = null;
 let interactiveAt = null;
 let renderedFrames = 0;
@@ -275,6 +279,7 @@ function disposeScene() {
   for (const timer of thumbnailRetryTimers) clearTimeout(timer);
   thumbnailRetryTimers.clear();
   frameWork.dispose();
+  cancelAnimationFrame(orbitFrame);
   textureResources.dispose();
   detailSphere.dispose();
   surfaceView?.dispose();
@@ -701,8 +706,11 @@ function queueTextureUpload(key, texture, priority = 0) {
 async function requestBaseTexture(key, priority = 0, preempt = false) {
   const retry = () => requestBaseTexture(key, 100, true);
   try {
-    const texture = await textureResources.texture(textureRoot + key,
-      { priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt });
+    const preferred = optimizedBaseTextures[key];
+    const texture = await textureResources.texture(textureRoot + (preferred || key), {
+      priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt,
+      fallbacks: preferred ? [textureRoot + key] : [],
+    });
     if (disposed) return;
     textureMap.set(key, texture);
     clearTextureFailure(key);
@@ -762,7 +770,10 @@ function prioritizeObservation(body) {
     const priority = item.id === body.id ? 90 : members.includes(item) ? 80 : 0;
     const highPriority = item.id === body.id ? highTexturePriority(item) : 0;
     textureResources.queue.reprioritize(textureRoot + baseKey(item), priority);
-    if (item.high) textureResources.queue.reprioritize(textureRoot + item.high, highPriority);
+    if (item.high) {
+      textureResources.queue.reprioritize(textureRoot + highTextureCandidates(item.high)[0], highPriority);
+      if (largeTextureKeys.has(item.high)) textureResources.queue.reprioritize(textureRoot + item.high, highPriority);
+    }
     frameWork.reprioritize(`body:${item.id}`, priority);
     frameWork.reprioritize(`upload:${baseKey(item)}`, priority);
     frameWork.reprioritize(`high:${item.id}`, highPriority);
@@ -791,6 +802,42 @@ function startBackgroundResources() {
     void requestBaseTexture(key, -5);
   starfield.loadBackground();
   observedClouds.startBackground();
+}
+
+function loadRingDetails() {
+  if (ringDetailJob) return;
+  ringDetailJob = Promise.all([
+    import('./ring-systems.js'), import('./ring-optical-depth.js'), import('./ring-multiple-scattering.js'),
+  ]).then(([systems, optical, scattering]) => {
+    if (disposed) return;
+    return frameWork.run('ring-details', () => {
+      const saturn = objects.get('saturn');
+      const system = systems.ringSystemFor('saturn');
+      const geometry = saturn.ring && createRingSystemGeometry(system);
+      dynamics.setRingDetails(optical.createRingOpticalDepthTexture(),
+        scattering.createRingScatteringTexture().texture, scattering.SCATTERING_ROW_BASE);
+      ringDetails = systems.ringSystems;
+      if (geometry) {
+        saturn.ring.geometry.dispose();
+        saturn.ring.geometry = geometry;
+      }
+      clearTextureFailure('ring-details');
+    }, { priority: 85 });
+  }).catch(() => {
+    recordTextureFailure('ring-details', () => { ringDetailJob = null; return loadRingDetails(); });
+  });
+  return ringDetailJob;
+}
+
+function needsRingDetails(focused) {
+  if (focused && overviewRingSystems[focused.id]) return true;
+  return ringedBodies.some(id => {
+    const body = objects.get(id);
+    if (!body.physicalAvailable) return false;
+    const { x, y, radius, depth } = bodyScreenBounds(body, camera);
+    return depth > body.radius && radius >= 24 && x + radius > 0 && x - radius < width &&
+      y + radius > 0 && y - radius < height && !occludedByBody(body.root.position, camera.position, objects.values(), id);
+  });
 }
 
 function addAtmosphere(group, radius, color, strength = 0.5, sunDirection) {
@@ -963,14 +1010,14 @@ function attachBodyDetails(body, textures) {
   }
   if (["venus", "uranus", "neptune", "titan"].includes(body.id))
     addAtmosphere(tilted, body.radius, body.color, 0.23, body.sunDirection);
-  const ringSystem = ringSystemFor(body.id);
+  const ringSystem = ringDetails?.[body.id] || ringSystemFor(body.id);
   if (ringSystem) {
     // Every declared ring system is drawn the same way: one annulus per region at its
     // measured inner and outer radius, carrying its own optical depth, albedo and
     // opposition-surge amplitude in per-vertex attributes. Nothing here is specific to
     // Saturn any more.
     ring = new THREE.Mesh(
-      createRingSystemGeometry(ringSystem),
+      createRingSystemGeometry(ringSystem, !ringDetails && body.id === 'saturn' ? 128 : 256),
       new THREE.MeshStandardMaterial({
         color: "#ffffff",
         transparent: true,
@@ -1009,6 +1056,7 @@ function attachBodyDetails(body, textures) {
 }
 
 function updatePositions() {
+  requestOrbitFrame();
   sharedFrame = updateDisplayState(objects, physicalState.frame(new Date(state.date)));
   moonTransits?.update(sharedFrame);
   updateSongbird2077Orbit(0);
@@ -1269,6 +1317,7 @@ function currentFocusOffset(body) {
 }
 
 function flyTo(target, offset, duration = 1700, kind = "travel") {
+  requestOrbitFrame();
   const startPosition = camera.position.clone();
   const startTarget = controls.target.clone();
   // Flush residual drag inertia so it cannot pull the camera off its flight path.
@@ -1484,40 +1533,86 @@ function updateResolution(body) {
     : "纹理暂不可用";
 }
 
-async function loadHighTexture(body, retry = false) {
+const mib = 1024 ** 2;
+const touchInput = matchMedia('(pointer: coarse)');
+const highTextureBudget = () => (mobile || touchInput.matches || navigator.deviceMemory <= 4 ? 96 : 224) * mib;
+const highTextureBytes = texture => Math.ceil(texture.image.width * texture.image.height * 4 * 4 / 3);
+const cachedHighTextureBytes = () => [...new Set(highTextures.values())].reduce((sum, texture) => sum + highTextureBytes(texture), 0);
+
+function releaseUnusedHighTexture(texture) {
+  if (!texture) return;
+  // Several moons share one map. Let all subscribers record their ownership
+  // before releasing a texture displaced by a different request.
+  queueMicrotask(() => {
+    if (disposed || [...highTextures.values()].includes(texture)) return;
+    if ([...objects.values()].some(body => body.mesh.material.map === texture)) return;
+    textureResources.release(texture);
+  });
+}
+
+function evictHighTexture(id) {
+  const texture = highTextures.get(id);
+  if (!texture) return;
+  highTextures.delete(id);
+  const body = objects.get(id);
+  const material = body.mesh.material;
+  material.map = body.id === "venus" && !body.layerVisible ? body.surfaceMap : body.lowMap;
+  if (material.bumpMap) material.bumpMap = material.map;
+  material.needsUpdate = true;
+  releaseUnusedHighTexture(texture);
+}
+
+function trimHighTextures() {
+  for (const id of highTextures.keys()) {
+    if (cachedHighTextureBytes() <= highTextureBudget()) break;
+    if (id !== state.selected) evictHighTexture(id);
+  }
+  const selected = highTextures.get(state.selected);
+  if (selected && highTextureBytes(selected) > highTextureBudget()) {
+    evictHighTexture(state.selected);
+    void loadHighTexture(objects.get(state.selected));
+  }
+}
+
+function wantsFullTexture(body) {
+  if (highTextureBudget() < 171 * mib || renderer.capabilities.maxTextureSize < 8192 ||
+      !body.physicalAvailable || (body.id === "venus" && body.layerVisible)) return false;
+  const { x, y, radius, depth } = bodyScreenBounds(body, camera);
+  return depth > body.radius && 2 * radius * renderer.getPixelRatio() >= 1200 &&
+    x + radius > 0 && x - radius < width && y + radius > 0 && y - radius < height;
+}
+
+async function loadHighTexture(body, retry = false, fullResolution = false) {
   if (!body.high) return;
-  if (highTextures.has(body.id)) {
-    queueHighTexture(body, highTextures.get(body.id));
+  if (highInFlight.has(body.id)) return highInFlight.get(body.id);
+  const previous = highTextures.get(body.id);
+  if (previous && (!fullResolution || previous.image.width >= 8192)) {
+    highTextures.delete(body.id);
+    highTextures.set(body.id, previous);
+    queueHighTexture(body, previous);
     return;
   }
-  if (highInFlight.has(body.id)) return highInFlight.get(body.id);
+  const [preferred, ...fallbacks] = highTextureCandidates(body.high, fullResolution);
+  const failureKey = fullResolution ? body.high : preferred;
   const promise = (async () => {
     try {
-      const loaded = await textureResources.texture(textureRoot + body.high, { priority: highTexturePriority(body, retry), timeout: 30000, preempt: retry });
+      const loaded = await textureResources.texture(textureRoot + preferred, {
+        priority: highTexturePriority(body, retry), timeout: 30000, preempt: retry,
+        fallbacks: fallbacks.map(key => textureRoot + key),
+      });
       if (disposed) return;
-      highTextures.set(body.id, loaded);
-      clearTextureFailure(body.high);
-      queueHighTexture(body, loaded);
-      // Keep at most three large GPU maps resident; base maps remain available for every planet.
-      while (highTextures.size > 3) {
-        const oldest = [...highTextures.keys()].find(
-          (id) => id !== state.selected && id !== body.id,
-        );
-        if (!oldest) break;
-        const oldBody = objects.get(oldest);
-        const oldMap = highTextures.get(oldest);
-        oldBody.mesh.material.map =
-          oldBody.id === "venus" && !oldBody.layerVisible
-            ? oldBody.surfaceMap
-            : oldBody.lowMap;
-        if (oldBody.mesh.material.bumpMap)
-          oldBody.mesh.material.bumpMap = oldBody.lowMap;
-        oldBody.mesh.material.needsUpdate = true;
-        highTextures.delete(oldest);
-        textureResources.release(textureRoot + oldBody.high, oldMap);
+      if (highTextureBytes(loaded) > highTextureBudget() ||
+          (fullResolution && (state.selected !== body.id || !wantsFullTexture(body)))) {
+        releaseUnusedHighTexture(loaded);
+        return;
       }
+      highTextures.delete(body.id);
+      highTextures.set(body.id, loaded);
+      clearTextureFailure(failureKey);
+      trimHighTextures();
+      void queueHighTexture(body, loaded).finally(() => releaseUnusedHighTexture(previous));
     } catch {
-      recordTextureFailure(body.high, () => loadHighTexture(body, true));
+      recordTextureFailure(failureKey, () => loadHighTexture(body, true, fullResolution));
     } finally {
       highInFlight.delete(body.id);
       updateResourceStatus();
@@ -1529,7 +1624,7 @@ async function loadHighTexture(body, retry = false) {
 }
 
 function queueHighTexture(body, texture) {
-  void frameWork.run(`high:${body.id}`, () => {
+  return frameWork.run(`high:${body.id}`, () => {
     const current = highTextures.get(body.id);
     if (!current) return;
     renderer.initTexture(current);
@@ -2177,6 +2272,7 @@ async function landOnSurface(bodyId = state.selected, siteId = null) {
     $("app").classList.add("surface-journey-background");
     surfaceView = createSurfaceView(site.siteId, {
       initialDate: state.date,
+      showSolarActivity: state.dynamics,
       initialRate: state.speed,
       initialDirection: state.direction,
       onDirectionChange: direction => { state.direction=direction; updateTimeRateUi(); },
@@ -2214,6 +2310,7 @@ async function landOnSurface(bodyId = state.selected, siteId = null) {
     toast("着陆场景未能加载，请稍后重试。");
   } finally {
     landingBusy = false;
+    requestOrbitFrame();
     landmarkView?.setLandingBusy(false);
   }
 }
@@ -2496,11 +2593,13 @@ function bindEvents() {
 }
 
 function resize() {
+  requestOrbitFrame();
   requestAnimationFrame(() => { revealDockSelection(); updateDockScroll(); });
   if (!renderer) return;
   width = innerWidth;
   height = innerHeight;
   mobile = width <= 760;
+  trimHighTextures();
   camera.aspect = width / height;
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2));
@@ -2523,7 +2622,7 @@ function resize() {
   }
 }
 
-function projectBody(body, view = camera) {
+function bodyScreenBounds(body, view) {
   const projected = body.root.position.clone().project(view);
   const depth = -body.root.position
     .clone()
@@ -2535,6 +2634,11 @@ function projectBody(body, view = camera) {
       Math.max(depth, 1e-12));
   const x = ((projected.x + 1) * width) / 2;
   const y = ((1 - projected.y) * height) / 2;
+  return { x, y, radius, depth, clipZ: projected.z };
+}
+
+function projectBody(body, view = camera) {
+  const { x, y, radius, depth, clipZ } = bodyScreenBounds(body, view);
   return {
     body,
     x,
@@ -2548,10 +2652,7 @@ function projectBody(body, view = camera) {
       y - radius < height,
     inView:
       body.physicalAvailable && depth > 0 &&
-      projected.z >= -1 &&
-      projected.z <= 1 &&
-      Math.abs(projected.x) < 1 &&
-      Math.abs(projected.y) < 1,
+      clipZ >= -1 && clipZ <= 1 && x > 0 && x < width && y > 0 && y < height,
     occluded: occludedByBody(
       body.root.position,
       view.position,
@@ -2559,6 +2660,16 @@ function projectBody(body, view = camera) {
       body.id,
     ),
   };
+}
+
+function sunProminencesInView() {
+  const sun = objects.get("sun");
+  if (!sun.root.visible) return false;
+  const { x, y, radius, depth, clipZ } = bodyScreenBounds(sun, camera);
+  // Leave room for the arches beyond the photosphere at the edge of the frame.
+  const reach = radius * 1.3;
+  return depth > sun.radius && clipZ <= 1 &&
+    x + reach > 0 && x - reach < width && y + reach > 0 && y - reach < height;
 }
 
 function bodyAt(clientX, clientY) {
@@ -2623,6 +2734,7 @@ function bindCanvas() {
     flight = null;
     applyDistanceLimits();
   });
+  controls.addEventListener('change', requestOrbitFrame);
   canvas.addEventListener(
     "wheel",
     (event) => {
@@ -2776,13 +2888,17 @@ function brightSkyOccupancy() {
   return Math.min(1, occupancy);
 }
 
+function requestOrbitFrame() {
+  if (!orbitFrame && state.ready && !disposed && !contextLost && !document.hidden && !surfaceView && !landingBusy)
+    orbitFrame = requestAnimationFrame(animate);
+}
+
 function animate(now) {
-  if (contextLost) return;
-  requestAnimationFrame(animate);
+  orbitFrame = 0;
+  if (contextLost || document.hidden || surfaceView || landingBusy || disposed) return;
   const elapsed = Math.max(0, now - (lastFrame || now));
   const dt = Math.min(elapsed / 1000, 0.05);
   lastFrame = now;
-  if (document.hidden || surfaceView || landingBusy) return;
   const focused = objects.get(state.selected);
   const focusPointActive = Boolean(landmarkView?.active?.focusPoint && landmarkView.frame);
   const previous = focused?.root.position.clone();
@@ -2861,6 +2977,12 @@ function animate(now) {
     }
   }
   setSceneVisibility();
+  camera.updateMatrixWorld();
+  if (backgroundStarted && !ringDetailJob && needsRingDetails(focused)) loadRingDetails();
+  if (focused && !flight && !state.atlas && !infoDialogOpen() &&
+      largeTextureKeys.has(focused.high) && highTextures.get(focused.id)?.image.width < 8192 &&
+      !highInFlight.has(focused.id) && !failedTextures.has(focused.high) && wantsFullTexture(focused))
+    void loadHighTexture(focused, false, true);
   dynamics.update({
     date: state.date,
     dt,
@@ -2868,15 +2990,15 @@ function animate(now) {
     selected: state.system ? null : state.selected,
     isMobile: mobile,
     pixelScale: height * renderer.getPixelRatio(),
+    sunInView: state.dynamics && sunProminencesInView(),
   });
   objects.get("sun").root.getWorldPosition(sunLight.position);
   dynamics.updateLighting(state, camera.position);
   moonTransits?.setEnabled(state.shadows);
   updateSongbird2077Orbit(dt);
-  camera.updateMatrixWorld();
   moonTransitDiscs?.update(sharedFrame, camera, { selected: state.selected });
-  starfield.update({ camera, date: state.date, physicalTime: sharedFrame.time, dt, brightOccupancy: brightSkyOccupancy() });
-  frameWork.drainOne();
+  const exposureChanging = starfield.update({ camera, date: state.date, physicalTime: sharedFrame.time, dt, brightOccupancy: brightSkyOccupancy() });
+  const processedResources = frameWork.drainOne();
   renderer.render(scene, camera);
   renderedFrames++;
   if (firstFrameAt === null) {
@@ -2910,12 +3032,16 @@ function animate(now) {
     shadows: state.shadows,
   });
   if (landmarkView.active && !landmarkView.frame) clearLandmark();
-  if (now - lastActivityUi > 160) {
+  const animateMore = !backgroundStarted || flight || processedResources || exposureChanging ||
+    (state.playing && !state.atlas && !infoDialogOpen() && !observationGate?.blocked);
+  if (!animateMore || now - lastActivityUi > 160) {
     updateCatalogProximity();
     updateActivityUi();
     updateSimulationDate();
     lastActivityUi = now;
   }
+  if (animateMore) requestOrbitFrame();
+  if (!orbitFrame) lastFrame = 0;
 }
 
 async function prepareFirstScreen(tasks, onProgress) {
@@ -3071,13 +3197,22 @@ async function init() {
     document.addEventListener('visibilitychange', () => {
       textureResources.queue.setPaused(document.hidden);
       textureResources.thumbQueue.setPaused(document.hidden);
+      lastFrame = performance.now();
+      requestOrbitFrame();
     });
-    requestAnimationFrame(animate);
+    for (const type of ['click', 'input', 'change', 'toggle', 'close', 'focusin'])
+      document.addEventListener(type, requestOrbitFrame, true);
+    const layout = new ResizeObserver(requestOrbitFrame);
+    for (const selector of ['.topbar', '.explorer-bottom', '#planet-info', '#observation-tools', '#landmark-brief'])
+      layout.observe(document.querySelector(selector));
+    window.addEventListener('pagehide', () => layout.disconnect(), { once: true });
+    requestOrbitFrame();
     window.solarAtlas = {
       snapshot: () => ({
         ready: state.ready,
         loading: { firstFrameAt, interactiveAt, renderedFrames, backgroundStarted,
-          queue: textureResources.queue.snapshot(), frameWork: frameWork.entries.size },
+          queue: textureResources.queue.snapshot(), frameWork: frameWork.entries.size,
+          highTextureBytes: cachedHighTextureBytes(), highTextureBudget: highTextureBudget(), ringDetails: Boolean(ringDetails) },
         selected: state.selected,
         close: state.close,
         system: state.system,
@@ -3184,6 +3319,7 @@ async function init() {
             ringOuterRadius: body.rings ? body.radius * body.rings.outer : null,
             detailReady: body.detailReady,
             textureWidth: body.mesh.material.map?.image?.width || 0,
+            textureUrl: body.mesh.material.map?.userData.assetUrl || null,
             cloudsVisible: body.clouds?.visible,
             cloudRotation: body.clouds?.rotation.y,
             layerVisible: body.layerVisible,

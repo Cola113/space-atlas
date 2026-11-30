@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
 import { Body, Equator, Horizon, Observer } from 'astronomy-engine';
+import { wheelSurfaceTo, aimAtSurfaceTarget } from './landing-navigation.mjs';
 
 const base = process.env.ATLAS_URL || 'http://127.0.0.1:5191';
 const outDir = resolve(process.env.OUT_DIR || 'test-results/songbird-2077');
@@ -266,14 +267,13 @@ try {
     }
 
     // Aim at Earth and zoom telescope to 4x and 8x to inspect sunlit Crystal Palace at L1!
-    await page.locator('.surface-parent').click();
+    await aimAtSurfaceTarget(page);
     await page.waitForTimeout(reduced === 'reduce' ? 150 : 1200);
-    await page.locator('.surface-telescope').click();
-    await page.locator('.surface-telescope').click();
+    await wheelSurfaceTo(page, 4);
     await page.waitForTimeout(300);
 
     const surf4x = (await snapshot(page)).surface;
-    assert.equal(surf4x.magnification, 4);
+    assert.ok(Math.abs(surf4x.magnification - 4) < 1e-9);
     assert.equal(surf4x.easterEgg.songbird2077, true, `${vpName}: surface 2077 inactive`);
     assert.equal(surf4x.easterEgg.crystalPalaceVisible, true, `${vpName}: Crystal Palace missing in lunar sky`);
     assert.equal(surf4x.easterEgg.crystalPalaceLabelVisible, true, `${vpName}: Crystal Palace HUD label missing at 4x`);
@@ -283,7 +283,7 @@ try {
     }
 
     // Zoom to 8x
-    await page.locator('.surface-telescope').click();
+    await wheelSurfaceTo(page, 8);
     await page.waitForTimeout(300);
     if (vpName === 'desktop') {
       await page.screenshot({ path: resolve(outDir, '06-surface-tycho-8x-crystal-palace.png') });
@@ -354,12 +354,13 @@ try {
   await earthPin.waitFor({ state: 'visible', timeout: 10000 });
   await earthPin.click();
   await nightPage.waitForFunction(() => document.querySelector('.surface-view')?.dataset.phase === 'landed', null, { timeout: 60000 });
-  await nightPage.locator('.surface-moon').click();
+  await aimAtSurfaceTarget(nightPage,'Moon');
+  await wheelSurfaceTo(nightPage, 4);
   await nightPage.waitForTimeout(400);
   const earthSurf = (await snapshot(nightPage)).surface;
   const sunAltDeg = Math.asin(Math.max(-1, Math.min(1, earthSurf.targets.Sun.direction[1]))) * 180 / Math.PI;
   assert.ok(sunAltDeg < -6, `Mauna Kea test must be at night, got sunAlt=${sunAltDeg.toFixed(1)} deg`);
-  assert.equal(earthSurf.magnification, 4);
+  assert.ok(Math.abs(earthSurf.magnification - 4) < 1e-9);
   assert.equal(earthSurf.easterEgg.songbird2077, true);
   assert.equal(earthSurf.easterEgg.tychoEchoVisible, true, 'Mauna Kea 4x Moon Tycho echo not active');
   await nightPage.screenshot({ path: resolve(outDir, '08-surface-earth-maunakea-tycho-echo-2077.png') });

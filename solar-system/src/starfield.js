@@ -164,6 +164,7 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
       points.material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
       dome.material.uniforms.uExposure.value = exposure;
       dome.material.uniforms.uReady.value = THREE.MathUtils.damp(dome.material.uniforms.uReady.value, galaxyReady ? 1 : 0, 0.65, dt);
+      return Math.abs(exposure - target) > .005 || (galaxyReady && dome.material.uniforms.uReady.value < .995);
     },
     snapshot: () => ({ mode: fullCatalogue ? 'catalogue' : 'bright-stars', count, catalogue: 'HYG v4.1', magnitudeLimit: 6.5,
       galaxyReady, catalogueFailed, galaxyFailed, exposure, brightOccupancy: occupancy, maxStarSizeCss: 1.85,

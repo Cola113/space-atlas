@@ -132,7 +132,7 @@ export function skyGlobeGeometry(id, detailed) {
   return createBodyGeometry(bodyModels[id] || {}, sphere);
 }
 
-export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLayerMap,groundMaterial,onCatalogueError,onCatalogueReady,signal,provider=physicalState,initialFrame}) {
+export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLayerMap,groundMaterial,onCatalogueError,onCatalogueReady,signal,provider=physicalState,initialFrame,createProminences}) {
   const epoch=Date.parse(site.date), objects=new Map();
   let frame=initialFrame || surfaceFrame(site,new Date(site.date),provider), stars, clouds, cloudLayer;
   const referenceAltitude=site.referenceSolarAltitude??horizonAngles(frame.targets.Sun.direction).altitude;
@@ -186,11 +186,11 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   // world is flattened here too: shading these as spheres made Jupiter and Saturn round
   // discs from their own moons while the overview drew them oblate.
   const earthNight=[];  // {globe, uniforms} for every globe that shows the night side
-  function addGlobe(id,name,radiusKm,map,emissive=false) {
+  function addGlobe(id,name,radiusKm,map,emissive=false,detailed=Boolean(map)) {
     const material=emissive?new THREE.MeshBasicMaterial({map,color:map?'#ffffff':'#fff8e8'}):new THREE.MeshLambertMaterial({map,color:map?'#ffffff':'#bbbcb6'});
-    const globe=new THREE.Mesh(skyGlobeGeometry(id,Boolean(map)),material);
+    const globe=new THREE.Mesh(skyGlobeGeometry(id,detailed),material);
     globe.name=`surface-${name}`;
-    if(name==='Jupiter'&&map)windMaterial(material,.0001);
+    if(name==='Jupiter')windMaterial(material,.0001);
     // The same haze and polar morphology as the overview. Surface skies show the
     // representative baseline; demonstration weather events belong to the overview.
     if(id==='saturn'){
@@ -214,14 +214,19 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     textureLoader.load(url,texture=>{
       if(signal.aborted){texture.dispose();return;}
       texture.colorSpace=THREE.SRGBColorSpace;
-      globe.material.map=texture;
-      globe.material.color.set('#ffffff');
-      globe.material.needsUpdate=true;
-      if(id==='earth')enableEarthNight(globe);
+      setGlobeMap(globe, texture);
     },undefined,()=>{});
   }
   if(parentMap)parentMap.wrapS=THREE.RepeatWrapping;
-  const globe=addGlobe(site.parent.toLowerCase(),site.parent,site.parentRadiusKm,parentMap,site.parent==='Sun');
+  const globe=addGlobe(site.parent.toLowerCase(),site.parent,site.parentRadiusKm,parentMap,site.parent==='Sun',true);
+  function setGlobeMap(mesh, texture) {
+    texture.wrapS=THREE.RepeatWrapping;
+    mesh.material.map=texture;
+    mesh.material.color.set('#ffffff');
+    mesh.material.needsUpdate=true;
+    if(mesh.name==='surface-Earth')enableEarthNight(mesh);
+    onCatalogueReady?.();
+  }
   // The rings are the measured system, not a textured band: the same 401 regions, the same
   // span and the same slab photometry the overview uses. A Lambert annulus receives nothing
   // at grazing incidence, which is exactly how the rings look from inside the ring plane.
@@ -237,7 +242,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     ring=new THREE.Mesh(createRingSystemGeometry(system),material);
     ring.rotation.x=-Math.PI/2;globe.add(ring);
   }
-  if(cloudMap){
+  function setParentClouds(cloudMap){
     cloudMap.wrapS=THREE.RepeatWrapping;
     const material=new THREE.MeshLambertMaterial({map:cloudMap,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.8});
     windMaterial(material,.0009);
@@ -245,7 +250,8 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     bindSkyDepth(material,objects.get(site.parent).physicalScale,depthRange);
     clouds=new THREE.Mesh(globe.geometry,material);clouds.scale.setScalar(1.003);globe.add(clouds);
   }
-  if(cloudLayerMap){
+  if(cloudMap)setParentClouds(cloudMap);
+  function setCloudLayer(cloudLayerMap){
     cloudLayerMap.wrapS=THREE.RepeatWrapping;
     cloudLayerMap.wrapT=THREE.ClampToEdgeWrapping;
     const material=new THREE.ShaderMaterial({
@@ -259,6 +265,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     cloudLayer.name='surface-cloud-sea';
     cloudLayer.renderOrder=15;scene.add(cloudLayer);
   }
+  if(cloudLayerMap)setCloudLayer(cloudLayerMap);
   const resolvable=target=>target&&target.angularDiameter>THREE.MathUtils.degToRad(.08);
   for(const name of ['Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune'])
     if(name!==site.parent&&frame.targets[name]){
@@ -296,7 +303,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       earthNight.push(entry);
     },undefined,()=>{});
   }
-  if(objects.has('Earth'))enableEarthNight(objects.get('Earth').globe);
+  if(objects.get('Earth')?.globe.material.map)enableEarthNight(objects.get('Earth').globe);
 
   const atmosphere=site.atmosphere?new THREE.Mesh(new THREE.SphereGeometry(1800,48,32),new THREE.ShaderMaterial({
     uniforms:{sun:{value:frame.targets.Sun.direction.clone()},day:{value:1},kind:{value:{mars:1,titan:2,pluto:3,venus:4,earth:5}[site.atmosphere]},
@@ -355,7 +362,19 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       float r=length(vUv-.5)*2.;float a=exp(-r*7.)*(1.-smoothstep(.6,1.,r))*.22*visibility;gl_FragColor=vec4(1.,.86,.63,a);}`,
     transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
   halo.renderOrder=2;scene.add(halo);
-  bindSkyDepth(halo.material,objects.get('Sun').physicalScale,depthRange);
+  const solarGlobe = objects.get('Sun');
+  bindSkyDepth(halo.material,solarGlobe.physicalScale,depthRange);
+
+  const prominenceTime = { value: 0 };
+  if (createProminences) {
+    const { group } = createProminences({
+      activityTime: prominenceTime,
+      activityEvent: { value: 0 },
+      configureMaterial: material => bindSkyDepth(material, solarGlobe.physicalScale, depthRange),
+    });
+    group.renderOrder = 3;
+    solarGlobe.globe.add(group);
+  }
 
   const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const crystalPalacePhysicalScale = { value: 1 };
@@ -484,6 +503,9 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     advanceExposure(0);
     stars.material.uniforms.rotation.value.copy(frame.rotation);
     const sun=frame.targets.Sun;
+    // The shared arches follow the dated solar orientation. Their turbulence is illustrative.
+    if (createProminences && !reducedMotion)
+      prominenceTime.value = THREE.MathUtils.euclideanModulo((time - epoch) / HOURS, 1440);
     const haloDistance=surfaceSkyDistance(sun.distanceKm)*.999;
     halo.position.copy(sun.direction).multiplyScalar(haloDistance);
     halo.scale.setScalar(haloDistance*Math.max(.012,angularDiameter(physicalData.sun.radiusKm,sun.distanceKm)*7));
@@ -503,6 +525,8 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   }
   return {
     update,
+    setParentMap: map=>setGlobeMap(globe,map), setParentClouds, setCloudLayer,
+    hasTarget: name=>objects.has(name),
     advanceExposure,
     faceCamera:camera=>halo.quaternion.copy(camera.quaternion),
     getEasterEggTargets:()=>easterTargets,

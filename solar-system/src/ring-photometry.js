@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RING_PHASE_G, RING_SURGE_SCALE_RAD } from './ring-optical-depth.js';
+import { RING_PHASE_G, RING_SURGE_SCALE_RAD } from './ring-optics.js';
 import { createRingDisplayUniforms, RING_DISPLAY_GLSL } from './ring-display.js';
 
 // Ring photometry, shared by the solar-system view and the landing sky.
@@ -62,6 +62,7 @@ float ringScatteringBracket(float mu, float mu0, float region) {
 float ringSlabReflectance(float tau, float albedo, float mu, float mu0, float cosAlpha, float region, float g) {
   float slab = 1.0 - exp(-tau * (1.0 / mu + 1.0 / mu0));
   float single = 0.25 * albedo * slab;
+  if (uRingScatteringRows < 1.0) return mu0 / (mu + mu0) * single * ringPhase(cosAlpha, g);
   return mu0 / (mu + mu0)
     * (ringScatteringBracket(mu, mu0, region) + single * (ringPhase(cosAlpha, g) - 1.0));
 }
@@ -88,6 +89,7 @@ float ringSlabTransmittance(float tau, float albedo, float mu, float mu0, float 
   float step = (mu >= mu0 ? 1.0 : -1.0) * max(abs(mu - mu0), .001);
   float exitMu = mu0 + step;
   float single = 0.25 * albedo * (exp(-tau / exitMu) - exp(-tau / mu0));
+  if (uRingScatteringRows < 1.0) return mu0 / step * single * ringPhase(cosAlpha, g);
   return mu0 / step
     * (ringTransmittedBracket(exitMu, mu0, region) + single * (ringPhase(cosAlpha, g) - 1.0));
 }

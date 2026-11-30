@@ -5,6 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { bodies } from '../solar-system/src/data.js';
+import { highTextureCandidates } from '../solar-system/src/texture-variants.js';
 
 const base = process.env.ATLAS_URL || 'http://127.0.0.1:5191';
 const output = new URL('../test-results/solar-loading/', import.meta.url);
@@ -136,7 +137,9 @@ try {
   });
   // Do not allow the full map to conceal the preview's failure/retry result.
   await page.route('**/textures/2k_earth_daymap.jpg', route => blocked.push(route));
-  await page.route('**/textures/' + bodies.find(body => body.id === 'earth').high, route => blocked.push(route));
+  const earthHigh = bodies.find(body => body.id === 'earth').high;
+  for (const key of [earthHigh, ...highTextureCandidates(earthHigh)])
+    await page.route('**/textures/' + key, route => blocked.push(route));
   try {
     await page.goto(base + '/solar-system/', { waitUntil: 'domcontentloaded' });
     await ready(page);

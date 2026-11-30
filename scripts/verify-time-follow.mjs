@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {Vector3,Quaternion} from 'three';
-import {revealLanding,landingFocusRestored} from './landing-navigation.mjs';
+import {revealLanding,landingFocusRestored,wheelSurfaceTo} from './landing-navigation.mjs';
 const base=process.env.ATLAS_URL||'http://127.0.0.1:5191',out='test-results/time-follow';await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'msedge',headless:true}),results=[];
 const vec=a=>new Vector3().fromArray(a),quat=a=>new Quaternion().fromArray(a);
@@ -55,7 +55,7 @@ for(const testCase of [['desktop',1440,900,1],['phone',390,844,3],['tablet',800,
  await page.locator('.surface-pause').click();await page.waitForTimeout(500);await page.locator('.surface-pause').click();let ground=(await snap()).surface;assert.ok(ground.date>departure.date);assert.equal((await snap()).playing,false);
  await page.locator('.surface-time-toggle').click();await page.locator('.surface-direction').click();await page.locator('.surface-clock-close').click();const forward=ground.date;
  await page.locator('.surface-pause').click();await page.waitForTimeout(500);await page.locator('.surface-pause').click();ground=(await snap()).surface;assert.ok(ground.date<forward);
- for(const zoom of [2,4,8]){await page.locator('.surface-telescope').click();assert.equal((await snap()).surface.magnification,zoom);}
+ for(const zoom of [2,4,8]){await wheelSurfaceTo(page,zoom);assert.ok(Math.abs((await snap()).surface.magnification-zoom)<1e-9);}
  const download=page.waitForEvent('download');await page.locator('.surface-photo').click();assert.equal((await download).suggestedFilename(),'space-atlas-europa.png');await page.screenshot({path:`${out}/${name}-surface-8x.png`});
  await page.locator('.surface-exit').click();await page.waitForFunction(()=>!document.querySelector('.surface-view'));await settle();const returned=await snap();
  assert.equal(returned.date,ground.date);assert.equal(returned.direction,-1);assert.equal(returned.speed,100000);assert.equal(returned.playing,false);assert.equal(returned.followRotation,true);

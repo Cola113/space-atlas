@@ -9,19 +9,24 @@ import { SurfaceJourney } from './SurfaceJourney.js';
 import { createSurfaceSky, surfaceCameraRange } from './SurfaceSky.js';
 import { earthAtmosphereGLSL } from './earth-atmosphere.js';
 import './surface.css';
-import { SURFACE_FOV_DEGREES, TELESCOPE_MAGNIFICATIONS, telescopeFieldOfView } from './lens.js';
+import { SURFACE_FOV_DEGREES, MIN_MAGNIFICATION, MAX_MAGNIFICATION, telescopeFieldOfView } from './lens.js';
 import { physicalState } from '../physics/state.js';
 import { bodyTexturePath } from '../body-textures.js';
+import { bodies } from '../data.js';
+import { optimizedPanoramas } from '../texture-variants.js';
+import panoramaPreviews from './panorama-previews.json';
+import { createSolarProminences } from '../solar-prominences.js';
 import { MissingEphemerisError } from '../physics/ephemeris.js';
 import { ObservationGate } from '../physics/observation-gate.js';
 
 const rad = THREE.MathUtils.degToRad;
 const deg = THREE.MathUtils.radToDeg;
 const compass = angle => ['北','东北','东','东南','南','西南','西','西北'][Math.round(angle / 45) % 8];
+const bodyNames = new Map(bodies.map(body => [body.id, body.name]));
 
 // Camera position is fixed. A brief lens/attitude change settles the arrival;
 // after landing, only the look direction changes. Time and rate carry across views.
-export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,initialRate,initialDirection=1,initialPlaying=true,onDirectionChange,onPlayingChange,onRateChange,onTimeChange,provider=physicalState}) {
+export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,initialRate,initialDirection=1,initialPlaying=true,onDirectionChange,onPlayingChange,onRateChange,onTimeChange,provider=physicalState,showSolarActivity=true}) {
   const site = resolveLandingSite(siteId);
   if (!site) throw new Error('这个天体还没有开放着陆点。');
   const parsedDate = initialDate instanceof Date ? initialDate.getTime()
@@ -60,6 +65,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       <div><dt>${site.parentName}视直径 / 高度角</dt><dd class="surface-parent-data"></dd></div>
       <div><dt>太阳高度角</dt><dd class="surface-sun-data"></dd></div></dl>
       <p>${site.notes}</p><p>${site.coordinateNote||''} 天空随模拟日期与对应天体模型更新。地表随日照和遮挡整体调光，原图中的局部阴影保持原样；曝光与大气散射是展示近似。</p>
+      ${showSolarActivity ? '<p>太阳边缘的日珥为程序示意。</p>' : ''}
       <p class="surface-accuracy"></p><p class="surface-credit">${site.credit}</p>
       <p class="surface-links"><a href="${site.source}" target="_blank" rel="noreferrer">地表资料 ↗</a><a href="/surface/README.md" target="_blank" rel="noreferrer">加工与来源 ↗</a></p>
     </section>
@@ -71,16 +77,15 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       <p class="surface-rate-equivalent"></p>
       <div class="surface-clock-actions"><button type="button" class="surface-direction" aria-pressed="false">时间方向 · 正放</button><button type="button" class="surface-rewind">回到着陆时刻</button></div>
     </section>
-    <footer class="surface-footer"><div class="surface-bearing"><span>朝向</span><strong></strong><small>眼高 1.65 m</small></div>
-      <div class="surface-actions" role="toolbar" aria-label="地表观测"><button type="button" class="surface-parent"><span>望向${site.parentName}</span><i data-lucide="arrow-up-right"></i></button>
-        ${site.id==='earth'?'<button type="button" class="surface-moon" aria-label="望远镜赏月，定位月亮并放大至至少 4 倍">赏月 4×</button>':''}
+    <footer class="surface-footer"><div class="surface-bearing"><span>朝向</span><strong></strong><small>眼高 1.65 m</small><small class="surface-optics">1× · 纵向视场 62.0°</small></div>
+      <div class="surface-actions" role="toolbar" aria-label="地表观测"><button type="button" class="surface-aim" aria-expanded="false" aria-controls="surface-aim-list"><span>望向</span><i data-lucide="arrow-up-right"></i></button>
         <button type="button" class="surface-daylight" aria-label="前往下一次日照" title="前往下一次日照"><i data-lucide="sunrise"></i><span>寻找日照</span></button>
         <button type="button" class="surface-reset" aria-label="恢复着陆视角" title="恢复着陆视角"><i data-lucide="rotate-ccw"></i><span>重置朝向</span></button>
         <button type="button" class="surface-photo" aria-label="留张照片" title="留张照片"><i data-lucide="camera"></i><span>留张照片</span></button>
-        <button type="button" class="surface-telescope" aria-label="望远镜 1 倍，点击切换倍率"><span>望远镜 1×</span><small class="surface-angle-scale">纵向视场 62.0°</small></button>
         <button type="button" class="surface-pause" aria-pressed="false">暂停时间</button></div>
       <div class="surface-time-row"><button type="button" class="surface-time-toggle" aria-expanded="false" aria-controls="surface-clock-panel">地表流速 · ${formatSimulationRate(clock.rate)}</button><time class="surface-time-readout"></time></div>
       </footer>
+    <div class="surface-aim-list" id="surface-aim-list" role="group" aria-label="观测目标" hidden></div>
     <div class="surface-message" role="status" hidden></div>
     <div class="surface-ephemeris" hidden><span role="status"></span><button type="button" class="surface-ephemeris-retry" hidden>重试星历</button></div>
     <div class="surface-transition-cover" aria-hidden="true"></div>
@@ -93,6 +98,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   const events = new AbortController();
   const textures = new Set();
   let renderer, sky, domeMaterial = null, disposed = false, loaded = false, raf = 0, noticeTimer = 0, groundMask;
+  let finishSurfaceLoading;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const syncSurfaceEasterState = () => {
     const active = isSongbird2077Active(clock.time);
@@ -133,12 +139,13 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     return site.initialPitch + (site.id === 'europa' && innerWidth < 600 ? 8 : 0);
   };
   let resetPitch = initialPitch();
-  let heading = site.initialHeading, pitch = resetPitch, motion = null, drag = null;
+  let heading = site.initialHeading, pitch = resetPitch, motion = null;
+  const viewPointers = new Map();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#020305');
   const camera = new THREE.PerspectiveCamera(SURFACE_FOV_DEGREES,innerWidth/innerHeight,surfaceCameraRange.near,surfaceCameraRange.far);
   camera.position.set(0,0,0);
-  let magnification=1;
+  let magnification=MIN_MAGNIFICATION;
   const resizeObserver=new ResizeObserver(()=>{
     root.style.setProperty('--surface-footer-height',`${$('.surface-footer').getBoundingClientRect().height}px`);
     root.style.setProperty('--surface-header-bottom',`${$('.surface-header').getBoundingClientRect().bottom}px`);
@@ -170,7 +177,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   function setClockPanel(open, focus=true) {
     $('.surface-clock-panel').hidden=!open;
     $('.surface-time-toggle').setAttribute('aria-expanded',String(open));
-    if(open)info(false,false);
+    if(open){info(false,false);setAimPanel(false,false);}
     if(focus)(open?$('.surface-clock-close'):$('.surface-time-toggle')).focus();
   }
   function notice(text) {
@@ -182,7 +189,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   function info(open, focus = true) {
     $('.surface-details').hidden = !open;
     $('.surface-info-button').setAttribute('aria-expanded',String(open));
-    if(open)setClockPanel(false,false);
+    if(open){setClockPanel(false,false);setAimPanel(false,false);}
     if(focus)(open?$('.surface-details-close'):$('.surface-info-button')).focus();
   }
   function dispose() {
@@ -199,12 +206,13 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   }
   function exit() {
     if(disposed)return;
-    motion=null;drag=null;setClockPanel(false);info(false,false);
+    motion=null;viewPointers.clear();setClockPanel(false);info(false,false);setAimPanel(false,false);
     journey.exit();lastFrame=null;invalidate();
   }
   listen($('.surface-exit'),'click',exit);
   function dismiss() {
-    if (!$('.surface-details').hidden) info(false);
+    if (!$('.surface-aim-list').hidden) setAimPanel(false);
+    else if (!$('.surface-details').hidden) info(false);
     else if(!$('.surface-clock-panel').hidden)setClockPanel(false);
     else exit();
   }
@@ -217,15 +225,15 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   listen($('.surface-skip'),'click',()=>{journey.skip();invalidate();});
   listen($('.surface-time-toggle'),'click',()=>setClockPanel($('.surface-clock-panel').hidden));
   listen($('.surface-clock-close'),'click',()=>setClockPanel(false));
+  const displayMagnification = () => Number(magnification.toFixed(2));
   function setMagnification(value) {
-    magnification=value;
+    const next = THREE.MathUtils.clamp(value, MIN_MAGNIFICATION, MAX_MAGNIFICATION);
+    if (next === magnification) return;
+    magnification=next;
     camera.zoom=magnification;camera.updateProjectionMatrix();
-    const button=$('.surface-telescope');button.querySelector('span').textContent=`望远镜 ${magnification}×`;
-    button.setAttribute('aria-label',`望远镜 ${magnification} 倍，点击切换倍率`);
-    $('.surface-angle-scale').textContent=`纵向视场 ${telescopeFieldOfView(magnification).toFixed(1)}°`;
+    $('.surface-optics').textContent=`${displayMagnification()}× · 纵向视场 ${telescopeFieldOfView(magnification).toFixed(1)}°`;
     root.dataset.magnification=String(magnification);lastSkyUpdate=-Infinity;invalidate();
   }
-  listen($('.surface-telescope'),'click',()=>setMagnification(TELESCOPE_MAGNIFICATIONS[(TELESCOPE_MAGNIFICATIONS.indexOf(magnification)+1)%TELESCOPE_MAGNIFICATIONS.length]));
   listen($('.surface-rate'),'input',event=>{
     clock.tick(performance.now(),journey.phase==='landed'&&!document.hidden);
     clock.setRate(simulationRates[Number(event.target.value)]);
@@ -397,7 +405,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       place(
         targets.tychoEcho.direction,
         '第谷 · 2077 信号回波',
-        `TYCHO 43.31°S · 望远镜 ${magnification}×`,
+        `TYCHO 43.31°S · 望远镜 ${displayMagnification()}×`,
         4,
         12,
       );
@@ -444,6 +452,11 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       sky.advanceExposure(exposureElapsed);exposureElapsed=0;
       sky.faceCamera(camera);updateReadout();renderer.render(scene,camera);
       lastDraw=now;dirty=false;
+      if (interactive && finishSurfaceLoading) {
+        const finish = finishSurfaceLoading;
+        finishSurfaceLoading = null;
+        finish();
+      }
     }
     if(motion||['approach','settling','departing','retreating'].includes(journey.phase)||(interactive&&clock.playing&&!gate.blocked))schedule();
   }
@@ -456,21 +469,71 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     else motion={heading,pitch,delta,targetPitch,elapsed:0,duration};
     lastFrame=null;invalidate();
   }
-  listen($('.surface-parent'),'click',()=>{
-    if(site.obscuredParent){notice(`${site.parentName}被浓厚雾霾遮蔽。`);return;}
-    const angles=horizonAngles(frame.targets[site.parent].direction);
-    if(angles.altitude<0){notice(`${site.parentName}目前位于地平线下。`);return;}
-    aim(angles.azimuth,angles.altitude);
-  });
-  if(site.id==='earth')listen($('.surface-moon'),'click',()=>{
-    const moon=frame?.targets.Moon;
-    if(!moon)return;
-    const angles=horizonAngles(moon.direction);
-    if(angles.altitude<0){notice('月亮目前位于地平线下。');return;}
+  function aimStatus(name, target, angles) {
+    if (!target || !angles || gate.blocked) return '等待星历';
+    if (angles.altitude < 0) return '地平线下';
+    if (site.atmosphere === 'venus' || site.atmosphere === 'titan' || (name === site.parent && site.obscuredParent)) return '雾霾遮蔽';
     const u=THREE.MathUtils.euclideanModulo((angles.azimuth-site.panoramaCenter)/360+.5,1);
     const v=THREE.MathUtils.clamp(.5-angles.altitude/180,0,.999);
-    if(groundMask?.[(Math.floor(v*256)*512+Math.floor(u*512))*4+3]>128){notice('月亮目前被山体或云海挡住。');return;}
-    setMagnification(Math.max(4,magnification));aim(angles.azimuth,angles.altitude);
+    if (groundMask?.[(Math.floor(v*256)*512+Math.floor(u*512))*4+3]>128) return '地形遮挡';
+    const blocker = Object.entries(frame.targets).find(([other, body]) => other !== name && sky.hasTarget(other) &&
+      body.distanceKm < target.distanceKm && body.direction.angleTo(target.direction) + target.angularDiameter / 2 < body.angularDiameter / 2);
+    return blocker ? `${bodyNames.get(blocker[1].id) || blocker[0]}遮挡` : '';
+  }
+  function setAimPanel(open, focus = true) {
+    const panel = $('.surface-aim-list');
+    const toggle = $('.surface-aim');
+    if (open && (!frame || !sky)) return;
+    if (open) {
+      setClockPanel(false,false);info(false,false);
+      const names = new Set([site.parent, 'Sun']);
+      if (site.id === 'earth') names.add('Moon');
+      for (const [name, target] of Object.entries(frame.targets).sort((a,b)=>b[1].angularDiameter-a[1].angularDiameter)) {
+        if (names.size >= 7) break;
+        if (sky.hasTarget(name) && target.angularDiameter >= rad(.08)) names.add(name);
+      }
+      panel.replaceChildren(...[...names].map(name => {
+        const target = frame.targets[name];
+        const angles = target && horizonAngles(target.direction);
+        const button = document.createElement('button');
+        const label = document.createElement('span');
+        const status = document.createElement('small');
+        button.type = 'button';
+        button.dataset.target = name;
+        label.textContent = name === site.parent ? site.parentName : name === 'Moon' ? '月亮' : bodyNames.get(target?.id) || name;
+        status.textContent = aimStatus(name, target, angles) || `${angles.altitude.toFixed(0)}°`;
+        button.append(label, status);
+        return button;
+      }));
+    }
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded',String(open));
+    if (focus) (open ? panel.querySelector('button') : toggle).focus();
+  }
+  listen($('.surface-aim'),'click',()=>setAimPanel($('.surface-aim-list').hidden));
+  listen($('.surface-aim-list'),'click',event=>{
+    const button = event.target.closest('button[data-target]');
+    if (!button) return;
+    const name = button.dataset.target;
+    const target = frame.targets[name];
+    const angles = target && horizonAngles(target.direction);
+    const status = aimStatus(name,target,angles);
+    setAimPanel(false);
+    if (status) notice(`${button.firstChild.textContent} · ${status}`);
+    else aim(angles.azimuth,angles.altitude);
+  });
+  listen($('.surface-aim-list'),'keydown',event=>{
+    if (!['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
+    const entries = [...event.currentTarget.querySelectorAll('button')];
+    const current = entries.indexOf(event.target);
+    const next = {Home:0, End:entries.length - 1,
+      ArrowUp:Math.max(0,current - 1), ArrowDown:Math.min(entries.length - 1,current + 1)}[event.key];
+    event.preventDefault();
+    event.stopPropagation();
+    entries[next]?.focus();
+  });
+  listen(root,'pointerdown',event=>{
+    if (!$('.surface-aim-list').hidden && !event.target.closest('.surface-aim-list,.surface-aim')) setAimPanel(false,false);
   });
   listen($('.surface-daylight'),'click',async()=>{
     const button=$('.surface-daylight');button.disabled=true;
@@ -487,10 +550,14 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       if(!disposed){clock.playing=wasPlaying;clock.suspend();button.disabled=false;invalidate();}
     }
   });
-  listen($('.surface-reset'),'click',()=>{setMagnification(1);aim(site.initialHeading,initialPitch());});
+  listen($('.surface-reset'),'click',()=>{setMagnification(MIN_MAGNIFICATION);aim(site.initialHeading,initialPitch());});
   listen(root,'keydown',event=>{
     if(event.key==='Escape') {event.preventDefault();event.stopPropagation();dismiss();return;}
     if (journey.phase!=='landed'||!$('.surface-details').hidden||/INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+    if (event.target.matches('.surface-canvas canvas') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const zoom = { '+': magnification * 1.2, '=': magnification * 1.2, '-': magnification / 1.2, '0': MIN_MAGNIFICATION }[event.key];
+      if (zoom !== undefined) { event.preventDefault(); setMagnification(zoom); return; }
+    }
     const moves={ArrowLeft:[-3,0],ArrowRight:[3,0],ArrowUp:[0,3],ArrowDown:[0,-3]};
     if (moves[event.key]) {event.preventDefault();motion=null;heading+=moves[event.key][0]/magnification;pitch+=moves[event.key][1]/magnification;invalidate();}
   });
@@ -502,6 +569,29 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     result.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
     return result;
   }
+  async function panorama(url) {
+    const optimized = optimizedPanoramas[url];
+    if (optimized) {
+      try { return await texture(optimized); }
+      catch (error) { if (disposed) throw error; }
+    }
+    return texture(url);
+  }
+  function applyPanorama(ground) {
+    const mask=document.createElement('canvas');mask.width=512;mask.height=256;
+    const context=mask.getContext('2d',{willReadFrequently:true});
+    context.drawImage(ground.image,0,0,512,256);
+    groundMask=context.getImageData(0,0,512,256).data;
+    ground.wrapS=THREE.RepeatWrapping;
+    root.dataset.panoramaWidth=String(ground.image.width);
+    if (domeMaterial) {
+      const previous = domeMaterial.uniforms.panorama.value;
+      domeMaterial.uniforms.panorama.value = ground;
+      textures.delete(previous);
+      previous.dispose();
+      invalidate();
+    }
+  }
   async function load() {
     try {
       await gate.wait(new Date(clock.time));
@@ -512,22 +602,26 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);
       renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
       const canvas=renderer.domElement;
-      canvas.setAttribute('aria-label',`${site.name}固定观景点，拖动改变朝向`);canvas.tabIndex=0;
+      canvas.setAttribute('aria-label',`${site.name}固定观景点，拖动改变朝向，滚轮或双指缩放`);canvas.tabIndex=0;
       $('.surface-canvas').append(canvas);
       const compact=innerWidth<=760||renderer.capabilities.maxTextureSize<(site.textureWidth||8192);
       const groundUrl=compact?(site.mobileTexture||site.texture):site.texture;
+      const previewUrl = panoramaPreviews[groundUrl];
       // The parent's texture comes from the same catalogue key the solar-system view
       // starts from, so one world cannot be drawn from two different images.
       const parentUrl=bodyTexturePath(site.parent);
-      const pending=await Promise.allSettled([texture(groundUrl),parentUrl?texture(parentUrl):Promise.resolve(null),
-        site.parentClouds?texture(site.parentClouds):Promise.resolve(null),site.cloudLayer?texture(site.cloudLayer):Promise.resolve(null)]);
+      let showedPreview = Boolean(previewUrl);
+      const groundPending = previewUrl ? texture(previewUrl).catch(error=>{
+        if(disposed)throw error;
+        showedPreview = false;
+        return panorama(groundUrl);
+      }) : panorama(groundUrl);
+      const parentMap = !previewUrl && parentUrl ? texture(parentUrl).catch(()=>null) : null;
+      const parentClouds = site.parentClouds ? texture(site.parentClouds).catch(()=>null) : null;
+      const cloudLayer = site.cloudLayer ? texture(site.cloudLayer).catch(()=>null) : null;
+      const ground = await groundPending;
       if(disposed)return;
-      for(const result of pending)if(result.status==='rejected')throw new Error('全景或天体纹理未能加载，请返回轨道后重试。');
-      const [ground,parentMap,cloudMap,cloudLayerMap]=pending.map(x=>x.value);
-      const mask=document.createElement('canvas');mask.width=512;mask.height=256;
-      const maskContext=mask.getContext('2d',{willReadFrequently:true});maskContext.drawImage(ground.image,0,0,512,256);
-      groundMask=maskContext.getImageData(0,0,512,256).data;
-      ground.wrapS=THREE.RepeatWrapping;
+      applyPanorama(ground);
       const dome=new THREE.Mesh(new THREE.SphereGeometry(100,128,64),new THREE.ShaderMaterial({
         uniforms:{panorama:{value:ground},center:{value:rad(site.panoramaCenter)},daylight:{value:1},activityTime:{value:0},lava:{value:site.activity==='lava'?1:0},
           tychoBeacon:{value:site.siteId==='moon-tycho'&&isSongbird2077Active(clock.time)?1:0},
@@ -555,24 +649,65 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         side:THREE.BackSide,transparent:true,depthWrite:false,depthTest:false,
       }));dome.renderOrder=20;domeMaterial=dome.material;scene.add(dome);
       syncSurfaceEasterState();
-      sky=createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLayerMap,groundMaterial:dome.material,signal:events.signal,provider,initialFrame:frame,
+      sky=createSurfaceSky({scene,renderer,site,groundMaterial:dome.material,signal:events.signal,provider,initialFrame:frame,
+        createProminences:showSolarActivity?createSolarProminences:undefined,
         onCatalogueReady:()=>{lastSkyUpdate=-Infinity;invalidate();},
         onCatalogueError:()=>{notice('完整星表暂未加载，已显示主要亮星。');invalidate();}});
+      finishSurfaceLoading = () => {
+        const apply = (pending, update) => {
+          void pending?.then(value=>{
+            if (value && !disposed && journey.phase === 'landed') {
+              update(value);
+              lastSkyUpdate=-Infinity;
+              invalidate();
+            }
+          }).catch(()=>{});
+        };
+        if (showedPreview) apply(panorama(groundUrl),applyPanorama);
+        apply(parentMap || (parentUrl && texture(parentUrl)),sky.setParentMap);
+        apply(parentClouds,sky.setParentClouds);
+        apply(cloudLayer,sky.setCloudLayer);
+      };
       listen(canvas,'pointerdown',event=>{
-        if(journey.phase!=='landed'||drag||!event.isPrimary||event.button!==0)return;
-        motion=null;drag={id:event.pointerId,x:event.clientX,y:event.clientY};canvas.setPointerCapture(event.pointerId);canvas.focus();
+        if (journey.phase !== 'landed' || event.button !== 0 || viewPointers.size >= 2) return;
+        const first = viewPointers.values().next().value;
+        if (first && (first.type !== 'touch' || event.pointerType !== 'touch')) return;
+        motion = null;
+        viewPointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType });
+        canvas.setPointerCapture(event.pointerId);
+        if (!first) canvas.focus({ preventScroll: true });
       });
       listen(canvas,'pointermove',event=>{
-        if(!drag||drag.id!==event.pointerId)return;
-        heading-=(event.clientX-drag.x)*camera.getEffectiveFOV()/innerHeight;
-        pitch+=(event.clientY-drag.y)*camera.getEffectiveFOV()/innerHeight;
-        drag.x=event.clientX;drag.y=event.clientY;invalidate();
+        const pointer = viewPointers.get(event.pointerId);
+        if (!pointer) return;
+        const { clientX: x, clientY: y } = event;
+        if (viewPointers.size === 2) {
+          const [first, second] = viewPointers.values();
+          const other = first === pointer ? second : first;
+          const previousDistance = Math.max(1, Math.hypot(pointer.x - other.x, pointer.y - other.y));
+          const nextDistance = Math.max(1, Math.hypot(x - other.x, y - other.y));
+          setMagnification(magnification * nextDistance / previousDistance);
+        } else {
+          const degreesPerPixel = camera.getEffectiveFOV() / innerHeight;
+          heading -= (x - pointer.x) * degreesPerPixel;
+          pitch += (y - pointer.y) * degreesPerPixel;
+          invalidate();
+        }
+        pointer.x = x;
+        pointer.y = y;
       });
-      for(const eventName of ['pointerup','pointercancel','lostpointercapture'])listen(canvas,eventName,event=>{if(drag?.id===event.pointerId)drag=null;});
-      listen(canvas,'wheel',event=>event.preventDefault(),{passive:false});
+      for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        listen(canvas, eventName, event => viewPointers.delete(event.pointerId));
+      listen(canvas, 'wheel', event => {
+        event.preventDefault();
+        if (journey.phase !== 'landed') return;
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
+        if (event.deltaY === 0) return;
+        setMagnification(magnification * Math.exp(-event.deltaY * unit / 500));
+      }, { passive: false });
       listen(canvas,'contextmenu',event=>event.preventDefault());
       listen(canvas,'webglcontextlost',event=>{
-        event.preventDefault();loaded=false;clock.playing=false;
+        event.preventDefault();loaded=false;clock.playing=false;viewPointers.clear();
         journey.enter('error');invalidate();notice('观景画面已中断，请返回轨道重新进入。');
       });
       listen(window,'resize',()=>{
@@ -588,7 +723,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         const scale=photo.width/innerWidth;
         context.scale(scale,scale);context.fillStyle='rgba(0,0,0,.65)';context.fillRect(0,innerHeight-98,innerWidth,98);
         context.fillStyle='#eee';context.font='15px sans-serif';context.fillText(`星际图鉴 · ${site.name} / ${site.title}`,20,innerHeight-68,innerWidth-40);
-        context.font='11px sans-serif';context.fillStyle='#b9bac0';context.fillText(`${site.provenance} · ${magnification}× / 纵向 ${telescopeFieldOfView(magnification).toFixed(1)}° · ${new Date(clock.time).toISOString().replace('T',' ').slice(0,19)} UTC`,20,innerHeight-43,innerWidth-40);
+        context.font='11px sans-serif';context.fillStyle='#b9bac0';context.fillText(`${site.provenance} · ${displayMagnification()}× / 纵向 ${telescopeFieldOfView(magnification).toFixed(1)}° · ${new Date(clock.time).toISOString().replace('T',' ').slice(0,19)} UTC`,20,innerHeight-43,innerWidth-40);
         context.fillText(site.credit,20,innerHeight-22,innerWidth-40);
         photo.toBlob(blob=>{
           if(disposed)return;

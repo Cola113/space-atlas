@@ -90,6 +90,18 @@ export async function revealLanding(page, id) {
   if (!await page.locator(`[data-landing-site="${id}"]`).isVisible()) await aimAtLanding(page, id);
 }
 
+export async function wheelSurfaceTo(page, zoom) {
+  const current = Number(await page.locator('.surface-view').getAttribute('data-magnification') || 1);
+  const target = zoom === 1 ? .99 : zoom + 1e-12;
+  await page.locator('.surface-canvas canvas').dispatchEvent('wheel', { deltaY: 500 * Math.log(current / target) });
+}
+
+export async function aimAtSurfaceTarget(page, target) {
+  await page.locator('.surface-aim').click();
+  const entries = page.locator('.surface-aim-list button');
+  await (target ? entries.and(page.locator(`[data-target="${target}"]`)) : entries.first()).click();
+}
+
 export async function landingFocusRestored(page, id) {
   return page.evaluate(id => {
     const marker = document.querySelector(`[data-landing-site="${id}"]`);
