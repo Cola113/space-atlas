@@ -5,6 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { launchBrowser } from './browser-launch.mjs';
+import { wheelSurfaceTo, aimAtSurfaceTarget } from './landing-navigation.mjs';
 
 const base=process.env.ATLAS_URL||'http://127.0.0.1:5193';
 const output=new URL(process.env.ATLAS_EARTH_OUTPUT||'../work/verify-earth-rendering/',import.meta.url);
@@ -59,10 +60,12 @@ try{
     const initial=await snapshot(page);
     assert.equal(initial.magnification,1);
     await capture(page,name+'-night');
-    await page.locator('.surface-moon').click();await page.waitForTimeout(1200);
+    await aimAtSurfaceTarget(page,'Moon');
+    assert.equal((await snapshot(page)).magnification,1);
+    await wheelSurfaceTo(page,4);await page.waitForTimeout(1200);
     await page.waitForLoadState('networkidle');
     const zoomed=await snapshot(page);
-    assert.equal(zoomed.magnification,4);assert.equal(zoomed.cameraZoom,4);
+    assert.ok(Math.abs(zoomed.magnification-4)<1e-9);assert.equal(zoomed.cameraZoom,zoomed.magnification);
     assert.equal(zoomed.date,initial.date);assert.deepEqual(zoomed.targets,initial.targets);
     const moonBuffer=await capture(page,name+'-night-moon'),moon=await brightDisk(moonBuffer,90);
     assert.ok(moon.pixels>12,`${name}: lunar disk missing ${JSON.stringify(moon)}`);
@@ -81,7 +84,7 @@ try{
     await page.locator('.surface-daylight').click();
     await page.waitForFunction(()=>!document.querySelector('.surface-daylight').disabled);
     await capture(page,name+'-day-horizon');
-    await page.locator('.surface-parent').click();await page.waitForTimeout(1200);
+    await aimAtSurfaceTarget(page,'Sun');await page.waitForTimeout(1200);
     const sun=await brightDisk(await capture(page,name+'-day-sun'));
     assert.ok(sun.pixels>5,`${name}: solar disk hidden by atmosphere ${JSON.stringify(sun)}`);
     assert.deepEqual(errors,[]);

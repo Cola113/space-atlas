@@ -1,0 +1,1117 @@
+{
+  "encoder": {
+    "aom": "3.14.1",
+    "archive": "3.8.9",
+    "cairo": "1.18.4",
+    "cgif": "0.5.3",
+    "exif": "0.6.26",
+    "expat": "2.8.3",
+    "ffi": "3.8.0",
+    "fontconfig": "2.18.3",
+    "freetype": "2.14.3",
+    "fribidi": "1.0.16",
+    "glib": "2.89.4",
+    "harfbuzz": "14.3.1",
+    "heif": "1.23.2",
+    "highway": "1.4.0",
+    "imagequant": "2.4.1",
+    "lcms": "2.19.1",
+    "mozjpeg": "0826579",
+    "pango": "1.58.2",
+    "pixman": "0.46.4",
+    "png": "1.6.58",
+    "proxy-libintl": "0.5",
+    "rsvg": "2.62.91",
+    "tiff": "4.7.2",
+    "uhdr": "2.0.2",
+    "vips": "8.18.6",
+    "webp": "1.6.0",
+    "xml2": "2.15.3",
+    "zlib-ng": "2.3.3",
+    "sharp": "0.35.4"
+  },
+  "entries": [
+    {
+      "source": "solar-system/textures/8k_mercury.jpg",
+      "sourceSize": [
+        8192,
+        4096
+      ],
+      "sourceBytes": 15035740,
+      "sourceSha256": "5c8bd885ae3571c6ba2cd34b3446b9c6d767e314bf0ee8c1d5c147cadd388fc3",
+      "output": "solar-system/textures/optimized/mercury-4096.avif",
+      "size": [
+        4096,
+        2048
+      ],
+      "bytes": 2510477,
+      "sha256": "c93060b5cfb24f823353f75b47e8782115724e206e76787ded996439f13ca79c",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 40.43776285110732,
+      "sourceSeam": 13.412272135416666,
+      "seam": 13.3173828125
+    },
+    {
+      "source": "solar-system/textures/8k_mercury.jpg",
+      "sourceSize": [
+        8192,
+        4096
+      ],
+      "sourceBytes": 15035740,
+      "sourceSha256": "5c8bd885ae3571c6ba2cd34b3446b9c6d767e314bf0ee8c1d5c147cadd388fc3",
+      "output": "solar-system/textures/optimized/mercury-4096.webp",
+      "size": [
+        4096,
+        2048
+      ],
+      "bytes": 2905122,
+      "sha256": "aa0ce14609d010e5bb7829c7e4870ae84d0d9c6b24bbf4a0044a7f44a43523fd",
+      "options": {
+        "quality": 90,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 41.39257974363793,
+      "sourceSeam": 13.412272135416666,
+      "seam": 13.526041666666666
+    },
+    {
+      "source": "solar-system/textures/8k_venus_surface.jpg",
+      "sourceSize": [
+        8192,
+        4096
+      ],
+      "sourceBytes": 12523129,
+      "sourceSha256": "9bc21a50577ed8ac734cda91058724c7a741c19427aa276224ce349351432c5b",
+      "output": "solar-system/textures/optimized/venus_surface-4096.avif",
+      "size": [
+        4096,
+        2048
+      ],
+      "bytes": 1909768,
+      "sha256": "0a822b7be0eadb5e677d7af2a4cf57a54ca5c5e77d8193f4377882ade9497f1b",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 39.85559353417421,
+      "sourceSeam": 4.16650390625,
+      "seam": 4.389322916666667
+    },
+    {
+      "source": "solar-system/textures/8k_venus_surface.jpg",
+      "sourceSize": [
+        8192,
+        4096
+      ],
+      "sourceBytes": 12523129,
+      "sourceSha256": "9bc21a50577ed8ac734cda91058724c7a741c19427aa276224ce349351432c5b",
+      "output": "solar-system/textures/optimized/venus_surface-4096.webp",
+      "size": [
+        4096,
+        2048
+      ],
+      "bytes": 2169762,
+      "sha256": "f6aac9c9c99682d1571f326751a9ce13688cce8fe783a1d5942e2b36184a7fff",
+      "options": {
+        "quality": 90,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 37.667559458777255,
+      "sourceSeam": 4.16650390625,
+      "seam": 5.1044921875
+    },
+    {
+      "source": "solar-system/textures/8k_earth_daymap.jpg",
+      "sourceSize": [
+        8192,
+        4096
+      ],
+      "sourceBytes": 4565076,
+      "sourceSha256": "88ab060b6e7d241cfc590c69f528fab2b3247b738d40124cb590999a6fe44abc",
+      "output": "solar-system/textures/optimized/earth_daymap-4096.webp",
+      "size": [
+        4096,
+        2048
+      ],
+      "bytes": 741240,
+      "sha256": "92a631e52f5681e5fb47a0c7596f0ac1e3368790723673c3aa058ffbf6ca56af",
+      "options": {
+        "quality": 90,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 39.602289869929265,
+      "sourceSeam": 0.97607421875,
+      "seam": 1.06201171875
+    },
+    {
+      "source": "solar-system/textures/8k_mars.jpg",
+      "sourceSize": [
+        8192,
+        4096
+      ],
+      "sourceBytes": 8396951,
+      "sourceSha256": "4cc52149924abc6ae507d63032f994e1d42a55cb82c09e002d1a567ff66c23ee",
+      "output": "solar-system/textures/optimized/mars-4096.webp",
+      "size": [
+        4096,
+        2048
+      ],
+      "bytes": 1289464,
+      "sha256": "6d93d7b66c50d2b5b96efc415a07ac0accdeaef26dbfb79f80fd6892bb62105c",
+      "options": {
+        "quality": 90,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.517338146033836,
+      "sourceSeam": 2.708984375,
+      "seam": 3.4129231770833335
+    },
+    {
+      "source": "solar-system/textures/artistic/adrastea-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 10338614,
+      "sourceSha256": "530c7d38c7aaa3f2e3f54215c53ac4fd88b5f9de069ba7eea2dd18e5aaf535a8",
+      "output": "solar-system/textures/optimized/adrastea-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2416242,
+      "sha256": "48a7fe18fb8d68b86cc504d82c556085b2d92580535bbbafd8eb130669367f00",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 38.98603235362317,
+      "sourceSeam": 0,
+      "seam": 2.2086805555555555
+    },
+    {
+      "source": "solar-system/textures/artistic/amalthea-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 10222488,
+      "sourceSha256": "110e6c5fcfcad370ecd17c2e03f940275274e46394991fc5c3ed3f50b003df92",
+      "output": "solar-system/textures/optimized/amalthea-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2140465,
+      "sha256": "d6168655374a5396916570978d81403c0355d44d235af82bf2cc75679a2c3dc3",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 39.06378497102183,
+      "sourceSeam": 0,
+      "seam": 1.848263888888889
+    },
+    {
+      "source": "solar-system/textures/artistic/ariel-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 10265490,
+      "sourceSha256": "b43f6d6edba73049b16ebfefe1413d70eae78d842855183259b157c08760b37c",
+      "output": "solar-system/textures/optimized/ariel-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2152085,
+      "sha256": "67c38263d5ace8561f61be4266ea5b6288ba84996f802940f5456230e93379be",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 39.17731889509861,
+      "sourceSeam": 0,
+      "seam": 2.100347222222222
+    },
+    {
+      "source": "solar-system/textures/artistic/haumea-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 10338238,
+      "sourceSha256": "815ddcfafeb21905f933a6c7a14b79896a8121d0584fe07aed8d36d126e57fba",
+      "output": "solar-system/textures/optimized/haumea-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2235624,
+      "sha256": "6d22ec5881eb0f171242ed7cc90bfd762219501464491d4f1988b294486efdf3",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 38.893403196963064,
+      "sourceSeam": 0,
+      "seam": 2.314236111111111
+    },
+    {
+      "source": "solar-system/textures/artistic/himalia-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 11253326,
+      "sourceSha256": "09ea31a98893dbe8412b729c38def310a5d0f437f5cb4bbe8c2e6bb05bd1aa67",
+      "output": "solar-system/textures/optimized/himalia-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2176252,
+      "sha256": "76b5d664d3811fea5e99559f31a7d7f6d5fc9590cda59bce256d485aa77c9d77",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 39.69128807777513,
+      "sourceSeam": 0,
+      "seam": 1.9595486111111111
+    },
+    {
+      "source": "solar-system/textures/artistic/hydra-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 11361804,
+      "sourceSha256": "aa323d332f1ea7ba2c6a7aaf1777a4aa68bd675a542fd1d7d93e3b6daf4f46e3",
+      "output": "solar-system/textures/optimized/hydra-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2563554,
+      "sha256": "cedc3012d8451c7f24682bcf74adcdb0b1ba1df2cfa037626f775a24ff32829b",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 37.966795624048416,
+      "sourceSeam": 0,
+      "seam": 2.2914930555555557
+    },
+    {
+      "source": "solar-system/textures/artistic/hyperion-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 11306932,
+      "sourceSha256": "f1ff53dce5a33be2dd17fb7ab09a2f0899219d816a2f4561b4f9eaa358294f2f",
+      "output": "solar-system/textures/optimized/hyperion-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2508109,
+      "sha256": "61365787e25ce52cdb204a890c935091ba9a0e46ef341b801a18cab7f7408352",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 37.39123109345381,
+      "sourceSeam": 0,
+      "seam": 2.338020833333333
+    },
+    {
+      "source": "solar-system/textures/artistic/miranda-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 10943388,
+      "sourceSha256": "9a8cbccdb3fb578ddfe473487a3712805ae0162e795014a7c2ea9d3aecf34929",
+      "output": "solar-system/textures/optimized/miranda-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2083966,
+      "sha256": "b7f0b3ae56b1d9f4355c90948fd73cedc08771e4504d4a4237fc38d5392f23d0",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 39.55906230382565,
+      "sourceSeam": 0,
+      "seam": 1.8154513888888888
+    },
+    {
+      "source": "solar-system/textures/artistic/nereid-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 11222098,
+      "sourceSha256": "9e333079d312cad0721dd15a0011c85ee7f9ff2559d08bd6c6a5ce3caf9e934d",
+      "output": "solar-system/textures/optimized/nereid-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2498906,
+      "sha256": "c3c91b1c639f015b44bbd24f0b9e064c28ec058bf3fe288274dd587b7cb4d9cf",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 38.24868751504682,
+      "sourceSeam": 0,
+      "seam": 2.377083333333333
+    },
+    {
+      "source": "solar-system/textures/artistic/nix-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 10298322,
+      "sourceSha256": "26af3f8101d8c12b88cc5b308017c6cf18ebc4fd67f30fe67c89abdd3f569c21",
+      "output": "solar-system/textures/optimized/nix-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2270515,
+      "sha256": "1027074c3551f5b7f5bb8333c7387f0e9bf5de8765e4f08bf334d2cb981f6b16",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 39.40538501701829,
+      "sourceSeam": 0,
+      "seam": 1.8888888888888888
+    },
+    {
+      "source": "solar-system/textures/artistic/pandora-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 10189876,
+      "sourceSha256": "676075d1f9575e8356373b53a032fb98fef6fe66cd9395e6aea9964cfaa7c688",
+      "output": "solar-system/textures/optimized/pandora-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2238491,
+      "sha256": "30354911a6a9b073ecdba06ff3e0f5144f183102f2704e3a900130684f504b07",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 39.55014193275404,
+      "sourceSeam": 0,
+      "seam": 1.9572916666666667
+    },
+    {
+      "source": "solar-system/textures/artistic/phoebe-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 11054526,
+      "sourceSha256": "d1e4ac7441a5f86850a25835b58f4883b8df3df41761f3fd0f19cf2af2ace751",
+      "output": "solar-system/textures/optimized/phoebe-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2433319,
+      "sha256": "142ce064e70105637d321701c723afdec8fa7b9d302cf4783d5438e07d3af3cc",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 38.44882789738836,
+      "sourceSeam": 0,
+      "seam": 2.200173611111111
+    },
+    {
+      "source": "solar-system/textures/artistic/styx-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 10346464,
+      "sourceSha256": "0231831f4b9b168cc46252bf60d1d99faa45c6a1ecf7f83a0e19052e4ab6c5db",
+      "output": "solar-system/textures/optimized/styx-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2338272,
+      "sha256": "4578fadeba74c6c344279e55f406fb8ba8dd49561b26e97eb9ff35afee80fcdc",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 38.97026514824448,
+      "sourceSeam": 0,
+      "seam": 2.1631944444444446
+    },
+    {
+      "source": "solar-system/textures/artistic/umbriel-3840.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 12536180,
+      "sourceSha256": "448c3d508171757b214c4c0b24e29b7cf9351a7ef515619370e75643a09c5e8f",
+      "output": "solar-system/textures/optimized/umbriel-3840.avif",
+      "size": [
+        3840,
+        1920
+      ],
+      "bytes": 2550660,
+      "sha256": "38cd6c37710574839f8b2211ee98e1474110e6ec66f0d1f1365814fa903466a9",
+      "options": {
+        "quality": 82,
+        "effort": 3,
+        "chromaSubsampling": "4:4:4"
+      },
+      "psnr": 38.13322378445176,
+      "sourceSeam": 0,
+      "seam": 2.2973958333333333
+    },
+    {
+      "source": "solar-system/textures/2k_titan-haze.png",
+      "sourceSize": [
+        3696,
+        1584
+      ],
+      "sourceBytes": 5813352,
+      "sourceSha256": "ade10d45011404d823d334cdda5bf8d660a90161c55290f507c1d20eb1aeef77",
+      "output": "solar-system/textures/optimized/titan-haze.webp",
+      "size": [
+        3696,
+        1584
+      ],
+      "bytes": 3947542,
+      "sha256": "ae6d903bb34df79c689746cf6eaff758dd17c664e8049e3085054a8f96372a82",
+      "options": {
+        "quality": 100,
+        "effort": 5,
+        "lossless": true,
+        "alphaQuality": 100
+      },
+      "psnr": null,
+      "sourceSeam": 2.06986531986532,
+      "seam": 2.06986531986532,
+      "pixelsIdentical": true
+    },
+    {
+      "source": "surface/mars.webp",
+      "sourceSize": [
+        8192,
+        4096
+      ],
+      "sourceBytes": 6480870,
+      "sourceSha256": "25adcd1e0dd5f053f812606f4b95dff33001d664229e6dedb8bdb620c1911122",
+      "output": "surface/optimized/mars.webp",
+      "size": [
+        8192,
+        4096
+      ],
+      "bytes": 5301814,
+      "sha256": "bc4a84f0b46f888d2a6a8e256b806496e1801b0e790dff1b3b8fd9e9c9528660",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 39.05569079860505,
+      "sourceSeam": 1.7802734375,
+      "seam": 3.6790364583333335,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/moon-4k.webp",
+      "sourceSize": [
+        4096,
+        2048
+      ],
+      "sourceBytes": 614366,
+      "sourceSha256": "caca53c79a642225c221329dd797afbd78114fed3941e55c9dab975a485b2865",
+      "output": "surface/optimized/moon-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 110586,
+      "sha256": "a97ae0d51db664a2a80d7fec72ede0b2f3228c923ad837363abb16bec4613d6e",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 41.19920722274734,
+      "sourceSeam": 1.1684027777777777,
+      "seam": 1.9982638888888888,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/europa.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1322172,
+      "sourceSha256": "fcf9426c8fcd53dda5e0c0f952f9a2676369f6bd6690c0cfe00db6470bcf367c",
+      "output": "surface/optimized/europa-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 314116,
+      "sha256": "f12c728264dc1047f750ec1f63d1b6ad03b2237754a6239b2ed16a0c58f471fa",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 37.3927501978389,
+      "sourceSeam": 2.9725694444444444,
+      "seam": 3.729861111111111,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/mars-4k.webp",
+      "sourceSize": [
+        4096,
+        2048
+      ],
+      "sourceBytes": 1702808,
+      "sourceSha256": "2a2a2ef98b130030c204158d6ab24382e886fc7aa369f0e2bcbf0ae131caf3a4",
+      "output": "surface/optimized/mars-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 354412,
+      "sha256": "d40cb2261a97f6b3aaa2dbafdc341debd36cd8f9ce75579f70ce5aa1ab0c8695",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 35.095431281829946,
+      "sourceSeam": 4.013194444444444,
+      "seam": 4.669097222222222,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/mars-phoenix.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1550338,
+      "sourceSha256": "4df88907d1b739978c185ca93c9d5aa371d0b8485b4898903767a792900c4b83",
+      "output": "surface/optimized/mars-phoenix-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 353352,
+      "sha256": "3a9d369a1ad58f290b60988145a53d573d23392e44134dfbac5d54fb725d1d75",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 36.856182372949334,
+      "sourceSeam": 2.442361111111111,
+      "seam": 3.11875,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/io.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1630276,
+      "sourceSha256": "fa285cf340f5bf9e1403ef1fea71a04ff12189e740f67e75792c4b083e1bf68c",
+      "output": "surface/optimized/io-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 399764,
+      "sha256": "11caa044aba868ed7604bd53134362b194ab04b3a56fa2e02bd606c946be63e1",
+      "options": {
+        "quality": 90,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 35.090654020630076,
+      "sourceSeam": 2.7663194444444446,
+      "seam": 3.3961805555555555,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/io-subjovian.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1747332,
+      "sourceSha256": "fea990942185c42980a0d39bf115be80da2261da2ef570803066a6844cfb012d",
+      "output": "surface/optimized/io-subjovian-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 408116,
+      "sha256": "1d328448d2772a3c0ca907a74d400858718174de740d61035d9dfbe94ef8857c",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 35.27666432834848,
+      "sourceSeam": 4.4274305555555555,
+      "seam": 5.1149305555555555,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/titan.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1257412,
+      "sourceSha256": "f4b9bb71ece730023c559718496e4a9f671b779d32a1bae9ad95213b71a95695",
+      "output": "surface/optimized/titan-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 282376,
+      "sha256": "fcaf1cb4ccf78ead6ba02d02cd1b1ab5471dea9415e90a566f8f0bc95aa6ece1",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 35.87130051708822,
+      "sourceSeam": 1.7961805555555554,
+      "seam": 2.462152777777778,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/enceladus.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1447022,
+      "sourceSha256": "07c8e91a343b0b55f68ec5f75d33eab7fbd8a22d23ca55f41781abd51698c6c4",
+      "output": "surface/optimized/enceladus-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 333688,
+      "sha256": "ab1341f3eb5cc6b101bbad9ca9fc4f2e1be9e5bd76594300da3c696b30b43bbc",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 37.108052273544885,
+      "sourceSeam": 2.6847222222222222,
+      "seam": 3.446875,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/pluto.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1387888,
+      "sourceSha256": "79b6fe9ed9044f3310253721ca3ed4396bddad1d27f40feaff17cf4999aa7425",
+      "output": "surface/optimized/pluto-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 309308,
+      "sha256": "c0838fe52eb9c7a8e9afc90bb22a09e0bc11fadbf4ccece05b28064ec04599a3",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.44441273312866,
+      "sourceSeam": 2.865972222222222,
+      "seam": 3.5083333333333333,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/pluto-charonface.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1439240,
+      "sourceSha256": "ae344a11788a9cdca5998d14f0c8038a749332eed754ed52ad244593f932baf1",
+      "output": "surface/optimized/pluto-charonface-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 326150,
+      "sha256": "1028179dd7d5ca5c980d7487412b02c7f8d85f32e7efeb4901cd5dc52843d99d",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.30297533193128,
+      "sourceSeam": 2.7381944444444444,
+      "seam": 3.5149305555555554,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/miranda.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1857052,
+      "sourceSha256": "123146be361a6885baa9f6bef258f299621a42dfb167b62bb73627003a071b8d",
+      "output": "surface/optimized/miranda-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 427628,
+      "sha256": "d34b96c8eeb52f01f51fd08fcab9dc81b60f3ade43356f938cdba93c41ec5593",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.28146760720329,
+      "sourceSeam": 2.2875,
+      "seam": 3.080208333333333,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/mercury.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1969786,
+      "sourceSha256": "6ec521a5564fdad6c7998db9cad701c224068360fb0d1f8d9421594cdce3919e",
+      "output": "surface/optimized/mercury-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 444900,
+      "sha256": "702bde1b872e38e5607ed050d6f5ccfcf906982c2cc4e7b9d5a65ed2fc1a897d",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 36.71978424316899,
+      "sourceSeam": 3.451736111111111,
+      "seam": 4.626388888888889,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/mercury-pole.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1891760,
+      "sourceSha256": "e84796680af390bff8388e09c3e22cf3efcbee263729c3b16ca0dcdfb2331da5",
+      "output": "surface/optimized/mercury-pole-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 444016,
+      "sha256": "220df87a4bfcf6f4f58b85bee3d3ae4320ba4726b7451cb5e6c69c9ba9aefda4",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 36.92744225600421,
+      "sourceSeam": 3.767708333333333,
+      "seam": 4.324652777777778,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/moon-farside.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1566858,
+      "sourceSha256": "8ae0edde7580d8f7167153724e570359735d69397be08b1ba424c8a94d32d516",
+      "output": "surface/optimized/moon-farside-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 360488,
+      "sha256": "93f215b9f0325f65a38fcc5cc065a5c6b4ea54444400d2b827aa1ebd29370377",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.500304994513094,
+      "sourceSeam": 2.859722222222222,
+      "seam": 3.2194444444444446,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/europa-subjovian.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1445160,
+      "sourceSha256": "3ad833862ad8165e80e71c4bbf2b788793c2d9260a10a35f6a55ea86868043a0",
+      "output": "surface/optimized/europa-subjovian-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 331374,
+      "sha256": "a9fe1f784e331ef41b5aad19bcc8f63241b284ac445d00edeb4a5839779b7151",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.085530886250886,
+      "sourceSeam": 2.9010416666666665,
+      "seam": 3.6635416666666667,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/charon.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1576668,
+      "sourceSha256": "b70eac288cbcf2f7e6d45a2ab44e1f81b1208467d67ecf16b6d7bff1d68e191f",
+      "output": "surface/optimized/charon-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 370100,
+      "sha256": "da858b44b868c66fc062dc6135ec42326d8e1cdb1209e1fe99124db7af79f81b",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.76256561260409,
+      "sourceSeam": 3.156597222222222,
+      "seam": 3.6475694444444446,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/venus.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1797562,
+      "sourceSha256": "57e48d9241ba474d13279672e7996e3be72906853e3b749c274637b661c5d0d2",
+      "output": "surface/optimized/venus-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 588140,
+      "sha256": "9f48aa478c7eb13e1785a5a14dd4be9ddf34fe450e56b294c9ba3512c3ae4f55",
+      "options": {
+        "quality": 94,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 35.14462361229509,
+      "sourceSeam": 2.870833333333333,
+      "seam": 3.0375,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/ceres.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1385500,
+      "sourceSha256": "751984b059b43d89cbe5d2e51793ff4fb7de87ee4631256521ae3f65be0ab400",
+      "output": "surface/optimized/ceres-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 316802,
+      "sha256": "a3aae4a8d6c3ffea2e7ae1dcfb343ed3f8af731e4cf59ef0dbca8cfb4fe2679e",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.51673351877868,
+      "sourceSeam": 2.3875,
+      "seam": 3.004513888888889,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/earth.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1811138,
+      "sourceSha256": "3f73fff67bda88d53361994614ca9307d43a606bb7963431a3131c9d79a5d050",
+      "output": "surface/optimized/earth-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 347502,
+      "sha256": "2de92125079b260b82dfcaabd8c3ef65730b47cce3932c6847651d55b1db598f",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 35.20115206814357,
+      "sourceSeam": 5.121180555555555,
+      "seam": 5.143402777777778,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/iapetus.webp",
+      "sourceSize": [
+        4096,
+        2048
+      ],
+      "sourceBytes": 1290310,
+      "sourceSha256": "aa57c42fd9f68599d28eaa39ae2d65eec868fcdf81e68e6776f690b4f061a8c5",
+      "output": "surface/optimized/iapetus-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 309784,
+      "sha256": "4d38f3d7b7d9ab888a2f897479b64725e619cfb642f00cc3543dc797efa2bc9c",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.445238674618686,
+      "sourceSeam": 3.634027777777778,
+      "seam": 4.660763888888889,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/moon-tycho.webp",
+      "sourceSize": [
+        3840,
+        1920
+      ],
+      "sourceBytes": 1547550,
+      "sourceSha256": "66895b9c6bb50e1a1f8c03bf04a06747fe3317a960b91d18fb661f39c265192b",
+      "output": "surface/optimized/moon-tycho-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 377784,
+      "sha256": "cc858888e595bd7bc8c84f30a7f094fd535d732ef1fac2aa4fbfc997f08a0563",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.808785007139164,
+      "sourceSeam": 8.046875,
+      "seam": 8.241666666666667,
+      "alphaIdentical": true
+    }
+  ]
+}

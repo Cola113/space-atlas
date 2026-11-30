@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { bodyModels } from '../solar-system/src/body-models.js';
 import { ringSystemFor } from '../solar-system/src/ring-systems.js';
-import { revealLanding } from './landing-navigation.mjs';
+import { revealLanding, wheelSurfaceTo, aimAtSurfaceTarget } from './landing-navigation.mjs';
 
 const base = process.env.ATLAS_URL || 'http://127.0.0.1:5197';
 const output = new URL(process.env.ATLAS_OUTPUT || '../test-results/sky-bodies/', import.meta.url);
@@ -56,7 +56,7 @@ try {
   // 2. Saturn's rings from Enceladus, which orbits inside the ring plane: this is the
   //    geometry a Lambert surface renders black and the slab model renders as a line.
   await land('enceladus', 'enceladus');
-  await page.locator('.surface-parent').click();
+  await aimAtSurfaceTarget(page);
   await page.waitForTimeout(800);
   {
     const shot = await capture();
@@ -91,7 +91,7 @@ try {
   await page.locator('#moments-button').click();
   await page.locator('[data-moment-id="iapetus-open-rings"]').click();
   await page.waitForFunction(() => document.querySelector('.surface-view')?.dataset.ready === 'true', null, { timeout: 90000 });
-  await page.locator('.surface-parent').click();
+  await aimAtSurfaceTarget(page);
   await page.waitForTimeout(800);
   {
     const shot = await capture();
@@ -112,7 +112,7 @@ try {
     assert.ok(centerPeak > 100 && litPixels >= 15, `Iapetus Saturn rings not lit clearly above horizon (centerPeak=${centerPeak}, litPixels=${litPixels})`);
     await page.screenshot({ path: fileURLToPath(new URL('iapetus-rings.png', output)) });
 
-    for (let k = 0; k < 3; k++) await page.locator('.surface-telescope').click();
+    await wheelSurfaceTo(page, 8);
     await page.waitForFunction(() => window.solarAtlas.snapshot().surface?.magnification === 8);
     await page.waitForTimeout(300);
     const shot8x = await capture();

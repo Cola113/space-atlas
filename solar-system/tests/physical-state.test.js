@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Vector3,PerspectiveCamera } from 'three';
-import { telescopeFieldOfView,SURFACE_FOV_DEGREES,TELESCOPE_MAGNIFICATIONS } from '../src/surface/lens.js';
+import { telescopeFieldOfView,SURFACE_FOV_DEGREES } from '../src/surface/lens.js';
 import { physicalData } from '../src/physical-scale.js';
 import { surfaceFrame,landingSites } from '../src/surface/geometry.js';
 import { PhysicalState } from '../src/physics/state.js';
@@ -16,7 +16,7 @@ test('telescope magnification changes camera projection and the reported angle, 
   const camera=new PerspectiveCamera(SURFACE_FOV_DEGREES,1.5,10,3000);
   const direction=new Vector3(Math.sin(.01),0,-Math.cos(.01)).multiplyScalar(500);
   const baseline=direction.clone().project(camera).x;
-  for(const zoom of TELESCOPE_MAGNIFICATIONS){
+  for(const zoom of [1,1.35,2,4,6.7,8]){
     camera.zoom=zoom;camera.updateProjectionMatrix();
     assert.ok(Math.abs(direction.clone().project(camera).x/baseline-zoom)<1e-12);
     assert.ok(Math.abs(camera.getEffectiveFOV()-telescopeFieldOfView(zoom))<1e-12);

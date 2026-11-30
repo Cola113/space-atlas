@@ -1,7 +1,7 @@
 import { resolvePhysicalFacts } from './catalog-facts.js';
 import { additionalBodies } from "./additional-bodies.js";
 import { bodyModels } from './body-models.js';
-import { ringSystemFor, ringSpan } from './ring-systems.js';
+import { overviewRingSystemFor as ringSystemFor, ringSpan } from './ring-overview.js';
 
 export const ORBIT_SPACING = 2;
 

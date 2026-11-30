@@ -15,6 +15,7 @@ export function createTextureResources(configure) {
   const queue = new ResourceQueue(4);
   const thumbQueue = new ResourceQueue(4);
   const textures = new Set();
+  const textureKeys = new WeakMap();
   const urls = new Set();
   let disposed = false;
   async function blob(url, signal) {
@@ -22,9 +23,9 @@ export function createTextureResources(configure) {
     if (!response.ok) throw new Error(`Resource HTTP ${response.status}`);
     return response.blob();
   }
-  function texture(url, { priority = 0, timeout = 15000, longitude = true, preempt = false } = {}) {
-    return queue.run(url, async signal => {
-      const imageUrl = URL.createObjectURL(await blob(url, signal));
+  function texture(url, { priority = 0, timeout = 15000, longitude = true, preempt = false, fallbacks = [] } = {}) {
+    async function decode(source, signal) {
+      const imageUrl = URL.createObjectURL(await blob(source, signal));
       const image = new Image();
       const abort = () => { image.src = ''; };
       signal.addEventListener('abort', abort, { once: true });
@@ -36,11 +37,24 @@ export function createTextureResources(configure) {
         if (disposed) throw new Error('Textures disposed');
         const value = configure(new THREE.Texture(image), true, longitude);
         textures.add(value);
+        textureKeys.set(value, url);
+        value.userData.assetUrl = source;
         return value;
       } finally {
         signal.removeEventListener('abort', abort);
         URL.revokeObjectURL(imageUrl);
       }
+    }
+    return queue.run(url, async signal => {
+      let failure;
+      for (const source of [url, ...fallbacks]) {
+        const attempt = fallbacks.length
+          ? AbortSignal.any([signal, AbortSignal.timeout(Math.floor(timeout / (fallbacks.length + 1)))])
+          : signal;
+        try { return await decode(source, attempt); }
+        catch (error) { signal.throwIfAborted(); failure = error; }
+      }
+      throw failure;
     }, { priority, timeout, preempt });
   }
   return {
@@ -57,7 +71,11 @@ export function createTextureResources(configure) {
         return imageUrl;
       }, { priority: 10, timeout: 12000 });
     },
-    release(url, value) { queue.forget(url); textures.delete(value); value?.dispose(); },
+    release(value) {
+      if (!textures.delete(value)) return;
+      queue.forget(textureKeys.get(value));
+      value.dispose();
+    },
     dispose() {
       disposed = true; queue.dispose(); thumbQueue.dispose();
       for (const value of textures) value.dispose();

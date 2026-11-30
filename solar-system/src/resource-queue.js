@@ -111,7 +111,7 @@ export class ResourceQueue {
 // One potentially expensive creation/upload per scene frame. Work that cannot
 // yet be seen waits without blocking useful work for another body.
 export class FrameWorkQueue {
-  constructor() { this.entries = new Map(); this.sequence = 0; this.closed = false; }
+  constructor(onWork = () => {}) { this.entries = new Map(); this.sequence = 0; this.closed = false; this.onWork = onWork; }
   run(key, work, { priority = 0, visible = () => true } = {}) {
     if (this.closed) return Promise.reject(new Error('Frame queue disposed'));
     const existing = this.entries.get(key);
@@ -119,6 +119,7 @@ export class FrameWorkQueue {
     const entry = { key, work, priority, visible, order: this.sequence++ };
     entry.promise = new Promise((resolve, reject) => Object.assign(entry, { resolve, reject }));
     this.entries.set(key, entry);
+    this.onWork();
     return entry.promise;
   }
   reprioritize(key, priority) { const entry = this.entries.get(key); if (entry) entry.priority = priority; }

@@ -130,7 +130,7 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     playing: false,
     speed: 500,
     cameraMode: 'surface',
-    summary: '海拔 4207 米死火山顶，夏威夷黄昏后 99.5% 满月刚升起至云海上方 15.1°；可用「赏月 4×」望远镜细看。',
+    summary: '海拔 4207 米死火山顶，夏威夷黄昏后 99.5% 满月刚升起至云海上方 15.1°；可用「望向」中的「月亮」取景，再用滚轮或双指放大细看。',
     provenance: 'Astronomy Engine 顶心视角 · 火山地貌与独立云海为艺术重建',
   },
   {

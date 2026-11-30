@@ -98,17 +98,48 @@
 .surface-bearing small { font-family: var(--nasa-font-mono); font-variant-numeric: tabular-nums; font-size: 10px; color: var(--nasa-text-soft, #aeb7c4); border-left: 1px solid var(--nasa-border, rgba(255, 255, 255, 0.11)); padding-left: 14px; }
 .surface-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .surface-view .surface-actions button { font-size: 12px; padding: 8px 12px; white-space: nowrap; flex: none; max-width: none; }
-.surface-view .surface-actions .surface-parent {
+.surface-view .surface-actions .surface-aim {
   background: var(--nasa-primary-bg, #f4f6f9);
   border-color: var(--nasa-primary-border, #ffffff);
   color: var(--nasa-primary-text, #07090e);
   font-weight: 600;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
 }
-.surface-view .surface-actions .surface-parent:hover {
+.surface-view .surface-actions .surface-aim:hover {
   background: var(--nasa-primary-hover, #ffffff);
   color: var(--nasa-primary-text, #07090e);
 }
+.surface-aim-list {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--surface-footer-height, 150px) + max(24px, env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  width: min(260px, calc(100% - 40px));
+  max-height: calc(100dvh - var(--surface-header-bottom, 60px) - var(--surface-footer-height, 150px) - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  background: var(--nasa-surface-solid, #10131a);
+  border: 1px solid var(--nasa-border-subtle, #30343b);
+  border-radius: var(--nasa-radius-lg, 12px);
+  box-shadow: var(--nasa-shadow-lg, 0 8px 24px #0008);
+  z-index: 12;
+}
+.surface-view .surface-aim-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  color: var(--nasa-text, #f4f6f9);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  font-size: 13px;
+}
+.surface-view .surface-aim-list button:hover,
+.surface-view .surface-aim-list button:focus-visible { background: var(--nasa-surface-hover, #292e36); }
+.surface-aim-list small { color: var(--nasa-text-soft, #aeb7c4); font-variant-numeric: tabular-nums; }
 .surface-view .surface-pause[aria-pressed=true] {
   border-color: var(--nasa-border-strong, rgba(255, 255, 255, 0.24));
   background: var(--nasa-surface-active, rgba(30, 38, 52, 0.88));
@@ -235,8 +266,7 @@
 .surface-view .surface-details-close,
 .surface-view .surface-clock-close { min-height: 44px; min-width: 44px; width: auto; height: auto; }
 .surface-view button:disabled { opacity: .5; cursor: wait; }
-.surface-view .surface-telescope { flex-direction: column; gap: 2px !important; }
-.surface-telescope small { font-family: var(--nasa-font-mono); font-size: 9px; color: var(--nasa-text-soft, #aeb7c4); font-variant-numeric: tabular-nums; }
+.surface-optics { white-space: nowrap; }
 
 .surface-ephemeris {
   position: absolute; left: 50%; top: calc(var(--surface-header-bottom, 60px) + 8px); transform: translateX(-50%);
@@ -279,8 +309,6 @@
   .surface-view .surface-footer { row-gap: 8px; }
   .surface-location { top: 84px; }
   .surface-location h1 small { font-size: 12px; }
-  .surface-actions:has(.surface-moon) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .surface-actions:has(.surface-moon) .surface-pause { grid-column: span 2; }
 }
 @media(max-height: 500px) {
   .surface-header { top: max(8px, env(safe-area-inset-top)); }
@@ -288,7 +316,8 @@
   .surface-location .surface-eyebrow { display: none; }
   .surface-location h1 { font-size: 22px; margin: 4px 0; padding-bottom: 4px; }
   .surface-location p { font-size: 9px; }
-  .surface-bearing { display: none; }
+  .surface-bearing > :not(.surface-optics) { display: none; }
+  .surface-bearing .surface-optics { border-left: 0; padding-left: 0; }
   .surface-hint { display: none; }
   .surface-view .surface-footer { row-gap: 8px; }
   .surface-actions { flex-wrap: nowrap; }

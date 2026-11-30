@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
 import { configureDeploymentAccess } from './deployment-access.mjs';
-import { revealLanding } from './landing-navigation.mjs';
+import { revealLanding, wheelSurfaceTo, aimAtSurfaceTarget } from './landing-navigation.mjs';
 
 const base=process.env.ATLAS_URL||'http://127.0.0.1:5192';
 const output=new URL(process.env.ATLAS_OUTPUT||'../test-results/landings/',import.meta.url);
@@ -18,7 +18,7 @@ const viewportFilter=(process.env.ATLAS_VIEWPORTS||'').split(',').filter(Boolean
 const viewports=viewportFilter.length?allViewports.filter(([name])=>viewportFilter.includes(name)):allViewports;
 assert.ok(viewports.length>0,`Unknown ATLAS_VIEWPORTS: ${process.env.ATLAS_VIEWPORTS}`);
 // Sites whose parent cannot be looked at: haze hides it, or it never rises here.
-const parentNotice={titan:/雾霾/,pluto:/地平线下/,'moon-farside':/地平线下/};
+const parentNotice={titan:/雾霾|地平线下/,pluto:/地平线下/,'moon-farside':/地平线下/};
 async function pixels(page,checkBrightness=true){
   const buffer=await page.locator('.surface-canvas canvas').screenshot({animations:'disabled',timeout:60000});
   // fit:'fill' keeps the whole frame; the default 'cover' crops a portrait phone to
@@ -64,10 +64,10 @@ try{
       const physical=await page.evaluate(()=>window.solarAtlas.snapshot().surface);
       assert.equal(physical.playing,false);
       assert.equal(physical.magnification,1);
-      for(const zoom of [2,4,8,1]){
-        await page.locator('.surface-telescope').click();
+      for(const zoom of [1.5,4,8,1]){
+        await wheelSurfaceTo(page,zoom);
         const current=await page.evaluate(()=>window.solarAtlas.snapshot().surface);
-        assert.equal(current.magnification,zoom);assert.equal(current.cameraZoom,zoom);
+        assert.ok(Math.abs(current.magnification-zoom)<1e-9);assert.equal(current.cameraZoom,current.magnification);
         assert.ok(Math.abs(current.fieldOfView-2*Math.atan(Math.tan(31*Math.PI/180)/zoom)*180/Math.PI)<1e-10);
         assert.equal(current.date,physical.date);
         assert.deepEqual(current.targets,physical.targets,'zoom must not change physical directions or sizes');
@@ -98,7 +98,7 @@ try{
       const after=await pixels(page,false);
       assert.ok(after.data.some((v,i)=>Math.abs(v-initial.data[i])>8),'View does not move');
       await page.locator('.surface-reset').click();
-      await page.locator('.surface-parent').click();
+      await aimAtSurfaceTarget(page);
       if(parentNotice[id]){
         await page.waitForFunction(()=>!document.querySelector('.surface-message').hidden);
         assert.match(await page.locator('.surface-message').textContent(),parentNotice[id]);
@@ -120,7 +120,7 @@ try{
       await page.locator('.surface-exit').click();
       await page.waitForFunction(()=>!document.querySelector('.surface-view'),null,{timeout:10000});
       assert.equal(await page.evaluate(()=>window.solarAtlas.snapshot().selected),body);
-      report.push({viewport:name,id,litChannels:initial.lit,physicalDate:physical.date,controls:controls.length,zoom:[1,2,4,8],passed:true});
+      report.push({viewport:name,id,litChannels:initial.lit,physicalDate:physical.date,controls:controls.length,zoom:[1,1.5,4,8],passed:true});
       console.log(`${name}/${id}: passed`);
     }
     assert.deepEqual(errors,[]);
