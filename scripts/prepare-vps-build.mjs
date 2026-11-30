@@ -8,12 +8,20 @@ if (!/^[a-f0-9]{40}$/.test(revision ?? '')) {
 
 const prefix = `/__atlas/${revision}`;
 const publicPaths = /(["'`]|url\()\/(?=(?:assets|ephemeris|surface|shared|licenses)\/|solar-system\/(?:textures|sky|easter-eggs)(?=[/"'`])|orion-nebula\/[\w-]+\.(?:json|webp))/g;
+// Vite prepends `/` to these dependency paths when preloading dynamic imports.
+// Give the preload and the subsequent relative import the same release URL.
+const preloadPaths = /(["'])assets\/([\w.-]+\.(?:js|css))\1/g;
 const pages = ['index.html', 'solar-system/index.html', 'black-hole/index.html', 'orion-nebula/index.html'];
 const chunks = (await readdir('dist/assets')).filter(name => /\.(?:js|css)$/.test(name));
+const chunkNames = new Set(chunks);
 for (const relative of [...pages, ...chunks.map(name => join('assets', name))]) {
   const path = join('dist', relative);
   const source = await readFile(path, 'utf8');
-  const output = source.replace(publicPaths, (_match, quote) => `${quote}${prefix}/`);
+  let output = source.replace(publicPaths, (_match, quote) => `${quote}${prefix}/`);
+  if (relative.endsWith('.js')) {
+    output = output.replace(preloadPaths, (match, quote, name) => chunkNames.has(name)
+      ? `${quote}${prefix.slice(1)}/assets/${name}${quote}` : match);
+  }
   await writeFile(path, output);
 }
 await writeFile('dist/deploy-revision.txt', `${revision}\n`);
