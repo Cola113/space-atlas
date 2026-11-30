@@ -22,7 +22,15 @@ async function select(id){await page.locator('#atlas-tab').click();await page.lo
 async function openDisplay(){await page.locator('#display-settings summary').click();}
 async function checkDisplay(){await openDisplay();const rects=[];for(const sel of ['#display-settings-close','#activity-toggle','#orbit-toggle','#label-toggle','#info-button','#fullscreen','#reset-camera'])rects.push(await control(sel,{scroll:true}));
  for(const [id,key] of [['activity-toggle','dynamics'],['orbit-toggle','orbits'],['label-toggle','labels']]){const before=await page.locator('#'+id).getAttribute('aria-pressed');await page.locator('#'+id).click();assert.equal(await page.locator('#'+id).getAttribute('aria-pressed'),String(before!=='true'));assert.match(await page.locator('#'+id+' span').textContent(),before==='true'?/关$/:/开$/);await page.locator('#'+id).click();}
- await page.locator('#fullscreen').click();await page.waitForFunction(()=>!!document.fullscreenElement);assert.match(await page.locator('#fullscreen span').textContent(),/开$/);await page.locator('#fullscreen').click();await page.waitForFunction(()=>!document.fullscreenElement);
+ const fullscreen = page.locator('#fullscreen');
+ for (const active of [true, false]) {
+   await fullscreen.click();
+   // The document enters fullscreen before the fullscreenchange handler updates the control.
+   await page.waitForFunction(active => {
+     const label = document.querySelector('#fullscreen span')?.textContent;
+     return Boolean(document.fullscreenElement) === active && label?.endsWith(active ? '开' : '关');
+   }, active);
+ }
  await page.locator('#reset-camera').click();await settle();await openDisplay();
  await page.locator('#info-button').click();assert.equal(await page.locator('#credits-dialog').getAttribute('open'),'');await control('#close-credits');await page.keyboard.press('Escape');assert.equal(await page.locator('#display-settings summary').evaluate(e=>e===document.activeElement),true);
  await openDisplay();await page.locator('#display-settings-close').click();assert.equal(await page.locator('#display-settings summary').evaluate(e=>e===document.activeElement),true);return rects;
