@@ -2092,3 +2092,45 @@ dialog::backdrop {
   color: #cbc4ee;
   background: rgba(158, 149, 204, 0.14);
 }
+.orbit-hover-tip.is-marker {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 7px 11px;
+}
+.orbit-hover-tip-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+.orbit-hover-tip-detail {
+  font-size: 11px;
+  color: var(--nasa-text-soft, #aeb7c4);
+  font-family: var(--nasa-font-mono, ui-monospace, monospace);
+  letter-spacing: 0.02em;
+}
+.orbit-marker-glyph {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  display: inline-block;
+  box-sizing: border-box;
+}
+.orbit-marker-glyph.is-periapsis {
+  border-radius: 50%;
+  background: #fc3d21;
+  box-shadow: 0 0 0 2px rgba(245, 247, 250, 0.35), 0 0 8px rgba(252, 61, 33, 0.55);
+}
+.orbit-marker-glyph.is-apoapsis {
+  border-radius: 50%;
+  border: 1.5px solid #aeb7c4;
+}
+.orbit-marker-glyph.is-ascNode {
+  border: 1.5px solid #f5f7fa;
+  transform: rotate(45deg);
+}
+.orbit-marker-glyph.is-descNode {
+  border: 1.5px solid #8ea8c6;
+  transform: rotate(45deg);
+}

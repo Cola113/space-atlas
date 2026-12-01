@@ -59,6 +59,7 @@ import {
   createOrbitMarkers,
   pickOrbit,
   isRetrogradeOrbit,
+  formatOrbitMarkerInfo,
 } from './orbit-renderer.js';
 import { physicalState, ephemerisBodyIds } from './physics/state.js';
 import { ObservationGate } from './physics/observation-gate.js';
@@ -185,6 +186,7 @@ let scene,
 let dockHoveredId = null;
 let canvasHoveredId = null;
 let canvasHoverKind = null;
+let hoveredMarker = null;
 let hoverPointerX = 0;
 let hoverPointerY = 0;
 let orbitsAnimating = false;
@@ -1369,20 +1371,21 @@ function applyDistanceLimits() {
 }
 
 function activeHoveredOrbitId() {
-  return dockHoveredId || canvasHoveredId || null;
+  return dockHoveredId || hoveredMarker?.bodyId || canvasHoveredId || null;
 }
 
 function hideOrbitTooltip() {
   const tip = $("orbit-hover-tip");
-  if (tip) tip.hidden = true;
+  if (tip) {
+    tip.hidden = true;
+    tip.classList.remove("is-marker");
+  }
 }
 
 function updateOrbitTooltip() {
   const tip = $("orbit-hover-tip");
   if (!tip) return;
   if (
-    canvasHoverKind !== "orbit" ||
-    !canvasHoveredId ||
     !state.orbits ||
     state.atlas ||
     flight ||
@@ -1393,16 +1396,50 @@ function updateOrbitTooltip() {
     tip.hidden = true;
     return;
   }
+
+  if (hoveredMarker) {
+    const body = objects.get(hoveredMarker.bodyId);
+    const parentBody = body?.parent ? objects.get(body.parent) : null;
+    const info = body?.orbitLine?.visible
+      ? formatOrbitMarkerInfo(body, hoveredMarker.kind, parentBody)
+      : null;
+    if (!info) {
+      hoveredMarker = null;
+      tip.hidden = true;
+      return;
+    }
+    const key = `marker:${body.id}:${info.kind}:${info.detail}`;
+    if (tip.dataset.key !== key) {
+      tip.dataset.key = key;
+      tip.classList.add("is-marker");
+      tip.innerHTML = `<span class="orbit-hover-tip-head"><span class="orbit-marker-glyph is-${info.symbol}"></span><span>${info.title}</span></span><span class="orbit-hover-tip-detail">${info.detail}</span>`;
+    }
+    tip.hidden = false;
+    const anchorX = hoveredMarker.pinnedByTouch ? hoveredMarker.screenX : hoverPointerX;
+    const anchorY = hoveredMarker.pinnedByTouch ? hoveredMarker.screenY : hoverPointerY;
+    const rect = tip.getBoundingClientRect();
+    const x = THREE.MathUtils.clamp(anchorX + 14, 12, Math.max(12, width - rect.width - 12));
+    const y = THREE.MathUtils.clamp(anchorY - rect.height - 14, 12, Math.max(12, height - rect.height - 12));
+    tip.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    return;
+  }
+
+  if (canvasHoverKind !== "orbit" || !canvasHoveredId) {
+    tip.hidden = true;
+    return;
+  }
   const body = objects.get(canvasHoveredId);
   if (!body || !body.orbitLine?.visible) {
     tip.hidden = true;
     return;
   }
-  if (tip.dataset.body !== body.id) {
+  const key = `orbit:${body.id}`;
+  if (tip.dataset.key !== key) {
     const retrogradeTag = isRetrogradeOrbit(body)
       ? '<span class="orbit-hover-tip-tag">逆行</span>'
       : "";
-    tip.dataset.body = body.id;
+    tip.dataset.key = key;
+    tip.classList.remove("is-marker");
     tip.style.setProperty("--orbit-tip-color", body.color || "#aeb7c4");
     tip.innerHTML = `<span class="orbit-hover-tip-dot"></span><span>${body.name}</span><span class="orbit-hover-tip-en">${body.english}</span>${retrogradeTag}`;
   }
@@ -1485,8 +1522,11 @@ function setSceneVisibility(dt = 0) {
   const hoveredId = activeHoveredOrbitId();
   const hoveredBody = hoveredId ? objects.get(hoveredId) : null;
   const hoverActive = Boolean(hoveredBody?.orbitLine?.visible);
-  const lerpAlpha = reducedMotion || dt <= 0 ? 1 : 1 - Math.exp(-dt * 11);
+  const lerpIn = reducedMotion || dt <= 0 ? 1 : 1 - Math.exp(-dt * 14);
+  const lerpOut = reducedMotion || dt <= 0 ? 1 : 1 - Math.exp(-dt * 5.5);
   let stillAnimating = false;
+  let lingeringMarkerBody = null;
+  let lingeringMarkerHighlight = 0;
 
   for (const body of objects.values()) {
     const track = body.orbitTrack;
@@ -1508,8 +1548,10 @@ function setSceneVisibility(dt = 0) {
     const targetHighlight = isHovered ? 1.0 : isSelected ? 0.78 : 0.0;
     const targetDim = hoverActive && !isHovered ? 0.54 : 1.0;
 
-    track.highlightCurrent += (targetHighlight - track.highlightCurrent) * lerpAlpha;
-    track.dimCurrent += (targetDim - track.dimCurrent) * lerpAlpha;
+    const hiRate = targetHighlight >= track.highlightCurrent ? lerpIn : lerpOut;
+    const dimRate = targetDim <= track.dimCurrent ? lerpIn : lerpOut;
+    track.highlightCurrent += (targetHighlight - track.highlightCurrent) * hiRate;
+    track.dimCurrent += (targetDim - track.dimCurrent) * dimRate;
     if (
       Math.abs(targetHighlight - track.highlightCurrent) > 0.004 ||
       Math.abs(targetDim - track.dimCurrent) > 0.004
@@ -1518,6 +1560,11 @@ function setSceneVisibility(dt = 0) {
     } else {
       track.highlightCurrent = targetHighlight;
       track.dimCurrent = targetDim;
+    }
+
+    if (track.highlightCurrent > lingeringMarkerHighlight) {
+      lingeringMarkerHighlight = track.highlightCurrent;
+      lingeringMarkerBody = body;
     }
 
     // Keep crowded ring-zone shepherd moons calm in wide system view, brightening on zoom/hover.
@@ -1540,18 +1587,27 @@ function setSceneVisibility(dt = 0) {
     });
   }
 
-  // Show minimal periapsis/apoapsis & ascending/descending node telemetry ticks only on active orbit.
+  // Show minimal periapsis/apoapsis & ascending/descending node telemetry ticks on the active
+  // (or smoothly fading-out) orbit so crossing the orbit interior to inspect a marker feels effortless.
   const markerBody = hoverActive
     ? hoveredBody
     : focused?.orbitLine?.visible && !state.system
       ? focused
-      : null;
+      : lingeringMarkerHighlight > 0.12
+        ? lingeringMarkerBody
+        : null;
   const markerTrack = markerBody?.orbitTrack;
   const markerOpacity =
     markerTrack && markerTrack.highlightCurrent > 0.12
       ? Math.min(0.95, markerTrack.uniforms.uOpacity.value * 1.35) * markerTrack.highlightCurrent
       : 0;
-  orbitMarkers?.update(markerBody, markerOpacity);
+  if (hoveredMarker && (!markerBody || markerBody.id !== hoveredMarker.bodyId || markerOpacity <= 0.02)) {
+    hoveredMarker = null;
+  }
+  const activeMarkerKind = hoveredMarker && markerBody?.id === hoveredMarker.bodyId
+    ? hoveredMarker.kind
+    : null;
+  orbitMarkers?.update(markerBody, markerOpacity, activeMarkerKind);
   orbitsAnimating = stillAnimating;
 
   // The asteroid belt is part of the scene, not an orbit guide.
@@ -1856,6 +1912,7 @@ function selectBody(id) {
   if (!body) return;
   canvasHoveredId = null;
   canvasHoverKind = null;
+  hoveredMarker = null;
   hideOrbitTooltip();
   const fromAtlas = state.atlas;
   clearLandmark();
@@ -1942,6 +1999,7 @@ function goOverview() {
   if (!state.ready) return;
   canvasHoveredId = null;
   canvasHoverKind = null;
+  hoveredMarker = null;
   hideOrbitTooltip();
   setAtlas(false);
   clearLandmark();
@@ -2834,6 +2892,13 @@ function bindEvents() {
   $("atlas-easter-launch")?.addEventListener("click", () => tuneToSongbird2077({ selectMoonTycho: true }));
   $("orbit-toggle").addEventListener("click", () => {
     state.orbits = !state.orbits;
+    if (!state.orbits) {
+      hoveredMarker = null;
+      if (canvasHoverKind === "orbit" || canvasHoverKind === "marker") {
+        canvasHoveredId = null;
+        canvasHoverKind = null;
+      }
+    }
     updateDisplaySettings();
     $("orbit-toggle").classList.toggle("active", state.orbits);
     $("orbit-toggle").setAttribute("aria-pressed", String(state.orbits));
@@ -3031,7 +3096,7 @@ function bindCanvas() {
   const canvas = renderer.domElement;
   canvas.addEventListener("pointerdown", (event) => {
     touching++;
-    hideOrbitTooltip();
+    if (event.pointerType === "mouse") hideOrbitTooltip();
     if (touching === 1) {
       down = { x: event.clientX, y: event.clientY, time: performance.now() };
       moved = false;
@@ -3040,9 +3105,10 @@ function bindCanvas() {
   canvas.addEventListener("pointermove", (event) => {
     if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) {
       moved = true;
-      if (canvasHoveredId) {
+      if (canvasHoveredId || hoveredMarker) {
         canvasHoveredId = null;
         canvasHoverKind = null;
+        hoveredMarker = null;
         hideOrbitTooltip();
         requestOrbitFrame();
       }
@@ -3052,33 +3118,52 @@ function bindCanvas() {
       hoverPointerY = event.clientY;
       let nextId = null;
       let nextKind = null;
+      let nextMarker = null;
       if (!state.atlas && !infoDialogOpen() && !surfaceView && !landingBusy) {
-        const hitBody = bodyAt(event.clientX, event.clientY);
-        if (hitBody) {
-          nextId = hitBody;
-          nextKind = "body";
-        } else if (state.orbits && !flight) {
-          const hitOrbit = pickOrbit(event.clientX, event.clientY, width, height, camera, objects, {
-            maxDistancePx: 8.5,
-          });
-          if (hitOrbit) {
-            nextId = hitOrbit.id;
-            nextKind = "orbit";
+        const hitMarker =
+          state.orbits && !flight
+            ? orbitMarkers?.pick(event.clientX, event.clientY, width, height, camera, {
+                maxDistancePx: 13.5,
+              })
+            : null;
+        if (hitMarker) {
+          nextId = hitMarker.bodyId;
+          nextKind = "marker";
+          nextMarker = { ...hitMarker, pinnedByTouch: false };
+        } else {
+          const hitBody = bodyAt(event.clientX, event.clientY);
+          if (hitBody) {
+            nextId = hitBody;
+            nextKind = "body";
+          } else if (state.orbits && !flight) {
+            const hitOrbit = pickOrbit(event.clientX, event.clientY, width, height, camera, objects, {
+              maxDistancePx: 8.5,
+            });
+            if (hitOrbit) {
+              nextId = hitOrbit.id;
+              nextKind = "orbit";
+            }
           }
         }
       }
-      const changed = nextId !== canvasHoveredId || nextKind !== canvasHoverKind;
+      const changed =
+        nextId !== canvasHoveredId ||
+        nextKind !== canvasHoverKind ||
+        nextMarker?.kind !== hoveredMarker?.kind ||
+        nextMarker?.bodyId !== hoveredMarker?.bodyId;
       canvasHoveredId = nextId;
       canvasHoverKind = nextKind;
+      hoveredMarker = nextMarker;
       canvas.style.cursor = nextId ? "pointer" : "grab";
       updateOrbitTooltip();
       if (changed) requestOrbitFrame();
     }
   });
   canvas.addEventListener("pointerleave", () => {
-    if (canvasHoveredId || canvasHoverKind) {
+    if (canvasHoveredId || canvasHoverKind || hoveredMarker) {
       canvasHoveredId = null;
       canvasHoverKind = null;
+      hoveredMarker = null;
       hideOrbitTooltip();
       requestOrbitFrame();
     }
@@ -3086,6 +3171,45 @@ function bindCanvas() {
   canvas.addEventListener("pointerup", (event) => {
     touching = Math.max(0, touching - 1);
     if (down && !moved && performance.now() - down.time < 550) {
+      if (state.orbits && !state.atlas && !infoDialogOpen()) {
+        const hitMarker = orbitMarkers?.pick(event.clientX, event.clientY, width, height, camera, {
+          maxDistancePx: event.pointerType === "mouse" ? 13.5 : 22,
+        });
+        if (hitMarker) {
+          if (event.pointerType !== "mouse") {
+            const sameTouch =
+              hoveredMarker?.pinnedByTouch &&
+              hoveredMarker.bodyId === hitMarker.bodyId &&
+              hoveredMarker.kind === hitMarker.kind;
+            hoveredMarker = sameTouch ? null : { ...hitMarker, pinnedByTouch: true };
+            canvasHoveredId = hoveredMarker ? hitMarker.bodyId : null;
+            canvasHoverKind = hoveredMarker ? "marker" : null;
+            updateOrbitTooltip();
+            requestOrbitFrame();
+            if (touching === 0) down = null;
+            return;
+          }
+          if (state.selected === hitMarker.bodyId) {
+            hoveredMarker = { ...hitMarker, pinnedByTouch: false };
+            updateOrbitTooltip();
+            requestOrbitFrame();
+            if (touching === 0) down = null;
+            return;
+          }
+          hoveredMarker = null;
+          hideOrbitTooltip();
+          selectBody(hitMarker.bodyId);
+          if (touching === 0) down = null;
+          return;
+        }
+      }
+      if (hoveredMarker?.pinnedByTouch) {
+        hoveredMarker = null;
+        canvasHoveredId = null;
+        canvasHoverKind = null;
+        hideOrbitTooltip();
+        requestOrbitFrame();
+      }
       let id = bodyAt(event.clientX, event.clientY);
       if (!id && state.orbits && !state.atlas && !infoDialogOpen()) {
         const hitOrbit = pickOrbit(event.clientX, event.clientY, width, height, camera, objects, {
@@ -3094,6 +3218,7 @@ function bindCanvas() {
         id = hitOrbit?.id || null;
       }
       if (id) {
+        hoveredMarker = null;
         hideOrbitTooltip();
         if (state.selected === id) toggleClose();
         else selectBody(id);
@@ -3105,10 +3230,12 @@ function bindCanvas() {
     down = null;
     touching = 0;
     moved = false;
+    hoveredMarker = null;
     hideOrbitTooltip();
   });
   controls.addEventListener("start", () => {
     flight = null;
+    hoveredMarker = null;
     hideOrbitTooltip();
     applyDistanceLimits();
   });
@@ -3620,6 +3747,7 @@ async function init() {
         subsolarPoint: observedSun,
         orbits: state.orbits,
         hoveredOrbit: activeHoveredOrbitId(),
+        hoveredMarker: hoveredMarker?.kind || null,
         labels: state.labels,
         starfield: starfield.snapshot(),
         atlas: state.atlas,

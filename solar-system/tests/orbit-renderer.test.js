@@ -13,6 +13,8 @@ import {
   isDashedOrbit,
   isRetrogradeOrbit,
   orbitSegmentCount,
+  formatOrbitDistanceKm,
+  formatOrbitMarkerInfo,
 } from '../src/orbit-renderer.js';
 import { localPhysics } from './physical-fixture.js';
 
@@ -66,6 +68,49 @@ test('Uranus major moons have strictly increasing display orbits outside the out
   }
 });
 
+test('all 8 major planets show physical apsides while ultra-circular moons stay clean and retrograde inclination stays true', async () => {
+  const provider = localPhysics();
+  await provider.ensure(new Date('2026-01-01T00:00:00Z'), ['enceladus', 'miranda', 'triton', 'pluto', 'ceres', 'phobos'], { prefetch: false });
+  const { objects } = createTrackedScene();
+  for (const body of objects.values()) if (body.orbitLine) body.orbitLine.visible = true;
+  updateDisplayState(objects, provider.frame(new Date('2026-01-01T00:00:00Z')), { visibleOnly: false });
+
+  for (const id of ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']) {
+    const track = objects.get(id).orbitTrack;
+    assert.equal(track.hasApsides, true, `${id} should display perihelion/aphelion`);
+    assert.ok(track.periapsisKm > 0 && track.apoapsisKm > track.periapsisKm, `${id} physical apsides must be ordered`);
+  }
+
+  // Earth physical perihelion (~1.471亿 km) and aphelion (~1.521亿 km)
+  const earth = objects.get('earth');
+  assert.ok(Math.abs(earth.orbitTrack.periapsisKm / 1e8 - 1.471) < 0.02);
+  assert.ok(Math.abs(earth.orbitTrack.apoapsisKm / 1e8 - 1.521) < 0.02);
+  assert.equal(earth.orbitTrack.hasNodes, false, 'Earth defines the ecliptic and should have no ecliptic nodes');
+
+  // Triton is nearly circular (e ~ 0.000016) and retrograde (~157 deg inclination to Neptune equator)
+  const triton = objects.get('triton');
+  assert.equal(triton.orbitTrack.hasApsides, false, 'Ultra-circular Triton should not show unstable apsides');
+  assert.equal(triton.orbitTrack.hasNodes, true, 'Inclined Triton should display ascending/descending nodes');
+  assert.ok(triton.orbitTrack.trueInclinationDeg > 150 && triton.orbitTrack.trueInclinationDeg < 165,
+    `Expected true retrograde inclination ~157 deg for Triton, got ${triton.orbitTrack.trueInclinationDeg}`);
+
+  // Formatter check for Sun, Moon, and retrograde Triton
+  assert.equal(formatOrbitDistanceKm(46_000_000), '4,600 万 km');
+  assert.equal(formatOrbitDistanceKm(147_100_000), '1.47 亿 km');
+  assert.equal(formatOrbitDistanceKm(363_000), '36.3 万 km');
+  const earthPeri = formatOrbitMarkerInfo(earth, 'periapsis');
+  assert.equal(earthPeri.title, '地球 · 近日点');
+  assert.ok(earthPeri.detail.includes('1.47 亿 km'));
+
+  const moonPeri = formatOrbitMarkerInfo(objects.get('moon'), 'periapsis', earth);
+  assert.equal(moonPeri.title, '月球 · 近地点');
+  const tritonNode = formatOrbitMarkerInfo(triton, 'ascNode', objects.get('neptune'));
+  assert.equal(tritonNode.title, '海卫一 · 升交点');
+  assert.ok(tritonNode.detail.includes('逆行'));
+
+  provider.dispose();
+});
+
 test('visibleOnly skips hidden orbits lazily, reuses GPU buffers, and computes nodes/apsides accurately', async () => {
   const provider = localPhysics();
   await provider.ensure(new Date('2026-01-01T00:00:00Z'), ['enceladus', 'miranda', 'triton', 'pluto', 'ceres', 'phobos'], { prefetch: false });
@@ -80,13 +125,11 @@ test('visibleOnly skips hidden orbits lazily, reuses GPU buffers, and computes n
 
   updateDisplayState(objects, frame1, { visibleOnly: true });
 
-  // Heliocentric orbits are visible and built; hidden satellite orbits are skipped lazily.
   assert.equal(earth.orbitTrack.hasGeometry, true);
   assert.equal(eris.orbitTrack.hasGeometry, true);
   assert.equal(titan.orbitTrack.hasGeometry, false);
   assert.equal(titan.guideDirty, true);
 
-  // Eris is highly inclined (~44 deg) and eccentric (~0.44): both apsides and nodes must exist.
   assert.equal(eris.orbitTrack.hasApsides, true);
   assert.equal(eris.orbitTrack.hasNodes, true);
   assert.ok(eris.orbitTrack.uniforms.uInclined.value > 0.9);
@@ -94,21 +137,17 @@ test('visibleOnly skips hidden orbits lazily, reuses GPU buffers, and computes n
   assert.ok(Math.abs(eris.orbitTrack.descNodeLocal.y) < 1e-4, 'Eris descending node must lie on ecliptic plane');
   assert.ok(eris.orbitTrack.periapsisLocal.length() < eris.orbitTrack.apoapsisLocal.length());
 
-  // Closed loop seam check: vertex 0 and vertex N match identically.
   const posArr = eris.orbitTrack.geometry.attributes.position.array;
   assert.equal(posArr, posArrayBefore, 'updateEllipse must write in-place without reallocating typed arrays');
   const lastBase = eris.orbitTrack.segments * 6;
   assert.ok(Math.hypot(posArr[0] - posArr[lastBase], posArr[1] - posArr[lastBase + 1], posArr[2] - posArr[lastBase + 2]) < 1e-5);
 
-  // Revealing Titan and Triton hydrates them immediately via syncVisibleOrbitGuides.
   titan.orbitLine.visible = true;
   triton.orbitLine.visible = true;
   syncVisibleOrbitGuides(objects, frame1);
   assert.equal(titan.orbitTrack.hasGeometry, true);
   assert.equal(triton.orbitTrack.hasGeometry, true);
 
-  // Phase advances positively with forward time for BOTH prograde (Earth) and retrograde (Triton),
-  // guaranteeing the trailing wake always sits behind the physical velocity vector.
   const earthPhase1 = earth.orbitTrack.uniforms.uBodyPhase.value;
   const tritonPhase1 = triton.orbitTrack.uniforms.uBodyPhase.value;
   const frame2 = provider.frame(new Date('2026-01-01T06:00:00Z'));
@@ -119,15 +158,15 @@ test('visibleOnly skips hidden orbits lazily, reuses GPU buffers, and computes n
   assert.ok(dEarth > 0 && dEarth < 0.1, `Expected small positive prograde phase step for Earth, got ${dEarth}`);
   assert.ok(dTriton > 0 && dTriton < 0.5, `Expected small positive wake phase step for retrograde Triton, got ${dTriton}`);
 
-  // Telemetry markers activate cleanly for Eris and hide cleanly when cleared.
   const markers = createOrbitMarkers(shared);
-  markers.update(eris, 0.9);
+  markers.update(eris, 0.9, 'periapsis');
   assert.equal(markers.object.visible, true);
+  assert.ok(markers.object.geometry.attributes.aScale.array[0] > 1.4, 'Hovered marker should enlarge');
+  assert.equal(markers.object.geometry.attributes.aScale.array[1], 1);
   markers.update(null, 0);
   assert.equal(markers.object.visible, false);
   markers.dispose();
 
-  // Resolution helper stores physical pixel dimensions.
   setOrbitResolution(shared, 800, 600, 1.5);
   assert.equal(shared.uResolution.value.x, 1200);
   assert.equal(shared.uResolution.value.y, 900);
@@ -136,35 +175,62 @@ test('visibleOnly skips hidden orbits lazily, reuses GPU buffers, and computes n
   provider.dispose();
 });
 
-test('pickOrbit selects visible orbit arcs accurately in screen space and ignores hidden orbits', async () => {
+test('pickOrbit respects the ~3/4 visible arc when idle, full 360 deg when highlighted, and markers pick accurately', async () => {
   const provider = localPhysics();
   await provider.ensure(new Date('2026-01-01T00:00:00Z'), ['enceladus', 'miranda', 'triton', 'pluto', 'ceres', 'phobos'], { prefetch: false });
-  const { objects } = createTrackedScene();
-  updateDisplayState(objects, provider.frame(new Date('2026-01-01T00:00:00Z')), { visibleOnly: true });
+  const { shared, objects } = createTrackedScene();
+  // Keep only Mercury visible so neighboring orbits cannot interfere with leading-gap assertions
+  for (const b of objects.values()) if (b.orbitLine) b.orbitLine.visible = b.id === 'mercury';
+  updateDisplayState(objects, provider.frame(new Date('2026-01-01T00:00:00Z')), { visibleOnly: false });
 
   const camera = new THREE.PerspectiveCamera(42, 1280 / 720, 0.025, 2400);
-  camera.position.set(0, 140, 210);
+  camera.position.set(0, 60, 75);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   camera.updateProjectionMatrix();
 
-  // Project a known sample vertex on Earth's orbit to screen coordinates.
-  const earth = objects.get('earth');
-  const pts = earth.orbitTrack.samplePoints;
-  const sampleIdx = 64 * 3;
-  const worldPt = new THREE.Vector3(pts[sampleIdx], pts[sampleIdx + 1], pts[sampleIdx + 2]).add(earth.orbitLine.position);
-  const ndc = worldPt.clone().project(camera);
-  const sx = (ndc.x + 1) * 640;
-  const sy = (1 - ndc.y) * 360;
+  const mercury = objects.get('mercury');
+  const track = mercury.orbitTrack;
+  const segs = track.segments;
+  const bodyPhase = track.uniforms.uBodyPhase.value;
 
-  const hit = pickOrbit(sx + 2, sy - 2, 1280, 720, camera, objects, { maxDistancePx: 8.5 });
-  assert.equal(hit?.id, 'earth');
-  assert.ok(hit.distancePx <= 8.5);
+  const projectAtPhase = (phase) => {
+    const norm = ((phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const idx = Math.floor((norm / (Math.PI * 2)) * segs) % segs;
+    const pt = new THREE.Vector3(
+      track.samplePoints[idx * 3],
+      track.samplePoints[idx * 3 + 1],
+      track.samplePoints[idx * 3 + 2],
+    ).add(mercury.orbitLine.position);
+    const ndc = pt.project(camera);
+    return { x: (ndc.x + 1) * 640, y: (1 - ndc.y) * 360 };
+  };
 
-  // Hiding Earth's orbit excludes it from picking.
-  earth.orbitLine.visible = false;
-  const miss = pickOrbit(sx, sy, 1280, 720, camera, objects, { maxDistancePx: 8.5 });
-  assert.notEqual(miss?.id, 'earth');
+  // Point 20% orbit BEHIND Mercury is in the visible trailing arc -> must hit when idle.
+  const behindPt = projectAtPhase(bodyPhase - 0.20 * Math.PI * 2);
+  const hitBehind = pickOrbit(behindPt.x, behindPt.y, 1280, 720, camera, objects, { maxDistancePx: 8.5 });
+  assert.equal(hitBehind?.id, 'mercury');
+
+  // Point 12% orbit AHEAD of Mercury is in the hidden ~1/4 leading gap -> must miss when idle.
+  const aheadPt = projectAtPhase(bodyPhase + 0.12 * Math.PI * 2);
+  const missAhead = pickOrbit(aheadPt.x, aheadPt.y, 1280, 720, camera, objects, { maxDistancePx: 8.5 });
+  assert.equal(missAhead, null, 'Hidden leading gap ahead of an idle body should not trigger pickOrbit');
+
+  // Once highlighted, full 360° orbit completes -> ahead point becomes pickable!
+  track.highlightCurrent = 0.8;
+  const hitAheadHighlighted = pickOrbit(aheadPt.x, aheadPt.y, 1280, 720, camera, objects, { maxDistancePx: 8.5 });
+  assert.equal(hitAheadHighlighted?.id, 'mercury');
+
+  // Marker picking accurately hits Mercury's perihelion dot in screen space.
+  const markers = createOrbitMarkers(shared);
+  markers.update(mercury, 0.9);
+  const periNdc = track.periapsisLocal.clone().add(mercury.orbitLine.position).project(camera);
+  const periX = (periNdc.x + 1) * 640;
+  const periY = (1 - periNdc.y) * 360;
+  const markerHit = markers.pick(periX + 4, periY - 3, 1280, 720, camera, { maxDistancePx: 13.5 });
+  assert.equal(markerHit?.bodyId, 'mercury');
+  assert.equal(markerHit?.kind, 'periapsis');
+  markers.dispose();
 
   provider.dispose();
 });

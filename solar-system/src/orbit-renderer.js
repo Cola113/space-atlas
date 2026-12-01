@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 
 const TWO_PI = Math.PI * 2;
+const IDLE_ARC_SPAN = 0.75; // ~3/4 of an orbit visible as a graceful trailing wake
+const IDLE_PICK_SPAN = 0.71; // Ignore nearly-invisible tail tip when hover-picking idle orbits
 
 const MAJOR_PLANETS = new Set([
   'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune',
 ]);
+
+const INNER_PLANETS = new Set(['mercury', 'venus', 'earth', 'mars']);
 
 const RING_ZONE_MOONS = new Set([
   'amalthea', 'thebe', 'adrastea', 'metis',
@@ -23,6 +27,8 @@ const HIGH_ECCENTRICITY_IDS = new Set([
 const MID_SEGMENT_IDS = new Set([
   'mars', 'jupiter', 'saturn', 'ceres', 'vesta', 'iapetus', 'hyperion',
 ]);
+
+const MARKER_KINDS = ['periapsis', 'apoapsis', 'ascNode', 'descNode'];
 
 // NASA Artemis Minimal cool telemetry palette (harmonized with platform/tokens.css).
 const BASE_SLATE = new THREE.Color('#8ea8c6');
@@ -60,11 +66,69 @@ export function orbitSegmentCount(body) {
   return 256;
 }
 
+export function formatOrbitDistanceKm(km) {
+  if (!Number.isFinite(km) || km <= 0) return '';
+  if (km >= 1e8) return `${(km / 1e8).toFixed(2)} 亿 km`;
+  if (km >= 1e7) return `${Math.round(km / 1e4).toLocaleString('en-US')} 万 km`;
+  if (km >= 1e4) return `${(km / 1e4).toFixed(1)} 万 km`;
+  return `${Math.round(km).toLocaleString('en-US')} km`;
+}
+
+export function formatOrbitMarkerInfo(body, kind, parentBody = null) {
+  const track = body?.orbitTrack;
+  if (!body || !track) return null;
+  const isMoon = Boolean(body.parent);
+  const centerName = isMoon ? (parentBody?.name || '主星') : '太阳';
+  const retroTag = track.retrograde ? ' · 逆行' : '';
+  const incText = `${track.trueInclinationDeg.toFixed(1)}°`;
+
+  if (kind === 'periapsis') {
+    const label = !isMoon ? '近日点' : body.id === 'moon' ? '近地点' : '近拱点';
+    const dist = formatOrbitDistanceKm(track.periapsisKm);
+    return {
+      kind,
+      symbol: 'periapsis',
+      title: `${body.name} · ${label}`,
+      detail: `距${centerName}最近 · 约 ${dist}（瞬时椭圆）`,
+    };
+  }
+  if (kind === 'apoapsis') {
+    const label = !isMoon ? '远日点' : body.id === 'moon' ? '远地点' : '远拱点';
+    const dist = formatOrbitDistanceKm(track.apoapsisKm);
+    return {
+      kind,
+      symbol: 'apoapsis',
+      title: `${body.name} · ${label}`,
+      detail: `距${centerName}最远 · 约 ${dist}（瞬时椭圆）`,
+    };
+  }
+  if (kind === 'ascNode') {
+    const plane = isMoon ? `${centerName}赤道面` : '黄道面';
+    return {
+      kind,
+      symbol: 'ascNode',
+      title: `${body.name} · 升交点`,
+      detail: `穿向${plane}北侧 · 倾角 ${incText}${retroTag}`,
+    };
+  }
+  if (kind === 'descNode') {
+    const plane = isMoon ? `${centerName}赤道面` : '黄道面';
+    return {
+      kind,
+      symbol: 'descNode',
+      title: `${body.name} · 降交点`,
+      detail: `穿向${plane}南侧 · 倾角 ${incText}${retroTag}`,
+    };
+  }
+  return null;
+}
+
 function tierConfig(body) {
   const tier = orbitTier(body);
   const dashed = isDashedOrbit(body);
   const ringZone = isRingZoneMoon(body);
   const retrograde = isRetrogradeOrbit(body);
+  const innerPlanet = INNER_PLANETS.has(body.id);
   const bodyTint = new THREE.Color(body.color || '#aeb7c4');
 
   if (tier === 'planet') {
@@ -72,8 +136,10 @@ function tierConfig(body) {
     const wakeColor = FLIGHT_WHITE.clone().lerp(bodyTint, 0.28);
     return {
       tier, dashed, ringZone, retrograde, color, wakeColor,
-      baseWidth: 1.32, hoverWidth: 2.15,
-      baseOpacity: 0.62, baseFloor: 0.30,
+      baseWidth: innerPlanet ? 1.40 : 1.32,
+      hoverWidth: 2.15,
+      baseOpacity: innerPlanet ? 0.74 : 0.68,
+      baseFloor: 0.34,
       dashUnit: 0,
     };
   }
@@ -82,8 +148,8 @@ function tierConfig(body) {
     const wakeColor = FLIGHT_WHITE.clone().lerp(bodyTint, 0.24);
     return {
       tier, dashed, ringZone, retrograde, color, wakeColor,
-      baseWidth: 1.05, hoverWidth: 1.95,
-      baseOpacity: 0.44, baseFloor: 0.24,
+      baseWidth: 1.08, hoverWidth: 1.95,
+      baseOpacity: 0.50, baseFloor: 0.28,
       dashUnit: 6.8,
     };
   }
@@ -93,8 +159,8 @@ function tierConfig(body) {
     const wakeColor = FLIGHT_WHITE.clone().lerp(retrograde ? RETROGRADE_TINT : bodyTint, 0.30);
     return {
       tier, dashed, ringZone, retrograde, color, wakeColor,
-      baseWidth: 1.26, hoverWidth: 2.08,
-      baseOpacity: 0.66, baseFloor: 0.34,
+      baseWidth: 1.28, hoverWidth: 2.08,
+      baseOpacity: 0.72, baseFloor: 0.36,
       dashUnit: 0,
     };
   }
@@ -104,8 +170,8 @@ function tierConfig(body) {
   const wakeColor = FLIGHT_WHITE.clone().lerp(retrograde ? RETROGRADE_TINT : bodyTint, 0.24);
   return {
     tier, dashed, ringZone, retrograde, color, wakeColor,
-    baseWidth: 0.98, hoverWidth: 1.88,
-    baseOpacity: ringZone ? 0.32 : 0.42, baseFloor: ringZone ? 0.20 : 0.26,
+    baseWidth: 1.00, hoverWidth: 1.88,
+    baseOpacity: ringZone ? 0.34 : 0.48, baseFloor: ringZone ? 0.22 : 0.30,
     dashUnit: dashed ? Math.max(2.2, (body.orbit || 10) * 0.14) : 0,
   };
 }
@@ -172,6 +238,7 @@ const ORBIT_FRAGMENT_SHADER = /* glsl */ `
 precision highp float;
 
 const float TWO_PI = 6.283185307179586;
+const float OPEN_ARC_SPAN = ${IDLE_ARC_SPAN.toFixed(4)};
 
 uniform vec3 uColor;
 uniform vec3 uWakeColor;
@@ -208,10 +275,18 @@ void main() {
   float lag = mod(uBodyPhase - vPhase, TWO_PI);
   float t = lag / TWO_PI;
 
-  float wake = exp(-t * 3.2);
-  float leadSoften = 1.0 - 0.36 * smoothstep(0.84, 0.996, t);
-  float floorLevel = mix(uBaseFloor, 0.64, uHighlight);
-  float phaseIntensity = mix(floorLevel, 1.0, wake) * mix(leadSoften, 1.0, uHighlight * 0.55);
+  // Idle state: graceful ~3/4 open trailing wake fading smoothly to zero ahead of the body.
+  float openU = clamp(t / OPEN_ARC_SPAN, 0.0, 1.0);
+  float openTrail = pow(1.0 - openU, 1.42) * step(t, OPEN_ARC_SPAN);
+
+  // Hovered / selected state: smoothly completes the full 360-degree ellipse so apsides
+  // and nodes always rest on a continuous visible path while keeping the wake brightest.
+  float wake = exp(-t * 2.8);
+  float leadSoften = 1.0 - 0.18 * smoothstep(0.84, 0.996, t);
+  float fullLoop = mix(max(uBaseFloor, 0.44), 1.0, wake) * leadSoften;
+  float completeBlend = smoothstep(0.0, 0.85, uHighlight);
+  float phaseIntensity = mix(openTrail, fullLoop, completeBlend);
+  if (phaseIntensity <= 0.002) discard;
 
   // Near-body clearance fade so the orbit arc never stabs through the planet or ring disk.
   float bodyDist = length(vWorldPos - uBodyWorldPos);
@@ -240,7 +315,7 @@ void main() {
   }
 
   vec3 baseCol = mix(uColor, uBelowTint, belowAmount * 0.45);
-  float wakeMix = clamp(wake * 0.78 + uHighlight * 0.52, 0.0, 1.0);
+  float wakeMix = clamp(wake * 0.82 + uHighlight * 0.48, 0.0, 1.0);
   vec3 color = mix(baseCol, uWakeColor, wakeMix);
   color = mix(color, vec3(0.961, 0.969, 0.980), uHighlight * (0.28 + 0.35 * wake));
 
@@ -254,20 +329,22 @@ void main() {
 
 const MARKER_VERTEX_SHADER = /* glsl */ `
 attribute float aKind;
-attribute float aEnabled;
+attribute float aAlpha;
+attribute float aScale;
 
 uniform float uPixelRatio;
-uniform float uScale;
 
 varying float vKind;
-varying float vEnabled;
+varying float vAlpha;
+varying float vHot;
 
 void main() {
   vKind = aKind;
-  vEnabled = aEnabled;
+  vAlpha = aAlpha;
+  vHot = smoothstep(1.05, 1.45, aScale);
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
-  gl_PointSize = aEnabled > 0.5 ? (9.0 * uPixelRatio * uScale) : 0.0;
+  gl_PointSize = aAlpha > 0.01 ? (10.0 * uPixelRatio * aScale) : 0.0;
 }
 `;
 
@@ -277,10 +354,11 @@ precision highp float;
 uniform float uOpacity;
 
 varying float vKind;
-varying float vEnabled;
+varying float vAlpha;
+varying float vHot;
 
 void main() {
-  if (vEnabled < 0.5 || uOpacity <= 0.004) discard;
+  if (vAlpha <= 0.01 || uOpacity <= 0.004) discard;
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r = length(p);
   float d = abs(p.x) + abs(p.y);
@@ -288,31 +366,34 @@ void main() {
   vec3 color;
   float alpha = 0.0;
   if (vKind < 0.5) {
-    // 0: Periapsis — crisp NASA Signal Vermilion core + subtle outer ring
+    // 0: Periapsis — crisp NASA Signal Vermilion core + outer ring
     float core = 1.0 - smoothstep(0.28, 0.44, r);
-    float ring = (1.0 - smoothstep(0.72, 0.90, r)) * smoothstep(0.52, 0.66, r);
-    color = mix(vec3(0.988, 0.239, 0.129), vec3(0.961, 0.969, 0.980), ring * 0.45);
-    alpha = max(core, ring * 0.72);
+    float ring = (1.0 - smoothstep(0.72, 0.90, r)) * smoothstep(0.50, 0.66, r);
+    color = mix(vec3(0.988, 0.239, 0.129), vec3(0.961, 0.969, 0.980), ring * (0.45 + 0.35 * vHot));
+    alpha = max(core, ring * (0.76 + 0.22 * vHot));
   } else if (vKind < 1.5) {
     // 1: Apoapsis — crisp Telemetry Silver hollow ring
-    float ring = (1.0 - smoothstep(0.68, 0.88, r)) * smoothstep(0.40, 0.56, r);
-    color = vec3(0.682, 0.718, 0.769);
-    alpha = ring * 0.85;
+    float ring = (1.0 - smoothstep(0.66, 0.88, r)) * smoothstep(0.38, 0.54, r);
+    float centerDot = (1.0 - smoothstep(0.18, 0.30, r)) * vHot * 0.7;
+    color = mix(vec3(0.682, 0.718, 0.769), vec3(0.961, 0.969, 0.980), vHot * 0.75);
+    alpha = max(ring * 0.88, centerDot);
   } else if (vKind < 2.5) {
     // 2: Ascending Node — Flight White hollow diamond
-    float outer = 1.0 - smoothstep(0.72, 0.92, d);
-    float inner = smoothstep(0.36, 0.54, d);
+    float outer = 1.0 - smoothstep(0.70, 0.92, d);
+    float inner = smoothstep(0.34, 0.52, d);
+    float centerDot = (1.0 - smoothstep(0.18, 0.32, d)) * vHot * 0.7;
     color = vec3(0.961, 0.969, 0.980);
-    alpha = outer * inner * 0.9;
+    alpha = max(outer * inner * 0.92, centerDot);
   } else {
-    // 3: Descending Node — muted cool slate diamond
-    float outer = 1.0 - smoothstep(0.68, 0.88, d);
-    float inner = smoothstep(0.36, 0.54, d);
-    color = vec3(0.557, 0.659, 0.776);
-    alpha = outer * inner * 0.75;
+    // 3: Descending Node — cool slate diamond
+    float outer = 1.0 - smoothstep(0.68, 0.90, d);
+    float inner = smoothstep(0.34, 0.52, d);
+    float centerDot = (1.0 - smoothstep(0.18, 0.32, d)) * vHot * 0.7;
+    color = mix(vec3(0.557, 0.659, 0.776), vec3(0.961, 0.969, 0.980), vHot * 0.65);
+    alpha = max(outer * inner * 0.80, centerDot);
   }
 
-  alpha *= uOpacity;
+  alpha *= uOpacity * vAlpha;
   if (alpha <= 0.004) discard;
   gl_FragColor = vec4(color, alpha);
 }
@@ -442,7 +523,11 @@ export function createOrbitTrack(body, sharedUniforms) {
     samplePoints,
     totalArcLength: 0,
     eccentricity: 0,
+    semiMajorAxisKm: 0,
+    periapsisKm: 0,
+    apoapsisKm: 0,
     inclinationRad: 0,
+    trueInclinationDeg: 0,
     hasApsides: false,
     hasNodes: false,
     periapsisLocal,
@@ -531,6 +616,10 @@ export function createOrbitTrack(body, sharedUniforms) {
 
       track.totalArcLength = cumulativeArc;
       track.eccentricity = e;
+      track.semiMajorAxisKm = elements.aKm;
+      track.periapsisKm = elements.aKm * (1 - e);
+      track.apoapsisKm = elements.aKm * (1 + e);
+
       uniforms.uTotalArc.value = Math.max(1e-4, cumulativeArc);
       uniforms.uOrbitScale.value = Math.max(1e-4, aDisplay);
       uniforms.uDashCount.value = config.dashUnit > 0
@@ -541,25 +630,28 @@ export function createOrbitTrack(body, sharedUniforms) {
       geometry.boundingSphere.center.set(-e * aDisplay * px, -e * aDisplay * py, -e * aDisplay * pz);
       geometry.boundingSphere.radius = aDisplay * (1 + e) + 1;
 
-      // Reference-plane inclination & exact ascending/descending node positions.
+      // Reference-plane inclination (true 0..180 deg + acute tilt) & exact node intersections.
       uniforms.uPlaneNormal.value.copy(planeNormal);
       orbitNormal.crossVectors(pScene, qScene).normalize();
-      const cosInc = THREE.MathUtils.clamp(Math.abs(orbitNormal.dot(planeNormal)), 0, 1);
-      const incRad = Math.acos(cosInc);
-      track.inclinationRad = incRad;
-      uniforms.uInclined.value = THREE.MathUtils.smoothstep(incRad, 0.075, 0.20); // ~4.3° to ~11.5°
+      const dotN = THREE.MathUtils.clamp(orbitNormal.dot(planeNormal), -1, 1);
+      const trueIncRad = Math.acos(dotN);
+      const tiltRad = Math.min(trueIncRad, Math.PI - trueIncRad);
+      track.trueInclinationDeg = THREE.MathUtils.radToDeg(trueIncRad);
+      track.inclinationRad = tiltRad;
+      uniforms.uInclined.value = THREE.MathUtils.smoothstep(tiltRad, 0.075, 0.20); // ~4.3° to ~11.5°
 
       // Exact osculating periapsis (E = 0) and apoapsis (E = pi).
+      // All 8 major planets + bodies with e >= 0.005 display apsides; ultra-circular moons stay clean.
       periapsisLocal.copy(pScene).multiplyScalar(aDisplay * (1 - e));
       apoapsisLocal.copy(pScene).multiplyScalar(-aDisplay * (1 + e));
-      track.hasApsides = e >= 0.04;
+      track.hasApsides = MAJOR_PLANETS.has(body.id) || e >= 0.005;
 
       // Exact intersections of ellipse with the reference plane: A*cos(E) + B*sin(E) = C.
       const A = aDisplay * pScene.dot(planeNormal);
       const B = bDisplay * qScene.dot(planeNormal);
       const C = e * A;
       const R = Math.hypot(A, B);
-      if (incRad >= 0.08 && R > 1e-5 && Math.abs(C) <= R) {
+      if (tiltRad >= 0.08 && R > 1e-5 && Math.abs(C) <= R) {
         const phi = Math.atan2(B, A);
         const delta = Math.acos(THREE.MathUtils.clamp(C / R, -1, 1));
         const roots = [phi + delta, phi - delta];
@@ -597,20 +689,27 @@ export function createOrbitTrack(body, sharedUniforms) {
   return track;
 }
 
+const _markerWorld = new THREE.Vector3();
+const _markerView = new THREE.Vector3();
+
 export function createOrbitMarkers(sharedUniforms) {
   const positions = new Float32Array(4 * 3);
   const kinds = new Float32Array([0, 1, 2, 3]);
-  const enabled = new Float32Array(4);
+  const alphas = new Float32Array(4);
+  const scales = new Float32Array([1, 1, 1, 1]);
 
   const geometry = new THREE.BufferGeometry();
   const posAttr = new THREE.BufferAttribute(positions, 3);
-  const enabledAttr = new THREE.BufferAttribute(enabled, 1);
+  const alphaAttr = new THREE.BufferAttribute(alphas, 1);
+  const scaleAttr = new THREE.BufferAttribute(scales, 1);
   posAttr.setUsage(THREE.DynamicDrawUsage);
-  enabledAttr.setUsage(THREE.DynamicDrawUsage);
+  alphaAttr.setUsage(THREE.DynamicDrawUsage);
+  scaleAttr.setUsage(THREE.DynamicDrawUsage);
 
   geometry.setAttribute('position', posAttr);
   geometry.setAttribute('aKind', new THREE.BufferAttribute(kinds, 1));
-  geometry.setAttribute('aEnabled', enabledAttr);
+  geometry.setAttribute('aAlpha', alphaAttr);
+  geometry.setAttribute('aScale', scaleAttr);
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
 
   const material = new THREE.ShaderMaterial({
@@ -618,7 +717,6 @@ export function createOrbitMarkers(sharedUniforms) {
     fragmentShader: MARKER_FRAGMENT_SHADER,
     uniforms: {
       uPixelRatio: sharedUniforms.uPixelRatio,
-      uScale: { value: 1 },
       uOpacity: { value: 0 },
     },
     transparent: true,
@@ -631,31 +729,105 @@ export function createOrbitMarkers(sharedUniforms) {
   points.frustumCulled = false;
   points.renderOrder = 3;
 
+  let activeBody = null;
+  let activeOpacity = 0;
+
   return {
     object: points,
-    update(body, opacity) {
+    get activeBody() {
+      return activeBody;
+    },
+    update(body, opacity, hoveredKind = null) {
       const track = body?.orbitTrack;
-      if (!track || !body.orbitLine?.visible || !track.hasGeometry || opacity <= 0.02 || (!track.hasApsides && !track.hasNodes)) {
+      if (
+        !track ||
+        !body.orbitLine?.visible ||
+        !track.hasGeometry ||
+        opacity <= 0.02 ||
+        (!track.hasApsides && !track.hasNodes)
+      ) {
+        activeBody = null;
+        activeOpacity = 0;
         points.visible = false;
         material.uniforms.uOpacity.value = 0;
         return;
       }
+
+      activeBody = body;
+      activeOpacity = opacity;
       points.position.copy(body.orbitLine.position);
+
+      const bodyPos = track.uniforms.uBodyWorldPos.value;
+      const clearance = track.uniforms.uClearanceRadius.value;
       const setPoint = (index, vec, on) => {
         const o = index * 3;
         positions[o] = vec.x;
         positions[o + 1] = vec.y;
         positions[o + 2] = vec.z;
-        enabled[index] = on ? 1 : 0;
+        if (!on) {
+          alphas[index] = 0;
+          scales[index] = 1;
+          return;
+        }
+        // Smoothly fade a marker if the planet/ring is currently passing directly over it.
+        _markerWorld.copy(vec).add(points.position);
+        const bodyDist = _markerWorld.distanceTo(bodyPos);
+        const bodyAvoid = clearance > 0
+          ? THREE.MathUtils.smoothstep(bodyDist, clearance * 0.95, clearance * 1.75)
+          : 1;
+        alphas[index] = bodyAvoid;
+        scales[index] = hoveredKind === MARKER_KINDS[index] ? 1.52 : 1.0;
       };
+
       setPoint(0, track.periapsisLocal, track.hasApsides);
       setPoint(1, track.apoapsisLocal, track.hasApsides);
       setPoint(2, track.ascNodeLocal, track.hasNodes);
       setPoint(3, track.descNodeLocal, track.hasNodes);
+
       posAttr.needsUpdate = true;
-      enabledAttr.needsUpdate = true;
+      alphaAttr.needsUpdate = true;
+      scaleAttr.needsUpdate = true;
       material.uniforms.uOpacity.value = opacity;
       points.visible = true;
+    },
+    pick(clientX, clientY, width, height, camera, { maxDistancePx = 13.5 } = {}) {
+      if (!points.visible || !activeBody || activeOpacity <= 0.05 || !width || !height) return null;
+      const halfW = width * 0.5;
+      const halfH = height * 0.5;
+      const maxDistSq = maxDistancePx * maxDistancePx;
+      let best = null;
+
+      for (let i = 0; i < 4; i++) {
+        if (alphas[i] < 0.25) continue;
+        const o = i * 3;
+        _markerWorld.set(
+          positions[o] + points.position.x,
+          positions[o + 1] + points.position.y,
+          positions[o + 2] + points.position.z,
+        );
+        _markerView.copy(_markerWorld).applyMatrix4(camera.matrixWorldInverse);
+        if (_markerView.z >= -camera.near) continue;
+        _markerWorld.project(camera);
+        if (_markerWorld.z < -1 || _markerWorld.z > 1) continue;
+
+        const sx = (_markerWorld.x + 1) * halfW;
+        const sy = (1 - _markerWorld.y) * halfH;
+        const dx = clientX - sx;
+        const dy = clientY - sy;
+        const distSq = dx * dx + dy * dy;
+        if (distSq <= maxDistSq && (!best || distSq < best.distSq)) {
+          best = {
+            bodyId: activeBody.id,
+            kind: MARKER_KINDS[i],
+            kindIndex: i,
+            distSq,
+            distancePx: Math.sqrt(distSq),
+            screenX: sx,
+            screenY: sy,
+          };
+        }
+      }
+      return best;
     },
     dispose() {
       geometry.dispose();
@@ -697,10 +869,11 @@ export function pickOrbit(clientX, clientY, width, height, camera, objects, { ma
     _pickOrigin.copy(line.position);
     const pts = track.samplePoints;
     const segs = track.segments;
-    // Stride down to ~128 chords per orbit for sub-millisecond hover picking.
     const stride = segs >= 512 ? 4 : segs >= 384 ? 3 : 2;
     const halfW = width * 0.5;
     const halfH = height * 0.5;
+    const bodyPhase = track.uniforms.uBodyPhase.value;
+    const fullPick = track.highlightCurrent >= 0.25;
 
     let prevValid = false;
     let prevX = 0, prevY = 0, prevZ = 0;
@@ -720,11 +893,19 @@ export function pickOrbit(clientX, clientY, width, height, camera, objects, { ma
       const currValid = sz >= -1 && sz <= 1;
 
       if (prevValid && currValid) {
-        const { distSq, t } = segmentDistanceSq2D(clientX, clientY, prevX, prevY, sx, sy);
-        if (distSq <= maxDistSq) {
-          const z = prevZ + (sz - prevZ) * t;
-          if (!best || distSq < best.distSq - 1.5 || (Math.abs(distSq - best.distSq) <= 1.5 && z < best.clipZ)) {
-            best = { id: body.id, distSq, distancePx: Math.sqrt(distSq), clipZ: z };
+        let segmentVisible = fullPick;
+        if (!segmentVisible) {
+          const midPhase = (((step - stride * 0.5) / segs) * TWO_PI + TWO_PI) % TWO_PI;
+          const lagT = (((bodyPhase - midPhase) % TWO_PI) + TWO_PI) % TWO_PI / TWO_PI;
+          segmentVisible = lagT <= IDLE_PICK_SPAN;
+        }
+        if (segmentVisible) {
+          const { distSq, t } = segmentDistanceSq2D(clientX, clientY, prevX, prevY, sx, sy);
+          if (distSq <= maxDistSq) {
+            const z = prevZ + (sz - prevZ) * t;
+            if (!best || distSq < best.distSq - 1.5 || (Math.abs(distSq - best.distSq) <= 1.5 && z < best.clipZ)) {
+              best = { id: body.id, distSq, distancePx: Math.sqrt(distSq), clipZ: z };
+            }
           }
         }
       }
