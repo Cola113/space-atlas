@@ -51,7 +51,15 @@ import {
   occludedByBody,
   smoothProgress,
 } from "./camera-navigation.js";
-import { updateDisplayState } from './orbits.js';
+import { updateDisplayState, syncVisibleOrbitGuides } from './orbits.js';
+import {
+  createOrbitSharedUniforms,
+  setOrbitResolution,
+  createOrbitTrack,
+  createOrbitMarkers,
+  pickOrbit,
+  isRetrogradeOrbit,
+} from './orbit-renderer.js';
 import { physicalState, ephemerisBodyIds } from './physics/state.js';
 import { ObservationGate } from './physics/observation-gate.js';
 import { bindPhysicalSun } from './physical-lighting.js';
@@ -169,9 +177,17 @@ let scene,
   moonTransits,
   moonTransitDiscs,
   landmarkView,
+  orbitSharedUniforms,
+  orbitMarkers,
   crystalPalaceOrbit,
   songbirdBrief,
   songbirdRadio;
+let dockHoveredId = null;
+let canvasHoveredId = null;
+let canvasHoverKind = null;
+let hoverPointerX = 0;
+let hoverPointerY = 0;
+let orbitsAnimating = false;
 const crystalPalaceSunDir = new THREE.Vector3(1, 0, 0);
 let songbird2077WasActive = false;
 let songbirdClock = 0;
@@ -297,6 +313,7 @@ function disposeScene() {
   solarCorona?.dispose();
   dynamics?.dispose();
   moonTransitDiscs?.dispose();
+  orbitMarkers?.dispose();
   songbirdRadio?.dispose();
   crystalPalaceOrbit?.dispose();
   const textures = new Set(highTextures.values());
@@ -743,7 +760,10 @@ function prepareBody(body, priority = 0) {
     // Weather owns the initial material hook; compose glint after it.
     if (body.id === 'titan') body.titanGlintUniforms = bindTitanGlint(body.mesh.material, body.titanLakeMask, body.sunDirection);
     body.tilted.traverse(child => { if(child.material) bindPhysicalSun(child.material,body.sunDirection); });
-    if(sharedFrame) updateDisplayState(objects,sharedFrame);
+    if (sharedFrame) {
+      updateDisplayState(objects, sharedFrame, { visibleOnly: true });
+      setSceneVisibility(0);
+    }
     body.detailReady = true;
     updateResourceStatus();
   }, { priority });
@@ -956,7 +976,7 @@ function createBodies(textures) {
     tilted.add(mesh);
     scene.add(root);
     objects.set(body.id, {
-      ...body, root, tilted, mesh, clouds: null, ring: null, orbitLine: null,
+      ...body, root, tilted, mesh, clouds: null, ring: null, orbitLine: null, orbitTrack: null,
       sunDirection: new THREE.Vector3(1,0,0), physicalAvailable: false,
       moonTransitUniforms: createMoonTransitUniforms(),
       orbitCenter: new THREE.Vector3(), lowMap: map, nightMap: null, surfaceMap: null,
@@ -1041,29 +1061,20 @@ function attachBodyDetails(body, textures) {
     ring = createNarrowRing(body);
     tilted.add(ring);
   }
-  let orbitLine = null;
+  let orbitLine = null,
+    orbitTrack = null;
   if (body.orbit) {
-    const points = [];
-    for (let index = 0; index < 256; index++) {
-      const angle = (index / 256) * Math.PI * 2;
-      points.push(new THREE.Vector3());
-    }
-    orbitLine = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints(points),
-      new THREE.LineBasicMaterial({
-        color: "#7e9f92",
-        transparent: true,
-        opacity: body.parent ? 0.28 : 0.17,
-      }),
-    );
+    orbitTrack = createOrbitTrack(body, orbitSharedUniforms);
+    orbitLine = orbitTrack.mesh;
+    orbitLine.visible = false;
     scene.add(orbitLine);
   }
-  Object.assign(body, { clouds, ring, orbitLine });
+  Object.assign(body, { clouds, ring, orbitLine, orbitTrack });
 }
 
 function updatePositions() {
   requestOrbitFrame();
-  sharedFrame = updateDisplayState(objects, physicalState.frame(new Date(state.date)));
+  sharedFrame = updateDisplayState(objects, physicalState.frame(new Date(state.date)), { visibleOnly: true });
   moonTransits?.update(sharedFrame);
   updateSongbird2077Orbit(0);
   if(state.selected) $('physics-accuracy').textContent = (sharedFrame.bodies.get(state.selected)?.accuracy || '等待当前年份星历。') + ' ' + sharedFrame.accuracy;
@@ -1357,27 +1368,192 @@ function applyDistanceLimits() {
   controls.maxDistance = 600 * ORBIT_SPACING;
 }
 
-function setSceneVisibility() {
+function activeHoveredOrbitId() {
+  return dockHoveredId || canvasHoveredId || null;
+}
+
+function hideOrbitTooltip() {
+  const tip = $("orbit-hover-tip");
+  if (tip) tip.hidden = true;
+}
+
+function updateOrbitTooltip() {
+  const tip = $("orbit-hover-tip");
+  if (!tip) return;
+  if (
+    canvasHoverKind !== "orbit" ||
+    !canvasHoveredId ||
+    !state.orbits ||
+    state.atlas ||
+    flight ||
+    surfaceView ||
+    landingBusy ||
+    infoDialogOpen()
+  ) {
+    tip.hidden = true;
+    return;
+  }
+  const body = objects.get(canvasHoveredId);
+  if (!body || !body.orbitLine?.visible) {
+    tip.hidden = true;
+    return;
+  }
+  if (tip.dataset.body !== body.id) {
+    const retrogradeTag = isRetrogradeOrbit(body)
+      ? '<span class="orbit-hover-tip-tag">逆行</span>'
+      : "";
+    tip.dataset.body = body.id;
+    tip.style.setProperty("--orbit-tip-color", body.color || "#aeb7c4");
+    tip.innerHTML = `<span class="orbit-hover-tip-dot"></span><span>${body.name}</span><span class="orbit-hover-tip-en">${body.english}</span>${retrogradeTag}`;
+  }
+  tip.hidden = false;
+  const rect = tip.getBoundingClientRect();
+  const x = THREE.MathUtils.clamp(hoverPointerX + 14, 12, Math.max(12, width - rect.width - 12));
+  const y = THREE.MathUtils.clamp(hoverPointerY - rect.height - 12, 12, Math.max(12, height - rect.height - 12));
+  tip.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+}
+
+function setSceneVisibility(dt = 0) {
   const focused = objects.get(state.selected);
+  const camDist = camera.position.distanceTo(controls.target);
   const context = focused
     ? THREE.MathUtils.smoothstep(
-        camera.position.distanceTo(controls.target) / focused.radius,
+        camDist / focused.radius,
         14,
         38,
       )
     : 1;
+
+  // Proximity satellite-orbit fade: keeps default close-up portraits spotless while
+  // revealing moon systems naturally as you zoom out from a parent planet or satellite.
+  let activeSystemParentId = null;
+  let moonSystemOpacity = 0;
+  let ownMoonOpacity = 0;
+
+  if (focused) {
+    if (state.system) {
+      activeSystemParentId = focused.id;
+      moonSystemOpacity = 1;
+    } else if (!focused.parent) {
+      const members = systemMembers(focused.id);
+      if (members.length > 1) {
+        activeSystemParentId = focused.id;
+        const baseDist = Math.max(focusedOffset(focused).length(), 1e-4);
+        const systemExtent = Math.max(
+          1,
+          ...members.filter((m) => m.parent).map((m) => m.orbit + m.radius),
+        );
+        const fadeIn = THREE.MathUtils.smoothstep(camDist / baseDist, 1.38, 2.25);
+        const fadeOut =
+          1 -
+          THREE.MathUtils.smoothstep(
+            camDist,
+            Math.max(systemExtent * 4.5, baseDist * 4.5),
+            Math.max(systemExtent * 8.5, baseDist * 8),
+          );
+        moonSystemOpacity = fadeIn * fadeOut;
+      }
+    } else {
+      activeSystemParentId = focused.parent;
+      const baseDist = Math.max(focusedOffset(focused).length(), 1e-4);
+      ownMoonOpacity = THREE.MathUtils.smoothstep(camDist / baseDist, 1.45, 2.55);
+      moonSystemOpacity = THREE.MathUtils.smoothstep(camDist / baseDist, 2.3, 4.0);
+    }
+  }
+
   for (const body of objects.values()) {
     body.root.visible = body.physicalAvailable;
-    if (body.orbitLine)
-      body.orbitLine.visible =
-        body.physicalAvailable && state.orbits &&
-        (state.selected
-          ? (state.system && body.parent === state.selected) ||
-            (!body.parent && context > 0.001)
-          : !body.parent);
-    if (body.orbitLine)
-      body.orbitLine.material.opacity = body.parent ? 0.22 : 0.17 * context;
+    if (!body.orbitLine) continue;
+    let visOpacity = 0;
+    if (body.physicalAvailable && state.orbits) {
+      if (!body.parent) {
+        visOpacity = focused ? context * (state.system ? 0.22 : 1) : 1;
+      } else if (activeSystemParentId && body.parent === activeSystemParentId) {
+        visOpacity =
+          focused?.id === body.id
+            ? Math.max(ownMoonOpacity, moonSystemOpacity)
+            : moonSystemOpacity;
+      }
+    }
+    body.orbitLine.visible = visOpacity > 0.002;
+    body._orbitVisibilityAlpha = visOpacity;
   }
+
+  // Lazily build/update ellipses only for orbits that are actually visible.
+  syncVisibleOrbitGuides(objects, sharedFrame);
+
+  const hoveredId = activeHoveredOrbitId();
+  const hoveredBody = hoveredId ? objects.get(hoveredId) : null;
+  const hoverActive = Boolean(hoveredBody?.orbitLine?.visible);
+  const lerpAlpha = reducedMotion || dt <= 0 ? 1 : 1 - Math.exp(-dt * 11);
+  let stillAnimating = false;
+
+  for (const body of objects.values()) {
+    const track = body.orbitTrack;
+    if (!body.orbitLine) continue;
+    if (!track) {
+      if (body.orbitLine.material)
+        body.orbitLine.material.opacity =
+          (body.parent ? 0.22 : 0.17) * (body._orbitVisibilityAlpha || 0);
+      continue;
+    }
+    if (!body.orbitLine.visible) {
+      track.highlightCurrent = 0;
+      track.dimCurrent = 1;
+      continue;
+    }
+
+    const isHovered = hoveredId === body.id;
+    const isSelected = state.selected === body.id && !state.system;
+    const targetHighlight = isHovered ? 1.0 : isSelected ? 0.78 : 0.0;
+    const targetDim = hoverActive && !isHovered ? 0.54 : 1.0;
+
+    track.highlightCurrent += (targetHighlight - track.highlightCurrent) * lerpAlpha;
+    track.dimCurrent += (targetDim - track.dimCurrent) * lerpAlpha;
+    if (
+      Math.abs(targetHighlight - track.highlightCurrent) > 0.004 ||
+      Math.abs(targetDim - track.dimCurrent) > 0.004
+    ) {
+      stillAnimating = true;
+    } else {
+      track.highlightCurrent = targetHighlight;
+      track.dimCurrent = targetDim;
+    }
+
+    // Keep crowded ring-zone shepherd moons calm in wide system view, brightening on zoom/hover.
+    let ringZoneFactor = 1;
+    if (track.ringZone && body.parent) {
+      const parentBody = objects.get(body.parent);
+      const parentDist = parentBody
+        ? camera.position.distanceTo(parentBody.root.position)
+        : camDist;
+      const zoomIn = 1 - THREE.MathUtils.smoothstep(parentDist, body.orbit * 3.4, body.orbit * 8.5);
+      ringZoneFactor = Math.max(0.28 + 0.72 * zoomIn, track.highlightCurrent);
+    }
+
+    const baseOp = THREE.MathUtils.lerp(track.baseOpacity, 0.92, track.highlightCurrent);
+    const finalOpacity = baseOp * (body._orbitVisibilityAlpha || 0) * ringZoneFactor;
+    track.setVisualState({
+      opacity: finalOpacity,
+      highlight: track.highlightCurrent,
+      dim: track.dimCurrent,
+    });
+  }
+
+  // Show minimal periapsis/apoapsis & ascending/descending node telemetry ticks only on active orbit.
+  const markerBody = hoverActive
+    ? hoveredBody
+    : focused?.orbitLine?.visible && !state.system
+      ? focused
+      : null;
+  const markerTrack = markerBody?.orbitTrack;
+  const markerOpacity =
+    markerTrack && markerTrack.highlightCurrent > 0.12
+      ? Math.min(0.95, markerTrack.uniforms.uOpacity.value * 1.35) * markerTrack.highlightCurrent
+      : 0;
+  orbitMarkers?.update(markerBody, markerOpacity);
+  orbitsAnimating = stillAnimating;
+
   // The asteroid belt is part of the scene, not an orbit guide.
   belt.visible = context > 0.001;
   belt.material.opacity = 0.46 * context;
@@ -1678,6 +1854,9 @@ function selectBody(id) {
   if (!state.ready) return;
   const body = objects.get(id);
   if (!body) return;
+  canvasHoveredId = null;
+  canvasHoverKind = null;
+  hideOrbitTooltip();
   const fromAtlas = state.atlas;
   clearLandmark();
   setAtlas(false);
@@ -1761,6 +1940,9 @@ function selectBody(id) {
 
 function goOverview() {
   if (!state.ready) return;
+  canvasHoveredId = null;
+  canvasHoverKind = null;
+  hideOrbitTooltip();
   setAtlas(false);
   clearLandmark();
   state.selected = null;
@@ -2433,6 +2615,25 @@ function bindEvents() {
     observationGate?.check(new Date(state.date));updateTimeRateUi();
   });
   $("planet-dock").addEventListener('scroll', updateDockScroll, {passive: true});
+  const setDockHover = (id) => {
+    const next = id || null;
+    if (dockHoveredId === next) return;
+    dockHoveredId = next;
+    requestOrbitFrame();
+  };
+  $("planet-dock").addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const button = event.target.closest?.(".planet-choice[data-body]");
+    setDockHover(button?.dataset.body || null);
+  });
+  $("planet-dock").addEventListener("pointerleave", () => setDockHover(null));
+  $("planet-dock").addEventListener("focusin", (event) => {
+    const button = event.target.closest?.(".planet-choice[data-body]");
+    setDockHover(button?.dataset.body || null);
+  });
+  $("planet-dock").addEventListener("focusout", (event) => {
+    if (!$("planet-dock").contains(event.relatedTarget)) setDockHover(null);
+  });
   for (const [id, direction] of [['dock-prev', -1], ['dock-next', 1]]) $(id).addEventListener('click', () => {
     const dock = $("planet-dock");
     dock.scrollBy({left: direction * dock.clientWidth * .8, behavior: reducedMotion ? 'instant' : 'smooth'});
@@ -2636,7 +2837,9 @@ function bindEvents() {
     updateDisplaySettings();
     $("orbit-toggle").classList.toggle("active", state.orbits);
     $("orbit-toggle").setAttribute("aria-pressed", String(state.orbits));
-    setSceneVisibility();
+    setSceneVisibility(0);
+    updateOrbitTooltip();
+    requestOrbitFrame();
   });
   $("label-toggle").addEventListener("click", () => {
     state.labels = !state.labels;
@@ -2727,6 +2930,9 @@ function resize() {
   camera.aspect = width / height;
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2));
+  if (orbitSharedUniforms) {
+    setOrbitResolution(orbitSharedUniforms, width, height, renderer.getPixelRatio());
+  }
   if (surfaceView || landingBusy) { camera.updateProjectionMatrix(); return; }
   viewOffset.copy(desiredOffset());
   applyViewOffset();
@@ -2825,24 +3031,70 @@ function bindCanvas() {
   const canvas = renderer.domElement;
   canvas.addEventListener("pointerdown", (event) => {
     touching++;
+    hideOrbitTooltip();
     if (touching === 1) {
       down = { x: event.clientX, y: event.clientY, time: performance.now() };
       moved = false;
     } else moved = true;
   });
   canvas.addEventListener("pointermove", (event) => {
-    if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5)
+    if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) {
       moved = true;
-    if (!down && event.pointerType === "mouse")
-      canvas.style.cursor = bodyAt(event.clientX, event.clientY)
-        ? "pointer"
-        : "grab";
+      if (canvasHoveredId) {
+        canvasHoveredId = null;
+        canvasHoverKind = null;
+        hideOrbitTooltip();
+        requestOrbitFrame();
+      }
+    }
+    if (!down && event.pointerType === "mouse") {
+      hoverPointerX = event.clientX;
+      hoverPointerY = event.clientY;
+      let nextId = null;
+      let nextKind = null;
+      if (!state.atlas && !infoDialogOpen() && !surfaceView && !landingBusy) {
+        const hitBody = bodyAt(event.clientX, event.clientY);
+        if (hitBody) {
+          nextId = hitBody;
+          nextKind = "body";
+        } else if (state.orbits && !flight) {
+          const hitOrbit = pickOrbit(event.clientX, event.clientY, width, height, camera, objects, {
+            maxDistancePx: 8.5,
+          });
+          if (hitOrbit) {
+            nextId = hitOrbit.id;
+            nextKind = "orbit";
+          }
+        }
+      }
+      const changed = nextId !== canvasHoveredId || nextKind !== canvasHoverKind;
+      canvasHoveredId = nextId;
+      canvasHoverKind = nextKind;
+      canvas.style.cursor = nextId ? "pointer" : "grab";
+      updateOrbitTooltip();
+      if (changed) requestOrbitFrame();
+    }
+  });
+  canvas.addEventListener("pointerleave", () => {
+    if (canvasHoveredId || canvasHoverKind) {
+      canvasHoveredId = null;
+      canvasHoverKind = null;
+      hideOrbitTooltip();
+      requestOrbitFrame();
+    }
   });
   canvas.addEventListener("pointerup", (event) => {
     touching = Math.max(0, touching - 1);
     if (down && !moved && performance.now() - down.time < 550) {
-      const id = bodyAt(event.clientX, event.clientY);
+      let id = bodyAt(event.clientX, event.clientY);
+      if (!id && state.orbits && !state.atlas && !infoDialogOpen()) {
+        const hitOrbit = pickOrbit(event.clientX, event.clientY, width, height, camera, objects, {
+          maxDistancePx: event.pointerType === "mouse" ? 8.5 : 9.5,
+        });
+        id = hitOrbit?.id || null;
+      }
       if (id) {
+        hideOrbitTooltip();
         if (state.selected === id) toggleClose();
         else selectBody(id);
       }
@@ -2853,9 +3105,11 @@ function bindCanvas() {
     down = null;
     touching = 0;
     moved = false;
+    hideOrbitTooltip();
   });
   controls.addEventListener("start", () => {
     flight = null;
+    hideOrbitTooltip();
     applyDistanceLimits();
   });
   controls.addEventListener('change', requestOrbitFrame);
@@ -3100,7 +3354,8 @@ function animate(now) {
       camera.lookAt(controls.target);
     }
   }
-  setSceneVisibility();
+  setSceneVisibility(dt);
+  updateOrbitTooltip();
   camera.updateMatrixWorld();
   if (backgroundStarted && !ringDetailJob && needsRingDetails(focused)) loadRingDetails();
   if (focused && !flight && !state.atlas && !infoDialogOpen() &&
@@ -3163,7 +3418,7 @@ function animate(now) {
     shadows: state.shadows,
   });
   if (landmarkView.active && !landmarkView.frame) clearLandmark();
-  const animateMore = !backgroundStarted || flight || processedResources || exposureChanging ||
+  const animateMore = !backgroundStarted || flight || processedResources || exposureChanging || orbitsAnimating ||
     (state.playing && !state.atlas && !infoDialogOpen() && !observationGate?.blocked);
   if (!animateMore || now - lastActivityUi > 160) {
     updateCatalogProximity();
@@ -3205,6 +3460,9 @@ async function init() {
     });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2));
+    orbitSharedUniforms = createOrbitSharedUniforms(width, height, renderer.getPixelRatio());
+    orbitMarkers = createOrbitMarkers(orbitSharedUniforms);
+    scene.add(orbitMarkers.object);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -3361,6 +3619,7 @@ async function init() {
         observedClouds: observedClouds.snapshot(),
         subsolarPoint: observedSun,
         orbits: state.orbits,
+        hoveredOrbit: activeHoveredOrbitId(),
         labels: state.labels,
         starfield: starfield.snapshot(),
         atlas: state.atlas,
@@ -3433,6 +3692,7 @@ async function init() {
             position: body.root.position.toArray(),
             orbit: body.orbit,
             orbitVisible: body.orbitLine?.visible || false,
+            orbitTier: body.orbitTrack?.tier || null,
             visible: body.root.visible,
             x: projected.x,
             y: projected.y,

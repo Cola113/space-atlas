@@ -428,7 +428,7 @@ export const additionalBodies = [
   },
   catalogSatellite({
     id: "miranda", name: "天卫五", english: "MIRANDA", category: "天王星 / 冰质卫星", parent: "uranus", color: "#aba7a2", texture: "miranda", baseTexture: "2k_miranda.jpg",
-    radius: 0.13, orbit: 4.2, description: "天王星最大的内侧卫星之一，断裂、峡谷与年轻冰质地形拼接成奇异的拼布世界。",
+    radius: 0.13, orbit: 3.65, description: "天王星最大的内侧卫星之一，断裂、峡谷与年轻冰质地形拼接成奇异的拼布世界。",
     facts: [["physical:radius"], ["physical:orbit", "小时"], ["所属天体", "天王星", ""], ["表面特征", "拼布地形", ""]], feature: "维罗纳断崖与拼布地形", featureText: "维罗纳断崖、科罗娜地形和深长峡谷显示出天卫五曾经历剧烈的冰壳重塑。", caption: "天卫五地表", detail: "旅行者 2 号影像 / 真实贴图", source: "uranus/moons/miranda/"
   }),
   catalogSatellite({
@@ -511,7 +511,7 @@ export const additionalBodies = [
     description: `${name}是土星环系统中的小型卫星，轨道与环粒相互作用。`, facts: [["physical:radius"], ["physical:orbit", "天"], ["所属天体", "土星", ""], ["分类", "环卫星", ""]], feature, featureText, caption: `${name}轨道`, detail: "卡西尼号影像 / 程序化补全", source: `saturn/moons/${id}/`
   })),
   ...[
-    ["ariel", "天卫一", "ARIEL", "uranus", 0.16, 4.2], ["umbriel", "天卫二", "UMBRIEL", "uranus", 0.18, 5.1],
+    ["ariel", "天卫一", "ARIEL", "uranus", 0.16, 4.35], ["umbriel", "天卫二", "UMBRIEL", "uranus", 0.18, 5.1],
     ["titania", "天卫三", "TITANIA", "uranus", 0.23, 6.2], ["oberon", "天卫四", "OBERON", "uranus", 0.23, 7.3],
     ["nereid", "海卫二", "NEREID", "neptune", 0.11, 9.4], ["proteus", "海卫八", "PROTEUS", "neptune", 0.15, 3.2],
     ["styx", "冥卫五", "STYX", "pluto", 0.045, 4.2], ["nix", "冥卫二", "NIX", "pluto", 0.06, 5.1],

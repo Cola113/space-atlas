@@ -2045,3 +2045,50 @@ dialog::backdrop {
     padding: 4px 8px;
   }
 }
+
+.orbit-hover-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 26;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: var(--nasa-radius, 6px);
+  border: 1px solid var(--nasa-border-strong, rgba(255, 255, 255, 0.24));
+  background: var(--nasa-surface-solid, rgba(10, 13, 20, 0.92));
+  box-shadow: var(--nasa-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.08)), 0 8px 24px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(12px);
+  color: var(--nasa-text, #f5f7fa);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  will-change: transform;
+}
+.orbit-hover-tip[hidden] {
+  display: none;
+}
+.orbit-hover-tip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--orbit-tip-color, #aeb7c4);
+  box-shadow: 0 0 8px var(--orbit-tip-color, #aeb7c4);
+}
+.orbit-hover-tip-en {
+  font-family: var(--nasa-font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--nasa-text-soft, #aeb7c4);
+}
+.orbit-hover-tip-tag {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(158, 149, 204, 0.42);
+  color: #cbc4ee;
+  background: rgba(158, 149, 204, 0.14);
+}
