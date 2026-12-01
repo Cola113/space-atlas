@@ -2,6 +2,29 @@
 
 分支维护说明：用户于 2026-09-14 安排将已完成的工作合入 `main` 并清理其余远端分支，后续维护及文档链接使用 `main`。以下记录保留各次发布当时的提交与分支，不能据此判断当前分支状态。
 
+## 2026-11-30：Panstar 零停机发布、HTTP/3、贴图分档与地表观景优化
+
+2026-11-29 至 2026-11-30 将主线生产发布迁至 Panstar VPS 并完成贴图分档、按需环系加载、火星季节霜冻修复与地表连续变焦/共享日珥优化，当前应用实现与线上生效提交为 `c5f9e10c90dd89dfdec4b46f311b8cbd58b38738`（`main`，含 `a2e1391` ~ `f38784c`、`443dcda` / `4bb604b`、`ffd9f6e`、`c5f9e10`）：
+
+- **线上入口与部署核验**：
+  - 生产入口已迁至 Panstar VPS：[space.colafun.xyz](https://space.colafun.xyz/)、[atlas.icola.cc](https://atlas.icola.cc/) 及备用主机 [atlas-backup.icola.cc](https://atlas-backup.icola.cc/)；原 Vercel 站点 `space-atlas-pi.vercel.app` 已处于暂停状态，旧版未版本化 `/assets/` 回退至站外归档 `atlas-assets.icola.cc/legacy/`，不再依赖 Vercel。
+  - GitHub Actions `Checks`（运行 [#46396905301](https://github.com/Cola113/space-atlas/actions/runs/46396905301)）12/12 作业全绿：`test-and-build`、全部 10 个 `visual-gate` 并行分片及 `Deploy to Panstar` 均成功。
+  - 2026-12-01 实测三个生产域名 `/deploy-revision.txt` 均返回 `c5f9e10c90dd89dfdec4b46f311b8cbd58b38738`；`https://space.colafun.xyz/api/clouds` 返回 HTTP 200、`stale: false`、`error: null`（EUMETSAT 全球红外拼接，`observedAt: 2026-12-01T03:00:00.000Z`，覆盖 83.1%）。
+  - 本机 `test-results/production-observation/` 留存 `c5f9e10` 上线后核验记录：三域名修订一致、43 份优化资产 SHA-256 校验、AVIF/WebP 实际 MIME 检查、总览初始环系请求为 `0` 且选中土星后按 `/__atlas/c5f9e10c90dd89dfdec4b46f311b8cbd58b38738/assets/` 懒加载三份环系分包、水星/地球地表预览与 8× 变焦及轨道暂停/恢复状态。
+  - 版本标记说明：线上 `c5f9e10` 静态产物里的 `/release.json` 仍保留当时提交的 2026-11-28 标记；本次文档同步已将仓库 [public/release.json](public/release.json) 更新指向 `c5f9e10c90dd89dfdec4b46f311b8cbd58b38738`（`release: 2026-11-30-panstar-textures-rendering`），待下次发布同步到线上，且 `implementationCommit` 继续只记录应用实现提交，不冒充文档提交。
+- **发布管线、HTTP/3 与回退**：
+  - [deploy/panstar](deploy/panstar) 与 `scripts/prepare-vps-build.mjs` 按 40 位提交哈希隔离发布：构建后为 HTML、样式字体与 Vite 动态导入预加载路径写入 `/__atlas/<sha>/` 前缀；发布脚本先将 `dist/` 归档至 Cloudflare R2（`space-atlas-release-assets` / `atlas-assets.icola.cc`），拉起版本隔离的 `space-atlas-cloud@<sha>.service` 并核验 Unix socket `/api/clouds`，原子切换 `/srv/space-atlas/current` 后校验公网 HTTPS 路由、三场景与云图接口，失败自动回滚，验证通过后才清理上一版本。
+  - HTTP/3 配置见 [deploy/panstar/http3](deploy/panstar/http3)（Nginx 下发 `Alt-Svc: h3=":443"; ma=300` 并提供 HTTP/2 回退，`renew-sing-box-certificate.sh` 负责 `space-atlas` 证书原子发布与 `sing-box` 校验重载）。
+  - **回退方式**：Panstar 发布失败时脚本自动恢复上一版本软链；需要手工回退历史版本时，可取对应 GitHub Actions 产物 `space-atlas-<sha>`（保留 30 天）或按目标提交重新构建发布。下文保留 2026-09-14 Vercel 回退记录供历史追溯。
+- **单测、构建与主要应用改动**：
+  - 本地复验：`npm test` **186/186 通过**；`npm run build`（`tsc --noEmit && vite build`）通过（保留既有 Three.js 分包体积提示）。
+  - **加载与运行态优化**：预加载太阳/水星/金星/地球首屏预览、延后土卫六湖泊掩膜并按每帧 6 ms 预算合并首屏准备；轨道总览改用轻量单次散射环系（`ring-overview.js`），选中带环天体或屏幕半径达 24 CSS px 时才按需加载精细环带、公里级光学深度与多次散射表（地表土星视景仍使用精细环系）；轨道暂停待阻尼、曝光与就绪任务收尾后停绘。详见 [PERFORMANCE_VALIDATION.md](PERFORMANCE_VALIDATION.md)。
+  - **贴图分档与显存预算**：`scripts/build-texture-variants.mjs` 派生 43 份优化资产并写入 [provenance.json](public/solar-system/textures/optimized/provenance.json)（19 份太阳系源文件共 198,011,994 字节 → 21 份派生资产共 48,079,835 字节，含 14 份 3840 艺术贴图 AVIF、水星/金星 4K AVIF+WebP、地球/火星 4K WebP 与泰坦雾霾无损 WebP；22 份地表源文件共 38,719,068 字节 → 21 份 1920×960 预览共 7,510,386 字节与 1 份火星 8K RGBA WebP 全景 5,301,814 字节）；8K 星球贴图仅在桌面支持且天体屏幕直径达 1200 渲染像素时载入，轨道近景缓存按估算 RGBA8+mipmap 显存实施 224 MiB（桌面）/ 96 MiB（移动、触屏或 ≤4 GiB 内存设备）淘汰预算。详见 [TEXTURE_WORKFLOW.md](solar-system/TEXTURE_WORKFLOW.md)。
+  - **渲染与地表观景**：修复火星季节性极冠霜冻覆盖底层地表贴图（`d7cdee2`）；抽出共享日珥模块 `solar-prominences.js` 接入总览（见日即显）与地表天空（注明程序示意）；地表观景新增统一「望向」菜单与 1×–8× 滚轮/双指连续变焦（替代离散 1/2/4/8× 按钮与地球专属「赏月 4×」入口），≥1 MB 全景先载入 1920×960 预览再后台升级 4K/8K 原图，并独立异步补齐主星与云层贴图。门禁同步补齐主环径向范围内的土星投影形状量测（`b73f415`）与全屏控件状态等待（`ffd9f6e`）。
+- **保留限制**：派生 AVIF/WebP 与 1920×960 预览属于发布压缩与分档缓存，不增加原生科学观测细节；地表日珥明确为程序示意；其余艺术重建全景、星历近似、极轴外推、简化大气与非精密食相边界继续按 [REALISM_STANDARD.md](REALISM_STANDARD.md)、[GROUND_AUDIT.md](solar-system/GROUND_AUDIT.md)、[TEXTURE_WORKFLOW.md](solar-system/TEXTURE_WORKFLOW.md) 与 [surface/README.md](public/surface/README.md) 公开保留。
+
+---
+
 ## 2026-11-28：视觉门槛修复、海卫一/土卫八落点与文档同步
 
 2026-11-28 推进 `main` 基线，完成四项主线任务（CI 视觉门槛修复、全仓库文档与发布状态同步、海卫一南极落点与喷泉近景确认、土卫八 `SAT441` 真实星历与赤道山脊落点），应用实现提交 `dd9bb8772e9e3db04d1cf5f54ea3cf58d70efae6`（`main`）：

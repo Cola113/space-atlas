@@ -1,5 +1,17 @@
 # 主线改造实施记录
 
+## 2026-11-30 最新主线同步（Panstar 零停机发布 · HTTP/3 · 贴图分档与按需环系 · 连续地表观景）
+
+2026-11-29 至 2026-11-30 在 `2026-11-28`（`dd9bb87`）基线之上推进至应用实现提交 `c5f9e10c90dd89dfdec4b46f311b8cbd58b38738`（`main`），已完成并上线以下能力：
+
+1. **Panstar VPS 零停机发布、R2 站外归档与 HTTP/3（`a2e1391` ~ `f38784c`、`c5f9e10`）**：线上生产域名从 Vercel 迁移至 Panstar VPS（`space.colafun.xyz`、`atlas.icola.cc` 与备用域名 `atlas-backup.icola.cc`，原 Vercel 站点已暂停，旧页面未版本化 `/assets/` 回退至站外归档 `atlas-assets.icola.cc/legacy/`）。GitHub Actions `deploy-panstar` 在 `test-and-build` 通过后经 `scripts/prepare-vps-build.mjs` 将页面、样式字体与 Vite 动态导入预加载路径改写至 `/__atlas/<sha>/`，由 `deploy/panstar/install-release.sh` 先同步归档至 Cloudflare R2（`space-atlas-release-assets` / `atlas-assets.icola.cc`）、拉起版本隔离的 `space-atlas-cloud@<sha>.service` 并校验 `/api/clouds`，原子切换 `/srv/space-atlas/current` 且通过公网 HTTPS、三场景与云图核验后再清理上一版本；失败自动回滚。HTTP/3 配置（`Alt-Svc: h3=":443"; ma=300`、Nginx HTTP/2 回退与 `sing-box` 证书原子重载脚本）归档在 `deploy/panstar/http3/`。
+2. **首屏加速、按需环系加载与暂停停绘（`ea974a9`、`443dcda`）**：`solar-system/index.html` 预加载太阳/水星/金星/地球首屏预览；土卫六湖泊掩膜延后至首帧后加载；首屏纹理初始化与主体准备按每帧 6 ms 预算合并推进。拆分总览轻量单次散射环系（`ring-overview.js`），仅在选中带环天体或屏幕半径达 24 CSS px 时动态按需载入精细环带、公里级光学深度与多次散射表（地表土星视景直接使用精细环系）。轨道暂停待镜头阻尼、曝光过渡与就绪任务收尾后停止逐帧绘制，交互或资源到达时按需重绘（详见 `PERFORMANCE_VALIDATION.md`）。
+3. **发布贴图分档压缩与近景显存预算（`443dcda`）**：新增 `scripts/build-texture-variants.mjs` 与 `texture-variants.js`，从保留源文件派生 43 份优化资产并逐项记录哈希、PSNR 与经度接缝至 `public/solar-system/textures/optimized/provenance.json`（19 份太阳系源文件共 198,011,994 字节，派生 21 份资产共 48,079,835 字节——含 14 份 3840 艺术贴图 AVIF、水星/金星 4K AVIF+WebP 双回退、地球/火星 4K WebP 与泰坦雾霾无损 WebP；22 份地表源文件共 38,719,068 字节，派生 21 份 1920×960 预览共 7,510,386 字节与 1 份火星 8K RGBA WebP 全景 5,301,814 字节）。8K 原图仅在桌面支持且屏幕直径达 1200 渲染像素时按需请求；近景高清缓存按估算 RGBA8+mipmap 实施显存淘汰预算（桌面 224 MiB，移动端/触屏/≤4 GiB 内存设备 96 MiB），详见 `solar-system/TEXTURE_WORKFLOW.md`。
+4. **渲染修正、地表连续变焦与共享日珥（`d7cdee2`、`443dcda`）**：修复火星季节性极冠霜冻覆盖底层地表纹理的问题；抽出共享日珥模块 `solar-prominences.js`，总览视口内见日即显并接入地表天空（明确注明程序示意）；地表观景改为统一「望向」菜单与 1×–8× 滚轮/双指连续变焦（取代原离散 1/2/4/8× 按钮与地球专属「赏月 4×」入口），≥1 MB 高清全景先载入 1920×960 WebP 预览再后台升级 4K/8K 原图，主星与云层贴图在地形就绪后异步补齐。
+5. **自动门禁加固与线上核验（`b73f415`、`ffd9f6e`、`c5f9e10`）**：`verify-saturn-shadows.mjs` 限定在主环径向范围内量测土星投影形状；`verify-solar-controls.mjs` 等待 `fullscreenchange` 更新按钮文本避免全屏切换竞态；GitHub Actions `Checks`（run `#46396905301`）含 `test-and-build`、10 个 `visual-gate` 分片与 `Deploy to Panstar` 共 12 项作业全绿，详见 `RELEASE_RECEIPT.md`。
+
+---
+
 ## 2026-11-28 最新合并基线汇总（二十三处科学落点 · 六套星历 · Artemis 主题 · CI 全绿）
 
 截至 2026-11-28，仓库主线 `main` 在 2026-09-14 基础改造之上已完成并整合下列能力（历史阶段表保留在下文供追溯）：

@@ -1,5 +1,10 @@
 # TODO
 
+2026-11-30 Panstar 生产迁移、贴图分档与渲染/观景优化（`c5f9e10`）：
+- **Panstar VPS 零停机发布、R2 归档与 HTTP/3**：线上入口迁至 `space.colafun.xyz`、`atlas.icola.cc` 与备用域名 `atlas-backup.icola.cc`（原 Vercel 站点已暂停，旧版未版本化 `/assets/` 回退至 `atlas-assets.icola.cc/legacy/`）。`deploy-panstar` 通过 `scripts/prepare-vps-build.mjs` 将页面、样式字体与 Vite 动态导入预加载路径版本化至 `/__atlas/<sha>/`，先经 Cloudflare R2 归档再启动版本隔离云图服务并原子切换流量，失败自动回滚；HTTP/3（`Alt-Svc: h3=":443"; ma=300` + Nginx HTTP/2 回退与 `sing-box` 证书原子重载）同步归档于 `deploy/panstar/http3/`。
+- **首屏加速、环系按需加载与贴图分档**：预加载太阳/水星/金星/地球首屏预览、延后土卫六湖泊掩膜并按每帧 6 ms 预算合并首屏准备；拆分总览轻量单次散射环系，选中或屏幕半径达 24 CSS px 时再按需载入精细环带、公里级光学深度与多次散射表；轨道暂停待过渡收尾后停绘。新增 `scripts/build-texture-variants.mjs` 派生 43 份优化资产（记录于 [provenance.json](public/solar-system/textures/optimized/provenance.json)），8K 贴图按需触发，轨道近景高清缓存按 224 MiB（桌面）/ 96 MiB（移动与低内存）预算淘汰；详见 [性能验收](PERFORMANCE_VALIDATION.md)。
+- **渲染修复、地表连续变焦与共享日珥**：修复火星季节霜冻覆盖底层地表纹理；抽出共享日珥模块接入总览与地表天空（注明程序示意）；地表观景改为统一「望向」菜单与 1×–8× 滚轮/双指连续变焦，≥1 MB 全景先载入 1920×960 预览再后台升级 4K/8K 原图，并独立异步补齐主星与云层贴图。同步加固 `verify-saturn-shadows.mjs` 主环范围投影量测与 `verify-solar-controls.mjs` 全屏状态等待，`Checks` 12 项作业全绿。
+
 2026-11-28 视觉门槛修复、双星地表落点与文档状态同步：
 - **CI 视觉门槛修复与 Node 24 动作升级**：定位 `beb5962` 三个分片失败根因——（1）`surface.css` 在 `max-height: 500px` 媒体查询下 `.surface-footer` `row-gap: 6px` 低于 `>= 7.9px` 间距契约（已改为 `8px`）；（2）`main.js` 相机飞行推进将单帧步长上限卡在 `50ms`，导致无 GPU SwiftShader 上 1.7 秒飞行超过 30 秒超时（已放宽单步至 `250ms` 并提高 `verify-integration.mjs`/`verify-landings.mjs` 超时至 `90000ms`）；（3）`.github/workflows/checks.yml` 升级至 `actions/checkout@v6`、`actions/setup-node@v6`、`actions/upload-artifact@v7`（均原生运行于 Node 24）。
 - **海卫一与土卫八真实星历落点**：补齐「后续地表落点候选」中的优先 3（**海卫一 · 南极氮冰原** `60°S / 0°E`，沿用 NAIF `NEP098`）与优先 4（**土卫八 · 赤道山脊** `1°S / 55°E`，本次新接入 JPL `SAT441` NAIF `608` 真实星历与 `gm_de440.tpc` 边界开普勒锚点，实测更正旧平均椭圆估算的 `210°E` 次土星经度为真实 `354°E`），并用 `gemini-nano-banana-2.1` 生成原始 5504×3072 并交付 4096×2048 RGBA 全景，纳入 905 样本独立地平/天空对照、11 处主星相位与深度审计，以及「推荐观测时刻」（累计 13 处）；同步在总览验证海卫一南极氮气喷泉近景可见性（开关像素差 `>= 8`）。
@@ -103,7 +108,7 @@
 
 - [x] 将已有浏览器专项接入 CI 与发布门槛。`npm run test:visual` 一条命令跑五个专项：关键截图与场景切换（verify-integration）、土星环影开关四屏（verify-saturn-shadows）、手机/平板/短横屏布局与命中区（verify-solar-controls）、落点天空的环与天空像素（verify-sky-bodies）、二十三处落点 × 四屏与 canvas 像素（verify-landings，拆分为 10 个 CI 并行分片）。CI 的 `visual-gate` 作业在 `test-and-build` 之后运行它，失败时上传 `test-results/`。本门槛之外另有若干专项脚本不在其中，它们的既存失败见本文件末尾的「未入门槛的专项脚本」。
 - [x] 为自动运行配置可用浏览器、稳定日期与视角、合理的像素差异阈值，并保存失败截图及报告。浏览器通道由 `ATLAS_BROWSER_CHANNEL` 选择：本机默认用 Edge，CI 用 `npx playwright install --with-deps chromium` 装好的 Playwright 自带 Chromium（版本由 playwright 包锁定，不随 runner 漂移）；断言都是容差判断而不是与金标图逐像素比较，因为两种构建并不逐像素相同。门槛判定要求**每个专项退出码为 0，并且它自己写的数值报告存在、可解析、不含 `passed: false`**——只写出截图不算通过，专项在写报告前崩掉会被判失败。运行目标是被测应用的生产构建（`npm run build` 后由 `server/index.js` 在空闲端口提供 `dist/`），不是 dev server。
-- [x] 整理待办与验收记录中的过时状态，使当前能力、已完成项和后续计划一致。2026-11-28 已将 `TODO.md`、`IMPLEMENTATION_STATUS.md`、`RELEASE_ACCEPTANCE.md`、`public/ephemeris/README.md`、`public/surface/README.md`、`solar-system/GROUND_AUDIT.md`、`solar-system/BODY_MODELS.md`、`outputs/landing-candidates/README.md`、`public/release.json` 与 `RELEASE_RECEIPT.md` 同步至 23 处常规落点 / 905 样本 / 6 套星历 / 13 个推荐观测时刻基线，保留各历史轮次记录。
+- [x] 整理待办与验收记录中的过时状态，使当前能力、已完成项和后续计划一致。2026-11-28 已将 `TODO.md`、`IMPLEMENTATION_STATUS.md`、`RELEASE_ACCEPTANCE.md`、`public/ephemeris/README.md`、`public/surface/README.md`、`solar-system/GROUND_AUDIT.md`、`solar-system/BODY_MODELS.md`、`outputs/landing-candidates/README.md`、`public/release.json` 与 `RELEASE_RECEIPT.md` 同步至 23 处常规落点 / 905 样本 / 6 套星历 / 13 个推荐观测时刻基线；2026-12-01 进一步将 `public/release.json`、`RELEASE_RECEIPT.md`、`IMPLEMENTATION_STATUS.md`、`RELEASE_ACCEPTANCE.md` 与 `TODO.md` 同步至 `c5f9e10`（Panstar 零停机发布、HTTP/3、贴图分档、按需环系与连续地表观景基线），保留各历史轮次记录。
 
 ## 可加入的太阳系天体
 2026-09-13 至 09-15 的接入项已全部完成（火卫二、米兰达、土卫一/三/四/五、鸟神星、妊神星、阋神星、木卫五、土卫八/七/九、天卫一至四、海卫二/八、冥卫二至五、妊卫一/二、阋卫一），逐项范围见[天体模型](solar-system/BODY_MODELS.md)。

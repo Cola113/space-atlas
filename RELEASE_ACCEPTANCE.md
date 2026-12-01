@@ -1,4 +1,17 @@
-# 2026-09-14 改造验收与发布（含 2026-11-28 主线扩展追认）
+# 2026-09-14 改造验收与发布（含 2026-11-28 / 11-30 主线扩展追认）
+
+## 2026-11-30 生产迁移与渲染/贴图优化补充（`c5f9e10`）
+
+在保留下方 2026-11-28 及 2026-09-14 / 09-15 / 09-16 历史逐项验收表的同时，主线于 2026-11-29 至 2026-11-30 推进至应用实现提交 `c5f9e10c90dd89dfdec4b46f311b8cbd58b38738`，完成 Panstar 零停机生产发布迁移、HTTP/3 同步、贴图分档压缩、环系按需加载、火星霜冻修复与地表连续变焦/共享日珥优化（线上核验与回退见[发布记录](https://github.com/Cola113/space-atlas/blob/main/RELEASE_RECEIPT.md)）：
+
+| 新增/更新项 | 覆盖与实际核验 | 结论 |
+| --- | --- | --- |
+| 全站单测、生产构建与 CI 视觉门禁 | `npm test` **186/186 通过**；`npm run build`（`tsc --noEmit && vite build`）通过；GitHub Actions `Checks`（[#46396905301](https://github.com/Cola113/space-atlas/actions/runs/46396905301)）`test-and-build`、全部 10 个 `visual-gate` 并行分片与 `Deploy to Panstar` 共 12/12 作业全绿 | 通过 |
+| Panstar 零停机发布、R2 归档与 HTTP/3 | `deploy/panstar/` 与 `scripts/prepare-vps-build.mjs` 将页面、样式字体与 Vite 动态导入预加载路径版本化至 `/__atlas/<sha>/`，归档至 Cloudflare R2（`atlas-assets.icola.cc`）并原子切换；`space.colafun.xyz`、`atlas.icola.cc`、`atlas-backup.icola.cc` 实测 `/deploy-revision.txt` 均为 `c5f9e10`，`/api/clouds` 返回 200（`stale: false`）；原 Vercel 站点已暂停 | 通过 |
+| 贴图分档、按需环系与暂停停绘 | `scripts/build-texture-variants.mjs` 派生 43 份优化资产并记录于 [provenance.json](public/solar-system/textures/optimized/provenance.json)（太阳系 19 源 → 21 资产，地表 22 源 → 21 预览 + 火星 8K WebP）；`test-results/production-observation/` 实测 43 份线上资产 SHA-256 与 AVIF/WebP MIME 一致、初始环系请求为 `0` 且选中土星后按版本路径懒加载 3 份环系分包、暂停/恢复通过；详见 [性能验收](PERFORMANCE_VALIDATION.md) | 通过（不增加原生实测分辨率） |
+| 火星霜冻、共享日珥、地表连续变焦与门禁加固 | 修复火星季节极冠霜冻覆盖底层地表纹理；抽出共享日珥模块接入总览与地表天空（注明程序示意）；地表改用统一「望向」菜单、1×–8× 滚轮/双指连续变焦及 ≥1 MB 全景先预览后升级；`verify-saturn-shadows.mjs` 限定主环范围量测投影形状，`verify-solar-controls.mjs` 等待全屏状态同步 | 通过，保留既有艺术重建与程序示意边界 |
+
+---
 
 ## 2026-11-28 扩展基线验收补充
 
