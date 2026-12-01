@@ -68,6 +68,24 @@ try {
     await page.goto(base + '/solar-system/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.solarAtlas?.snapshot().ready && document.getElementById('loading-screen').hidden, null, { timeout: 90000 });
 
+    // 0. Verify prominent overview spotlight & topbar moments entries on every viewport.
+    await checkControlBox(page, '#topbar-moments', name);
+    await checkControlBox(page, '#explore-moments', name);
+    await page.screenshot({ path: fileURLToPath(new URL(`${name}-overview-entry.png`, out)), animations: 'disabled' });
+    await page.locator('#topbar-moments').click();
+    await page.waitForFunction(() => document.getElementById('moments-dialog')?.open === true);
+    await checkControlBox(page, '#close-moments', name);
+    await checkControlBox(page, '[data-moment-tab="all"]', name);
+    await checkControlBox(page, '[data-moment-tab="transit"]', name);
+    await page.locator('[data-moment-tab="transit"]').click();
+    assert.equal(await page.locator('.moments-section[data-moment-group="outer-surface"]').isVisible(), false, `${name} transit filter should hide outer-surface`);
+    assert.equal(await page.locator('[data-moment-id="jupiter-double-transit"]').isVisible(), true, `${name} transit filter should show double transit`);
+    await page.screenshot({ path: fileURLToPath(new URL(`${name}-moments-filtered.png`, out)), animations: 'disabled' });
+    await page.locator('[data-moment-tab="all"]').click();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.getElementById('moments-dialog')?.open === false);
+    assert.equal(await page.locator('#topbar-moments').evaluate((e) => document.activeElement === e), true, `${name} focus restore to topbar-moments`);
+
     // 1. Open Moments dialog from display-settings (available on every viewport) and verify controls + Escape restore.
     await page.locator('#display-settings summary').click();
     await checkControlBox(page, '#moments-button', name);
@@ -152,6 +170,20 @@ try {
       const briefText = await page.locator('#landmark-brief').textContent();
       assert.match(briefText, /Snodgrass & Ulrich/, 'sunspot landmark brief must cite differential rotation formula');
       await page.locator('#landmark-brief-close').click();
+
+      // Double Galilean shadow transit (Io + Europa simultaneously on Jupiter)
+      await page.locator('#topbar-moments').click();
+      await page.locator('[data-moment-id="jupiter-double-transit"]').click();
+      await page.waitForFunction(
+        () => {
+          const s = window.solarAtlas.snapshot();
+          const active = (s.moonTransits?.jupiter || []).filter((m) => m.active);
+          return s.selected === 'jupiter' && !s.flight && active.length >= 2;
+        },
+        null,
+        { timeout: 30000 },
+      );
+      await page.screenshot({ path: fileURLToPath(new URL('desktop-double-transit.png', out)), animations: 'disabled' });
 
       // Triton shadow & physical disc transit on Neptune (NEP098, 2046-07-07 03:30 UTC)
       await page.locator('#display-settings summary').click();

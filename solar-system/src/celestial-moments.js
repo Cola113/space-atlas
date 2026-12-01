@@ -6,14 +6,24 @@ import { geographicNormal } from './titan-glint.js';
 import { ringShadowAnchor } from './feature-anchors.js';
 import { primarySunspotAnchor } from './solar-sunspots.js';
 
+export const MOMENT_GROUPS = Object.freeze([
+  { id: 'transit', label: '凌星与日食' },
+  { id: 'phenomenon', label: '行星奇观' },
+  { id: 'inner-surface', label: '近地着陆' },
+  { id: 'outer-surface', label: '深空着陆' },
+]);
+
 // Curated observation moments and live ephemeris event finder.
 // Every date here is evaluated by the app's own physical state (JPL year bundles or
 // Astronomy Engine); no physical position, attitude or shadow is fabricated to fit a view.
 export const CELESTIAL_MOMENTS = Object.freeze([
+  // ── 凌星与日食 (6) ──────────────────────────────────────────────
   {
     id: 'io-shadow-transit',
+    group: 'transit',
     category: 'orbit',
     title: '木卫一影凌木星',
+    meta: '木星 · 2026-01-02',
     subtitle: '木星 · 2026-01-02 13:00 UTC',
     bodyId: 'jupiter',
     date: '2026-01-02T13:00:00Z',
@@ -21,13 +31,51 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     speed: 1000,
     cameraMode: 'shadow-transit',
     transitMoon: 'io',
+    brief: '本影与本体同框滑过木星云带',
     summary: '木卫一走到太阳与木星之间，本影与半影同时滑过南热带云带，卫星本体也在近侧凌星。',
     provenance: 'Astronomy Engine IMCCE L1.2 · 影心与本影直径已与 JPL DE440 独立复核（差 0.07%）',
   },
   {
+    id: 'jupiter-double-transit',
+    group: 'transit',
+    category: 'orbit',
+    title: '木卫一、二双星同凌',
+    meta: '木星 · 2026-12-29',
+    subtitle: '木星 · 2026-12-29 15:00 UTC',
+    bodyId: 'jupiter',
+    date: '2026-12-29T15:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'shadow-transit',
+    transitMoon: 'io',
+    transitMoons: Object.freeze(['io', 'europa']),
+    brief: '两颗伽利略卫星本影同落云顶',
+    summary: '木卫一（约 3,031 km）与木卫二（约 2,066 km）本影同时落在木星日面中央，相距约 1.74 万公里。',
+    provenance: 'Astronomy Engine IMCCE L1.2 · 实测扁球体求交 + 有限太阳盘本影/半影',
+  },
+  {
+    id: 'ganymede-shadow-transit',
+    group: 'transit',
+    category: 'orbit',
+    title: '木卫三影凌木星',
+    meta: '木星 · 2026-12-24',
+    subtitle: '木星 · 2026-12-24 06:15 UTC',
+    bodyId: 'jupiter',
+    date: '2026-12-24T06:15:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'shadow-transit',
+    transitMoon: 'ganymede',
+    brief: '太阳系最大卫星投下 3,529 km 本影',
+    summary: '木卫三正对木星日面中心经过，在赤道云带投下约 3,529 km 宽的巨型圆形本影。',
+    provenance: 'Astronomy Engine IMCCE L1.2 · 实测扁球体求交 + 有限太阳盘本影/半影',
+  },
+  {
     id: 'titan-shadow-transit',
+    group: 'transit',
     category: 'orbit',
     title: '土卫六影凌土星',
+    meta: '土星 · 2025-02-24',
     subtitle: '土星 · 2025-02-24 15:00 UTC',
     bodyId: 'saturn',
     date: '2025-02-24T15:00:00Z',
@@ -35,13 +83,16 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     speed: 1000,
     cameraMode: 'shadow-transit',
     transitMoon: 'titan',
+    brief: '侧视环面下，近四千公里本影掠云顶',
     summary: '土星春分前夕光环接近侧视，土卫六巨大的本影（约 3,992 km）正好投射在土星云顶上。',
     provenance: '本地 JPL SAT441 星历 · 实测扁球体求交 + 有限太阳盘本影/半影',
   },
   {
     id: 'triton-shadow-transit',
+    group: 'transit',
     category: 'orbit',
     title: '海卫一影凌海王星',
+    meta: '海王星 · 2046-07-07',
     subtitle: '海王星 · 2046-07-07 03:30 UTC',
     bodyId: 'neptune',
     date: '2046-07-07T03:30:00Z',
@@ -49,66 +100,16 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     speed: 1000,
     cameraMode: 'shadow-transit',
     transitMoon: 'triton',
+    brief: '九十年一遇逆行影凌，本体同框',
     summary: '海卫一逆行倾角约 157°，每约九十年才迎来一次影凌季；2046 年峰期其约 2,602 km 本影近直射海王星赤道云顶，同时可见近侧凌星本体。',
     provenance: '本地 JPL NEP098 星历（16 历元与 Horizons 最大差 16 m）· 实测扁球体求交 + 有限太阳盘本影/半影',
   },
   {
-    id: 'titan-sea-glint',
-    category: 'orbit',
-    title: '土卫六北极海面日镜反光',
-    subtitle: '土卫六 · 2014-08-19 14:00 UTC',
-    bodyId: 'titan',
-    date: '2014-08-19T14:00:00Z',
-    playing: false,
-    speed: 1000,
-    cameraMode: 'titan-glint',
-    glintTarget: Object.freeze({ latitude: 63.1055, longitude: 42.0117 }),
-    summary: '太阳光在克拉肯海与丽姬亚海的液态烃海面上形成镜面反射，镜头直接对准反光角平分方向。',
-    provenance: 'JPL SAT441 + 卡西尼雷达湖岸线（PIA17655）· 依据 5 μm 观测的可见光视觉增强',
-  },
-  {
-    id: 'sun-differential-spots',
-    category: 'orbit',
-    title: '太阳黑子与差动自转',
-    subtitle: '太阳 · 2025-07-01（第 25 周峰年附近 · 100k×）',
-    bodyId: 'sun',
-    date: '2025-07-01T12:00:00Z',
-    playing: true,
-    speed: 100000,
-    cameraMode: 'sunspot',
-    summary: '赤道自转周期约 24.5 天、中纬约 26.7 天；在 100k× 流速下可直观看到低纬黑子逐渐超前高纬活动区。',
-    provenance: 'Snodgrass & Ulrich (1990) 差动自转经验公式 · 黑子位置与活动周为程序示意',
-  },
-  {
-    id: 'saturn-ring-opening',
-    category: 'orbit',
-    title: '土星大张角光环与环影',
-    subtitle: '土星 · 2032-08-15 12:00 UTC',
-    bodyId: 'saturn',
-    date: '2032-08-15T12:00:00Z',
-    playing: false,
-    speed: 1000,
-    cameraMode: 'ring-shadow',
-    summary: '土星南至点前后光环大角度张开，401 区公里级实测环带在云顶投下清晰环影与卡西尼环缝亮带。',
-    provenance: 'PDS COUVIS_8001 光学厚度剖面 + Chandrasekhar 多次散射求解',
-  },
-  {
-    id: 'saturn-ring-crossing',
-    category: 'orbit',
-    title: '土星 2025 环面穿越',
-    subtitle: '土星 · 2025-03-23 16:00 UTC',
-    bodyId: 'saturn',
-    date: '2025-03-23T16:00:00Z',
-    playing: false,
-    speed: 1000,
-    cameraMode: 'ring-edge',
-    summary: '太阳几乎位于土星赤道环面内，宽阔光环收窄成近乎侧视的细线，环面掠射透射与暗面对比尤为明显。',
-    provenance: 'Astronomy Engine + NAIF PCK00011 极轴姿态',
-  },
-  {
     id: 'phobos-mars-sky',
+    group: 'transit',
     category: 'surface',
-    title: '火卫一斯蒂克尼 · 42° 巨型火星',
+    title: '火卫一 · 火星日食出影',
+    meta: '火卫一 · 2026-09-27',
     subtitle: '火卫一地表 · 2026-09-27 00:52 UTC',
     bodyId: 'phobos',
     siteId: 'phobos-311e',
@@ -116,13 +117,153 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     playing: false,
     speed: 500,
     cameraMode: 'surface',
+    brief: '42° 巨型火星悬空，倒放可看日食',
     summary: '火卫一刚走出火星影锥 12 分钟，视直径超过 42° 的火星悬在斯蒂克尼坑缘上方；切换倒放可回看火星日食。',
     provenance: '本地 JPL MAR099 星历（与 CSPICE 差 <0.65 m）· 轨道影像参考重绘全景',
   },
+
+  // ── 行星奇观 (8) ────────────────────────────────────────────────
+  {
+    id: 'saturn-ring-opening',
+    group: 'phenomenon',
+    category: 'orbit',
+    title: '土星大张角光环与环影',
+    meta: '土星 · 2032-08-15',
+    subtitle: '土星 · 2032-08-15 12:00 UTC',
+    bodyId: 'saturn',
+    date: '2032-08-15T12:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'ring-shadow',
+    brief: '南至点环面大张，401 区环影清晰',
+    summary: '土星南至点前后光环大角度张开，401 区公里级实测环带在云顶投下清晰环影与卡西尼环缝亮带。',
+    provenance: 'PDS COUVIS_8001 光学厚度剖面 + Chandrasekhar 多次散射求解',
+  },
+  {
+    id: 'saturn-ring-crossing',
+    group: 'phenomenon',
+    category: 'orbit',
+    title: '土星 2025 环面穿越',
+    meta: '土星 · 2025-03-23',
+    subtitle: '土星 · 2025-03-23 16:00 UTC',
+    bodyId: 'saturn',
+    date: '2025-03-23T16:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'ring-edge',
+    brief: '阳光掠射赤道，光环收成细线',
+    summary: '太阳几乎位于土星赤道环面内，宽阔光环收窄成近乎侧视的细线，环面掠射透射与暗面对比尤为明显。',
+    provenance: 'Astronomy Engine + NAIF PCK00011 极轴姿态',
+  },
+  {
+    id: 'saturn-north-hexagon',
+    group: 'phenomenon',
+    category: 'orbit',
+    title: '土星北极六边形风暴',
+    meta: '土星 · 2017-05-24 · 示意',
+    subtitle: '土星 · 2017-05-24 12:00 UTC',
+    bodyId: 'saturn',
+    date: '2017-05-24T12:00:00Z',
+    playing: true,
+    speed: 1000,
+    cameraMode: 'north-pole',
+    schematic: true,
+    brief: '北夏至阳光直射，俯瞰 78°N 急流',
+    summary: '2017 年土星北夏至太阳直射北纬 26.7°，整个北极 78°N 六边形急流与极地风眼处于明亮日照中。',
+    provenance: 'Astronomy Engine + NAIF PCK00011 · 六边形云流为自然色程序动画示意',
+  },
+  {
+    id: 'titan-sea-glint',
+    group: 'phenomenon',
+    category: 'orbit',
+    title: '土卫六北极海面日镜',
+    meta: '土卫六 · 2014-08-19',
+    subtitle: '土卫六 · 2014-08-19 14:00 UTC',
+    bodyId: 'titan',
+    date: '2014-08-19T14:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'titan-glint',
+    glintTarget: Object.freeze({ latitude: 63.1055, longitude: 42.0117 }),
+    brief: '阳光在克拉肯液态烃海面映出亮斑',
+    summary: '太阳光在克拉肯海与丽姬亚海的液态烃海面上形成镜面反射，镜头直接对准反光角平分方向。',
+    provenance: 'JPL SAT441 + 卡西尼雷达湖岸线（PIA17655）· 依据 5 μm 观测的可见光视觉增强',
+  },
+  {
+    id: 'sun-differential-spots',
+    group: 'phenomenon',
+    category: 'orbit',
+    title: '太阳黑子与差动自转',
+    meta: '太阳 · 2025-07-01 · 示意',
+    subtitle: '太阳 · 2025-07-01（第 25 周峰年附近 · 100k×）',
+    bodyId: 'sun',
+    date: '2025-07-01T12:00:00Z',
+    playing: true,
+    speed: 100000,
+    cameraMode: 'sunspot',
+    schematic: true,
+    brief: '100k× 直观看到赤道黑子超前高纬',
+    summary: '赤道自转周期约 24.5 天、中纬约 26.7 天；在 100k× 流速下可直观看到低纬黑子逐渐超前高纬活动区。',
+    provenance: 'Snodgrass & Ulrich (1990) 差动自转经验公式 · 黑子位置与活动周为程序示意',
+  },
+  {
+    id: 'uranus-tilted-rings',
+    group: 'phenomenon',
+    category: 'orbit',
+    title: '天王星 98° 躺倒环系',
+    meta: '天王星 · 2030-06-15',
+    subtitle: '天王星 · 2030-06-15 12:00 UTC',
+    bodyId: 'uranus',
+    date: '2030-06-15T12:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'pole-rings',
+    brief: '北极近正对太阳，13 道细环全张开',
+    summary: '2030 年天王星北夏至前后太阳直射北纬 82.2°，13 道实测环带几乎正对阳光展开。',
+    provenance: 'Astronomy Engine + PDS 天王星环系边界表 + NAIF PCK00011 极轴',
+  },
+  {
+    id: 'enceladus-south-plume',
+    group: 'phenomenon',
+    category: 'orbit',
+    title: '土卫二南极冰粒喷流',
+    meta: '土卫二 · 2032-08-15 · 示意',
+    subtitle: '土卫二 · 2032-08-15 12:00 UTC',
+    bodyId: 'enceladus',
+    date: '2032-08-15T12:00:00Z',
+    playing: true,
+    speed: 1000,
+    cameraMode: 'south-pole',
+    schematic: true,
+    brief: '南极虎纹裂缝向太空喷出冰晶羽流',
+    summary: '土星南至点前后南极受光，侧逆光视角下可见土卫二南极冰壳喷出的羽流粒子。',
+    provenance: '本地 JPL SAT441 星历 · 南极喷流粒子位置与亮度为卡西尼观测示意',
+  },
+  {
+    id: 'earth-night-lights',
+    group: 'phenomenon',
+    category: 'orbit',
+    title: '地球夜侧城市灯火',
+    meta: '地球 · 2026-09-22',
+    subtitle: '地球 · 2026-09-22 15:30 UTC',
+    bodyId: 'earth',
+    date: '2026-09-22T15:30:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'night-side',
+    nightView: true,
+    brief: '俯瞰东亚与欧亚夜光及晨昏线',
+    summary: '秋分前后转向地球背阳面，NASA Black Marble 城市夜光与晨昏微光同框显现。',
+    provenance: 'Astronomy Engine 轨道与姿态 · NASA Black Marble 2016 全球合成夜光（非实时）',
+  },
+
+  // ── 近地着陆 (6) ────────────────────────────────────────────────
   {
     id: 'earth-moonrise',
+    group: 'inner-surface',
     category: 'surface',
-    title: '冒纳凯阿 · 2026 中秋满月升云海',
+    title: '冒纳凯阿 · 中秋满月',
+    meta: '地球 · 2026-09-27',
     subtitle: '地球地表 · 2026-09-27 05:30 UTC',
     bodyId: 'earth',
     siteId: 'earth',
@@ -130,13 +271,16 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     playing: false,
     speed: 500,
     cameraMode: 'surface',
+    brief: '4207 米火山顶云海，99.5% 满月升起',
     summary: '海拔 4207 米死火山顶，夏威夷黄昏后 99.5% 满月刚升起至云海上方 15.1°；可用「望向」中的「月亮」取景，再用滚轮或双指放大细看。',
     provenance: 'Astronomy Engine 顶心视角 · 火山地貌与独立云海为艺术重建',
   },
   {
     id: 'moon-apollo15',
+    group: 'inner-surface',
     category: 'surface',
-    title: '阿波罗 15 号 · 月面仰望地球',
+    title: '阿波罗 15 号 · 月面望地球',
+    meta: '月球 · 1971-08-01',
     subtitle: '月球地表 · 1971-08-01 17:00 UTC',
     bodyId: 'moon',
     siteId: 'moon',
@@ -144,41 +288,154 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     playing: false,
     speed: 1000,
     cameraMode: 'surface',
-    summary: '1971 年哈德利-亚平宁着陆区实拍全景，地球高悬 68.3°；开启 8× 望远镜可见地球夜侧城市灯光。',
+    brief: '1971 实拍月面全景，地球高悬 68°',
+    summary: '1971 年哈德利-亚平宁着陆区实拍全景，地球高悬 68.3°；滚轮放大可见地球夜侧城市灯光。',
     provenance: 'NASA 阿波罗 15 号实拍全景拼接 · IAU 月球姿态与共享地球夜光',
   },
   {
-    id: 'miranda-summer-2085',
+    id: 'moon-chang-e-4',
+    group: 'inner-surface',
     category: 'surface',
-    title: '天卫五 · 2085 极昼高阳',
-    subtitle: '天卫五地表 · 2085-06-15 12:00 UTC',
-    bodyId: 'miranda',
-    siteId: 'miranda',
-    date: '2085-06-15T12:00:00Z',
+    title: '嫦娥四号 · 月背冯·卡门坑',
+    meta: '月球背面 · 2019-01-03',
+    subtitle: '月球背面 · 2019-01-03 02:26 UTC',
+    bodyId: 'moon',
+    siteId: 'moon-farside',
+    date: '2019-01-03T02:26:00Z',
     playing: false,
     speed: 1000,
     cameraMode: 'surface',
-    summary: '天王星 98° 躺倒自转带来数十年一季：与 2026 年终日极夜相反，2085 年维罗纳断崖正午太阳升至高空。',
-    provenance: '本地 JPL URA184 星历 · 旅行者 2 号地貌参考艺术重建',
+    brief: '人类首次着陆月背，地球永不升起',
+    summary: '定格 2019 年嫦娥四号着陆时刻，冯·卡门坑底朝阳高 31.5°，地球永远藏在地平线下方 −39.2°。',
+    provenance: 'Astronomy Engine + 嫦娥四号着陆点坐标论文 · 地貌依据公开资料艺术重建',
   },
   {
-    id: 'triton-neptune-sky',
+    id: 'mars-curiosity',
+    group: 'inner-surface',
     category: 'surface',
-    title: '海卫一南极 · 8° 蔚蓝海王星',
-    subtitle: '海卫一地表 · 2026-09-26 22:00 UTC',
-    bodyId: 'triton',
-    siteId: 'triton',
-    date: '2026-09-26T22:00:00Z',
+    title: '好奇号 · 火星盖迪兹谷',
+    meta: '火星 · 2026-09-12',
+    subtitle: '火星地表 · 2026-09-12 02:00 UTC',
+    bodyId: 'mars',
+    siteId: 'mars',
+    date: '2026-09-12T02:00:00Z',
+    playing: false,
+    speed: 500,
+    cameraMode: 'surface',
+    brief: '341 张实拍拼接，层状岩壁与古河道',
+    summary: '好奇号在夏普山麓盖迪兹谷拍下的实拍全景拼接，午后约 29.2° 斜阳照亮河道碎石与岩层。',
+    provenance: 'NASA / JPL PIA26410 实拍拼接（缺测脚下 AI 补绘）· 火星散射天空示意',
+  },
+  {
+    id: 'mercury-pole-horizon',
+    group: 'inner-surface',
+    category: 'surface',
+    title: '水星北极 · 擦边巨日',
+    meta: '水星 · 2026-08-15',
+    subtitle: '水星北极 · 2026-08-15 12:00 UTC',
+    bodyId: 'mercury',
+    siteId: 'mercury-pole',
+    date: '2026-08-15T12:00:00Z',
     playing: false,
     speed: 1000,
     cameraMode: 'surface',
-    summary: '站在南纬 60° 氮冰原望向北方，视直径约 8° 的海王星悬于 29.8° 仰角，与地平线近 30° 的太阳交相照亮冰原。',
-    provenance: '本地 JPL NEP098（DE442）真实星历 · 旅行者 2 号地貌参考艺术重建',
+    brief: '1.7° 巨大太阳贴地平线绕行',
+    summary: '水星近日点前后，视直径达 1.73° 的太阳仅高出北极地平线 2.0°，浅坑内部终年不见阳光。',
+    provenance: 'Astronomy Engine + IAU 水星 3:2 自转共振 · 地貌为艺术重建',
+  },
+  {
+    id: 'venus-venera13',
+    group: 'inner-surface',
+    category: 'surface',
+    title: '金星 13 号 · 硫酸云地表',
+    meta: '金星 · 2026-12-11',
+    subtitle: '金星地表 · 2026-12-11 06:00 UTC',
+    bodyId: 'venus',
+    siteId: 'venus',
+    date: '2026-12-11T06:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'surface',
+    brief: '浓密硫酸云把阳光散成炽热赭黄',
+    summary: '参考 1982 年金星 13 号着陆区重建的层状岩板地貌，正午浓厚硫酸云只透出均匀赭黄漫射光。',
+    provenance: '金星 13 号实拍参考 AI 重绘 · 浓云漫射大气为展示近似',
+  },
+
+  // ── 深空着陆 (8) ────────────────────────────────────────────────
+  {
+    id: 'io-subjovian-sky',
+    group: 'outer-surface',
+    category: 'surface',
+    title: '木卫一 · 天顶巨型木星',
+    meta: '木卫一 · 2026-09-13',
+    subtitle: '木卫一地表 · 2026-09-13 20:49 UTC',
+    bodyId: 'io',
+    siteId: 'io-subjovian',
+    date: '2026-09-13T20:48:57Z',
+    playing: false,
+    speed: 500,
+    cameraMode: 'surface',
+    brief: '次木星点火山口，19° 木星悬头顶',
+    summary: '站在木卫一次木星点硫质火山口边缘，视直径 19.1° 的木星几乎固定在天顶 89.7° 高处。',
+    provenance: 'Astronomy Engine 伽利略卫星模型 · 火山地貌与熔岩裂隙为艺术重建',
+  },
+  {
+    id: 'europa-subjovian-sky',
+    group: 'outer-surface',
+    category: 'surface',
+    title: '木卫二 · 冰脊仰望木星',
+    meta: '木卫二 · 2026-09-12',
+    subtitle: '木卫二地表 · 2026-09-12 12:00 UTC',
+    bodyId: 'europa',
+    siteId: 'europa-subjovian',
+    date: '2026-09-12T12:00:00Z',
+    playing: false,
+    speed: 500,
+    cameraMode: 'surface',
+    brief: '双脊冰原正上方，12° 木星恒悬天顶',
+    summary: '站在木卫二次木星点双脊冰原上，12.0° 宽的木星高悬 87.5° 近天顶，每圈公转都会迎来木星日食。',
+    provenance: 'Astronomy Engine 伽利略卫星模型 · 冰原双脊为艺术重建',
+  },
+  {
+    id: 'enceladus-south-surface',
+    group: 'outer-surface',
+    category: 'surface',
+    title: '土卫二南极 · 虎纹与土星',
+    meta: '土卫二 · 2032-08-15',
+    subtitle: '土卫二地表 · 2032-08-15 06:00 UTC',
+    bodyId: 'enceladus',
+    siteId: 'enceladus',
+    date: '2032-08-15T06:00:00Z',
+    playing: false,
+    speed: 500,
+    cameraMode: 'surface',
+    brief: '冰粒喷流升空，28° 土星低悬天际',
+    summary: '土星南至点日照洒在南极虎纹冰原上，冰粒喷流向星空升起，视直径 28.2° 的土星低悬 12.4°。',
+    provenance: '本地 JPL SAT441 星历 · 虎纹裂缝与冰喷流为卡西尼资料艺术重建',
+  },
+  {
+    id: 'titan-huygens-surface',
+    group: 'outer-surface',
+    category: 'surface',
+    title: '土卫六 · 惠更斯雾霾平原',
+    meta: '土卫六 · 2026-09-20',
+    subtitle: '土卫六地表 · 2026-09-20 12:00 UTC',
+    bodyId: 'titan',
+    siteId: 'titan',
+    date: '2026-09-20T12:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'surface',
+    brief: '浓厚橙色大气与冰卵石，外太阳系唯一着陆',
+    summary: '惠更斯号着陆区午后，浓厚橙色雾霾遮住星空与土星，水冰卵石散落在暗色烃沉积平原上。',
+    provenance: '本地 JPL SAT441 星历 · 依据惠更斯号照片特征艺术重建，大气散射为示意',
   },
   {
     id: 'iapetus-open-rings',
+    group: 'outer-surface',
     category: 'surface',
-    title: '土卫八赤道山脊 · 大张角土星环',
+    title: '土卫八 · 大张角土星环',
+    meta: '土卫八 · 2031-05-01',
     subtitle: '土卫八地表 · 2031-05-01 12:00 UTC',
     bodyId: 'iapetus',
     siteId: 'iapetus',
@@ -186,8 +443,60 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     playing: false,
     speed: 1000,
     cameraMode: 'surface',
+    brief: '15° 倾角独享 −15.6° 受光大张角光环',
     summary: '借助土卫八相对土星赤道约 15° 的轨道倾角，在土星南至点迎来 −15.6° 大张角受光环面，卡西尼暗区与水冰交界处同时可见。',
     provenance: '本地 JPL SAT441（NAIF 608）真实星历 · 卡西尼号地貌参考艺术重建',
+  },
+  {
+    id: 'miranda-summer-2085',
+    group: 'outer-surface',
+    category: 'surface',
+    title: '天卫五 · 2085 断崖极昼',
+    meta: '天卫五 · 2085-06-15',
+    subtitle: '天卫五地表 · 2085-06-15 12:00 UTC',
+    bodyId: 'miranda',
+    siteId: 'miranda',
+    date: '2085-06-15T12:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'surface',
+    brief: '天王星 98° 倾角，数十年一遇极昼高阳',
+    summary: '天王星 98° 躺倒自转带来数十年一季：与 2026 年终日极夜相反，2085 年维罗纳断崖正午太阳升至高空。',
+    provenance: '本地 JPL URA184 星历 · 旅行者 2 号地貌参考艺术重建',
+  },
+  {
+    id: 'triton-neptune-sky',
+    group: 'outer-surface',
+    category: 'surface',
+    title: '海卫一南极 · 蔚蓝海王星',
+    meta: '海卫一 · 2026-09-26',
+    subtitle: '海卫一地表 · 2026-09-26 22:00 UTC',
+    bodyId: 'triton',
+    siteId: 'triton',
+    date: '2026-09-26T22:00:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'surface',
+    brief: '南纬 60° 氮冰原，8° 海王星悬北天',
+    summary: '站在南纬 60° 氮冰原望向北方，视直径约 8° 的海王星悬于 29.8° 仰角，与地平线近 30° 的太阳交相照亮冰原。',
+    provenance: '本地 JPL NEP098（DE442）真实星历 · 旅行者 2 号地貌参考艺术重建',
+  },
+  {
+    id: 'charon-pluto-sky',
+    group: 'outer-surface',
+    category: 'surface',
+    title: '冥卫一峡谷 · 仰望冥王星',
+    meta: '冥卫一 · 2026-09-19',
+    subtitle: '冥卫一地表 · 2026-09-19 22:49 UTC',
+    bodyId: 'charon',
+    siteId: 'charon',
+    date: '2026-09-19T22:49:00Z',
+    playing: false,
+    speed: 1000,
+    cameraMode: 'surface',
+    brief: '互相潮汐锁定，7.2° 冥王星恒悬天顶',
+    summary: '站在冥卫一赤道冰质峡谷带，视直径 7.2° 的冥王星高悬 87.5° 天顶几乎一动不动。',
+    provenance: '本地 JPL PLU060 真实星历 · 新视野号地貌描述艺术重建',
   },
 ]);
 
@@ -204,25 +513,35 @@ export function computeMomentCameraOffset({ moment, body, frame, baseDistance })
   body.mesh.updateWorldMatrix(true, false);
   const sun = body.sunDirection?.clone().normalize() || new THREE.Vector3(1, 0, 0);
 
-  if (moment.cameraMode === 'shadow-transit' && moment.transitMoon) {
+  if (moment.cameraMode === 'shadow-transit' && (moment.transitMoons?.length || moment.transitMoon)) {
     const parentState = frame.bodies.get(body.id);
-    const moonState = frame.bodies.get(moment.transitMoon);
     const sunState = frame.bodies.get('sun');
-    if (parentState && moonState && sunState) {
+    const moonIds = moment.transitMoons?.length ? moment.transitMoons : [moment.transitMoon];
+    if (parentState && sunState) {
       const axes = physicalAxes(body.id);
       const rotation = physicalGeometryRotation(parentState.orientation);
-      const transit = computeMoonTransit({
-        sunPositionKm: sunState.positionKm,
-        parentPositionKm: parentState.positionKm,
-        moonPositionKm: moonState.positionKm,
-        parentAxesKm: axes,
-        parentRotation: rotation,
-        moonRadiusKm: physicalData[moment.transitMoon].radiusKm,
-        sunRadiusKm: physicalData.sun.radiusKm,
-      });
-      if (transit) {
-        const worldHit = transit.centerGeometry.clone().applyMatrix4(body.mesh.matrixWorld);
-        const outDir = worldHit.sub(body.root.position).normalize();
+      const combined = new THREE.Vector3();
+      let hitCount = 0;
+      for (const moonId of moonIds) {
+        const moonState = frame.bodies.get(moonId);
+        if (!moonState) continue;
+        const transit = computeMoonTransit({
+          sunPositionKm: sunState.positionKm,
+          parentPositionKm: parentState.positionKm,
+          moonPositionKm: moonState.positionKm,
+          parentAxesKm: axes,
+          parentRotation: rotation,
+          moonRadiusKm: physicalData[moonId].radiusKm,
+          sunRadiusKm: physicalData.sun.radiusKm,
+        });
+        if (transit) {
+          const worldHit = transit.centerGeometry.clone().applyMatrix4(body.mesh.matrixWorld);
+          combined.add(worldHit.sub(body.root.position).normalize());
+          hitCount++;
+        }
+      }
+      if (hitCount > 0) {
+        const outDir = combined.normalize();
         // Frame slightly toward sunlight so both shadow umbra and foreground transit moon sit cleanly in view.
         let viewDir = outDir.clone().multiplyScalar(0.84).addScaledVector(sun, 0.24).normalize();
         // When a central transit sits nearly dead-subsolar (such as Triton on Neptune in 2046),
@@ -276,6 +595,45 @@ export function computeMomentCameraOffset({ moment, body, frame, baseDistance })
     const tangent = new THREE.Vector3().crossVectors(north, sun).normalize();
     const viewDir = sun.clone().multiplyScalar(0.82).addScaledVector(tangent, 0.45).addScaledVector(north, 0.14).normalize();
     return viewDir.multiplyScalar(baseDistance * 0.94);
+  }
+
+  if (moment.cameraMode === 'north-pole') {
+    const north = new THREE.Vector3(0, 1, 0).applyQuaternion(
+      body.tilted.getWorldQuaternion(new THREE.Quaternion()),
+    );
+    const viewDir = north.clone().multiplyScalar(0.86).addScaledVector(sun, 0.44).normalize();
+    return viewDir.multiplyScalar(baseDistance * 0.78);
+  }
+
+  if (moment.cameraMode === 'pole-rings') {
+    const north = new THREE.Vector3(0, 1, 0).applyQuaternion(
+      body.tilted.getWorldQuaternion(new THREE.Quaternion()),
+    );
+    const side = new THREE.Vector3().crossVectors(north, sun);
+    if (side.lengthSq() < 1e-6) side.set(0, 1, 0);
+    side.normalize();
+    const viewDir = north.clone().multiplyScalar(0.72).addScaledVector(sun, 0.46).addScaledVector(side, 0.34).normalize();
+    return viewDir.multiplyScalar(baseDistance * 0.92);
+  }
+
+  if (moment.cameraMode === 'south-pole') {
+    const north = new THREE.Vector3(0, 1, 0).applyQuaternion(
+      body.tilted.getWorldQuaternion(new THREE.Quaternion()),
+    );
+    const side = new THREE.Vector3().crossVectors(north, sun);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize();
+    const viewDir = north.clone().multiplyScalar(-0.40).addScaledVector(side, 0.84).addScaledVector(sun, -0.22).normalize();
+    return viewDir.multiplyScalar(baseDistance * 0.82);
+  }
+
+  if (moment.cameraMode === 'night-side') {
+    const north = new THREE.Vector3(0, 1, 0).applyQuaternion(
+      body.tilted.getWorldQuaternion(new THREE.Quaternion()),
+    );
+    const side = new THREE.Vector3().crossVectors(north, sun).normalize();
+    const viewDir = sun.clone().multiplyScalar(-0.88).addScaledVector(side, 0.24).addScaledVector(north, 0.26).normalize();
+    return viewDir.multiplyScalar(baseDistance * 0.92);
   }
 
   if (moment.cameraMode === 'sunspot') {
@@ -365,8 +723,10 @@ export function findNextJupiterShadowTransit(fromDate, provider = physicalState,
   const iso = new Date(best.t).toISOString();
   return {
     id: `live-jupiter-${best.moonId}-${best.t}`,
+    group: 'transit',
     category: 'orbit',
     title: `${moonNames[best.moonId] || best.moonId} 影凌木星`,
+    meta: `木星 · ${iso.slice(0, 10)}`,
     subtitle: `木星 · ${iso.replace('T', ' ').slice(0, 16)} UTC`,
     bodyId: 'jupiter',
     date: iso,
@@ -376,6 +736,7 @@ export function findNextJupiterShadowTransit(fromDate, provider = physicalState,
     transitMoon: best.moonId,
     umbraKm: Math.round(best.geometry.shadowDiameterKm),
     incidence: best.incidence,
+    brief: `实时检出：本影约 ${Math.round(best.geometry.shadowDiameterKm)} km 宽`,
     summary: `由当前模拟日期向后实时检索得到：${moonNames[best.moonId]}正在木星云顶投下约 ${Math.round(best.geometry.shadowDiameterKm)} km 宽的本影。`,
     provenance: 'Astronomy Engine IMCCE L1.2 实时星历检索',
   };

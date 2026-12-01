@@ -10,6 +10,7 @@ import { geographicNormal, mirrorStrength } from '../src/titan-glint.js';
 import { resolveLandingSite, surfaceFrame, horizonAngles, sunHiddenByParent } from '../src/surface/geometry.js';
 import { evaluateSunspots } from '../src/solar-sunspots.js';
 import {
+  MOMENT_GROUPS,
   CELESTIAL_MOMENTS,
   momentById,
   computeMomentCameraOffset,
@@ -31,22 +32,30 @@ function mockObjects(ids) {
   }));
 }
 
-test('curated celestial moments have valid metadata, targets, and dates inside 1900-2100', () => {
+test('curated celestial moments have valid metadata, categories, targets, and dates inside 1900-2100', () => {
   const seen = new Set();
   const bodyIds = new Set(bodies.map((b) => b.id));
-  assert.ok(CELESTIAL_MOMENTS.length >= 8);
+  const groupIds = new Set(MOMENT_GROUPS.map((g) => g.id));
+  const groupCounts = new Map(MOMENT_GROUPS.map((g) => [g.id, 0]));
+  assert.ok(CELESTIAL_MOMENTS.length >= 24);
   for (const m of CELESTIAL_MOMENTS) {
     assert.ok(!seen.has(m.id), `duplicate moment id ${m.id}`);
     seen.add(m.id);
     assert.equal(momentById(m.id), m);
+    assert.ok(groupIds.has(m.group), `unknown moment group ${m.group} for ${m.id}`);
+    groupCounts.set(m.group, groupCounts.get(m.group) + 1);
     assert.ok(bodyIds.has(m.bodyId), `unknown bodyId ${m.bodyId}`);
     const year = new Date(m.date).getUTCFullYear();
     assert.ok(year >= 1900 && year <= 2100, `moment ${m.id} date out of ephemeris range: ${m.date}`);
-    assert.ok(m.provenance && m.summary && m.title);
+    assert.ok(m.provenance && m.summary && m.title && m.meta && m.brief);
+    assert.ok(m.brief.length <= 26, `moment ${m.id} brief too verbose (${m.brief.length}): ${m.brief}`);
     if (m.category === 'surface') {
       const site = resolveLandingSite(m.siteId);
       assert.ok(site && site.id === m.bodyId, `invalid surface site ${m.siteId} for ${m.id}`);
     }
+  }
+  for (const [group, count] of groupCounts) {
+    assert.ok(count >= 4, `expected >=4 moments in group ${group}, got ${count}`);
   }
 });
 
@@ -130,6 +139,65 @@ test('orbital moments verify real shadow transits, Titan specular glint alignmen
     updateDisplayState(sunObjs, sunFrame, { guides: false });
     const sunOffset = computeMomentCameraOffset({ moment: sunMoment, body: sunObjs.get('sun'), frame: sunFrame, baseDistance: 15 });
     assert.ok(sunOffset && Math.abs(sunOffset.length() - 15 * 0.86) < 1e-6);
+
+    // 5. Jupiter double shadow transit (Io + Europa) and Ganymede solo central transit
+    const doubleMoment = momentById('jupiter-double-transit');
+    const doubleFrame = provider.frame(new Date(doubleMoment.date));
+    const jupAxes = physicalAxes('jupiter');
+    const jupRot = physicalGeometryRotation(doubleFrame.bodies.get('jupiter').orientation);
+    const ioDouble = computeMoonTransit({
+      sunPositionKm: doubleFrame.bodies.get('sun').positionKm,
+      parentPositionKm: doubleFrame.bodies.get('jupiter').positionKm,
+      moonPositionKm: doubleFrame.bodies.get('io').positionKm,
+      parentAxesKm: jupAxes,
+      parentRotation: jupRot,
+      moonRadiusKm: physicalData.io.radiusKm,
+      sunRadiusKm: physicalData.sun.radiusKm,
+    });
+    const euDouble = computeMoonTransit({
+      sunPositionKm: doubleFrame.bodies.get('sun').positionKm,
+      parentPositionKm: doubleFrame.bodies.get('jupiter').positionKm,
+      moonPositionKm: doubleFrame.bodies.get('europa').positionKm,
+      parentAxesKm: jupAxes,
+      parentRotation: jupRot,
+      moonRadiusKm: physicalData.europa.radiusKm,
+      sunRadiusKm: physicalData.sun.radiusKm,
+    });
+    assert.ok(ioDouble && ioDouble.shadowDiameterKm > 2900 && euDouble && euDouble.shadowDiameterKm > 1950);
+    assert.ok(ioDouble.hitLocalKm.distanceTo(euDouble.hitLocalKm) > 10000);
+    const jupObjs = mockObjects(['sun', 'jupiter', 'io', 'europa']);
+    updateDisplayState(jupObjs, doubleFrame, { guides: false });
+    const doubleOffset = computeMomentCameraOffset({ moment: doubleMoment, body: jupObjs.get('jupiter'), frame: doubleFrame, baseDistance: 10 });
+    assert.ok(doubleOffset && Math.abs(doubleOffset.length() - 10 * 0.80) < 1e-6);
+
+    const ganyMoment = momentById('ganymede-shadow-transit');
+    const ganyFrame = provider.frame(new Date(ganyMoment.date));
+    const ganyShadow = computeMoonTransit({
+      sunPositionKm: ganyFrame.bodies.get('sun').positionKm,
+      parentPositionKm: ganyFrame.bodies.get('jupiter').positionKm,
+      moonPositionKm: ganyFrame.bodies.get('ganymede').positionKm,
+      parentAxesKm: jupAxes,
+      parentRotation: physicalGeometryRotation(ganyFrame.bodies.get('jupiter').orientation),
+      moonRadiusKm: physicalData.ganymede.radiusKm,
+      sunRadiusKm: physicalData.sun.radiusKm,
+    });
+    assert.ok(ganyShadow && ganyShadow.shadowDiameterKm > 3400 && ganyShadow.shadowDiameterKm < 3700);
+
+    // 6. Extended orbital framing modes: Saturn hexagon, Uranus 98 deg rings, Enceladus plume, Earth night lights
+    for (const [id, needed] of [
+      ['saturn-north-hexagon', ['sun', 'saturn']],
+      ['uranus-tilted-rings', ['sun', 'uranus']],
+      ['enceladus-south-plume', ['sun', 'saturn', 'enceladus']],
+      ['earth-night-lights', ['sun', 'earth']],
+    ]) {
+      const m = momentById(id);
+      await provider.ensure(new Date(m.date), needed, { prefetch: false });
+      const f = provider.frame(new Date(m.date));
+      const o = mockObjects(needed);
+      updateDisplayState(o, f, { guides: false });
+      const off = computeMomentCameraOffset({ moment: m, body: o.get(m.bodyId), frame: f, baseDistance: 10 });
+      assert.ok(off && Number.isFinite(off.length()) && off.length() > 5, `invalid offset for ${id}`);
+    }
   } finally {
     provider.dispose();
   }
@@ -167,6 +235,21 @@ test('surface moments verify real Phobos daylight/Mars sky and Miranda 2085 summ
     const iapetusFrame = surfaceFrame(resolveLandingSite(iapetusMoment.siteId), new Date(iapetusMoment.date), provider);
     assert.ok(horizonAngles(iapetusFrame.targets.Saturn.direction).altitude > 27);
     assert.ok(horizonAngles(iapetusFrame.targets.Sun.direction).altitude > 15);
+
+    // Verify all additional curated surface moments are genuinely sunlit and non-eclipsed.
+    for (const id of [
+      'moon-chang-e-4', 'mars-curiosity', 'mercury-pole-horizon', 'venus-venera13',
+      'io-subjovian-sky', 'europa-subjovian-sky', 'enceladus-south-surface',
+      'titan-huygens-surface', 'charon-pluto-sky',
+    ]) {
+      const m = momentById(id);
+      const site = resolveLandingSite(m.siteId);
+      await provider.ensure(new Date(m.date), [site.id, site.parent.toLowerCase()], { prefetch: false });
+      const f = surfaceFrame(site, new Date(m.date), provider);
+      assert.equal(sunHiddenByParent(f, site), false, `${id} should not be eclipsed by parent`);
+      const sunAlt = horizonAngles(f.targets.Sun.direction).altitude;
+      assert.ok(sunAlt > 1.5, `${id} expected sunlit sky, got sunAlt=${sunAlt}`);
+    }
   } finally {
     provider.dispose();
   }

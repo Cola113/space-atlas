@@ -68,6 +68,7 @@ import { physicalSubsolarPoint } from './earth-observation.js';
 import { createStarfield } from "./starfield.js";
 import { bindTitanGlint } from './titan-glint.js';
 import {
+  MOMENT_GROUPS,
   CELESTIAL_MOMENTS,
   momentById,
   computeMomentCameraOffset,
@@ -201,6 +202,7 @@ let manualCatalogZone = null;
 let surfaceOrbitPose = null;
 let momentsOpener = null;
 let momentBusy = false;
+let activeMomentGroup = "all";
 
 function saveObservation() {
   const body = objects.get(state.selected);
@@ -1991,24 +1993,75 @@ function updateSongbird2077Orbit(dt = 0) {
   }
 }
 
+function setMomentsGroup(groupId) {
+  activeMomentGroup = groupId;
+  const tabs = $("moments-tabs");
+  const list = $("moments-list");
+  if (tabs) {
+    tabs.querySelectorAll("[data-moment-tab]").forEach((tab) => {
+      const selected = tab.dataset.momentTab === groupId;
+      tab.classList.toggle("active", selected);
+      tab.setAttribute("aria-selected", String(selected));
+    });
+  }
+  if (list) {
+    list.classList.toggle("is-filtered", groupId !== "all");
+    list.querySelectorAll(".moments-section").forEach((section) => {
+      section.hidden = groupId !== "all" && section.dataset.momentGroup !== groupId;
+    });
+  }
+  const content = document.querySelector("#moments-dialog .moments-content");
+  if (content) content.scrollTop = 0;
+}
+
 function renderMomentsDialog() {
   const container = $("moments-list");
+  const tabs = $("moments-tabs");
   if (!container) return;
-  const sections = [
-    { key: "orbit", heading: "总览天象与物理奇观", tag: "轨道视图" },
-    { key: "surface", heading: "精选地表观测时刻", tag: "地表着陆" },
-  ];
-  container.innerHTML = sections.map((section) => {
-    const items = CELESTIAL_MOMENTS.filter((m) => m.category === section.key);
-    return `<section class="moments-section">
-      <h3>${section.heading}</h3>
-      <div class="moments-grid">${items.map((m) => `
-        <button type="button" class="moment-card" data-moment-id="${m.id}">
-          <span class="moment-card-header"><strong>${m.title}</strong><span class="moment-card-tag">${section.tag}</span></span>
-          <span class="moment-card-sub">${m.subtitle}</span>
-          <p>${m.summary}</p>
-          <small>${m.provenance}</small>
-        </button>`).join("")}</div>
+  const bodyById = new Map(bodies.map((body) => [body.id, body]));
+  const totalLabel = `${CELESTIAL_MOMENTS.length} 处`;
+  if ($("moments-total")) $("moments-total").textContent = totalLabel;
+  if ($("explore-moments-count")) $("explore-moments-count").textContent = totalLabel;
+
+  if (tabs) {
+    const tabEntries = [
+      { id: "all", label: "全部", count: CELESTIAL_MOMENTS.length },
+      ...MOMENT_GROUPS.map((group) => ({
+        id: group.id,
+        label: group.label,
+        count: CELESTIAL_MOMENTS.filter((m) => m.group === group.id).length,
+      })),
+    ];
+    tabs.innerHTML = tabEntries.map((entry) => `
+      <button type="button" role="tab" class="moments-tab${entry.id === activeMomentGroup ? " active" : ""}" data-moment-tab="${entry.id}" aria-selected="${entry.id === activeMomentGroup}">
+        <span>${entry.label}</span><small>${entry.count}</small>
+      </button>`).join("");
+    tabs.querySelectorAll("[data-moment-tab]").forEach((button) => {
+      button.addEventListener("click", () => setMomentsGroup(button.dataset.momentTab));
+    });
+  }
+
+  container.innerHTML = MOMENT_GROUPS.map((group) => {
+    const items = CELESTIAL_MOMENTS.filter((m) => m.group === group.id);
+    return `<section class="moments-section" data-moment-group="${group.id}">
+      <div class="moments-section-header">
+        <h3>${group.label}</h3>
+        <span class="moments-section-count">${items.length}</span>
+      </div>
+      <div class="moments-grid">${items.map((m) => {
+        const body = bodyById.get(m.bodyId);
+        const iconMarkup = body ? `<span class="moment-card-thumb">${thumb(body)}</span>` : "";
+        const isSurface = m.category === "surface";
+        return `
+        <button type="button" class="moment-card" data-moment-id="${m.id}" data-group="${m.group}" title="${m.provenance}">
+          ${iconMarkup}
+          <span class="moment-card-body">
+            <span class="moment-card-header"><strong>${m.title}</strong><span class="moment-card-tag${isSurface ? " is-surface" : ""}">${isSurface ? "着陆" : "轨道"}</span></span>
+            <span class="moment-card-sub">${m.meta || m.subtitle}</span>
+            <span class="moment-card-brief">${m.brief || m.summary}</span>
+          </span>
+        </button>`;
+      }).join("")}</div>
     </section>`;
   }).join("");
   container.querySelectorAll("[data-moment-id]").forEach((button) => {
@@ -2017,6 +2070,7 @@ function renderMomentsDialog() {
       if (moment) void applyCelestialMoment(moment);
     });
   });
+  setMomentsGroup(activeMomentGroup);
 }
 
 function openMomentsDialog(opener) {
@@ -2024,7 +2078,13 @@ function openMomentsDialog(opener) {
   momentsOpener = opener || null;
   closeSettings();
   $("moments-live-status").textContent = "";
+  setMomentsGroup("all");
   $("moments-dialog").showModal();
+  if (thumbnailObserver) {
+    document.querySelectorAll("#moments-list [data-thumbnail]").forEach((element) => {
+      if (!element.style.getPropertyValue("--texture")) thumbnailObserver.observe(element);
+    });
+  }
 }
 
 async function applyCelestialMoment(moment) {
@@ -2064,6 +2124,7 @@ async function applyCelestialMoment(moment) {
     const site = moment.siteId ? resolveLandingSite(moment.siteId) : null;
     const needed = new Set([moment.bodyId]);
     if (moment.transitMoon) needed.add(moment.transitMoon);
+    if (moment.transitMoons) for (const moonId of moment.transitMoons) needed.add(moonId);
     if (site?.parent) needed.add(site.parent.toLowerCase());
     if (targetBody.parent) needed.add(targetBody.parent);
     try {
@@ -2075,6 +2136,13 @@ async function applyCelestialMoment(moment) {
     if (disposed) return;
 
     selectBody(moment.bodyId);
+    state.nightView = Boolean(moment.nightView && moment.bodyId === "earth");
+    if (state.nightView) {
+      $("focus-caption").hidden = false;
+      $("caption-title").textContent = "地球夜侧";
+      $("caption-detail").textContent = "NASA Black Marble / 2016";
+    }
+    updateObservationTools();
     await prepareBody(targetBody, 100);
     if (disposed) return;
     updatePositions();
@@ -2355,6 +2423,7 @@ function bindEvents() {
   });
   $("explore-earth").addEventListener("click", () => selectBody("earth"));
   $("explore-moments").addEventListener("click", () => openMomentsDialog($("explore-moments")));
+  $("topbar-moments").addEventListener("click", () => openMomentsDialog($("topbar-moments")));
   $("moments-button").addEventListener("click", () => openMomentsDialog($("display-settings").querySelector("summary")));
   $("time-moments-button").addEventListener("click", () => openMomentsDialog($("time-settings-toggle")));
   $("close-moments").addEventListener("click", () => $("moments-dialog").close());
@@ -3268,7 +3337,7 @@ async function init() {
           cameraLightsVisible: keyLight.visible || fillLight.visible,
         },
         dynamics: dynamics.snapshot(),
-        moments: CELESTIAL_MOMENTS.map((m) => ({ id: m.id, bodyId: m.bodyId, category: m.category, date: m.date, siteId: m.siteId || null })),
+        moments: CELESTIAL_MOMENTS.map((m) => ({ id: m.id, group: m.group, bodyId: m.bodyId, category: m.category, date: m.date, siteId: m.siteId || null })),
         moonTransits: moonTransits?.snapshot({ camera, width: innerWidth, height: innerHeight }) || null,
         moonTransitDiscs: moonTransitDiscs?.snapshot({ camera, width: innerWidth, height: innerHeight }) || [],
         cameraWorldMatrix: camera.matrixWorld.toArray(),

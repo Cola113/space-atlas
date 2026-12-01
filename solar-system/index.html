@@ -39,6 +39,9 @@
           <button id="atlas-tab" aria-pressed="false">
             <i data-lucide="gallery-horizontal-end"></i><span>天体图鉴</span>
           </button>
+          <button id="topbar-moments" class="moments-nav-button" type="button" aria-haspopup="dialog" aria-controls="moments-dialog" aria-label="推荐观测时刻">
+            <i data-lucide="sparkles"></i><span>推荐奇观</span><span class="nav-beacon" aria-hidden="true"></span>
+          </button>
         </nav>
         <details id="display-settings" class="display-settings">
           <summary aria-controls="display-settings-panel" aria-expanded="false">显示设置</summary>
@@ -124,11 +127,11 @@
           </div>
         </div>
         <div class="intro-actions">
-          <button class="text-action" id="explore-earth">
-            从地球出发<i data-lucide="arrow-up-right"></i>
+          <button class="text-action text-action-spotlight" id="explore-moments" aria-haspopup="dialog" aria-controls="moments-dialog">
+            <span class="spotlight-copy"><span class="spotlight-dot" aria-hidden="true"></span><span>探索推荐奇观</span><span class="spotlight-count" id="explore-moments-count">28 处</span></span><i data-lucide="sparkles"></i>
           </button>
-          <button class="text-action text-action-secondary" id="explore-moments" aria-haspopup="dialog" aria-controls="moments-dialog">
-            推荐天象与观景<i data-lucide="sparkles"></i>
+          <button class="text-action text-action-secondary" id="explore-earth">
+            从地球出发<i data-lucide="arrow-up-right"></i>
           </button>
         </div>
       </section>
@@ -395,23 +398,30 @@
 
       <dialog id="moments-dialog" aria-labelledby="moments-title">
         <div class="moments-heading">
-          <div>
+          <div class="moments-heading-main">
             <span class="eyebrow">CURATED MOMENTS</span>
-            <h2 id="moments-title">推荐观测时刻</h2>
+            <div class="moments-title-row">
+              <h2 id="moments-title">推荐观测时刻</h2>
+              <span class="moments-total" id="moments-total">28 处</span>
+            </div>
           </div>
           <button type="button" id="close-moments" aria-label="关闭推荐观测时刻">×</button>
         </div>
-        <div class="moments-content">
-          <p class="moments-intro">
-            以下日期与镜头方向均由当前星历实时求解。瞬态天象到达后默认暂停，便于直接观察细节；按空格或播放键即可继续演变。
-          </p>
+        <div class="moments-controls">
+          <div class="moments-tabs" id="moments-tabs" role="tablist" aria-label="推荐时刻分类"></div>
           <div class="moments-live-bar">
+            <span class="moments-live-hint">星历实算 · 一键直达</span>
             <button type="button" id="find-next-jupiter-transit" class="moments-live-button">
-              <i data-lucide="sparkles"></i><span>从当前日期查找下一场木卫影凌</span>
+              <i data-lucide="sparkles"></i><span>查找下一场木卫影凌</span>
             </button>
-            <small id="moments-live-status" role="status"></small>
           </div>
+          <small id="moments-live-status" role="status"></small>
+        </div>
+        <div class="moments-content">
           <div id="moments-list"></div>
+          <p class="moments-footnote">
+            日期与镜头方向均由 JPL / Astronomy Engine 星历实时求解，到达后按空格或播放键可继续演变；未着陆地表及标注「示意」活动为依据探测资料的重建。
+          </p>
         </div>
       </dialog>
 
