@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { MathUtils, MeshLambertMaterial, Texture } from 'three';
 import { skyGlobeGeometry } from '../src/surface/SurfaceSky.js';
 import { bodyModels } from '../src/body-models.js';
@@ -112,4 +113,13 @@ test('Earth shows its night side in both views from one definition', () => {
   assert.ok(shader.vertexShader.includes('vEarthSurface'), 'the surface direction is not passed to the fragment stage');
   assert.ok(shader.uniforms.uNightTexture && shader.uniforms.uSurfaceSun && shader.uniforms.uNightEnabled);
   assert.ok(uniforms.uSurfaceSun.value.isVector3, 'the caller needs a vector to write the sun direction into');
+});
+
+test('SurfaceSky loads the Sun texture and shared limb darkening even on satellite sites where parent !== Sun', async () => {
+  const source = await readFile(new URL('../src/surface/SurfaceSky.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('patchSurfaceSunMaterial(material)'), 'SurfaceSky must apply shared solar limb darkening');
+  assert.ok(
+    /if\s*\(\s*site\.parent\s*!==\s*['"]Sun['"]\s*\)[\s\S]{0,220}loadNeighbourTexture\s*\([^,]+,\s*['"]sun['"]\s*\)/.test(source),
+    'non-Sun-parent landing sites must still load the Sun catalogue texture instead of drawing a flat white disc',
+  );
 });

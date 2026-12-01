@@ -219,7 +219,7 @@
         "provider": "astronomy-engine",
         "source": "astronomy-engine",
         "epochTdbJd": 2451545,
-        "validity": "TT 姿态近似 TDB；地球使用 GAST/岁差章动，UT1≈UTC，无极移。"
+        "validity": "TT 姿态近似 TDB；采用 IAU 卡林顿刚体恒星自转参考系（周期约 25.38 天，极轴倾角约 7.25°），光球差动自转由显示层按经验公式叠加。"
       }
     },
     "mercury": {

@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { MeshBasicMaterial } from 'three';
 import {
   CARRINGTON_SIDEREAL_DEG_PER_DAY,
   SOLAR_DIFF_ROTATION,
   MAX_SUNSPOT_GROUPS,
+  SOLAR_SUNSPOT_GLSL,
   solarRotationRateDegPerDay,
   solarRotationPeriodDays,
   solarDifferentialDriftDegPerDay,
@@ -13,6 +16,12 @@ import {
   createSolarSunspotUniforms,
   updateSolarSunspotUniforms,
 } from '../src/solar-sunspots.js';
+import {
+  SOLAR_LIMB_DARKENING,
+  SOLAR_OPTICS_GLSL,
+  solarLimbDarkening,
+  patchSurfaceSunMaterial,
+} from '../src/solar-optics.js';
 
 function angularDiffDeg(a, b) {
   let d = ((a - b) % 360 + 540) % 360 - 180;
@@ -106,4 +115,54 @@ test('sunspots stay inside active latitude belts, follow schematic cycle envelop
   updateSolarSunspotUniforms(uniforms, '2025-07-01T12:00:00Z', false);
   assert.equal(uniforms.uSunspotCount.value, 0);
   assert.equal(uniforms.uSunspotMeta.value[0].x, 0);
+});
+
+test('visible-continuum solar limb darkening is monotonic, wavelength-ordered, and shared with SurfaceSky', () => {
+  const center = solarLimbDarkening(1);
+  assert.deepEqual(center, [1, 1, 1]);
+
+  let prev = [Infinity, Infinity, Infinity];
+  for (const mu of [1.0, 0.8, 0.5, 0.25, 0.0]) {
+    const [r, g, b] = solarLimbDarkening(mu);
+    assert.ok(r <= prev[0] && g <= prev[1] && b <= prev[2], `limb darkening must decrease toward edge at mu=${mu}`);
+    if (mu < 1) {
+      assert.ok(r > g && g > b, `shorter wavelengths must darken faster at mu=${mu}: ${[r, g, b]}`);
+    }
+    prev = [r, g, b];
+  }
+  const limb = solarLimbDarkening(0);
+  assert.ok(limb[0] > 0.30 && limb[0] < 0.45, `red limb intensity out of continuum range: ${limb[0]}`);
+  assert.ok(limb[1] > 0.20 && limb[1] < 0.36, `green limb intensity out of continuum range: ${limb[1]}`);
+  assert.ok(limb[2] > 0.12 && limb[2] < 0.26, `blue limb intensity out of continuum range: ${limb[2]}`);
+
+  assert.ok(SOLAR_OPTICS_GLSL.includes('solarLimbDarkening('));
+  assert.ok(SOLAR_OPTICS_GLSL.includes('solarToneRoll('));
+  assert.ok(SOLAR_SUNSPOT_GLSL.includes('float hemi = uSunspotMeta[i].w;'), 'Joy law offsets must read hemisphere sign');
+  assert.ok(SOLAR_SUNSPOT_GLSL.includes('evaluateSolarFilaments('));
+
+  const mat = new MeshBasicMaterial();
+  patchSurfaceSunMaterial(mat);
+  const shader = {
+    uniforms: {},
+    vertexShader: '#include <common>\n#include <project_vertex>',
+    fragmentShader: '#include <common>\n#include <map_fragment>',
+  };
+  mat.onBeforeCompile(shader, {});
+  assert.ok(shader.vertexShader.includes('vSolarViewNormal'));
+  assert.ok(shader.fragmentShader.includes('solarLimbDarkening('));
+  assert.ok(shader.fragmentShader.includes('solarToneRoll('));
+  assert.equal(SOLAR_LIMB_DARKENING.u1.length, 3);
+});
+
+test('pre-release solar invariants: corona rim stays inside min camera clearance, dynamics disable cancels eruption, and SurfaceView disposes sky textures', async () => {
+  const [coronaSrc, dynamicsSrc, surfaceViewSrc] = await Promise.all([
+    readFile(new URL('../src/solar-corona.js', import.meta.url), 'utf8'),
+    readFile(new URL('../src/dynamics.js', import.meta.url), 'utf8'),
+    readFile(new URL('../src/surface/SurfaceView.js', import.meta.url), 'utf8'),
+  ]);
+  const rimMatch = /const rimRadius = ([0-9.]+);/.exec(coronaSrc);
+  assert.ok(rimMatch, 'rimRadius declaration missing');
+  assert.ok(Number(rimMatch[1]) < 1.08, `rimRadius ${rimMatch[1]} must stay strictly inside camera clearance (1.08 R)`);
+  assert.match(dynamicsSrc, /setEnabled\(value\)\s*\{[\s\S]*?const sun = records\.get\('sun'\);[\s\S]*?sun\.uniforms\.uActivityProgress\.value = -1;/);
+  assert.match(surfaceViewSrc, /if\s*\(value\?\.isTexture\)\s*textures\.add\(value\)/);
 });

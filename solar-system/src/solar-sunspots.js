@@ -11,8 +11,8 @@ import * as THREE from 'three';
 //   omega_C = 14.1844 deg/day (period 25.38 d, supplied by Astronomy Engine).
 //   Therefore, features at latitude phi drift in Carrington east-positive longitude at
 //   delta_omega(phi) = omega(phi) - omega_C: equatorial regions advance faster than the
-//   Carrington frame (~24.47 d period) while latitudes above ~27 deg lag behind (~26.7 d
-//   at 30 deg, ~34.2 d near the poles).
+//   Carrington frame (~24.47 d period) while latitudes above ~27 deg lag behind (~25.71 d
+//   at 30 deg, ~27.55 d at 45 deg, ~34.19 d near the poles).
 // - Boundaries (explicitly stated in UI and BODY_MODELS.md):
 //   * This is an empirical surface rotation formula, not 3D magnetohydrodynamics (MHD).
 //   * Sunspot group emergence times, longitudes, polarity morphology and the ~11-year
@@ -246,7 +246,8 @@ export const SOLAR_SUNSPOT_GLSL = /* glsl */ `
     return driftDeg / 360.0;
   }
 
-  // Evaluate bipolar sunspot darkening (umbra + filamentary penumbra) and surrounding faculae.
+  // Evaluate bipolar/multi-archetype sunspot darkening (umbra + filamentary penumbra)
+  // and surrounding faculae/plage network.
   // Returns vec2(darkeningFactor [0..1], faculaeBoost [0..1]).
   vec2 evaluateSolarActiveRegions(vec3 dir) {
     if (uSunspotCount <= 0) return vec2(0.0);
@@ -264,6 +265,7 @@ export const SOLAR_SUNSPOT_GLSL = /* glsl */ `
       if (cosSep < 0.85) continue;
       float tilt = uSunspotMeta[i].y;
       float seed = uSunspotMeta[i].z;
+      float hemi = uSunspotMeta[i].w;
 
       // Local east/north orthonormal tangent basis at the active region center.
       vec3 north = normalize(vec3(0.0, 1.0, 0.0) - center * center.y);
@@ -271,45 +273,89 @@ export const SOLAR_SUNSPOT_GLSL = /* glsl */ `
       vec3 offset = p - center;
       vec2 local = vec2(dot(offset, east), dot(offset, north)) / radius;
 
-      // Apply Joy's Law tilt (leading polarity slightly closer to equator).
+      // Apply Joy's Law tilt symmetrically across N/S hemispheres (leading polarity closer to equator).
       float ct = cos(tilt), st = sin(tilt);
       vec2 rot = vec2(local.x * ct - local.y * st, local.x * st + local.y * ct);
 
-      // Organic distortion from 3D simplex noise in local active-region frame.
-      float n1 = snoise(vec3(rot * 2.6 + seed, seed * 0.37));
-      float n2 = snoise(vec3(rot * 6.4 - seed, seed * 0.71));
+      // Multi-scale simplex distortion in local active-region frame.
+      float n1 = snoise(vec3(rot * 2.8 + seed, seed * 0.37));
+      float n2 = snoise(vec3(rot * 7.2 - seed, seed * 0.71));
+      float n3 = snoise(vec3(rot * 14.5 + seed * 1.3, seed * 0.19));
 
-      // Leading spot (stronger, tighter) and trailing spot (slightly more fragmented).
-      vec2 qLead = (rot - vec2(0.36, -0.06)) * vec2(1.18, 1.35);
-      vec2 qTrail = (rot - vec2(-0.42, 0.10)) * vec2(1.05, 1.28);
+      // Deterministic morphology archetype per active region:
+      // < 0.30: dominant alpha spot + trailing pores
+      // 0.30..0.72: classic bipolar beta pair
+      // >= 0.72: complex beta-gamma cluster with light bridge & satellite spots
+      float morph = fract(seed * 0.371);
+      float leadScale = morph < 0.30 ? 0.90 : (morph < 0.72 ? 1.12 : 1.02);
+      float trailWeight = morph < 0.30 ? 0.38 : (morph < 0.72 ? 0.86 : 0.92);
+      float leadX = morph < 0.30 ? 0.18 : 0.36;
+
+      vec2 qLead = (rot - vec2(leadX, -0.045 * hemi)) * vec2(leadScale, leadScale * 1.14);
+      vec2 qTrail = (rot - vec2(-0.42, 0.065 * hemi)) * vec2(1.08, 1.24);
       float angLead = atan(qLead.y, qLead.x);
       float angTrail = atan(qTrail.y, qTrail.x);
-      float radLead = length(qLead) + n1 * 0.12 + n2 * 0.05;
-      float radTrail = length(qTrail) + n1 * 0.16 + n2 * 0.07;
+      float radLead = length(qLead) + n1 * 0.11 + n2 * 0.05 + n3 * 0.022;
+      float radTrail = length(qTrail) + n1 * 0.16 + n2 * 0.065 + n3 * 0.028;
 
-      // Radial penumbral filaments around each umbra.
-      float filLead = 0.5 + 0.5 * sin(angLead * 22.0 + n1 * 3.6);
-      float filTrail = 0.5 + 0.5 * sin(angTrail * 18.0 - n1 * 3.0);
+      // Crisp two-frequency radial penumbral fibrils around each umbra.
+      float filLead = 0.55 * (0.5 + 0.5 * sin(angLead * 24.0 + n1 * 3.8))
+        + 0.45 * (0.5 + 0.5 * sin(angLead * 44.0 - n2 * 4.2));
+      float filTrail = 0.55 * (0.5 + 0.5 * sin(angTrail * 20.0 - n1 * 3.2))
+        + 0.45 * (0.5 + 0.5 * sin(angTrail * 38.0 + n2 * 3.5));
 
-      float umbraLead = 1.0 - smoothstep(0.22, 0.38, radLead);
-      float penLead = (1.0 - smoothstep(0.34, 0.74, radLead)) * (0.46 + 0.30 * filLead);
-      float umbraTrail = 1.0 - smoothstep(0.18, 0.34, radTrail);
-      float penTrail = (1.0 - smoothstep(0.30, 0.64, radTrail)) * (0.40 + 0.26 * filTrail);
+      float umbraLead = 1.0 - smoothstep(0.22, 0.31, radLead);
+      // Optional narrow incandescent light bridge slicing complex beta-gamma leading umbrae.
+      if (morph >= 0.72) {
+        float bridge = exp(-pow((qLead.y * 1.4 - qLead.x * 0.45 + n2 * 0.08) * 16.0, 2.0));
+        umbraLead *= (1.0 - bridge * 0.55);
+      }
+      float penLead = (1.0 - smoothstep(0.29, 0.71, radLead)) * (0.40 + 0.36 * filLead);
 
-      // Secondary magnetic pores between leading and trailing polarity.
-      vec2 qPore = (rot - vec2(-0.04, 0.02)) * vec2(2.0, 2.5);
-      float pore = (1.0 - smoothstep(0.24, 0.56, length(qPore) + n2 * 0.24)) * 0.66;
+      float umbraTrail = (1.0 - smoothstep(0.16, 0.27, radTrail)) * trailWeight;
+      float penTrail = (1.0 - smoothstep(0.25, 0.59, radTrail)) * (0.36 + 0.32 * filTrail) * trailWeight;
 
-      float spotDark = max(max(umbraLead * 0.95, penLead * 0.64), max(umbraTrail * 0.86, penTrail * 0.54));
-      spotDark = max(spotDark, pore * 0.70);
+      // Secondary inter-spot magnetic pores and satellite spots (mirrored cleanly by hemisphere).
+      vec2 qPore1 = (rot - vec2(-0.04, 0.05 * hemi)) * vec2(2.2, 2.6);
+      float pore1 = (1.0 - smoothstep(0.18, 0.46, length(qPore1) + n2 * 0.20)) * 0.74;
+      vec2 qPore2 = (rot - vec2(-0.18, -0.14 * hemi)) * vec2(2.6, 2.9);
+      float pore2 = (1.0 - smoothstep(0.16, 0.42, length(qPore2) + n3 * 0.22)) * (morph >= 0.30 ? 0.68 : 0.42);
+      float satSpot = 0.0;
+      if (morph >= 0.72) {
+        vec2 qSat = (rot - vec2(-0.56, -0.18 * hemi)) * vec2(1.75, 1.95);
+        float rSat = length(qSat) + n2 * 0.14;
+        satSpot = max((1.0 - smoothstep(0.18, 0.30, rSat)) * 0.80, (1.0 - smoothstep(0.28, 0.56, rSat)) * 0.44);
+      }
+
+      float spotDark = max(max(umbraLead * 0.96, penLead * 0.66), max(umbraTrail * 0.88, penTrail * 0.56));
+      spotDark = max(spotDark, max(max(pore1, pore2), satSpot));
       dark = max(dark, spotDark * strength);
 
-      // Surrounding bright facular network (plage) outside the dark cores.
-      float rGroup = length(rot * vec2(0.72, 1.05));
-      float facMask = smoothstep(0.36, 0.78, rGroup) * (1.0 - smoothstep(1.18, 2.08, rGroup));
-      float facNet = smoothstep(-0.08, 0.62, n1 * 0.65 + n2 * 0.35);
-      faculae = max(faculae, facMask * facNet * (1.0 - spotDark) * strength);
+      // Organic, asymmetric fibrous facular / plage network around active regions (never circular rings).
+      vec2 facWarp = vec2(n1 * 0.32 + n2 * 0.14, n2 * 0.28 - n1 * 0.16);
+      vec2 facCoord = (rot + facWarp - vec2(morph < 0.30 ? 0.06 : -0.05, 0.0)) * vec2(0.68, 1.05);
+      float rGroup = length(facCoord);
+      float facPatch = smoothstep(-0.18, 0.52, snoise(vec3(rot * 1.9 + seed * 0.7, seed * 0.53)));
+      float facMask = smoothstep(0.16, 0.56, rGroup) * (1.0 - smoothstep(0.88, 1.78, rGroup)) * (0.35 + 0.65 * facPatch);
+      float facVeins = 1.0 - abs(n1 * 0.52 + n2 * 0.48);
+      float facNet = pow(smoothstep(0.32, 0.88, facVeins + n3 * 0.24), 1.6);
+      faculae = max(faculae, facMask * facNet * (1.0 - smoothstep(0.10, 0.42, spotDark)) * strength);
     }
-    return vec2(clamp(dark, 0.0, 0.95), clamp(faculae, 0.0, 1.0));
+    return vec2(clamp(dark, 0.0, 0.96), clamp(faculae, 0.0, 1.0));
+  }
+
+  // Schematic chromospheric dark absorption filaments (H-alpha neutral-line structures).
+  float evaluateSolarFilaments(vec3 dir, float driftDays) {
+    vec3 p = normalize(dir);
+    float absLat = abs(p.y);
+    float belt = smoothstep(0.06, 0.22, absLat) * (1.0 - smoothstep(0.58, 0.80, absLat));
+    if (belt <= 0.001) return 0.0;
+    float shift = driftDays * 0.008;
+    vec3 q = p * vec3(4.8, 7.6, 4.8) + vec3(shift, 1.7, -shift * 0.6);
+    float warp = snoise(q * 1.45 + 3.2);
+    float ridge = abs(snoise(q + vec3(warp * 0.55, -warp * 0.35, 0.4)));
+    float mask = smoothstep(0.18, 0.68, snoise(p * 3.1 - vec3(2.4, -1.1, 4.2)));
+    float fil = (1.0 - smoothstep(0.025, 0.115, ridge)) * mask * belt;
+    return clamp(fil, 0.0, 1.0);
   }
 `;

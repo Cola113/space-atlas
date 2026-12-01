@@ -197,8 +197,13 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     disposed = true;
     surfaceRadio?.dispose();
     events.abort(); gate.dispose(); resizeObserver.disconnect(); clearTimeout(noticeTimer); cancelAnimationFrame(raf);
-    scene.traverse(object => { object.geometry?.dispose();
-      for (const material of [object.material].flat().filter(Boolean)) material.dispose();
+    scene.traverse(object => {
+      object.geometry?.dispose();
+      for (const material of [object.material].flat().filter(Boolean)) {
+        for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+        for (const uniform of Object.values(material.uniforms || {})) if (uniform?.value?.isTexture) textures.add(uniform.value);
+        material.dispose();
+      }
     });
     for (const texture of textures) texture.dispose();
     renderer?.dispose(); renderer?.forceContextLoss();

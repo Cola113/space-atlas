@@ -20,7 +20,10 @@ import {
   createSolarSunspotUniforms,
   updateSolarSunspotUniforms,
   primarySunspotAnchor,
+  schematicSolarCycleActivity,
 } from './solar-sunspots.js';
+import { SOLAR_OPTICS_GLSL } from './solar-optics.js';
+import { createSolarEruptionLoop } from './solar-corona.js';
 export { saturnShadowFunctions, saturnDirectLighting };
 
 const simplex = simplexSource.replace("#pragma glslify: export(snoise)", "");
@@ -30,7 +33,7 @@ const FLOW_PERIOD = 24;
 export const activityProfiles = {
   sun: {
     title: "光球对流、黑子与差动自转",
-    text: "细密的光球持续变化，太阳黑子群按纬度差动自转（赤道约 24.5 天、中纬约 26.7 天），日珥沿磁场拱起，耀斑与物质喷发间歇发生。差动自转取自 Snodgrass & Ulrich (1990) 经验公式，黑子位置与 11 年活动周为程序示意，非实时观测或 MHD 模拟。",
+    text: "细密的光球持续变化，太阳黑子群按纬度差动自转（赤道约 24.5 天、30° 纬约 25.7 天），日珥沿磁场拱起，耀斑与物质喷发间歇发生。差动自转取自 Snodgrass & Ulrich (1990) 经验公式，临边昏暗取自连续谱二次模型，黑子位置、日冕形态与 11 年活动周为程序示意，非实时观测或 MHD 模拟。",
     trigger: "模拟喷发",
     idle: "光球对流与黑子",
     active: "耀斑与物质喷发",
@@ -300,6 +303,7 @@ const common = /* glsl */ `
 
 function patchMaterial(material, key, uniforms, snippets) {
   material.onBeforeCompile = (shader) => {
+    const isSun = key === "sun";
     const ringSurface = key === "ring-surface";
     const saturnShadow = key === "saturn" || key === "saturn-rings" || ringSurface;
     Object.assign(shader.uniforms, uniforms);
@@ -307,6 +311,7 @@ function patchMaterial(material, key, uniforms, snippets) {
       .replace(
         "#include <common>",
         "#include <common>\nvarying vec3 vActivityDir; varying vec2 vActivityUv; varying vec3 vActivityPosition;" +
+          (isSun ? "\nvarying vec3 vSolarViewNormal; varying vec3 vSolarViewDir;" : "") +
           (saturnShadow ? "\nvarying mat3 vActivityViewToLocal;" : "") +
           (ringSurface ? "\nattribute vec4 aRingProfile; attribute float aRingRegion; attribute float aRingEdge; attribute float aRingHalfWidth; attribute float aRingRoom;"
             + "\nuniform float uRingPixelScale; uniform float uRingPresentation;\nvarying vec4 vRingProfile; varying float vRingRegion; varying float vRingCoverage;"
@@ -349,10 +354,16 @@ function patchMaterial(material, key, uniforms, snippets) {
               vRingCoverage = aRingHalfWidth / (aRingHalfWidth + ringWiden);
             }
           ` : ""),
+      )
+      .replace(
+        "#include <project_vertex>",
+        isSun
+          ? "#include <project_vertex>\nvSolarViewNormal = normalize(normalMatrix * normalize(position)); vSolarViewDir = normalize(-mvPosition.xyz);"
+          : "#include <project_vertex>",
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <common>",
-      `#include <common>\n${common}${key === "sun" ? SOLAR_SUNSPOT_GLSL : ""}${ringSurface ? ringSurfaceVaryings : ""}${saturnShadow ? saturnShadowFunctions : ""}`,
+      `#include <common>\n${common}${isSun ? `\nvarying vec3 vSolarViewNormal; varying vec3 vSolarViewDir;\nuniform float uSolarFilter;\nuniform vec3 uEruptionAxis;\n${SOLAR_OPTICS_GLSL}\n${SOLAR_SUNSPOT_GLSL}` : ""}${ringSurface ? ringSurfaceVaryings : ""}${saturnShadow ? saturnShadowFunctions : ""}`,
     );
     for (const [chunk, source] of Object.entries(snippets)) {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -361,7 +372,7 @@ function patchMaterial(material, key, uniforms, snippets) {
       );
     }
   };
-  material.customProgramCacheKey = () => `solar-activity-v1-${key}`;
+  material.customProgramCacheKey = () => `solar-activity-v2-${key}`;
   material.needsUpdate = true;
 }
 
@@ -442,36 +453,92 @@ function attachSolarSurface(record) {
     map_fragment: /* glsl */ `
       #ifdef USE_MAP
         float a = uActivityEnabled * (.25 + .75 * uActivityDetail);
-        vec3 p = vActivityDir * 37.0;
-        float boil = snoise(p + vec3(uActivityTime * .21, 0.0, uActivityTime * .12));
-        float fine = snoise(p * 3.4 + vec3(0.0, uActivityTime * .40, 0.0));
+        float mu = clamp(dot(normalize(vSolarViewNormal), normalize(vSolarViewDir)), 0.0, 1.0);
+        vec3 p = vActivityDir * 52.0;
+        float boil = snoise(p + vec3(uActivityTime * .20, 0.0, uActivityTime * .11));
+        float fine = snoise(p * 3.1 + vec3(0.0, uActivityTime * .38, uActivityTime * .15));
         // Differential shear of photospheric granulation relative to the Carrington frame.
         float solarDrift = solarDiffDriftTurnsPerDay(clamp(vActivityDir.y, -1.0, 1.0));
         float solarPhase = fract(uSolarDays / 18.0);
         vec2 solarAges = (vec2(solarPhase, fract(solarPhase + .5)) - .5) * 18.0;
         float solarBlend = .5 - .5 * cos(solarPhase * 6.2831853);
-        vec2 jitterUv = a * vec2(boil, fine) * .0027;
+        // Pole-faded micro convective UV jitter preserves crisp SDO/HMI 4K granulation even at max zoom.
+        float poleFade = pow(max(sin(vMapUv.y * 3.14159265), 0.0), 1.5);
+        vec2 jitterUv = a * vec2(boil, fine) * .00042 * poleFade;
         vec2 shearA = vec2(-solarDrift * solarAges.x * uActivityEnabled, 0.0);
         vec2 shearB = vec2(-solarDrift * solarAges.y * uActivityEnabled, 0.0);
-        vec4 solarColor = mix(
+        vec4 solarSample = mix(
           sampleGlobe(map, vMapUv + jitterUv + shearB),
           sampleGlobe(map, vMapUv + jitterUv + shearA),
           solarBlend
         );
-        solarColor.rgb *= 1.0 + a * (boil * .22 + fine * .14);
+        // Keep SDO/HMI 4K granulation sharp with gentle high-frequency convective shimmer.
+        vec3 baseMap = solarSample.rgb * (1.0 + a * (boil * .075 + fine * .055));
+        float gran = clamp(dot(baseMap, vec3(0.28, 0.62, 0.10)) / 0.38, 0.25, 2.2);
+
+        // Visible-continuum photosphere: incandescent golden-white core + physical RGB limb darkening.
+        vec3 limb = solarLimbDarkening(mu);
+        vec3 contRad = (baseMap * vec3(1.18, 1.42, 1.65)
+          + vec3(0.16, 0.14, 0.038) * pow(mu, 0.85) * gran) * limb;
+
+        float spotDark = 0.0;
+        float faculae = 0.0;
         if (uActivityEnabled > .5) {
           vec2 activeRegion = evaluateSolarActiveRegions(vActivityDir);
-          float spotDark = activeRegion.x;
-          float faculae = activeRegion.y;
-          // Cooler umbra (~3,800 K vs 5,778 K) shifts darker and warmer amber-brown;
-          // surrounding faculae brighten gently around active belts.
-          vec3 umbraTint = vec3(1.0, .52, .22);
-          solarColor.rgb = mix(solarColor.rgb, solarColor.rgb * umbraTint * .06, spotDark);
-          solarColor.rgb += vec3(1.0, .94, .76) * faculae * .26;
+          spotDark = activeRegion.x;
+          faculae = activeRegion.y;
+          // Cooler umbra (~3,800 K vs 5,772 K) shifts to deep warm ember-brown;
+          // photospheric faculae brighten primarily toward the solar limb (flux-tube wall effect).
+          vec3 umbraTint = vec3(1.0, .36, .08);
+          contRad = mix(contRad, contRad * umbraTint * .055, spotDark);
+          float facLimb = 0.16 + 0.84 * smoothstep(0.92, 0.22, mu);
+          float facGain = faculae * facLimb;
+          contRad *= 1.0 + facGain * 0.48;
+          contRad += vec3(0.30, 0.22, 0.045) * facGain * (0.55 + 0.45 * limb.r);
         }
-        float flare = pow(max(dot(vActivityDir, normalize(vec3(.88,.32,.26))), 0.0), 105.0);
-        solarColor.rgb += vec3(1.0,.34,.045) * flare * uActivityEvent * a * .30;
-        diffuseColor *= solarColor;
+
+        // Paired two-ribbon magnetic flare anchored to the active eruption axis.
+        float flareStrength = 0.0;
+        if (uActivityEvent > 0.002 && uActivityEnabled > 0.5) {
+          vec3 eAxis = normalize(uEruptionAxis);
+          float cosF = dot(vActivityDir, eAxis);
+          if (cosF > 0.92) {
+            vec3 eNorth = normalize(vec3(0.0, 1.0, 0.0) - eAxis * eAxis.y);
+            vec3 eEast = normalize(cross(eNorth, eAxis));
+            vec3 eOff = vActivityDir - eAxis;
+            vec2 fLocal = vec2(dot(eOff, eEast), dot(eOff, eNorth)) / 0.075;
+            float fNoise = snoise(vec3(fLocal * 4.5, uActivityTime * 0.45)) * 0.22;
+            float r1 = exp(-pow((fLocal.y - 0.26 - fNoise * 0.5) * 4.8, 2.0) - pow((fLocal.x + fNoise * 0.3) * 1.45, 2.0));
+            float r2 = exp(-pow((fLocal.y + 0.26 + fNoise * 0.5) * 4.8, 2.0) - pow((fLocal.x - fNoise * 0.3) * 1.45, 2.0));
+            float coreHalo = exp(-dot(fLocal, fLocal) * 1.25) * 0.42;
+            float earlyPeak = uActivityEvent * (1.0 - smoothstep(0.38, 0.92, max(uActivityProgress, 0.0)) * 0.65);
+            flareStrength = clamp((r1 + r2 + coreHalo) * earlyPeak, 0.0, 1.4);
+            contRad += vec3(2.4, 1.65, 0.58) * flareStrength;
+          }
+        }
+
+        vec3 finalRgb = solarToneRoll(contRad);
+
+        // Optional H-alpha (656.3 nm) schematic false-color chromosphere mode.
+        if (uSolarFilter > 0.005) {
+          float spicule = 0.5 + 0.5 * snoise(vActivityDir * 96.0 + vec3(uActivityTime * .14, 0.0, -uActivityTime * .10));
+          float fibril = 0.5 + 0.5 * snoise(vActivityDir * 34.0 + vec3(spicule * 0.65, uActivityTime * .06, -spicule * 0.45));
+          float chromoTex = clamp(gran * 0.52 + spicule * 0.32 + fibril * 0.26, 0.0, 1.6);
+          float haLimb = 0.54 + 0.46 * pow(mu, 0.58);
+          vec3 haRad = mix(vec3(0.40, 0.018, 0.006), vec3(1.04, 0.13, 0.028), clamp(chromoTex * 0.82, 0.0, 1.0)) * haLimb;
+          // Bright chromospheric spicule rim right along the limb.
+          haRad += vec3(0.95, 0.13, 0.055) * pow(1.0 - mu, 4.4) * (0.65 + 0.35 * spicule);
+          // Dark absorption filaments snaking along mid-latitude neutral lines.
+          float filaments = evaluateSolarFilaments(vActivityDir, uSolarDays);
+          haRad = mix(haRad, vec3(0.08, 0.003, 0.002), filaments * 0.84 * uActivityEnabled);
+          // Dark sunspot umbrae and fibrous active-region plage across the chromosphere disc.
+          haRad = mix(haRad, vec3(0.045, 0.003, 0.002), spotDark * 0.90);
+          haRad += vec3(0.88, 0.28, 0.065) * faculae * (1.0 - spotDark * 0.78) * (0.58 + 0.42 * fibril);
+          haRad += vec3(2.8, 1.35, 0.95) * flareStrength;
+          finalRgb = mix(finalRgb, solarToneRoll(haRad), uSolarFilter);
+        }
+
+        diffuseColor.rgb *= finalRgb;
       #endif
     `,
   });
@@ -683,6 +750,7 @@ function createProminences(record) {
   const { group, anchor } = createSolarProminences({
     activityTime: record.uniforms.uActivityTime,
     activityEvent: record.uniforms.uActivityEvent,
+    solarFilter: record.uniforms.uSolarFilter,
   });
   record.body.mesh.add(group);
   record.prominenceAnchor = anchor;
@@ -717,15 +785,19 @@ function createParticles(record, kind) {
   } else if (kind === "solar") {
     positionCode = /* glsl */ `
       float progress = clamp(uActivityProgress, 0.0, 1.0);
-      vec3 axis = vec3(${solarEruptionAxis.toArray().join(',')});
-      vec3 side = normalize(cross(axis,vec3(0.0,1.0,0.0)));
-      vec3 up = cross(axis,side);
-      float angle = aSeed.x * 6.2831853 + progress * 1.2;
-      float travel = max(progress - aSeed.z * .32, 0.0) * (1.4 + aSeed.w * 1.7);
-      float spread = (.035 + travel * .19) * sqrt(aSeed.y);
+      vec3 axis = normalize(uEruptionAxis);
+      vec3 refUp = abs(axis.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+      vec3 side = normalize(cross(axis, refUp));
+      vec3 up = cross(axis, side);
+      float angle = aSeed.x * 6.2831853 + progress * 1.4;
+      float travel = max(progress - aSeed.z * .30, 0.0) * (1.25 + aSeed.w * 1.45);
+      // Concentrate ejecta along an expanding magnetic shock sheath rather than a uniform dust cone.
+      float ringProfile = mix(0.68, 1.0, sqrt(aSeed.y));
+      float spread = (.045 + travel * .22) * ringProfile;
       vec3 direction = normalize(axis + (side * cos(angle) + up * sin(angle)) * spread);
-      vec3 p = direction * (1.006 + travel);
-      vAlpha = sin(progress * 3.14159265) * .9 * step(0.0,uActivityProgress) * smoothstep(.0,.035,travel);
+      vec3 p = direction * (1.008 + travel);
+      vHeat = clamp(1.0 - travel * 0.62, 0.0, 1.0);
+      vAlpha = sin(progress * 3.14159265) * .72 * step(0.0,uActivityProgress) * smoothstep(.0,.04,travel) * (0.45 + 0.55 * (1.0 - aSeed.w * 0.5));
     `;
   } else if (kind === "ice" || kind === "volcanic") {
     // Each body's plumes rise from its own surface point: Enceladus vents along its south polar
@@ -787,23 +859,36 @@ function createParticles(record, kind) {
       uniform vec3 uSurfaceSun;
       uniform float uShadowEnabled;
       uniform float uSunAngularRadius;
+      uniform vec3 uEruptionAxis;
       varying float vAlpha;
+      varying float vHeat;
       void main() {
+        vHeat = 0.5;
         ${positionCode}
         vec4 viewPosition = modelViewMatrix * vec4(p,1.0);
         gl_Position = projectionMatrix * viewPosition;
         float modelScale = length(modelMatrix[0].xyz);
-        gl_PointSize = clamp(uParticleScale * modelScale * (${kind === "ice" ? ".005 + aSeed.w * .006" : ".0018 + aSeed.w * .0024"})
-          / max(-viewPosition.z, .000000001), .6, 4.0);
+        gl_PointSize = clamp(uParticleScale * modelScale * (${kind === "ice" ? ".005 + aSeed.w * .006" : kind === "solar" ? ".0024 + aSeed.w * .0036" : ".0018 + aSeed.w * .0024"})
+          / max(-viewPosition.z, .000000001), .6, ${kind === "solar" ? "5.2" : "4.0"});
       }
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uParticleColor;
+      uniform float uSolarFilter;
       varying float vAlpha;
+      varying float vHeat;
       void main() {
         float r = length(gl_PointCoord - .5) * 2.0;
         if (r > 1.0) discard;
-        gl_FragColor = vec4(uParticleColor, (1.0-smoothstep(.25,1.0,r)) * vAlpha);
+        vec3 col = uParticleColor;
+        ${kind === "solar" ? `
+          vec3 cool = mix(vec3(0.90, 0.14, 0.02), vec3(0.86, 0.05, 0.08), uSolarFilter);
+          vec3 warm = mix(vec3(1.0, 0.52, 0.10), vec3(1.0, 0.24, 0.18), uSolarFilter);
+          vec3 hot = mix(vec3(1.0, 0.92, 0.62), vec3(1.0, 0.62, 0.45), uSolarFilter);
+          col = mix(cool, warm, smoothstep(0.05, 0.55, vHeat));
+          col = mix(col, hot, smoothstep(0.55, 0.98, vHeat));
+        ` : ""}
+        gl_FragColor = vec4(col, (1.0-smoothstep(.20,1.0,r)) * vAlpha);
         #include <colorspace_fragment>
       }
     `,
@@ -881,8 +966,12 @@ export function createDynamics(objects, { defer = false } = {}) {
         uShadowEnabled: { value: 1 },
         uBodyPolarRatio: { value: body.shape?.[1] || 1 },
         uSunAngularRadius: { value: 0.0005 },
+        uSolarFilter: { value: 0 },
+        uEruptionAxis: { value: solarEruptionAxis.clone() },
         ...(body.moonTransitUniforms || {}),
       },
+      eruptionAxis: solarEruptionAxis.clone(),
+      solarCycle: 0.5,
     };
     records.set(body.id, record);
     if (!defer) activate(body.id);
@@ -966,6 +1055,16 @@ export function createDynamics(objects, { defer = false } = {}) {
     record.detailReady = true;
     if (record.body.id === "sun") {
       if (!record.prominences) createProminences(record);
+      if (!record.eruptionLoop) {
+        record.eruptionLoop = createSolarEruptionLoop({
+          activityTime: record.uniforms.uActivityTime,
+          activityProgress: record.uniforms.uActivityProgress,
+          solarFilter: record.uniforms.uSolarFilter,
+        });
+        record.eruptionLoop.setAxis(record.eruptionAxis);
+        record.body.mesh.add(record.eruptionLoop.group);
+        record.extras.push(record.eruptionLoop.group);
+      }
       createParticles(record, "solar");
     }
     if (record.body.id === "mars") {
@@ -984,6 +1083,15 @@ export function createDynamics(objects, { defer = false } = {}) {
     record.eventStart = record.time;
     record.eventCount++;
     record.nextEvent = record.time + activityProfiles[id].interval;
+    if (id === 'sun') {
+      // Anchor the flare and erupting magnetic flux rope to the strongest active sunspot
+      // region on the current date (falling back to the fixed demo axis near deep minimum).
+      const anchor = record.lastSunDate != null ? primarySunspotAnchor(record.lastSunDate) : null;
+      const axis = anchor ? anchor.viewDirection.clone().normalize() : solarEruptionAxis.clone();
+      record.eruptionAxis.copy(axis);
+      record.uniforms.uEruptionAxis.value.copy(axis);
+      record.eruptionLoop?.setAxis(axis);
+    }
     if (id === 'saturn' && record.weather) {
       // A representative outbreak with no claimed observed longitude. Choose its
       // initial meridian once; afterwards the cloud and marker share the same drift.
@@ -1096,6 +1204,7 @@ export function createDynamics(objects, { defer = false } = {}) {
       record.uniforms.uActivityTime.value = record.time;
       if (id === "sun" && record.sunspots) {
         record.lastSunDate = date;
+        record.solarCycle = date != null ? schematicSolarCycleActivity(date) : 0.5;
         record.activeSunspots = updateSolarSunspotUniforms(record.sunspots, date, enabled);
       }
       if (id === "mars") updateMarsFrost(date);
@@ -1140,7 +1249,11 @@ export function createDynamics(objects, { defer = false } = {}) {
         record.body.clouds.material.opacity = 0.24 + 0.08 * (0.5 + 0.5 * Math.sin(record.time * 0.17));
       }
       for (const extra of record.extras)
-        extra.visible = extra === record.prominences ? prominencesVisible : active;
+        extra.visible = extra === record.prominences
+          ? prominencesVisible
+          : extra === record.eruptionLoop?.group
+            ? active && inEvent
+            : active;
       for (const particle of record.particles) {
         particle.mesh.geometry.setDrawRange(
           0,
@@ -1191,7 +1304,8 @@ export function createDynamics(objects, { defer = false } = {}) {
         const life = .28 + .72 * THREE.MathUtils.smoothstep(Math.sin(record.time * .14 + anchor.phase), -.8, .85);
         point = anchor.point.clone().addScaledVector(anchor.point.clone().normalize(), (life - .5) * .045 + strength * .03);
       } else if (kind === 'solar-eruption' && progress > .03 && progress < .97) {
-        point = solarEruptionAxis.clone().multiplyScalar(1.006 + Math.max(progress - .16, 0) * 2.25);
+        const axis = record.eruptionAxis || solarEruptionAxis;
+        point = axis.clone().multiplyScalar(1.02 + Math.max(progress - .08, 0) * 1.45);
       } else if (kind === 'volcanic-plume' && strength > .06) {
         point = (record.plumeAnchorAxis || volcanicAxis).clone().multiplyScalar(1.002 + .13 * (.65 + strength * .7));
       } else if (kind === 'ice-plume') {
@@ -1250,6 +1364,14 @@ export function createDynamics(objects, { defer = false } = {}) {
     trigger,
     setFocus,
     eventViewDirection(id) {
+      if (id === "sun") {
+        const record = records.get("sun");
+        if (!record) return null;
+        const mesh = record.body.mesh;
+        mesh.updateWorldMatrix(true, false);
+        const axis = record.eruptionAxis || solarEruptionAxis;
+        return plumeViewDirection(axis).transformDirection(mesh.matrixWorld).normalize();
+      }
       if (activityProfiles[id].illumination) {
         const body = records.get(id).body;
         const sunlight = body.sunDirection;
@@ -1286,9 +1408,37 @@ export function createDynamics(objects, { defer = false } = {}) {
         Math.sin(phi) * Math.sin(theta),
       ).transformDirection(mesh.matrixWorld);
     },
+    setSolarFilter(mode) {
+      const sun = records.get("sun");
+      if (!sun) return "continuum";
+      const normalized = mode === "halpha" ? "halpha" : "continuum";
+      sun.solarFilterMode = normalized;
+      sun.uniforms.uSolarFilter.value = normalized === "halpha" ? 1 : 0;
+      return normalized;
+    },
+    solarFilter() {
+      return records.get("sun")?.solarFilterMode || "continuum";
+    },
+    solarState() {
+      const sun = records.get("sun");
+      if (!sun) return null;
+      return {
+        activityTime: sun.uniforms.uActivityTime,
+        activityEvent: sun.uniforms.uActivityEvent,
+        solarFilter: sun.uniforms.uSolarFilter,
+        solarCycle: sun.solarCycle ?? 0.5,
+        filterMode: sun.solarFilterMode || "continuum",
+      };
+    },
     setEnabled(value) {
       enabled = value;
       if (!enabled) {
+        const sun = records.get('sun');
+        if (sun) {
+          sun.eventStart = -1000;
+          sun.uniforms.uActivityProgress.value = -1;
+          sun.uniforms.uActivityEvent.value = 0;
+        }
         const saturn = records.get('saturn');
         if (saturn?.weather) {
           saturn.eventStart = -1000;
@@ -1345,7 +1495,10 @@ export function createDynamics(objects, { defer = false } = {}) {
             cloudVisible: r.weather.uVenusCloudVisible.value } } : {}),
           ...(id === 'neptune' && r.weather ? { weather: { time: r.weather.uNeptuneTime.value, progress: r.weather.uNeptuneProgress.value,
             activity: r.weather.uNeptuneActivity.value, spotUv: r.weather.uNeptuneSpot.value.toArray() } } : {}),
-          ...(id === 'sun' && r.sunspots ? { sunspots: { count: r.sunspots.uSunspotCount.value,
+          ...(id === 'sun' && r.sunspots ? {
+            solarFilter: r.solarFilterMode || 'continuum',
+            solarCycle: Number((r.solarCycle ?? 0.5).toFixed(3)),
+            sunspots: { count: r.sunspots.uSunspotCount.value,
             groups: (r.activeSunspots || []).map((g) => ({
               slot: g.slot,
               latitudeDeg: Number(g.latitudeDeg.toFixed(2)),

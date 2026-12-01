@@ -33,6 +33,7 @@ import {
 } from "lucide";
 import { bodies, ORBIT_SPACING, SYSTEM_RADIUS } from "./data.js";
 import { createDynamics, activityProfiles } from "./dynamics.js";
+import { createSolarCorona } from "./solar-corona.js";
 import { createLandmarks, landmarks } from "./landmarks.js";
 import { landingSites, defaultSiteId, resolveLandingSite } from "./surface/geometry.js";
 import {
@@ -131,6 +132,7 @@ const state = {
   catalog: "planets",
   mainCatalog: "planets",
   observedEarth: false,
+  solarFilter: "continuum",
 };
 const objects = new Map();
 const highTextures = new Map();
@@ -163,6 +165,7 @@ let scene,
   fillLight,
   ambientLight,
   dynamics,
+  solarCorona,
   moonTransits,
   moonTransitDiscs,
   landmarkView,
@@ -212,7 +215,7 @@ function saveObservation() {
     playing: state.playing, speed: state.speed, direction: state.direction, speedUnit: "realtime", orbits: state.orbits, labels: state.labels,
     dynamics: state.dynamics, followRotation: landmarkFollow ?? state.followRotation, activityRate: state.activityRate,
     nightLights: state.nightLights, shadows: state.shadows, nightView: state.nightView,
-    observedEarth: state.observedEarth, date: state.date, timelineEpoch: defaultSimulationDate,
+    observedEarth: state.observedEarth, solarFilter: state.solarFilter, date: state.date, timelineEpoch: defaultSimulationDate,
     offset: (flight?.endOffset || surfaceOrbitPose?.offsetFromBody || camera.position.clone().sub(center)).toArray(),
     portrait: width < height,
     layerVisible: body?.layerVisible,
@@ -232,6 +235,9 @@ function restoreObservation() {
   if (typeof saved.observedEarth === "boolean") {
     $("cloud-mode").value = saved.observedEarth ? "observed" : "simulation";
     $("cloud-mode").dispatchEvent(new Event("change"));
+  }
+  if (saved.solarFilter === "halpha" || saved.solarFilter === "continuum") {
+    state.solarFilter = dynamics?.setSolarFilter(saved.solarFilter) || saved.solarFilter;
   }
   updatePositions();
   if (objects.has(saved.selected)) {
@@ -288,6 +294,7 @@ function disposeScene() {
   observedClouds?.dispose();
   starfield?.dispose();
   controls?.dispose();
+  solarCorona?.dispose();
   dynamics?.dispose();
   moonTransitDiscs?.dispose();
   songbirdRadio?.dispose();
@@ -997,18 +1004,15 @@ function attachBodyDetails(body, textures) {
     body.titanLakeMask = textures.get('titan-north-lakes-mask.png');
   }
   if (body.id === "sun") {
-    const corona = new THREE.Mesh(
-      new THREE.SphereGeometry(body.radius * 1.13, 64, 48),
-      new THREE.ShaderMaterial({
-        vertexShader: `varying vec3 vN; varying vec3 vV; void main(){vec4 p=modelViewMatrix*vec4(position,1.0);vN=normalize(normalMatrix*normal);vV=normalize(-p.xyz);gl_Position=projectionMatrix*p;}`,
-        fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){float f=abs(dot(normalize(vN),normalize(vV)));float a=pow(f,2.0)*.32;gl_FragColor=vec4(1.0,.18,.012,a);}`,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.BackSide,
-      }),
-    );
-    tilted.add(corona);
+    const solarState = dynamics?.solarState();
+    solarCorona?.dispose();
+    solarCorona = createSolarCorona({
+      radius: body.radius,
+      activityTime: solarState?.activityTime,
+      activityEvent: solarState?.activityEvent,
+      solarFilter: solarState?.solarFilter,
+    });
+    root.add(solarCorona.group);
   }
   if (["venus", "uranus", "neptune", "titan"].includes(body.id))
     addAtmosphere(tilted, body.radius, body.color, 0.23, body.sunDirection);
@@ -1349,7 +1353,7 @@ function applyDistanceLimits() {
   const body = objects.get(state.selected);
   controls.minDistance = landmarkView?.active?.focusPoint
     ? 0.2
-    : body ? (body.renderRadius || body.radius) * 1.09 : 20;
+    : body ? (body.renderRadius || body.radius) * (body.id === "sun" ? 1.28 : 1.09) : 20;
   controls.maxDistance = 600 * ORBIT_SPACING;
 }
 
@@ -1694,6 +1698,9 @@ function selectBody(id) {
   if (!nextCatalog.startsWith('system:')) state.mainCatalog = nextCatalog;
   setCatalog(nextCatalog);
   state.nightView = false;
+  if (id !== "sun" && state.solarFilter !== "continuum") {
+    state.solarFilter = dynamics?.setSolarFilter("continuum") || "continuum";
+  }
   $("app").classList.add("focused");
   $("intro").hidden = true;
   $("planet-info").hidden = false;
@@ -1714,8 +1721,12 @@ function selectBody(id) {
     .join("");
   $("feature-title").textContent = activityProfiles[id].title;
   $("feature-description").textContent = activityProfiles[id].text;
-  $("caption-title").textContent = body.caption;
-  $("caption-detail").textContent = body.detail;
+  $("caption-title").textContent =
+    id === "sun" && state.solarFilter === "halpha" ? "Hα 色球（示意）" : body.caption;
+  $("caption-detail").textContent =
+    id === "sun" && state.solarFilter === "halpha"
+      ? "656.3 nm 假彩色示意 · 暗条、谱斑与日珥"
+      : body.detail;
   $("surface-button").querySelector("span").textContent = body.closeName;
   $("layer-control").hidden = !body.layer;
   $("layer-label").textContent = body.layer || "";
@@ -1728,7 +1739,7 @@ function selectBody(id) {
     button.classList.toggle("selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
-  controls.minDistance = body.radius * 1.09;
+  controls.minDistance = body.id === "sun" ? body.radius * 1.28 : body.radius * 1.09;
   controls.maxDistance = 600 * ORBIT_SPACING;
   controls.enablePan = false;
   controls.rotateSpeed = 0.55;
@@ -1753,6 +1764,9 @@ function goOverview() {
   setAtlas(false);
   clearLandmark();
   state.selected = null;
+  if (state.solarFilter !== "continuum") {
+    state.solarFilter = dynamics?.setSolarFilter("continuum") || "continuum";
+  }
   $("observation-settings").open=false;
   rotationFollow.reset(); pendingArrival = null; refreshObservationGate();
   setCatalog('planets');
@@ -1884,8 +1898,20 @@ function triggerActivity() {
     return;
   }
   if (body.id === "sun") {
-    if (state.close) toggleClose();
-    else flyTo(body.root.position, focusedOffset(body), 850);
+    dynamics.trigger();
+    if (state.close) {
+      state.close = false;
+      $("focus-caption").hidden = false;
+      $("surface-button").querySelector("span").textContent = body.closeName;
+      $("view-status").textContent = `${body.name} / 近轨道观测`;
+    }
+    const direction = dynamics.eventViewDirection("sun");
+    const targetOffset = direction
+      ? direction.multiplyScalar(focusedOffset(body).length())
+      : focusedOffset(body);
+    flyTo(body.root.position, targetOffset, 850);
+    updateActivityUi();
+    return;
   } else {
     const direction = dynamics.eventViewDirection(body.id);
     if (direction) {
@@ -1905,7 +1931,7 @@ function updateObservationTools() {
   const id = state.selected;
   landmarkView?.setLandingAvailable(!state.system && landableBodyIds.includes(id) && Boolean(objects.get(id)?.physicalAvailable) && !observationGate?.blocked);
   const family = familyOf(objects.get(id));
-  $("observation-settings").hidden = !(family || landmarks[id]?.length || ["earth","saturn"].includes(id));
+  $("observation-settings").hidden = !(family || landmarks[id]?.length || ["earth","saturn","sun"].includes(id));
   if ($('observation-settings').hidden && $('observation-settings').contains(document.activeElement)) $('body-details-button').focus();
   const visible =
     id &&
@@ -1914,6 +1940,8 @@ function updateObservationTools() {
   $("observation-tools").hidden = !visible;
   document.querySelector(".landmark-picker").hidden =
     state.system || !landmarks[id]?.length;
+  $("solar-filter-picker").hidden = state.system || id !== "sun";
+  $("solar-filter-select").value = state.solarFilter;
   $("night-view").hidden = state.system || id !== "earth";
   $("night-control").hidden = state.system || id !== "earth";
   $("shadow-control").hidden =
@@ -2136,6 +2164,15 @@ async function applyCelestialMoment(moment) {
     if (disposed) return;
 
     selectBody(moment.bodyId);
+    if (moment.bodyId === "sun") {
+      state.solarFilter = dynamics.setSolarFilter(moment.solarFilter || "continuum");
+      $("caption-title").textContent =
+        state.solarFilter === "halpha" ? "Hα 色球（示意）" : targetBody.caption;
+      $("caption-detail").textContent =
+        state.solarFilter === "halpha"
+          ? "656.3 nm 假彩色示意 · 暗条、谱斑与日珥"
+          : targetBody.detail;
+    }
     state.nightView = Boolean(moment.nightView && moment.bodyId === "earth");
     if (state.nightView) {
       $("focus-caption").hidden = false;
@@ -2235,8 +2272,12 @@ function clearLandmark() {
   const body = objects.get(state.selected);
   if (body) {
     $("planet-description").textContent = body.description;
-    $("caption-title").textContent = body.caption;
-    $("caption-detail").textContent = body.detail;
+    $("caption-title").textContent =
+      body.id === "sun" && state.solarFilter === "halpha" ? "Hα 色球（示意）" : body.caption;
+    $("caption-detail").textContent =
+      body.id === "sun" && state.solarFilter === "halpha"
+        ? "656.3 nm 假彩色示意 · 暗条、谱斑与日珥"
+        : body.detail;
     $("view-status").textContent = `${body.name} / ${state.close ? '细节观测' : '近轨道观测'}`;
   }
   updateObservationTools();
@@ -2480,6 +2521,20 @@ function bindEvents() {
   $("shadow-toggle").addEventListener("change", (event) => {
     state.shadows = event.target.checked;
     updateObservationTools();
+  });
+  $("solar-filter-select").addEventListener("change", (event) => {
+    state.solarFilter = dynamics.setSolarFilter(event.target.value);
+    const body = objects.get(state.selected);
+    if (body?.id === "sun" && !landmarkView?.active) {
+      $("caption-title").textContent =
+        state.solarFilter === "halpha" ? "Hα 色球（示意）" : body.caption;
+      $("caption-detail").textContent =
+        state.solarFilter === "halpha"
+          ? "656.3 nm 假彩色示意 · 暗条、谱斑与日珥"
+          : body.detail;
+    }
+    updateObservationTools();
+    requestOrbitFrame();
   });
   $("night-view").addEventListener("click", () => {
     const body = objects.get(state.selected);
@@ -3061,6 +3116,13 @@ function animate(now) {
     pixelScale: height * renderer.getPixelRatio(),
     sunInView: state.dynamics && sunProminencesInView(),
   });
+  solarCorona?.update({
+    camera,
+    sunBody: objects.get("sun"),
+    isOverview: !state.selected,
+    solarCycleValue: dynamics.solarState()?.solarCycle ?? 0.5,
+    activityEnabled: state.dynamics,
+  });
   objects.get("sun").root.getWorldPosition(sunLight.position);
   dynamics.updateLighting(state, camera.position);
   moonTransits?.setEnabled(state.shadows);
@@ -3309,6 +3371,7 @@ async function init() {
         nightLights: state.nightLights,
         nightView: state.nightView,
         shadows: state.shadows,
+        solarFilter: state.solarFilter,
         landmarks: landmarkView.snapshot(),
         easterEgg: (() => {
           const active = isSongbird2077Active(state.date);

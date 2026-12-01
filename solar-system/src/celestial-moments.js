@@ -203,7 +203,7 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     cameraMode: 'sunspot',
     schematic: true,
     brief: '100k× 直观看到赤道黑子超前高纬',
-    summary: '赤道自转周期约 24.5 天、中纬约 26.7 天；在 100k× 流速下可直观看到低纬黑子逐渐超前高纬活动区。',
+    summary: '赤道自转周期约 24.5 天、30° 纬约 25.7 天；在 100k× 流速下可直观看到低纬黑子逐渐超前高纬活动区。',
     provenance: 'Snodgrass & Ulrich (1990) 差动自转经验公式 · 黑子位置与活动周为程序示意',
   },
   {

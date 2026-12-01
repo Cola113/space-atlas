@@ -19,6 +19,7 @@ import { createSaturnWeatherUniforms, patchSaturnWeather } from '../saturn-weath
 import { createSaturnRingShadowUniforms, patchSaturnRingShadow } from '../saturn-ring-shadow.js';
 import { createVenusWeatherUniforms, patchVenusWeather } from '../venus-weather.js';
 import { createNeptuneWeatherUniforms, patchNeptuneWeather } from '../neptune-weather.js';
+import { patchSurfaceSunMaterial } from '../solar-optics.js';
 import { earthAtmosphereGLSL, earthCloudFragment } from './earth-atmosphere.js';
 import {
   isSongbird2077Active,
@@ -187,12 +188,16 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   // discs from their own moons while the overview drew them oblate.
   const earthNight=[];  // {globe, uniforms} for every globe that shows the night side
   function addGlobe(id,name,radiusKm,map,emissive=false,detailed=Boolean(map)) {
-    const material=emissive?new THREE.MeshBasicMaterial({map,color:map?'#ffffff':'#fff8e8'}):new THREE.MeshLambertMaterial({map,color:map?'#ffffff':'#bbbcb6'});
-    const globe=new THREE.Mesh(skyGlobeGeometry(id,detailed),material);
+    const isSun = id === 'sun';
+    const material=emissive
+      ? new THREE.MeshBasicMaterial({map,color:map?'#ffffff':'#fff8e8',...(isSun?{toneMapped:false}:{})})
+      : new THREE.MeshLambertMaterial({map,color:map?'#ffffff':'#bbbcb6'});
+    const globe=new THREE.Mesh(skyGlobeGeometry(id,detailed || isSun),material);
     globe.name=`surface-${name}`;
     if(name==='Jupiter')windMaterial(material,.0001);
-    // The same haze and polar morphology as the overview. Surface skies show the
-    // representative baseline; demonstration weather events belong to the overview.
+    // The same haze, solar limb darkening and polar morphology as the overview. Surface
+    // skies show the representative baseline; demonstration weather events belong to the overview.
+    if(isSun)patchSurfaceSunMaterial(material);
     if(id==='saturn'){
       patchSaturnRingShadow(material,createSaturnRingShadowUniforms());
       patchSaturnWeather(material,createSaturnWeatherUniforms());
@@ -279,7 +284,10 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       if(resolvable(target))loadNeighbourTexture(neighbour,target.id);
     }
   }
-  if(site.parent!=='Sun')addGlobe('sun','Sun',physicalData.sun.radiusKm,null,true);
+  if(site.parent!=='Sun'){
+    const sunGlobe=addGlobe('sun','Sun',physicalData.sun.radiusKm,null,true,true);
+    loadNeighbourTexture(sunGlobe,'sun');
+  }
   // Earth's night side is lit by its own cities in the overview; without the same term the
   // landing sky drew it black, which is the one body where the two views showed different
   // worlds for a reason the user can see.
@@ -354,13 +362,31 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   })):null;
   if(plume){plume.position.set(-100,208,950);plume.lookAt(0,208,0);plume.renderOrder=12;scene.add(plume);}
 
-  // Use a camera-facing disc with a soft exposure halo; there is no atmosphere.
-  const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({uniforms:{visibility:{value:1}},
+  // Use a camera-facing disc with a soft exposure halo + delicate totality corona ring.
+  const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({
+    uniforms:{visibility:{value:1},sunAlt:{value:10},solarLimb:{value:1/7}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;\n#include <project_vertex>\n}',
-    fragmentShader:`varying vec2 vUv;uniform float visibility;void main(){
+    fragmentShader:`varying vec2 vUv;uniform float visibility;uniform float sunAlt;uniform float solarLimb;void main(){
       #include <logdepthbuf_fragment>
-      float r=length(vUv-.5)*2.;float a=exp(-r*7.)*(1.-smoothstep(.6,1.,r))*.22*visibility;gl_FragColor=vec4(1.,.86,.63,a);}`,
-    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+      vec2 p=vUv-.5;
+      float r=length(p)*2.;
+      if(r>=1.)discard;
+      float outerCut=1.-smoothstep(.58,1.,r);
+      float dayGlow=(exp(-r*6.8)*.26+exp(-r*2.8)*.045)*outerCut*visibility;
+      // During total or near-total solar eclipses, reveal a delicate pearly K-corona ring
+      // outside the solar limb (foreground blockers still occlude inner rays via sky-depth).
+      float totality=(1.-smoothstep(.0,.14,visibility))*smoothstep(-1.5,.5,sunAlt);
+      float ang=atan(p.y,p.x);
+      float rays=.72+.28*sin(ang*2.+.4)*cos(ang*5.-.8);
+      float ring=smoothstep(solarLimb*.78,solarLimb*1.12,r)*exp(-max(r-solarLimb,0.)*6.8)*outerCut;
+      float coronaAlpha=ring*rays*.42*totality;
+      vec3 col=mix(vec3(1.,.86,.60),vec3(.93,.96,1.),clamp(coronaAlpha/(dayGlow+coronaAlpha+1e-4),0.,1.));
+      float a=clamp(dayGlow+coronaAlpha,0.,.9);
+      if(a<=.001)discard;
+      gl_FragColor=vec4(col,a);
+      #include <colorspace_fragment>
+    }`,
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
   halo.renderOrder=2;scene.add(halo);
   const solarGlobe = objects.get('Sun');
   bindSkyDepth(halo.material,solarGlobe.physicalScale,depthRange);
@@ -507,9 +533,14 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     if (createProminences && !reducedMotion)
       prominenceTime.value = THREE.MathUtils.euclideanModulo((time - epoch) / HOURS, 1440);
     const haloDistance=surfaceSkyDistance(sun.distanceKm)*.999;
+    const sunAngDiam=angularDiameter(physicalData.sun.radiusKm,sun.distanceKm);
+    const haloDiameter=Math.max(.012,sunAngDiam*7);
     halo.position.copy(sun.direction).multiplyScalar(haloDistance);
-    halo.scale.setScalar(haloDistance*Math.max(.012,angularDiameter(physicalData.sun.radiusKm,sun.distanceKm)*7));
-    halo.quaternion.copy(camera.quaternion);halo.material.uniforms.visibility.value=illumination.eclipse;
+    halo.scale.setScalar(haloDistance*haloDiameter);
+    halo.quaternion.copy(camera.quaternion);
+    halo.material.uniforms.visibility.value=illumination.eclipse;
+    halo.material.uniforms.sunAlt.value=illumination.altitude;
+    halo.material.uniforms.solarLimb.value=clamp(sunAngDiam/haloDiameter,.04,.35);
     return frame;
   }
   function advanceExposure(elapsedSeconds) {
