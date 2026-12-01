@@ -13,7 +13,7 @@ test('Phobos panoramas preserve opaque crater shadows below the skyline',async()
   for(const id of ['phobos-60e','phobos-311e']){
     const file=await readFile(new URL(`../../public${landingSites[id].texture}`,import.meta.url));
     const {data,info}=await sharp(file).extractChannel(3).raw().toBuffer({resolveWithObject:true});
-    assert.equal(info.width,3840,id);assert.equal(info.height,1920,id);
+    assert.equal(info.width,4096,id);assert.equal(info.height,2048,id);
     assert.ok(data.subarray(0,info.width*96).every(alpha=>alpha===0),`${id}: zenith sky must be transparent`);
     for(let x=0;x<info.width;x++){
       let firstOpaque=-1;

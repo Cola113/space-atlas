@@ -129,10 +129,10 @@
     },
     {
       "id": "mars",
-      "mode": "NASA photographic mosaic with multi-image AI missing-ground fill",
+      "mode": "real Curiosity PIA26410 panorama preserved byte-for-byte (rows 0..2780) + dual-tile 4K local nadir completion",
       "sourceDimensions": [
-        29239,
-        8234
+        5504,
+        3072
       ],
       "deliveredDimensions": [
         8192,
@@ -142,8 +142,8 @@
       "file": "mars.webp",
       "sha256": "25adcd1e0dd5f053f812606f4b95dff33001d664229e6dedb8bdb620c1911122",
       "bytes": 6480870,
-      "processing": "PIA26410 (341 Mastcam frames, 2024-09-21/22, Earth white balance); approximate cylindrical/equirectangular projection, traced skyline combined conservatively with reference-edit silhouette; observed upper terrain preserved through local compositing, missing near-ground/rover region blended with multi-image reference-generated sediment. Fill response cropped from 3840x2160 to 3840x1920 to match reference pixel-scale framing, then resampled; wrap and nadir blend. Approximate heading, not survey geometry.",
-      "model": "gpt-image-2.5-sunburst",
+      "processing": "100% of real NASA Curiosity Mastcam PIA26410 upper panorama pixels (rows 0..2780) preserved byte-for-byte (maxDiff=0). Lower unobserved/previously-blurred nadir zone (rows 2820..4096) regenerated from two overlapping 4K 16:9 (5504x3072) reference tiles via gemini-nano-banana-2.1, DP wavy blended across both 384px horizontal overlaps, tone-matched across the boundary, nadir smoothed, and derived to mars-4k.webp (4096x2048).",
+      "model": "gemini-nano-banana-2.1",
       "requestedQuality": "high",
       "qualityExecutionVerified": false,
       "requestedSize": "3840x1920",
@@ -155,7 +155,18 @@
       "referenceInputs": [
         "3840x1920 prepared composition with temporary near-ground fill",
         "1920x541 PIA26410 photographic mosaic preview"
-      ]
+      ],
+      "generatedOn": "2026-12-01",
+      "provider": "gcp-vertex-ai",
+      "mobileFile": "mars-4k.webp",
+      "fileSha256": "bf3b8fa4d24c1ed845244617ae5df09e69ea132460ff437016e80d7b953bd1f0",
+      "fileBytes": 6640556,
+      "mobileFileSha256": "d384fd5293e5f93959a0962499b8d32592f90856a7de421627619c5dfc3ad2f3",
+      "preservedRealPhotoRows": [
+        0,
+        2780
+      ],
+      "preservedMaxChannelDiff": 0
     },
     {
       "id": "moon-farside",
@@ -456,25 +467,25 @@
     },
     {
       "id": "phobos-60e",
-      "generatedOn": "2026-09-27",
-      "mode": "reference-redraw with MRO HiRISE orbital imagery",
-      "sourceFile": "phobos-60E-raw.png",
+      "generatedOn": "2026-12-01",
+      "mode": "reference-redraw with MRO HiRISE orbital morphology (gemini-nano-banana-2.1 4K)",
+      "sourceFile": "phobos-60e-raw.png",
       "sourceDimensions": [
-        1376,
-        768
+        5504,
+        3072
       ],
       "deliveredDimensions": [
-        3840,
-        1920
+        4096,
+        2048
       ],
       "sourceSha256": "02bc9c432546a9cb533282353bdc92ad73e0a08909e9a9cabf49227dc6e47860",
       "file": "phobos-60e.webp",
       "sha256": "f4f79d23cec846a619aa336db118fb4e3b913c9da9dd8d345f090ae7cf97a02e",
       "bytes": 344510,
-      "processing": "Provider frame 1376x768 was reparameterized to 360x180 at 3840x1920; it is not a native 2:1 source and the local Lanczos resize is not AI upscaling. Black vacuum sky removed above a per-column source-pixel skyline; all terrain below it stays opaque, including dark crater-wall shadows; narrow wrap blend; nadir smoothing; WebP encoding. Phobos has no ground panorama: the terrain is a new ground-level redraw informed by the saved MRO HiRISE orbital references, with no source pixel claimed as surveyed ground.",
-      "model": "unverified (Antigravity generate_image)",
+      "processing": "Native 4K 16:9 frame (5504x3072) generated via GCP Vertex AI gemini-nano-banana-2.1; seamlessly wrapped across a 280-column DP minimum-cost wavy overlap seam with two-band tone blending, per-column vacuum skyline traced (capped <= 6 deg elevation to keep Mars 27-33 deg unobstructed), downsampled via Lanczos to 4096x2048 RGBA WebP (no upscaling), nadir smoothed.",
+      "model": "gemini-nano-banana-2.1",
       "requestedQuality": null,
-      "requestedSize": null,
+      "requestedSize": "4K",
       "requestedAspectRatio": "16:9",
       "generationRecord": "phobos-generation-notes-20260927.md",
       "qualityExecutionVerified": false,
@@ -482,31 +493,34 @@
         "NASA/JPL-Caltech/University of Arizona HiRISE PSP_007769_9010 (orbital morphology only)",
         "atlas-work/refs/phobos-20260927/SOURCES.md (local source log)"
       ],
-      "requestedSizeAccepted": null,
+      "requestedSizeAccepted": true,
       "sourceNative2to1": false,
-      "aiUpscaled": false
+      "aiUpscaled": false,
+      "provider": "gcp-vertex-ai",
+      "fileSha256": "bf57ff2314bb2776e43524b45adcac41aa74c11dcfb344d5b53910de8af7297d",
+      "fileBytes": 902256
     },
     {
       "id": "phobos-311e",
-      "generatedOn": "2026-09-27",
-      "mode": "reference-redraw with MRO HiRISE orbital imagery",
-      "sourceFile": "phobos-311E-raw.png",
+      "generatedOn": "2026-12-01",
+      "mode": "reference-redraw with MRO HiRISE orbital morphology (gemini-nano-banana-2.1 4K)",
+      "sourceFile": "phobos-311e-raw.png",
       "sourceDimensions": [
-        1376,
-        768
+        5504,
+        3072
       ],
       "deliveredDimensions": [
-        3840,
-        1920
+        4096,
+        2048
       ],
       "sourceSha256": "e517548a7feb409d8d354a05dc308565e2120ced8e653ae2f2591fb05328ed9c",
       "file": "phobos-311e.webp",
       "sha256": "b9382ccd508a333dd1486b837c8d454de722da735a5b1c35259ef8661e145ca4",
       "bytes": 925110,
-      "processing": "Provider frame 1376x768 was reparameterized to 360x180 at 3840x1920; it is not a native 2:1 source and the local Lanczos resize is not AI upscaling. Black vacuum sky removed above a per-column source-pixel skyline; all terrain below it stays opaque, including dark crater-wall shadows; narrow wrap blend; nadir smoothing; WebP encoding. Phobos has no ground panorama: the Stickney candidate terrain is a new ground-level redraw informed by the saved MRO HiRISE orbital references, with no source pixel claimed as surveyed ground.",
-      "model": "unverified (Antigravity generate_image)",
+      "processing": "Native 4K 16:9 frame (5504x3072) generated via GCP Vertex AI gemini-nano-banana-2.1; 64px outer margin trimmed, seamlessly wrapped across a 300-column DP wavy overlap seam, per-column vacuum skyline traced and placed <= 18 deg peak rim so overhead Mars (38-44 deg) remains unobstructed, downsampled via Lanczos to 4096x2048 RGBA WebP (no upscaling), nadir smoothed.",
+      "model": "gemini-nano-banana-2.1",
       "requestedQuality": null,
-      "requestedSize": null,
+      "requestedSize": "4K",
       "requestedAspectRatio": "16:9",
       "generationRecord": "phobos-generation-notes-20260927.md",
       "qualityExecutionVerified": false,
@@ -514,9 +528,12 @@
         "NASA/JPL-Caltech/University of Arizona HiRISE PSP_007769_9010 (orbital morphology only)",
         "atlas-work/refs/phobos-20260927/SOURCES.md (local source log)"
       ],
-      "requestedSizeAccepted": null,
+      "requestedSizeAccepted": true,
       "sourceNative2to1": false,
-      "aiUpscaled": false
+      "aiUpscaled": false,
+      "provider": "gcp-vertex-ai",
+      "fileSha256": "dbd5154c1faaef6bb471b53894331de14373364270a52768de8323f8c0019e58",
+      "fileBytes": 1186528
     },
     {
       "id": "moon-tycho",
@@ -610,6 +627,32 @@
       "requestedSizeAccepted": true,
       "sourceNative2to1": false,
       "aiUpscaled": false
+    },
+    {
+      "id": "moon",
+      "generatedOn": "2026-12-01",
+      "model": "gemini-nano-banana-2.1",
+      "provider": "gcp-vertex-ai",
+      "mode": "real Apollo 15 panorama preserved byte-for-byte (rows 0..2460) + dual-tile 4K local nadir completion",
+      "sourceDimensions": [
+        5504,
+        3072
+      ],
+      "deliveredDimensions": [
+        8192,
+        4096
+      ],
+      "file": "moon.webp",
+      "mobileFile": "moon-4k.webp",
+      "fileSha256": "b67f6717805539dd1d6b5f2524aa5a2199d81adf71ce6209f736e55b84b224ee",
+      "fileBytes": 3681212,
+      "mobileFileSha256": "4abad08cb953e8df18108a1909dd815dab021b3cdb73e08fb4b6a4c37ed02a25",
+      "preservedRealPhotoRows": [
+        0,
+        2460
+      ],
+      "preservedMaxChannelDiff": 0,
+      "processing": "100% of real 1971 Apollo 15 Hadley-Apennine panorama pixels including Lunar Module Falcon (rows 0..2460) preserved byte-for-byte (maxDiff=0). Lower flat-grey unobserved nadir zone (rows 2500..4096) regenerated from two overlapping 4K 16:9 (5504x3072) reference tiles via gemini-nano-banana-2.1, 5-level Laplacian pyramid blended across both 384px horizontal overlaps, tone-matched, nadir smoothed, and derived to moon-4k.webp (4096x2048)."
     }
   ],
   "updatedOn": "2026-11-28"

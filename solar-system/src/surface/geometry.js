@@ -13,10 +13,10 @@ const moon = { id: 'moon', name: '月球', title: '哈德利 · 亚平宁', engl
   date: '1971-08-01T17:00:00Z', parent: 'Earth', parentName: '地球', parentRadiusKm: physicalData.earth.radiusKm,
   texture: '/surface/moon.webp', mobileTexture: '/surface/moon-4k.webp', textureWidth: 8192,
   parentClouds: '/solar-system/textures/2k_earth_clouds.jpg',
-  provenance: '阿波罗 15 号 · 实拍全景', source: 'https://www.lpi.usra.edu/resources/apollopanoramas/pans/?pan=JSC2007e045379&zoom=True',
-  credit: 'NASA / James Irwin · 全景拼接 Warren Harold, NASA Johnson / LPI',
+  provenance: '阿波罗 15 号 · 实拍全景 / 近地 AI 补绘', source: 'https://www.lpi.usra.edu/resources/apollopanoramas/pans/?pan=JSC2007e045379&zoom=True',
+  credit: 'NASA / James Irwin · 全景拼接 Warren Harold, NASA Johnson / LPI · 缺测近地月壤 gemini-nano-banana-2.1',
   description: '脚下是阿波罗 15 号留下的视野。环顾哈德利山与登月舱，抬头寻找地球。',
-  notes: '地表来自 1971 年阿波罗实拍拼接。原图未覆盖脚下，低头区域按同图月壤的色调与颗粒感程序补绘；水平接缝经过融合。全景投影和朝向为近似校准。天空从选定历史时刻起随模拟时间推进，地球云层使用展示纹理，非当时的天气影像。',
+  notes: '上方山脉、登月舱与前景月壤（约 0%–60% 高度）逐像素保留 1971 年阿波罗 15 号实拍拼接原片。原图未覆盖脚下低头区域，按实拍月壤的色调、光照方向与颗粒感经 gemini-nano-banana-2.1 4K 局部补绘并多频段羽化拼接；水平接缝经过融合。全景投影和朝向为近似校准。天空从选定历史时刻起随模拟时间推进，地球云层使用展示纹理，非当时的天气影像。',
   panoramaCenter: 105, initialHeading: 215, initialPitch: 3, solarDay:29.53,
 };
 const europa = { id: 'europa', name: '木卫二', title: '朝木星侧 · 冰原', english: 'SUB-JOVIAN ICEFIELD',

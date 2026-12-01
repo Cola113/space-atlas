@@ -1,9 +1,11 @@
 {
   "/surface/moon.webp": "/surface/optimized/moon-preview.webp",
+  "/surface/moon-4k.webp": "/surface/optimized/moon-preview.webp",
   "/surface/europa.webp": "/surface/optimized/europa-preview.webp",
   "/surface/mars.webp": "/surface/optimized/mars-preview.webp",
   "/surface/mars-4k.webp": "/surface/optimized/mars-preview.webp",
   "/surface/mars-phoenix.webp": "/surface/optimized/mars-phoenix-preview.webp",
+  "/surface/phobos-311e.webp": "/surface/optimized/phobos-311e-preview.webp",
   "/surface/io.webp": "/surface/optimized/io-preview.webp",
   "/surface/io-subjovian.webp": "/surface/optimized/io-subjovian-preview.webp",
   "/surface/titan.webp": "/surface/optimized/titan-preview.webp",

@@ -97,7 +97,7 @@ export const landmarks = {
     {
       id: "red-spot",
       name: "大红斑",
-      uv: [0.365, 0.39],
+      uv: [0.366, 0.383],
       location: "南半球 / 云顶风暴（示意位置）",
       text: "长期存在的巨大风暴。这里定位的是当前贴图中的大红斑，位置不代表实时经度。",
       source: "https://science.nasa.gov/jupiter/jupiter-facts/",
@@ -136,7 +136,7 @@ export const landmarks = {
     },
   ],
   mimas: [
-    { id: "herschel", name: "赫歇尔撞击坑", uv: geographic(-1.4, 114.4), location: "赤道附近 / 巨型撞击坑", text: "直径约 130 千米的赫歇尔撞击坑几乎占据土卫一半球，坑中央峰在低角度光照下尤其醒目。", source: "https://science.nasa.gov/saturn/moons/mimas/" },
+    { id: "herschel", name: "赫歇尔撞击坑", uv: [0.682, 0.492], location: "赤道附近 / 巨型撞击坑（贴图配准位）", text: "直径约 130 千米的赫歇尔撞击坑几乎占据土卫一半球，坑中央峰在低角度光照下尤其醒目。", source: "https://science.nasa.gov/saturn/moons/mimas/" },
   ],
   tethys: [
     { id: "odysseus", name: "奥德修斯撞击坑", uv: geographic(-32, 128), location: "西半球 / 多环盆地", text: "巨大的奥德修斯撞击坑横跨土卫三表面，低地形起伏让它看起来像一只浅色的眼睛。", source: "https://science.nasa.gov/saturn/moons/tethys/" },

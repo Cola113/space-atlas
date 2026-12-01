@@ -547,24 +547,24 @@
         8192,
         4096
       ],
-      "sourceBytes": 6480870,
-      "sourceSha256": "25adcd1e0dd5f053f812606f4b95dff33001d664229e6dedb8bdb620c1911122",
+      "sourceBytes": 6640556,
+      "sourceSha256": "bf3b8fa4d24c1ed845244617ae5df09e69ea132460ff437016e80d7b953bd1f0",
       "output": "surface/optimized/mars.webp",
       "size": [
         8192,
         4096
       ],
-      "bytes": 5301814,
-      "sha256": "bc4a84f0b46f888d2a6a8e256b806496e1801b0e790dff1b3b8fd9e9c9528660",
+      "bytes": 5975042,
+      "sha256": "a9ddb98c503fb767cebd0c7325593788aac7526d9cd5beff71c199e000ee7649",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 39.05569079860505,
-      "sourceSeam": 1.7802734375,
-      "seam": 3.6790364583333335,
+      "psnr": 40.0917674937875,
+      "sourceSeam": 2.0911458333333335,
+      "seam": 3.8416341145833335,
       "alphaIdentical": true
     },
     {
@@ -573,24 +573,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 614366,
-      "sourceSha256": "caca53c79a642225c221329dd797afbd78114fed3941e55c9dab975a485b2865",
+      "sourceBytes": 1310758,
+      "sourceSha256": "4abad08cb953e8df18108a1909dd815dab021b3cdb73e08fb4b6a4c37ed02a25",
       "output": "surface/optimized/moon-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 110586,
-      "sha256": "a97ae0d51db664a2a80d7fec72ede0b2f3228c923ad837363abb16bec4613d6e",
+      "bytes": 281900,
+      "sha256": "1df9da810f806c77913e7263c3869a6f5306907741680a3d5f5b54c2f06b0478",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 41.19920722274734,
-      "sourceSeam": 1.1684027777777777,
-      "seam": 1.9982638888888888,
+      "psnr": 39.05402008558003,
+      "sourceSeam": 1.992013888888889,
+      "seam": 2.4496527777777777,
       "alphaIdentical": true
     },
     {
@@ -625,24 +625,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1702808,
-      "sourceSha256": "2a2a2ef98b130030c204158d6ab24382e886fc7aa369f0e2bcbf0ae131caf3a4",
+      "sourceBytes": 1905844,
+      "sourceSha256": "d384fd5293e5f93959a0962499b8d32592f90856a7de421627619c5dfc3ad2f3",
       "output": "surface/optimized/mars-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 354412,
-      "sha256": "d40cb2261a97f6b3aaa2dbafdc341debd36cd8f9ce75579f70ce5aa1ab0c8695",
+      "bytes": 366666,
+      "sha256": "ccf06a89663184d3534a919936421f5af38338bc1f26c3bb46beee2d78cec817",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 35.095431281829946,
-      "sourceSeam": 4.013194444444444,
-      "seam": 4.669097222222222,
+      "psnr": 35.08615577783139,
+      "sourceSeam": 4.911458333333333,
+      "seam": 5.669791666666667,
       "alphaIdentical": true
     },
     {
@@ -669,6 +669,32 @@
       "psnr": 36.856182372949334,
       "sourceSeam": 2.442361111111111,
       "seam": 3.11875,
+      "alphaIdentical": true
+    },
+    {
+      "source": "surface/phobos-311e.webp",
+      "sourceSize": [
+        4096,
+        2048
+      ],
+      "sourceBytes": 1205242,
+      "sourceSha256": "a130b75d1a6d0a73b1bf5f76db45204621437b5f1ff25c528d12023620d01fa0",
+      "output": "surface/optimized/phobos-311e-preview.webp",
+      "size": [
+        1920,
+        960
+      ],
+      "bytes": 267206,
+      "sha256": "348e2892ec7de247d0701e79654d86af39544b4e30bb555ed73a5339cfa57d06",
+      "options": {
+        "quality": 88,
+        "effort": 5,
+        "lossless": false,
+        "alphaQuality": 100
+      },
+      "psnr": 38.85333738041148,
+      "sourceSeam": 3.0864583333333333,
+      "seam": 3.9270833333333335,
       "alphaIdentical": true
     },
     {

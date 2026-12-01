@@ -128,7 +128,7 @@ export const additionalBodies = [
     category: "小行星带 / 小行星",
     group: "others",
     color: "#b5aba2",
-    texture: "vesta", high: "sr4k/vesta-4096.webp",
+    texture: "vesta", high: "4k_vesta.jpg",
     radius: 0.36,
     orbit: 25.6,
     description:
@@ -470,9 +470,9 @@ export const additionalBodies = [
     caption: "木卫六外侧轨道", detail: "地基观测 / 程序化补全", source: "jupiter/moons/himalia/"
   }),
   catalogSatellite({
-    id: "mimas", name: "土卫一", english: "MIMAS", category: "土星 / 冰质卫星", parent: "saturn", color: "#bfc5c8", texture: "mimas", baseTexture: "sr4k/mimas-2048.webp", high: "sr4k/mimas-4096.webp",
+    id: "mimas", name: "土卫一", english: "MIMAS", category: "土星 / 冰质卫星", parent: "saturn", color: "#bfc5c8", texture: "mimas", baseTexture: "2k_mimas.jpg", high: "4k_mimas.jpg",
     radius: 0.115, orbit: 3.45, description: "一颗布满撞击坑的冰质小卫星，赫歇尔撞击坑几乎占据了半球。",
-    facts: [["physical:radius"], ["physical:orbit", "小时"], ["所属天体", "土星", ""], ["表面成分", "水冰", ""]], feature: "赫歇尔撞击坑", featureText: "巨大的赫歇尔撞击坑让土卫一拥有类似科幻飞船的外观，坑壁高度可达数公里。", caption: "土卫一地表", detail: "卡西尼地图参考 / AI 艺术修复", source: "saturn/moons/mimas/"
+    facts: [["physical:radius"], ["physical:orbit", "小时"], ["所属天体", "土星", ""], ["表面成分", "水冰", ""]], feature: "赫歇尔撞击坑", featureText: "巨大的赫歇尔撞击坑让土卫一拥有类似科幻飞船的外观，坑壁高度可达数公里。", caption: "土卫一地表", detail: "卡西尼号地图 / 真实贴图", source: "saturn/moons/mimas/"
   }),
   catalogSatellite({
     id: "tethys", name: "土卫三", english: "TETHYS", category: "土星 / 冰质卫星", parent: "saturn", color: "#d1d3d1", texture: "tethys", baseTexture: "2k_tethys.jpg", high: "4k_tethys.jpg",
@@ -485,14 +485,14 @@ export const additionalBodies = [
     facts: [["physical:radius"], ["physical:orbit", "小时"], ["所属天体", "土星", ""], ["卫星类型", "冰岩混合", ""]], feature: "亮纹与撞击坑", featureText: "土卫四背向土星的一面有大量明亮条纹，可能来自构造断裂和冰质喷出物。", caption: "土卫四地表", detail: "卡西尼号地图 / 真实贴图", source: "saturn/moons/dione/"
   }),
   catalogSatellite({
-    id: "rhea", name: "土卫五", english: "RHEA", category: "土星 / 冰质卫星", parent: "saturn", color: "#c6c6bf", texture: "rhea", baseTexture: "sr4k/rhea-2048.webp", high: "sr4k/rhea-4096.webp",
+    id: "rhea", name: "土卫五", english: "RHEA", category: "土星 / 冰质卫星", parent: "saturn", color: "#c6c6bf", texture: "rhea", baseTexture: "2k_rhea.jpg", high: "4k_rhea.jpg",
     radius: 0.27, orbit: 7.3, description: "土星第二大卫星，冰质表面布满撞击坑和稀疏的亮色条纹。",
-    facts: [["physical:radius"], ["physical:orbit", "小时"], ["所属天体", "土星", ""], ["表面成分", "水冰与岩石", ""]], feature: "撞击坑与亮色条纹", featureText: "土卫五的古老表面保存着密集撞击坑，背土半球可见细弱的亮色构造。", caption: "土卫五地表", detail: "卡西尼地图参考 / AI 艺术修复", source: "saturn/moons/rhea/"
+    facts: [["physical:radius"], ["physical:orbit", "小时"], ["所属天体", "土星", ""], ["表面成分", "水冰与岩石", ""]], feature: "撞击坑与亮色条纹", featureText: "土卫五的古老表面保存着密集撞击坑，背土半球可见细弱的亮色构造。", caption: "土卫五地表", detail: "卡西尼号地图 / 真实贴图", source: "saturn/moons/rhea/"
   }),
   catalogSatellite({
-    id: "iapetus", name: "土卫八", english: "IAPETUS", category: "土星 / 双色卫星", parent: "saturn", color: "#8d8175", texture: "iapetus", baseTexture: "sr4k/iapetus-2048.webp", high: "sr4k/iapetus-4096.webp",
+    id: "iapetus", name: "土卫八", english: "IAPETUS", category: "土星 / 双色卫星", parent: "saturn", color: "#8d8175", texture: "iapetus", baseTexture: "2k_iapetus.jpg", high: "4k_iapetus.jpg",
     radius: 0.26, orbit: 18.3, description: "远离土星运行的双面卫星，前进半球深暗，背土半球明亮，赤道还有显著山脊。",
-    facts: [["physical:radius"], ["physical:orbit", "天"], ["所属天体", "土星", ""], ["physical:inclination"]], feature: "卡西尼区域与赤道山脊", featureText: "深暗的卡西尼区域与明亮冰质半球形成强烈双色对比，赤道山脊延伸数百公里。", caption: "土卫八双色地表", detail: "卡西尼地图参考 / AI 艺术修复", source: "saturn/moons/iapetus/"
+    facts: [["physical:radius"], ["physical:orbit", "天"], ["所属天体", "土星", ""], ["physical:inclination"]], feature: "卡西尼区域与赤道山脊", featureText: "深暗的卡西尼区域与明亮冰质半球形成强烈双色对比，赤道山脊延伸数百公里。", caption: "土卫八双色地表", detail: "卡西尼号地图 / 真实贴图", source: "saturn/moons/iapetus/"
   }),
   catalogSatellite({
     id: "phoebe", name: "土卫九", english: "PHOEBE", category: "土星 / 逆行卫星", parent: "saturn", color: "#8d8981", texture: "phoebe", baseTexture: "2k_phoebe.jpg", radius: 0.075, orbit: 22.6,

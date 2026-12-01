@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "date": "2026-12-01",
+  "note": "Real spacecraft global mosaics upgraded to replace blurry low-res / broken Real-ESRGAN sr4k textures. Zero AI image generation used.",
+  "textures": [
+    {
+      "id": "enceladus",
+      "high": "4k_enceladus.jpg",
+      "base": "2k_enceladus.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA/JPL/SSI/LPI Cassini PIA18435 (15960x7980 Enceladus_Color_Map.jpg)",
+      "processing": "Lanczos downsample to 4096x2048; subtle IR3-GRN-UV3 false-color balance keeping natural icy albedo and cyan tiger stripes; seamless wrap",
+      "highSha256": "4b42999ad47d9589625f7f0bc4fd7bcac4644efc888d77fde237ad595a793524"
+    },
+    {
+      "id": "dione",
+      "high": "4k_dione.jpg",
+      "base": "2k_dione.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA/JPL/SSI/LPI Cassini PIA18434 (14134x7067 Dione_Color_Map.jpg)",
+      "processing": "Lanczos downsample to 4096x2048; Lab olive-green IR-UV stain neutralization to natural cool ice / dusty charcoal trailing contrast; seamless wrap",
+      "highSha256": "96810627fa8ff73de200077dc74ea06e4405911308e43a461473627346640e17"
+    },
+    {
+      "id": "tethys",
+      "high": "4k_tethys.jpg",
+      "base": "2k_tethys.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA/JPL/SSI/LPI Cassini PIA18439 (13467x6734 Tethys_Color_Map.jpg)",
+      "processing": "Lanczos downsample to 4096x2048; Lab IR-UV cast neutralization to natural bright water-ice albedo; seamless wrap",
+      "highSha256": "8f8cbe4270f80fbcaed2a66a8227e04ea58b4c72385faae95737beff3cd64c85"
+    },
+    {
+      "id": "rhea",
+      "high": "4k_rhea.jpg",
+      "base": "2k_rhea.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA/JPL/SSI/LPI Cassini PIA18438 (12015x6008 Rhea_Color_Map.jpg)",
+      "processing": "Replaced broken Real-ESRGAN sr4k/rhea; Lanczos downsample to 4096x2048; Lab IR-UV cast neutralization; seamless wrap",
+      "highSha256": "1ae46ee19a85658421220fb55163fa3211a9d83a1ee59c8e2b5cf5353b229577"
+    },
+    {
+      "id": "iapetus",
+      "high": "4k_iapetus.jpg",
+      "base": "2k_iapetus.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA/JPL/SSI/LPI Cassini PIA18436 (11741x5871 Iapetus_Color_Map.jpg)",
+      "processing": "Replaced broken Real-ESRGAN sr4k/iapetus; Lanczos downsample to 4096x2048; gentle dark-hemisphere crater readability lift; seamless wrap",
+      "highSha256": "ebe1107c714555cddb2e15535bbef59248317eb0c16d97bbe7d4ac950fa4d95e"
+    },
+    {
+      "id": "mimas",
+      "high": "4k_mimas.jpg",
+      "base": "2k_mimas.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA Solar System Treks / DLR 2017 Final Cassini ISS Global Mosaic (MI_170630_DLR_basemap, z=3 4096x2048)",
+      "processing": "Replaced broken Real-ESRGAN sr4k/mimas; 9px border trimmed, rolled +180 deg to match existing Mimas/Saturn moon registration, subtle cool-ice balance; seamless wrap",
+      "highSha256": "9d9570018afe3e4ebc0dc981476791735dc9629fb68fab75ad53b4c6d82cfe01"
+    },
+    {
+      "id": "ceres",
+      "high": "4k_ceres.jpg",
+      "base": "2k_ceres.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA Solar System Treks / DLR Dawn FC LAMO 35m/px Global Clear Mosaic (CE_LAMO_G_00N_180E_EQU_CLR_scale.eq, z=3 4096x2048)",
+      "processing": "Exact IAU East-positive (0 deg E center) aligning Occator bright faculae directly with landing pin (19.7N, 239.6E); gentle polar grazing-shadow lift; seamless wrap",
+      "highSha256": "931c46ed113ad67f88c274e889b7be80061c0ecd328205ae5ca6438edaa469b3"
+    },
+    {
+      "id": "vesta",
+      "high": "4k_vesta.jpg",
+      "base": "2k_vesta.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA Solar System Treks / DLR Dawn HAMO+LAMO 20m/px (VestaHAMOLAMOBlend.eq) + HAMO 74ppd (Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd) + HAMO TrueClr chroma",
+      "processing": "Replaced broken Real-ESRGAN sr4k/vesta; LAMO+HAMO blended with HAMO 74ppd filling northern winter shadow belt, subtle Dawn TrueClr chrominance, polar winter void (>68N) smoothly blended, rolled +210 deg to match existing Vesta orientation",
+      "highSha256": "50dd7811c0bffd5d8789984368c109e6171cf7dc577d906d342502396838176c"
+    },
+    {
+      "id": "jupiter",
+      "high": "8k_jupiter.jpg",
+      "base": "2k_jupiter.jpg",
+      "dimensions": [
+        3600,
+        1800
+      ],
+      "source": "NASA/JPL/SSI Cassini Dec 2000 Cylindrical Mosaic by Bjorn Jonsson (jupiter_css.jpg, native 3600x1800, 0.1 deg/px)",
+      "processing": "Native 3600x1800 retained with zero artificial upscaling; horizontally rolled so Great Red Spot sits at u=0.365 matching landmarks.js and dynamics.js vortex shader; mild true-color contrast/richness calibration",
+      "highSha256": "a3ce50e5226f517ead44556bd475fec782f464adcba558f9f03c1c9a56f3e2a3"
+    },
+    {
+      "id": "sun",
+      "high": "8k_sun.jpg",
+      "base": "2k_sun.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "NASA SDO/HMI 4096x4096 Flattened Intensitygram (SDO_20260112_000000_4096_HMIIF)",
+      "processing": "Quiet-Sun photospheric granulation extracted from central SDO/HMI disk (no static sunspots baked under live differential sunspot shader), triplanar spherical seamless 4096x2048 mapping + subtle 3D macro convective luminance depth & solar gold-amber color ramp",
+      "highSha256": "02df7ef5bb9a36d95a683adb6151b8df7db2843725f9b5d492894a10993956f6"
+    }
+  ]
+}

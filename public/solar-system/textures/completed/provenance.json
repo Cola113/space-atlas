@@ -93,9 +93,15 @@
       },
       "policy": "Selected clear mosaic panels and recognizable central terrain are pixel-protected. Low-quality intervening panels and narrow perimeter repair bands are reconstructed. The mask is an editing decision, not a claim of missing observation coverage.",
       "illustrative": false,
-      "baseBytes": 555608,
-      "highBytes": 7739596,
-      "export": "1920x960 lossy WebP overview; 3840x1920 lossless WebP detail, decoded RGB matches processed PNG exactly."
+      "baseBytes": 616056,
+      "highBytes": 9388522,
+      "export": "1920x960 lossy WebP overview; 3840x1920 lossless WebP detail, decoded RGB matches processed PNG exactly.",
+      "updatedOn": "2026-12-01",
+      "updatedModel": "gemini-nano-banana-2.1",
+      "updatedProvider": "gcp-vertex-ai",
+      "highSha256": "077b8d5beff740d5dd3a426e12e65c3ff963636593a56054fcb7ef28d0a0e9d1",
+      "baseSha256": "6c615eb8ac192b9e9f64f164b5b012869ee6bf10be845d88dac8b17dccb1e691",
+      "updatedNote": "2026-12-01 SIFT-registered 4K/2K local detail restoration via gemini-nano-banana-2.1 targeting low-sharpness blurry mosaic patches while preserving already-crisp spacecraft regions."
     },
     {
       "id": "callisto",
@@ -149,9 +155,15 @@
       },
       "policy": "Selected genuinely detailed left/right terrain is pixel-protected. The originally blurred center is not pixel-locked; its broad fracture layout is retained with a strong source-albedo anchor, and fine detail is artistic.",
       "illustrative": false,
-      "baseBytes": 488482,
-      "highBytes": 8579874,
-      "export": "1920x960 lossy WebP overview; 3840x1920 lossless WebP detail, decoded RGB matches processed PNG exactly."
+      "baseBytes": 537378,
+      "highBytes": 9103446,
+      "export": "1920x960 lossy WebP overview; 3840x1920 lossless WebP detail, decoded RGB matches processed PNG exactly.",
+      "updatedOn": "2026-12-01",
+      "updatedModel": "gemini-nano-banana-2.1",
+      "updatedProvider": "gcp-vertex-ai",
+      "highSha256": "e7235335d60fd79a0de67f40c34af42c6de317df7b43e2a1b405d8632f4e1d49",
+      "baseSha256": "4055f432709e1c3892d6b47856d15c6359a84685926cbf0e5468a02be12be3bd",
+      "updatedNote": "2026-12-01 SIFT-registered 4K/2K local detail restoration via gemini-nano-banana-2.1 targeting low-sharpness blurry mosaic patches while preserving already-crisp spacecraft regions."
     },
     {
       "id": "io",
@@ -177,9 +189,15 @@
       },
       "policy": "The main reddish deposit, dark volcanic landmarks and selected clear sulfur/frost terrain are protected. Other low-resolution areas receive restrained synthetic detail; existing large color regions are retained through a low-frequency anchor.",
       "illustrative": false,
-      "baseBytes": 353412,
-      "highBytes": 7682764,
-      "export": "1920x960 lossy WebP overview; 3840x1920 lossless WebP detail, decoded RGB matches processed PNG exactly."
+      "baseBytes": 428134,
+      "highBytes": 9434104,
+      "export": "1920x960 lossy WebP overview; 3840x1920 lossless WebP detail, decoded RGB matches processed PNG exactly.",
+      "updatedOn": "2026-12-01",
+      "updatedModel": "gemini-nano-banana-2.1",
+      "updatedProvider": "gcp-vertex-ai",
+      "highSha256": "9e875bcc638b1ab0304b041783f3927476f7b290292900eaabc55c7a376b0a1b",
+      "baseSha256": "590c5d9c4a2e9ff8eba4185ec5ca3a01b2b3101d68ee5ceb37145313827b34ec",
+      "updatedNote": "2026-12-01 SIFT-registered 4K/2K local detail restoration via gemini-nano-banana-2.1 targeting low-sharpness blurry mosaic patches while preserving already-crisp spacecraft regions."
     },
     {
       "id": "phobos",
@@ -205,9 +223,15 @@
       },
       "policy": "The large central-left crater and selected clear grooved/cratered terrain are protected. Low-resolution terrain and projection-edge repair bands are enhanced artistically; no claim of recovering measured topography.",
       "illustrative": false,
-      "baseBytes": 478480,
-      "highBytes": 6777280,
-      "export": "1920x960 lossy WebP overview; 3840x1920 lossless WebP detail, decoded RGB matches processed PNG exactly."
+      "baseBytes": 533460,
+      "highBytes": 8698252,
+      "export": "1920x960 lossy WebP overview; 3840x1920 lossless WebP detail, decoded RGB matches processed PNG exactly.",
+      "updatedOn": "2026-12-01",
+      "updatedModel": "gemini-nano-banana-2.1",
+      "updatedProvider": "gcp-vertex-ai",
+      "highSha256": "0d8fddd55db1387a1b62766bef15730c586d444088bd6d894effb535b9a13939",
+      "baseSha256": "e63ace19c70d67fb7f13da43cfffbdfc6f12a762b8d27aaa257fff97f3917665",
+      "updatedNote": "2026-12-01 SIFT-registered 4K/2K local detail restoration via gemini-nano-banana-2.1 targeting low-sharpness blurry mosaic patches while preserving already-crisp spacecraft regions."
     },
     {
       "id": "titan",

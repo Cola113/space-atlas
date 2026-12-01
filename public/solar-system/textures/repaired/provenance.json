@@ -29,8 +29,8 @@
       "generationResampledForComposite": true,
       "base": "triton-1920.webp",
       "high": "triton-3840.webp",
-      "baseSha256": "0e8cc2cb6f314dfa52f82d88d439abba7c087cbddf4fd593aa2957863fcfaff8",
-      "highSha256": "be06d125eb456288a94b26e5bc851519a4eb43c5644357147e292ca08e0c194a",
+      "baseSha256": "a8a1fe06745bd4032bf7f407f296f17a68b94d6eee8a7b23e1584f044205d800",
+      "highSha256": "29e0cb3ab1a0108de87d416b09e6a731301ec0ee90f5389fb1d9efd4a573704f",
       "generatedSha256": "8b188936d1b13aed57079956cbea8a29b7590d3ac2bb788c55cf0f556d6c0b1f",
       "registration": {
         "method": "SIFT terrain correspondence / RANSAC affine registration to previous equirectangular map",
@@ -99,7 +99,11 @@
         "darkPixelFractionBelow24": 0.0014366319444444444,
         "northRowMean": 73.11424255371094,
         "lowestTileMean": 64.13172149658203
-      }
+      },
+      "updatedOn": "2026-12-01",
+      "updatedModel": "gemini-nano-banana-2.1",
+      "updatedProvider": "gcp-vertex-ai",
+      "updatedNote": "2026-12-01 SIFT-registered 4K/2K detail restoration & footprint boundary healing via gemini-nano-banana-2.1."
     },
     {
       "id": "iapetus",
@@ -192,7 +196,9 @@
         "darkPixelFractionBelow24": 0.030763626098632812,
         "northRowMean": 141.9938201904297,
         "lowestTileMean": 28.843299865722656
-      }
+      },
+      "supersededOn": "2026-12-01",
+      "supersededBy": "4k_iapetus.jpg (real NASA/JPL/DLR Cassini ISS global mosaic)"
     },
     {
       "id": "charon",
@@ -215,8 +221,8 @@
       "generationResampledForComposite": true,
       "base": "charon-1920.webp",
       "high": "charon-3840.webp",
-      "baseSha256": "b99a0333d0af0b7d17d77c4760f0dce57526200ba28bbde25ba5969ed97af1d1",
-      "highSha256": "28eda0b930dd97aa466f2e35825ea223d872394ad56855f31ae1bd4414734a26",
+      "baseSha256": "a619a9d6ab72e9ab530052f8908939165125af4f43c4ff9b604ed116ee2e79d1",
+      "highSha256": "72a4e234762f16db0ab2a103be7a62a3df68e35e45c79edef6d33ca9abeb01b3",
       "generatedSha256": "09c816ef85da91997607305af290f4dc02982be73f704a5ab393c58aee88a5c8",
       "registration": {
         "method": "SIFT terrain correspondence / RANSAC affine registration to previous equirectangular map",
@@ -285,7 +291,11 @@
         "darkPixelFractionBelow24": 0.015236545138888889,
         "northRowMean": 34.20833206176758,
         "lowestTileMean": 29.434741973876953
-      }
+      },
+      "updatedOn": "2026-12-01",
+      "updatedModel": "gemini-nano-banana-2.1",
+      "updatedProvider": "gcp-vertex-ai",
+      "updatedNote": "2026-12-01 SIFT-registered 4K/2K detail restoration & footprint boundary healing via gemini-nano-banana-2.1."
     },
     {
       "id": "rhea",
@@ -378,7 +388,9 @@
         "darkPixelFractionBelow24": 0.001422882080078125,
         "northRowMean": 140.71157836914062,
         "lowestTileMean": 114.14314270019531
-      }
+      },
+      "supersededOn": "2026-12-01",
+      "supersededBy": "4k_rhea.jpg (real NASA/JPL/DLR Cassini ISS global mosaic)"
     },
     {
       "id": "mimas",
@@ -471,7 +483,9 @@
         "darkPixelFractionBelow24": 0.002399444580078125,
         "northRowMean": 129.0400390625,
         "lowestTileMean": 126.2163314819336
-      }
+      },
+      "supersededOn": "2026-12-01",
+      "supersededBy": "4k_mimas.jpg (real NASA/JPL/DLR Cassini ISS global mosaic)"
     },
     {
       "id": "callisto",
@@ -494,8 +508,8 @@
       "generationResampledForComposite": true,
       "base": "callisto-1920.webp",
       "high": "callisto-3840.webp",
-      "baseSha256": "3f1afa5a91ab950e7b92dc908566114ff55ec8837faef099c5368561b9055753",
-      "highSha256": "8b86260d8af41773a0a0db73bdb56f896d1af2a302f779b8f3020b09379b43ce",
+      "baseSha256": "8511c2e10b1a826b92180d829452452e0903c5855a0f5503826458fd030f1356",
+      "highSha256": "0a90d24e3b3b85981f8116eee1d0a035d67f94b3d2902bcb86eeb48b11c7254e",
       "generatedSha256": "64eb4cd34227a0283d7a9e4035964074bf80f6ce78ff299e34f140d91b0bcfc5",
       "registration": {
         "method": "SIFT terrain correspondence / RANSAC affine registration to previous equirectangular map",
@@ -564,7 +578,11 @@
         "darkPixelFractionBelow24": 0.00035536024305555554,
         "northRowMean": 92.25312805175781,
         "lowestTileMean": 78.72796630859375
-      }
+      },
+      "updatedOn": "2026-12-01",
+      "updatedModel": "gemini-nano-banana-2.1",
+      "updatedProvider": "gcp-vertex-ai",
+      "updatedNote": "2026-12-01 SIFT-registered 4K/2K detail restoration & footprint boundary healing via gemini-nano-banana-2.1."
     }
   ]
 }

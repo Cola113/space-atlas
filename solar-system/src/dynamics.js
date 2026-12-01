@@ -389,7 +389,7 @@ function gasMap(id) {
       bands: 28,
       drift: 0.0014,
       warp: 0.002,
-      center: [".365", ".39"],
+      center: [".366", ".383"],
       size: [".044", ".040"],
       swirl: 0.085,
       cloud: 0.045,
@@ -1269,7 +1269,7 @@ export function createDynamics(objects, { defer = false } = {}) {
         venus: [0.22, 0.55],
         earth: [0.773, 0.45],
         mars: [0.225, 0.46],
-        jupiter: [0.365, 0.39],
+        jupiter: [0.366, 0.383],
         uranus: [0.24, 0.54],
         // The dark oval baked into the texture, measured on 2k_neptune.jpg.
         neptune: [0.563, 0.409],
