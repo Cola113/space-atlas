@@ -77,6 +77,8 @@ import { createRingSystemGeometry, overviewRingSystems, overviewRingSystemFor as
 import { createObservedClouds } from "./observed-clouds.js";
 import { physicalSubsolarPoint } from './earth-observation.js';
 import { createStarfield } from "./starfield.js";
+import { skyRotation } from "./sky-coordinates.js";
+import { createAsteroidBelt } from "./asteroid-belt.js";
 import { bindTitanGlint } from './titan-glint.js';
 import {
   MOMENT_GROUPS,
@@ -318,6 +320,7 @@ function disposeScene() {
   controls?.dispose();
   solarCorona?.dispose();
   dynamics?.dispose();
+  belt?.dispose();
   moonTransitDiscs?.dispose();
   orbitMarkers?.dispose();
   songbirdRadio?.dispose();
@@ -916,40 +919,9 @@ function addAtmosphere(group, radius, color, strength = 0.5, sunDirection) {
 function createStars() {
   starfield = createStarfield(renderer, { resources: textureResources, frameWork, autoStart: false });
   scene.add(starfield.group);
-  let seed = 7813;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  const beltBodies = bodies.filter((body) => ["vesta", "ceres"].includes(body.id));
-  const beltInner = Math.min(...beltBodies.map((body) => body.orbit - body.radius)) - 0.35;
-  const beltOuter = Math.max(...beltBodies.map((body) => body.orbit + body.radius)) + 0.35;
-  const asteroidPositions = [];
-  for (let index = 0; index < 2800; index++) {
-    const angle = random() * Math.PI * 2;
-    const radius = THREE.MathUtils.lerp(beltInner, beltOuter, random());
-    asteroidPositions.push(
-      Math.cos(angle) * radius,
-      (random() - 0.5) * 0.55,
-      Math.sin(angle) * radius,
-    );
-  }
-  const asteroidGeometry = new THREE.BufferGeometry();
-  asteroidGeometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(asteroidPositions, 3),
-  );
-  belt = new THREE.Points(
-    asteroidGeometry,
-    new THREE.PointsMaterial({
-      color: "#8a8e77",
-      size: 0.075,
-      transparent: true,
-      opacity: 0.46,
-      depthWrite: false,
-    }),
-  );
-  scene.add(belt);
+  belt = createAsteroidBelt({ bodies, physicalData, mobile });
+  belt.setDate(state.date);
+  scene.add(belt.group);
 }
 
 function createBodies(textures) {
@@ -1079,9 +1051,23 @@ function attachBodyDetails(body, textures) {
   Object.assign(body, { clouds, ring, orbitLine, orbitTrack });
 }
 
+const _jupiterVelocityScene = new THREE.Vector3();
+
 function updatePositions() {
   requestOrbitFrame();
   sharedFrame = updateDisplayState(objects, physicalState.frame(new Date(state.date)), { visibleOnly: true });
+  const jupiter = objects.get('jupiter');
+  if (jupiter?.physicalAvailable && jupiter.physical) {
+    _jupiterVelocityScene
+      .copy(jupiter.physical.velocityKmS)
+      .applyMatrix3(skyRotation(sharedFrame.time.astronomy));
+    belt?.setDate(state.date, {
+      jupiterPosition: jupiter.root.position,
+      jupiterVelocity: _jupiterVelocityScene,
+    });
+  } else {
+    belt?.setDate(state.date);
+  }
   moonTransits?.update(sharedFrame);
   updateSongbird2077Orbit(0);
   if(state.selected) $('physics-accuracy').textContent = (sharedFrame.bodies.get(state.selected)?.accuracy || '等待当前年份星历。') + ' ' + sharedFrame.accuracy;
@@ -1616,8 +1602,13 @@ function setSceneVisibility(dt = 0) {
   orbitsAnimating = stillAnimating;
 
   // The asteroid belt is part of the scene, not an orbit guide.
-  belt.visible = context > 0.001;
-  belt.material.opacity = 0.46 * context;
+  belt?.update({
+    camera,
+    context,
+    focused,
+    pixelRatio: renderer.getPixelRatio(),
+    viewportHeight: height,
+  });
 }
 
 function arrivalOffset(body) {
@@ -3416,8 +3407,6 @@ function animate(now) {
   if (state.playing && !state.atlas && !infoDialogOpen()) {
     const candidate=isEarthObservation()?Date.now():state.date+(elapsed<=1000?simulationElapsed(elapsed,state.speed,state.direction):0);
     if(!observationGate || observationGate.check(new Date(candidate))) state.date=candidate;
-    // The asteroid belt is also keyed to the shared simulation date.
-    belt.rotation.y = ((state.date - Date.UTC(2000, 0, 1, 12)) / 86400000) * 0.001333;
     updatePositions();
     if (isEarthObservation()) syncObservedEarth();
   }
@@ -3767,6 +3756,7 @@ async function init() {
         hoveredMarker: hoveredMarker?.kind || null,
         labels: state.labels,
         starfield: starfield.snapshot(),
+        asteroidBelt: belt?.snapshot() || null,
         atlas: state.atlas,
         followRotation: state.followRotation,
         followActive: rotationFollow.active,
