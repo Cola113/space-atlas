@@ -18,6 +18,7 @@ import panoramaPreviews from './panorama-previews.json';
 import { createSolarProminences } from '../solar-prominences.js';
 import { MissingEphemerisError } from '../physics/ephemeris.js';
 import { ObservationGate } from '../physics/observation-gate.js';
+import { heroEmblemMarkup, surfaceFactForSite } from '../../../platform/loader.ts';
 
 const rad = THREE.MathUtils.degToRad;
 const deg = THREE.MathUtils.radToDeg;
@@ -89,7 +90,14 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     <div class="surface-message" role="status" hidden></div>
     <div class="surface-ephemeris" hidden><span role="status"></span><button type="button" class="surface-ephemeris-retry" hidden>重试星历</button></div>
     <div class="surface-transition-cover" aria-hidden="true"></div>
-    <div class="surface-journey-caption" role="status"><span class="surface-eyebrow">DESTINATION / ${site.english}</span><strong>准备前往${site.name}</strong><p>准备地表全景与天空</p><div class="surface-journey-track"><b></b></div></div>
+    <div class="surface-journey-caption" role="status">
+      <div class="surface-journey-emblem">${heroEmblemMarkup('surface')}</div>
+      <span class="surface-eyebrow">DESTINATION / ${site.english}</span>
+      <strong>准备前往${site.name}</strong>
+      <p>准备地表全景与天空</p>
+      <div class="surface-journey-track"><b></b></div>
+      <p class="surface-journey-fact">${surfaceFactForSite(site.name)}</p>
+    </div>
     <button type="button" class="surface-skip">跳过动画</button>`;
   document.body.append(root);
   createIcons({root,icons:{ArrowLeft,Info,X,RotateCcw,Camera,Sunrise,ArrowUpRight}});

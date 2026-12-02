@@ -3,7 +3,9 @@ export const simulationRates = Object.freeze([
   500, 1_000, 5_000, 20_000, 100_000,
 ]);
 export const defaultSimulationRate = 1_000;
-export const defaultSimulationDate = Date.UTC(1971,7,1,17);
+export const initialSimulationDate = (now = Date.now()) =>
+  Number.isFinite(now) ? now : Date.now();
+export const defaultSimulationDate = initialSimulationDate();
 
 export function simulationElapsed(elapsedMilliseconds, rate, direction = 1) {
   return elapsedMilliseconds * rate * direction;
@@ -18,11 +20,11 @@ export function restoreSimulationRate(saved) {
     ? saved.speed : defaultSimulationRate;
 }
 
-export function restoreSimulationDate(saved) {
-  // A negative Unix timestamp is a valid historical date. Preserve old session
-  // dates even when they predate the timelineEpoch marker; 1971 is for new runs.
+export function restoreSimulationDate(saved, fallback = initialSimulationDate()) {
+  // A negative Unix timestamp is a valid historical date. Preserve saved session
+  // dates on reload; fresh sessions start at current real time.
   return Number.isFinite(saved?.date) && Math.abs(saved.date) < 8e13
-    ? saved.date : defaultSimulationDate;
+    ? saved.date : fallback;
 }
 
 export function formatSimulationRate(rate) {

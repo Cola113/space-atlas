@@ -7,8 +7,10 @@ import { Vector3 } from 'three';
 import { NebulaUI } from './Interface';
 import { mountNavigation } from '../../platform/navigation';
 import { readSession, rememberScene } from '../../platform/session';
+import { mountSceneLoader, type LoaderController } from '../../platform/loader';
 const canvas=document.querySelector<HTMLCanvasElement>('#universe')!;
 let pipeline:NebulaRenderer, rig:NebulaCamera, ui:NebulaUI;
+let loader:LoaderController | undefined;
 let raf=0, previous=0, ready=false, disposed=false, contextLost=false;
 let detachNavigation=()=>{},detachSession=()=>{};
 let uiTime=0;
@@ -27,8 +29,8 @@ function frame(now:number){
  if(rig.cruising)requestRender();else previous=0;
 }
 function visibility(){cancelAnimationFrame(raf);raf=0;previous=0;pipeline.adaptive.exclude(performance.now());requestRender();}
-function dispose(){if(disposed)return;disposed=true;ready=false;cancelAnimationFrame(raf);detachSession();detachNavigation();events.abort();ui?.dispose();pipeline?.dispose();}
-function fail(error:unknown){if(disposed)return;console.error(error);document.getElementById('loading')!.hidden=true;const host=document.getElementById('fatal')!;host.hidden=false;host.textContent='星云未能加载，请检查网络与浏览器硬件加速后刷新。';dispose();}
+function dispose(){if(disposed)return;disposed=true;ready=false;cancelAnimationFrame(raf);loader?.dispose();detachSession();detachNavigation();events.abort();ui?.dispose();pipeline?.dispose();}
+function fail(error:unknown){if(disposed)return;console.error(error);if(loader)loader.hideImmediate();else document.getElementById('loading')!.hidden=true;const host=document.getElementById('fatal')!;host.hidden=false;host.textContent='星云未能加载，请检查网络与浏览器硬件加速后刷新。';dispose();}
 
 async function capture() {
  try {
@@ -50,6 +52,13 @@ async function capture() {
  }catch{ui.notice('截图未能保存，请重试');}
 }
 async function start(){
+ loader=mountSceneLoader(document.getElementById('loading'),{
+  theme:'orion-nebula',
+  eyebrow:'DEEP SKY // M42 / NGC 1976',
+  title:'正在建立星云观测场',
+  initialStatus:'加载哈勃云气密度图与梯形星团星表',
+  indeterminate:true,
+ });
  pipeline=new NebulaRenderer(canvas);
  rig=new NebulaCamera();
  ui=new NebulaUI({
@@ -58,7 +67,9 @@ async function start(){
   exposure:value=>{pipeline.exposure=value;requestRender();},stars:value=>{pipeline.starBrightness=value;requestRender();},
  });
  detachNavigation=mountNavigation('orion-nebula');resize();
+ loader.setProgress(0.32,'解析三维云气与尘埃密度场');
  await pipeline.initialize();if(disposed)return;
+ loader.setProgress(0.88,'装配梯形星团与背景恒星');
  const saved=readSession<Partial<ReturnType<typeof state>>>('orion-nebula');
  if(saved){
   if(isQuality(saved.quality))pipeline.setQuality(saved.quality);
@@ -73,7 +84,7 @@ async function start(){
   (document.getElementById('quality') as HTMLSelectElement).value=pipeline.quality;
   if(saved.version===4&&typeof saved.cruiseTime==='number'&&Number.isFinite(saved.cruiseTime))rig.restore(saved.cruiseTime,saved.cruise!==false);
  }
- ready=true;document.documentElement.dataset.sceneReady='true';document.getElementById('loading')!.hidden=true;
+ ready=true;document.documentElement.dataset.sceneReady='true';
  detachSession=rememberScene('orion-nebula',state);
  const signal=events.signal;
  window.addEventListener('pagehide',dispose,{once:true});
@@ -83,7 +94,7 @@ async function start(){
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;cancelAnimationFrame(raf);raf=0;ui.notice('图形资源暂时中断，正在恢复');},{signal});
  canvas.addEventListener('webglcontextrestored',()=>location.reload(),{signal});
  (window as unknown as {orionAtlas:unknown}).orionAtlas={snapshot:state,transmission:(from:number[],to:number[])=>pipeline.transmission(new Vector3().fromArray(from),new Vector3().fromArray(to))};
- sync();pipeline.render(rig.camera);visibility();
+ sync();pipeline.render(rig.camera);loader.finish();visibility();
 }
 void start().catch(fail);
 if(import.meta.hot)import.meta.hot.dispose(dispose);

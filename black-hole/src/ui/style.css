@@ -195,12 +195,8 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
 #settings-notice { padding: 10px; border: 1px solid var(--border); border-radius: var(--nasa-radius, 6px); font-size: 12px; line-height: 1.7; color: var(--nasa-text, #f5f7fa); background: var(--nasa-surface-card); }
 #loading {
   position: absolute; inset: 0; background: var(--nasa-bg, #05070b);
-  display: flex; justify-content: center; align-items: center; flex-direction: column; gap: 20px;
-  color: var(--nasa-text-soft, #aeb7c4); font-size: 12px; letter-spacing: 0.14em; z-index: 30;
-}
-.loading-ring {
-  width: 46px; height: 46px; border: 1.5px solid rgba(255, 255, 255, 0.14);
-  border-top-color: var(--nasa-signal, #fc3d21); border-radius: 50%; animation: spin 1.6s linear infinite;
+  display: flex; justify-content: center; align-items: center; flex-direction: column;
+  color: var(--nasa-text-soft, #aeb7c4); font-size: 12px; z-index: 30;
 }
 #fatal {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 28px; max-width: 480px; width: 85vw;

@@ -3,6 +3,7 @@ import "./style.css";
 import "./controls-layout.css";
 import { mountNavigation } from "../../platform/navigation.ts";
 import { readSession, rememberScene } from "../../platform/session.ts";
+import { mountSceneLoader } from "../../platform/loader.ts";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
@@ -88,7 +89,7 @@ import { FrameWorkQueue } from './resource-queue.js';
 import { createTextureResources, firstScreenTextures, firstScreenIds, textureRoot } from './texture-resources.js';
 import { highTextureCandidates, largeTextureKeys, optimizedBaseTextures } from './texture-variants.js';
 import { simulationElapsed, simulationRates, defaultSimulationRate, restoreSimulationRate,
-  defaultSimulationDate, restoreSimulationDate, formatSimulationRate, simulationRateEquivalent, restoreSimulationDirection, simulationDirectionLabel } from "./simulation-time.js";
+  initialSimulationDate, restoreSimulationDate, formatSimulationRate, simulationRateEquivalent, restoreSimulationDirection, simulationDirectionLabel } from "./simulation-time.js";
 import { DATA_FIRST_YEAR, DATA_LAST_YEAR, maxMonthIndex, clampMonthIndex, dateFromIndex, dateLabel, dateLabelFromDate, indexFromDate, indexFromYear } from "./time-jump.js";
 
 const icons = {
@@ -120,6 +121,7 @@ const $ = (id) => document.getElementById(id);
 const refreshIcons = () =>
   createIcons({ icons, attrs: { "aria-hidden": "true" } });
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const initialDate = initialSimulationDate();
 const state = {
   selected: null,
   close: false,
@@ -129,7 +131,7 @@ const state = {
   orbits: true,
   labels: false,
   atlas: false,
-  date: defaultSimulationDate,
+  date: initialDate,
   ready: false,
   dynamics: true,
   followRotation: false,
@@ -163,6 +165,7 @@ let orbitFrame = 0;
 let firstFrameAt = null;
 let interactiveAt = null;
 let renderedFrames = 0;
+let sceneLoader = null;
 let scene,
   camera,
   renderer,
@@ -233,7 +236,7 @@ function saveObservation() {
     playing: state.playing, speed: state.speed, direction: state.direction, speedUnit: "realtime", orbits: state.orbits, labels: state.labels,
     dynamics: state.dynamics, followRotation: landmarkFollow ?? state.followRotation, activityRate: state.activityRate,
     nightLights: state.nightLights, shadows: state.shadows, nightView: state.nightView,
-    observedEarth: state.observedEarth, solarFilter: state.solarFilter, date: state.date, timelineEpoch: defaultSimulationDate,
+    observedEarth: state.observedEarth, solarFilter: state.solarFilter, date: state.date, timelineEpoch: initialDate,
     offset: (flight?.endOffset || surfaceOrbitPose?.offsetFromBody || camera.position.clone().sub(center)).toArray(),
     portrait: width < height,
     layerVisible: body?.layerVisible,
@@ -249,7 +252,7 @@ function restoreObservation() {
   state.speed = restoreSimulationRate(saved);
   state.direction = restoreSimulationDirection(saved);
   if ([0.5, 1, 2, 4].includes(saved.activityRate)) state.activityRate = saved.activityRate;
-  state.date = restoreSimulationDate(saved);
+  state.date = restoreSimulationDate(saved, state.date);
   if (typeof saved.observedEarth === "boolean") {
     $("cloud-mode").value = saved.observedEarth ? "observed" : "simulation";
     $("cloud-mode").dispatchEvent(new Event("change"));
@@ -300,6 +303,7 @@ function disposeScene() {
   if (disposed) return;
   disposed = true;
   contextLost = true;
+  sceneLoader?.dispose();
   observationGate?.dispose(); physicalState.dispose();
   thumbnailObserver?.disconnect();
   for (const timer of thumbnailRetryTimers) clearTimeout(timer);
@@ -571,7 +575,8 @@ function toast(message) {
 }
 
 function fatal(message) {
-  $("loading-screen").hidden = true;
+  if (sceneLoader) sceneLoader.hideImmediate();
+  else $("loading-screen").hidden = true;
   $("error-message").textContent = message;
   $("error-screen").hidden = false;
 }
@@ -592,8 +597,8 @@ async function loadBaseTextures() {
     catch { recordTextureFailure(item.file, retry); }
     finally {
       loaded++;
-      $('loading-progress').style.width = `${loaded / firstScreenTextures.length * 100}%`;
-      $('loading-text').textContent = `首屏纹理 ${loaded} / ${firstScreenTextures.length}`;
+      const ratio = (loaded / firstScreenTextures.length) * 0.62;
+      sceneLoader?.setProgress(ratio, `同步首屏星体纹理 ${loaded} / ${firstScreenTextures.length}`);
     }
   }));
   return textureMap;
@@ -3516,9 +3521,11 @@ function animate(now) {
   renderedFrames++;
   if (firstFrameAt === null) {
     firstFrameAt = performance.now();
-    // Interaction handlers and session restoration are already active. Remove
-    // the cover only after a real scene frame, then admit background requests.
-    $('loading-screen').hidden = true;
+    // Interaction handlers and session restoration are already active. Dissolve
+    // the cover smoothly after a real scene frame, then admit background requests.
+    sceneLoader?.setProgress(1, '星历同步完成');
+    if (sceneLoader) sceneLoader.finish();
+    else $('loading-screen').hidden = true;
     document.documentElement.dataset.sceneReady = 'true';
     interactiveAt = performance.now();
   } else if (renderedFrames === 3) startBackgroundResources();
@@ -3570,6 +3577,16 @@ async function prepareFirstScreen(tasks, onProgress) {
 }
 
 async function init() {
+  const epochLabel = `${epochDate.getUTCFullYear()}.${String(epochDate.getUTCMonth() + 1).padStart(2, '0')}.${String(epochDate.getUTCDate()).padStart(2, '0')}`;
+  sceneLoader = mountSceneLoader($('loading-screen'), {
+    theme: 'solar-system',
+    eyebrow: `SOLAR ATLAS // EPOCH ${epochLabel}`,
+    title: '正在抵达太阳系',
+    initialStatus: '同步实时星历与首屏星体预览',
+    progressId: 'loading-progress',
+    statusId: 'loading-text',
+  });
+  sceneLoader.setProgress(0.05, '初始化三维观测场');
   mountNavigation("solar-system");
   makeNavigation();
   renderMomentsDialog();
@@ -3626,8 +3643,8 @@ async function init() {
     let preparedCount = 0;
     const preparationCount = uniqueTextures.length + firstScreenIds.size;
     const preparationProgress = () => {
-      $('loading-progress').style.width = `${preparedCount / preparationCount * 100}%`;
-      $('loading-text').textContent = `准备首屏画面 ${preparedCount} / ${preparationCount}`;
+      const ratio = 0.62 + (preparedCount / Math.max(1, preparationCount)) * 0.34;
+      sceneLoader?.setProgress(ratio, `构建星体与轨道几何 ${preparedCount} / ${preparationCount}`);
     };
     preparationProgress();
     const prepared = () => {

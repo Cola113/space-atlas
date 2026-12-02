@@ -51,14 +51,17 @@ test('saved obsolete multipliers reset to 1k while supported presets survive rel
   for(const speed of simulationRates)assert.equal(restoreSimulationRate({speed,speedUnit:'realtime'}),speed);
 });
 
-test('the historical timeline starts in 1971 and restores progress after migration',()=>{
-  assert.equal(new Date(defaultSimulationDate).toISOString(),'1971-08-01T17:00:00.000Z');
-  for(const saved of [undefined,{}, {date:Infinity}, {timelineEpoch:defaultSimulationDate,date:NaN}]){
-    assert.equal(restoreSimulationDate(saved),defaultSimulationDate);
+test('new sessions default to current real time while valid saved dates survive reload',()=>{
+  const before = Date.now() - 5000;
+  const after = Date.now() + 5000;
+  assert.ok(Number.isFinite(defaultSimulationDate) && defaultSimulationDate >= before && defaultSimulationDate <= after);
+  const fixedNow = Date.UTC(2026, 11, 2, 4, 30, 0);
+  for(const saved of [undefined,{}, {date:Infinity}, {timelineEpoch:fixedNow,date:NaN}]){
+    assert.equal(restoreSimulationDate(saved, fixedNow), fixedNow);
   }
-  const saved={timelineEpoch:defaultSimulationDate,date:defaultSimulationDate+5*86400000};
-  assert.equal(restoreSimulationDate(saved),saved.date);
-  for(const date of [Date.UTC(1900,0,1),0,Date.UTC(2100,11,31)])assert.equal(restoreSimulationDate({date}),date);
+  const saved={timelineEpoch:fixedNow,date:fixedNow+5*86400000};
+  assert.equal(restoreSimulationDate(saved, fixedNow),saved.date);
+  for(const date of [Date.UTC(1900,0,1),0,Date.UTC(1971,7,1,17),Date.UTC(2100,11,31)])assert.equal(restoreSimulationDate({date}, fixedNow),date);
 });
 
 test('surface time advances and rewinds the orbit timeline immediately, including while paused',()=>{

@@ -7,6 +7,7 @@ import { DEFAULT_APPEARANCE } from '../simulation/model';
 import { ObservatoryUI } from '../ui/Interface';
 import { mountNavigation } from '../../../platform/navigation';
 import { readSession, rememberScene } from '../../../platform/session';
+import { mountSceneLoader, type LoaderController } from '../../../platform/loader';
 import type { CameraPose } from '../camera/CameraRig';
 
 export class Observatory {
@@ -29,11 +30,19 @@ export class Observatory {
   private pendingResize = false;
   private detachNavigation?: () => void;
   private detachSession?: () => void;
+  private loader?: LoaderController;
   private readonly pointers = new Set<number>();
   private press: { x: number; y: number; time: number; multi: boolean } | null = null;
   private readonly resizeObserver = new ResizeObserver(() => { this.pendingResize = true; });
 
   async start() {
+    this.loader = mountSceneLoader(document.getElementById('loading'), {
+      theme: 'black-hole',
+      eyebrow: 'HORIZON // SCHWARZSCHILD METRIC',
+      title: '正在建立黑洞观测场',
+      initialStatus: '编译光线追踪与引力透镜着色器',
+      indeterminate: true,
+    });
     this.pipeline = new RenderPipeline(this.canvas);
     this.quality = new QualityController(this.pipeline.capabilities, () => { this.resize(); this.syncUI(); });
     this.camera = new CameraRig(this.canvas, () => { if (this.ready) this.syncUI(); });
@@ -49,21 +58,23 @@ export class Observatory {
     this.detachNavigation = mountNavigation('black-hole');
     this.capture = new CaptureController(this.pipeline, this.appearance, () => this.render());
     this.resize();
+    this.loader.setProgress(0.35, '编译相对论测地线着色器');
     await this.pipeline.initialize();
     if (this.disposed) return;
+    this.loader.setProgress(0.9, '准备吸积盘与背景星野');
     this.ready = true;
     this.restoreObservation();
     document.documentElement.dataset.sceneReady = 'true';
     this.detachSession = rememberScene('black-hole', () => ({ ...this.getState(), portrait: innerWidth < innerHeight }));
     window.addEventListener('pagehide', () => this.dispose(), { once: true });
     window.addEventListener('pageshow', event => { if (event.persisted && this.disposed) location.reload(); });
-    document.getElementById('loading')!.hidden = true;
     this.installEvents();
     this.installAPI();
     this.resizeObserver.observe(document.getElementById('app')!);
     this.clock.setSuspended(document.hidden);
     this.syncUI();
     this.render();
+    this.loader.finish();
     if (!document.hidden) this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -224,7 +235,8 @@ export class Observatory {
 
   fail(error: unknown) {
     console.error(error);
-    document.getElementById('loading')!.hidden=true;
+    if (this.loader) this.loader.hideImmediate();
+    else document.getElementById('loading')!.hidden=true;
     const fatal=document.getElementById('fatal')!;
     fatal.hidden=false;
     const message = document.createElement('p');
@@ -241,6 +253,7 @@ export class Observatory {
     this.disposed=true; this.ready=false;
     cancelAnimationFrame(this.raf);
     this.events.abort(); this.resizeObserver.disconnect();
+    this.loader?.dispose();
     this.ui?.dispose(); this.camera?.dispose(); this.pipeline?.dispose();
     this.detachNavigation?.(); this.detachSession?.();
     delete window.observatory;

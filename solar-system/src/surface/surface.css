@@ -235,11 +235,11 @@
 .surface-clock-panel .surface-rate-equivalent { min-height: 18px; font-family: var(--nasa-font-mono); font-variant-numeric: tabular-nums; text-align: center; }
 
 .surface-transition-cover { position: absolute; inset: 0; background: var(--nasa-bg, #05070b); pointer-events: none; opacity: 0; z-index: 11; }
-.surface-journey-caption { position: absolute; left: 24px; right: 24px; bottom: 15%; z-index: 13; text-align: center; pointer-events: none; text-shadow: 0 2px 15px #000; }
-.surface-journey-caption strong { display: block; font-size: 24px; font-weight: 500; margin: 18px 0 10px; color: var(--nasa-text, #f5f7fa); }
+.surface-journey-caption { position: absolute; left: 24px; right: 24px; bottom: 14%; z-index: 13; text-align: center; pointer-events: none; text-shadow: 0 2px 15px #000; }
+.surface-journey-caption strong { display: block; font-size: 24px; font-weight: 500; margin: 12px 0 8px; color: var(--nasa-text, #f5f7fa); }
 .surface-journey-caption p { font-size: 11px; color: var(--nasa-text-soft, #aeb7c4); margin: 0; }
-.surface-journey-track { height: 2px; width: 180px; background: rgba(255, 255, 255, 0.14); margin: 22px auto 0; overflow: hidden; border-radius: 2px; }
-.surface-journey-track b { display: block; height: 100%; background: var(--nasa-signal, #fc3d21); transform-origin: left; transform: scaleX(0); }
+.surface-journey-track { position: relative; height: 4px; width: 220px; background: rgba(255, 255, 255, 0.11); margin: 18px auto 0; overflow: hidden; border-radius: 999px; }
+.surface-journey-track b { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, rgba(106, 169, 255, 0.85), #f5f7fa 85%, #ffffff); box-shadow: 0 0 10px rgba(106, 169, 255, 0.45); transform-origin: left; transform: scaleX(0); }
 .surface-view .surface-skip { position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%); z-index: 14; font-size: 11px; }
 .surface-view:not([data-phase=landed]) .surface-location,
 .surface-view:not([data-phase=landed]) .surface-footer,
@@ -255,7 +255,7 @@
 .surface-view[data-phase=landed] .surface-location,
 .surface-view[data-phase=landed] .surface-footer { animation: surface-reveal .45s ease-out both; }
 .surface-view[data-phase=error] .surface-message { z-index: 15; }
-@keyframes surface-prepare { to { transform: translateX(144px) scaleX(.2); } }
+@keyframes surface-prepare { to { transform: translateX(176px) scaleX(.2); } }
 @keyframes surface-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
 .surface-view button svg { width: 17px; height: 17px; flex: 0 0 17px; }
@@ -324,6 +324,9 @@
   .surface-view .surface-actions button { font-size: 11px; padding: 8px; gap: 5px; }
   .surface-actions svg { display: none; }
   .surface-footer { bottom: max(8px, env(safe-area-inset-bottom)); }
+  .surface-journey-caption { bottom: 72px; }
+  .surface-journey-emblem { width: 52px; height: 52px; margin-bottom: 4px; }
+  .surface-journey-fact { display: none; }
 }
 @media(prefers-reduced-motion: reduce) {
   .surface-view button { transition: none; }

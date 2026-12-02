@@ -7,7 +7,8 @@ import { createOverviewRingOpticalDepth, RING_INNER, RING_OUTER, RING_SURGE_SCAL
 import { EARTH_NIGHT_GLSL } from './earth-night.js';
 import { RING_PHOTOMETRY_GLSL, RING_DISPLAY_LEVEL } from './ring-photometry.js';
 import { createRingDisplayUniforms, RING_DISPLAY_GLSL } from './ring-display.js';
-import {marsPolarFrostEdges, marsSolarLongitude} from './mars-seasons.js';
+import { createMarsPolarUniforms, updateMarsPolarUniforms, patchMarsPolar } from './mars-polar.js';
+import { createGanymedeAurora, ganymedeAuroraAnchor } from './ganymede-aurora.js';
 import { overviewRingSystems as ringSystems, overviewRingSystemFor as ringSystemFor } from './ring-overview.js';
 import { createSaturnWeatherUniforms, patchSaturnWeather, saturnStormUv, SATURN_STORM_DURATION } from './saturn-weather.js';
 import { createVenusWeatherUniforms, patchVenusWeather, VENUS_WAVE_DURATION } from './venus-weather.js';
@@ -150,7 +151,7 @@ export const activityProfiles = {
   },
   ganymede: {
     title: "极光卵与磁层耦合",
-    text: "南北两极各有一圈极光卵，随木星磁层的等离子体扫过而摆动与明暗变化。相位按木星自转推进，幅度为示意。",
+    text: "木卫三是太阳系唯一拥有自身内禀磁场的卫星。南北中高纬（约 40°–52°）各悬有一圈倾斜的三维极光幕，随木星 9.925 小时 System III 磁层周期摇摆并明暗起伏；亮弧与蓝青/高空淡紫红氧辉为科普展示增强。",
     trigger: "观测极光",
     idle: "极光卵",
     active: "极光增强",
@@ -188,11 +189,6 @@ const common = /* glsl */ `
   uniform vec3 uWeatherOffset;
   uniform vec3 uSurfaceSun;
   uniform vec3 uRingSun;
-  // Declared for every patched material; only the Mars and Ganymede globes assign them.
-  uniform float uMarsFrostNorth;
-  uniform float uMarsFrostSouth;
-  uniform float uGanymedeAurora;
-  uniform float uGanymedeOvalShift;
   uniform mat3 uSurfaceToCloud;
   uniform sampler2D uCloudTexture;
   uniform sampler2D uObservedCloudPrevious;
@@ -681,35 +677,12 @@ function attachRingSurface(record) {
   });
 }
 
-// A patched material is not the material that ends up on screen: the globe's material is replaced
-// when the body's detail arrives, which discards an onBeforeCompile patch hung on the earlier one
-// without a word. The identity is therefore checked per frame and the patch re-applied on a change.
-function maintainGlobePatch(record, key, uniforms, snippets) {
-  const material = record.body.mesh?.material;
-  if (!material || record.globePatch?.[key] === material) return;
-  record.globePatch = {...record.globePatch, [key]: material};
-  patchMaterial(material, key, uniforms, snippets);
-}
-
-const GANYMEDE_AURORA_PERIOD_SECONDS = 9.925 * 3600;
-
-// Mars's seasonal caps: the extent is measured against the planet's own season, the shading is a
-// display approximation (see mars-seasons.js). The residual water-ice remnant means the north edge
-// never reaches the pole-to-80N extreme the south one does.
+// Mars's seasonal caps & permanent polar morphology are owned by mars-polar.js,
+// shared between overview and landing skies.
 function attachMarsFrost(record) {
   if (!record.body.mesh?.material) return;
-  record.uniforms.uMarsFrostNorth = {value: 80};
-  record.uniforms.uMarsFrostSouth = {value: -87};
-  patchMaterial(record.body.mesh.material, "mars-frost", record.uniforms, {
-    map_fragment: /* glsl */ `
-      #include <map_fragment>
-      float marsLatitude = (vActivityUv.y - .5) * 180.0;
-      float marsNorthFrost = smoothstep(uMarsFrostNorth - 6.0, uMarsFrostNorth + 2.0, marsLatitude);
-      float marsSouthFrost = 1.0 - smoothstep(uMarsFrostSouth - 2.0, uMarsFrostSouth + 6.0, marsLatitude);
-      float marsFrost = max(marsNorthFrost, marsSouthFrost);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .97), marsFrost * .8);
-    `,
-  });
+  record.marsPolar = createMarsPolarUniforms();
+  patchMarsPolar(record.body.mesh.material, record.marsPolar);
 }
 
 function attachDust(record) {
@@ -1075,6 +1048,14 @@ export function createDynamics(objects, { defer = false } = {}) {
     if (record.body.id === "enceladus") createParticles(record, "ice");
     if (record.body.id === "triton") createParticles(record, "ice");
     if (record.body.id === "io") createParticles(record, "volcanic");
+    if (record.body.id === "ganymede" && !record.ganymedeAurora) {
+      record.ganymedeAurora = createGanymedeAurora({
+        activityTime: record.uniforms.uActivityTime,
+        activityEvent: record.uniforms.uActivityEvent,
+      });
+      record.body.mesh.add(record.ganymedeAurora.group);
+      record.extras.push(record.ganymedeAurora.group);
+    }
   }
 
   function trigger(id = focus) {
@@ -1130,49 +1111,19 @@ export function createDynamics(objects, { defer = false } = {}) {
   let marsFrostDay = null;
   function updateMarsFrost(date) {
     const mars = records.get("mars");
-    if (!mars?.uniforms.uMarsFrostNorth || !date) return;
+    if (!mars?.marsPolar || !date) return;
     // state.date is a millisecond number, not a string: Date.parse would give NaN here.
     const day = Math.floor(new Date(date).getTime() / 86400000);
     if (day === marsFrostDay) return;
     marsFrostDay = day;
-    const edges = marsPolarFrostEdges(marsSolarLongitude(new Date(date)));
-    mars.uniforms.uMarsFrostNorth.value = edges.northLatitude;
-    mars.uniforms.uMarsFrostSouth.value = edges.southLatitude;
+    updateMarsPolarUniforms(mars.marsPolar, date);
   }
 
-  // Re-applying the patch is cheap unless the material changed, which is the case this guards.
-  function maintainGanymedeAurora(record) {
-    // attachGanymedeAurora is not guaranteed to have run before this: when it had not, the uniform
-    // the driver writes to did not exist, the shader read an unassigned value of 0, and the aurora
-    // was invisible while every other part of it measured as correct.
-    record.uniforms.uGanymedeAurora ??= {value: 0};
-    record.uniforms.uGanymedeOvalShift ??= {value: 0};
-    maintainGlobePatch(record, "ganymede-aurora", record.uniforms, {
-      // The albedo stage, because it is the one this material reliably exposes: a two-colour probe
-      // through map_fragment covered the globe, while the same snippet at lights_fragment_end and at
-      // emissivemap_fragment produced nothing at all. That costs the emission its independence from
-      // sunlight -- the ring reads as a bright polar band where the surface is lit and does not glow
-      // on the night side, which a true emissive term would -- and BODY_MODELS.md says so.
-      // The map chunk is kept in place and the glow is added after it: replacing the chunk outright
-      // would drop the albedo map, and the addition has to sit on top of the surface, not instead of it.
-      map_fragment: /* glsl */ `
-        #include <map_fragment>
-        float ganymedeLatitude = abs((vActivityUv.y - .5) * 180.0) + uGanymedeOvalShift;
-        float ganymedeOval = smoothstep(58.0, 66.0, ganymedeLatitude) * (1.0 - smoothstep(74.0, 82.0, ganymedeLatitude));
-        diffuseColor.rgb += vec3(.30, .42, .85) * ganymedeOval * uGanymedeAurora;
-      `,
-    });
-  }
-
-  // The plasma sweep is set by Jupiter's rotation, so the aurora's phase is a function of the
-  // simulation date: brightness and a small latitudinal rocking, both at System III's period.
   function updateGanymedeAurora(date) {
     const ganymede = records.get("ganymede");
-    if (!ganymede?.uniforms.uGanymedeAurora || !date) return;
-    // Same trap as above: the simulation date is a number, so it is read through Date.
-    const phase = (new Date(date).getTime() / 1000 % GANYMEDE_AURORA_PERIOD_SECONDS) / GANYMEDE_AURORA_PERIOD_SECONDS * Math.PI * 2;
-    ganymede.uniforms.uGanymedeAurora.value = .35 + .65 * (.5 + .5 * Math.sin(phase));
-    ganymede.uniforms.uGanymedeOvalShift.value = 4.0 * Math.sin(phase + 1.1);
+    if (!ganymede?.ganymedeAurora || date == null) return;
+    ganymede.lastAuroraDate = date;
+    ganymede.ganymedeAurora.update(date, enabled);
   }
 
   function update({ dt, moving, selected, isMobile, pixelScale, date, sunInView = false }) {
@@ -1208,7 +1159,7 @@ export function createDynamics(objects, { defer = false } = {}) {
         record.activeSunspots = updateSolarSunspotUniforms(record.sunspots, date, enabled);
       }
       if (id === "mars") updateMarsFrost(date);
-      if (id === "ganymede") { maintainGanymedeAurora(record); updateGanymedeAurora(date); }
+      if (id === "ganymede") updateGanymedeAurora(date);
       record.uniforms.uFlowPhase.value = (record.time / FLOW_PERIOD) % 1;
       record.uniforms.uWeatherOffset.value.set(
         Math.sin(record.time * 0.013) * 4,
@@ -1291,6 +1242,9 @@ export function createDynamics(objects, { defer = false } = {}) {
       if (kind === 'sunspot-group' && record.lastSunDate != null) {
         return primarySunspotAnchor(record.lastSunDate);
       }
+      if (kind === 'auroral-ovals' && record.ganymedeAurora) {
+        return ganymedeAuroraAnchor(record.lastAuroraDate ?? Date.now(), record.ganymedeAurora.uniforms.uSunLocal.value);
+      }
       if (kind === 'saturn-storm' && record.weather?.uSaturnProgress.value >= 0 && record.weather.uSaturnProgress.value < .98) {
         const local = shapeSurfacePoint(record.body, uvDirection(record.weather.uSaturnStorm.value.toArray()));
         return { point: local.clone().multiplyScalar(1.017), viewDirection: shapeSurfaceNormal(record.body, local.clone()), extent: 1 };
@@ -1323,8 +1277,9 @@ export function createDynamics(objects, { defer = false } = {}) {
       uniforms.uObservedCloudBlend.value = mix;
     },
     updateLighting({ nightLights, shadows }, cameraWorld = null) {
-      for (const id of ["earth", "saturn"]) {
+      for (const id of ["earth", "saturn", "mars", "ganymede"]) {
         const record = records.get(id);
+        if (!record) continue;
         const body = record.body;
         body.root.updateWorldMatrix(true, true);
         const sun = body.sunDirection;
@@ -1333,6 +1288,12 @@ export function createDynamics(objects, { defer = false } = {}) {
         record.uniforms.uSurfaceSun.value
           .copy(sun)
           .applyQuaternion(surfaceRotation.clone().invert());
+        if (record.marsPolar) {
+          record.marsPolar.uMarsSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
+        }
+        if (record.ganymedeAurora) {
+          record.ganymedeAurora.uniforms.uSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
+        }
         record.uniforms.uNightEnabled.value =
           nightLights && body.nightMap ? 1 : 0;
         record.uniforms.uShadowEnabled.value = shadows ? 1 : 0;
@@ -1379,6 +1340,17 @@ export function createDynamics(objects, { defer = false } = {}) {
         // Observe the terminator by moving the camera, never by moving the light.
         return new THREE.Vector3().crossVectors(sunlight, north).normalize()
           .addScaledVector(sunlight, .2).addScaledVector(north, .12).normalize();
+      }
+      if (id === "ganymede") {
+        const record = records.get("ganymede");
+        if (!record) return null;
+        const mesh = record.body.mesh;
+        mesh.updateWorldMatrix(true, false);
+        const anchor = ganymedeAuroraAnchor(
+          record.lastAuroraDate ?? Date.now(),
+          record.ganymedeAurora?.uniforms.uSunLocal.value,
+        );
+        return anchor.viewDirection.clone().transformDirection(mesh.matrixWorld).normalize();
       }
       if (id === "enceladus" || id === "io") {
         const mesh = records.get(id).body.mesh;
@@ -1506,6 +1478,15 @@ export function createDynamics(objects, { defer = false } = {}) {
               periodDays: Number(g.rotationPeriodDays.toFixed(2)),
               strength: Number(g.strength.toFixed(3)),
             })) } } : {}),
+          ...(id === 'mars' && r.marsPolar ? { marsPolar: {
+            northLatitude: Number(r.marsPolar.uMarsFrostNorth.value.toFixed(2)),
+            southLatitude: Number(r.marsPolar.uMarsFrostSouth.value.toFixed(2)),
+          } } : {}),
+          ...(id === 'ganymede' && r.ganymedeAurora ? { ganymedeAurora: {
+            phase: Number(r.ganymedeAurora.state().phase.toFixed(3)),
+            rockDeg: Number(r.ganymedeAurora.state().rockDeg.toFixed(2)),
+            strength: Number(r.ganymedeAurora.state().strength.toFixed(3)),
+          } } : {}),
           sunDirection: r.uniforms.uSurfaceSun.value.toArray(),
           cloudTransform: r.uniforms.uSurfaceToCloud.value.toArray(),
           observedClouds: r.uniforms.uObservedClouds.value,

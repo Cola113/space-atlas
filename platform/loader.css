@@ -1,0 +1,514 @@
+/* Unified NASA Artemis Telemetry Loader across Space Atlas scenes
+ * (Solar System, Surface Descent, Black Hole Observatory, Orion Nebula).
+ */
+.atlas-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 50% 42%, rgba(28, 44, 72, 0.24) 0%, rgba(10, 14, 22, 0.72) 38%, var(--nasa-bg, #05070b) 74%),
+    var(--nasa-bg, #05070b);
+  color: var(--nasa-text, #f5f7fa);
+  overflow: hidden;
+  user-select: none;
+  opacity: 1;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atlas-loader::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image:
+    radial-gradient(1.2px 1.2px at 14% 22%, rgba(245, 247, 250, 0.65), transparent),
+    radial-gradient(1px 1px at 82% 18%, rgba(180, 210, 255, 0.55), transparent),
+    radial-gradient(1.4px 1.4px at 72% 78%, rgba(245, 247, 250, 0.5), transparent),
+    radial-gradient(1px 1px at 26% 74%, rgba(230, 181, 102, 0.55), transparent),
+    radial-gradient(1px 1px at 91% 56%, rgba(245, 247, 250, 0.45), transparent),
+    radial-gradient(1.2px 1.2px at 9% 58%, rgba(106, 169, 255, 0.45), transparent),
+    radial-gradient(1px 1px at 42% 12%, rgba(245, 247, 250, 0.4), transparent),
+    radial-gradient(1px 1px at 58% 88%, rgba(245, 247, 250, 0.4), transparent);
+  animation: atlas-stars-breathe 6s ease-in-out infinite alternate;
+}
+
+.atlas-loader.is-leaving {
+  opacity: 0;
+  transform: scale(1.025);
+  pointer-events: none;
+}
+
+.atlas-loader-core {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.atlas-loader-stage {
+  position: relative;
+  width: 152px;
+  height: 152px;
+  display: grid;
+  place-items: center;
+}
+
+.atlas-loader-stage svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Outer telemetry dial shared across all scenes */
+.al-dial-ring {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.09);
+  stroke-width: 1;
+}
+
+.al-dial-ticks {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 1;
+  stroke-dasharray: 1.2 6.65;
+  transform-origin: 80px 80px;
+  animation: al-spin-slow 48s linear infinite;
+}
+
+.al-dial-progress {
+  fill: none;
+  stroke: var(--nasa-signal, #fc3d21);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transform-origin: 80px 80px;
+  transform: rotate(-90deg);
+  transition: stroke-dashoffset 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.al-sweep {
+  transform-origin: 80px 80px;
+  animation: al-spin 11s linear infinite;
+}
+
+/* Solar System Orrery */
+.al-sun-halo {
+  transform-origin: 80px 80px;
+  animation: al-pulse 3.2s ease-in-out infinite;
+}
+
+.al-orbit-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 0.9;
+  transition: stroke 0.35s ease;
+}
+
+.al-orbit-track.is-lit {
+  stroke: rgba(245, 247, 250, 0.3);
+}
+
+.al-planet-arm {
+  transform-origin: 80px 80px;
+}
+
+.al-arm-1 { animation: al-spin 4.4s linear -1.1s infinite; }
+.al-arm-2 { animation: al-spin 8.2s linear -5.2s infinite; }
+.al-arm-3 { animation: al-spin 13.5s linear -9.4s infinite; }
+.al-arm-4 { animation: al-spin 21s linear -15.8s infinite; }
+.al-moon-arm { transform-origin: 112px 80px; animation: al-spin 2.2s linear -0.7s infinite; }
+
+/* Black Hole Reticle */
+.al-bh-lensing {
+  transform-origin: 80px 80px;
+  animation: al-bh-breathe 4.2s ease-in-out infinite;
+}
+
+.al-bh-disc {
+  transform-origin: 80px 80px;
+  animation: al-spin 6.8s linear infinite;
+}
+
+.al-bh-photon {
+  transform-origin: 80px 80px;
+  animation: al-spin-reverse 9.5s linear infinite;
+}
+
+/* Orion Nebula Reticle */
+.al-orion-cloud-a {
+  transform-origin: 80px 80px;
+  animation: al-drift-a 7.5s ease-in-out infinite alternate;
+}
+
+.al-orion-cloud-b {
+  transform-origin: 80px 80px;
+  animation: al-drift-b 9s ease-in-out infinite alternate;
+}
+
+.al-orion-star {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: al-twinkle 2.8s ease-in-out infinite;
+}
+
+.al-orion-star:nth-of-type(2) { animation-delay: 0.7s; }
+.al-orion-star:nth-of-type(3) { animation-delay: 1.4s; }
+.al-orion-star:nth-of-type(4) { animation-delay: 2.1s; }
+
+/* Surface Descent Altimeter */
+.al-descent-pulse {
+  transform-origin: 80px 80px;
+  animation: al-radar-ring 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.al-descent-pulse.delay {
+  animation-delay: 1.3s;
+}
+
+/* Typography & Telemetry Header */
+.atlas-loader-head {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.atlas-loader-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--nasa-font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nasa-text-muted, #727d8d);
+}
+
+.atlas-loader-eyebrow i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nasa-signal, #fc3d21);
+  box-shadow: 0 0 8px rgba(252, 61, 33, 0.8);
+  animation: al-blink 1.8s ease-in-out infinite;
+}
+
+.atlas-loader-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--nasa-text, #f5f7fa);
+}
+
+/* Progress Telemetry Bar */
+.atlas-loader-meter {
+  width: min(320px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.atlas-loader-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.atlas-loader-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent 19%,
+    rgba(5, 7, 11, 0.72) 19%,
+    rgba(5, 7, 11, 0.72) 20%
+  );
+  pointer-events: none;
+}
+
+.atlas-loader-fill {
+  position: relative;
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(106, 169, 255, 0.85) 0%, #f5f7fa 82%, #ffffff 100%);
+  box-shadow: 0 0 12px rgba(106, 169, 255, 0.45);
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atlas-loader-fill::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(35%, -50%);
+  background: #ffffff;
+  box-shadow: 0 0 8px #ffffff, 0 0 14px var(--nasa-signal, #fc3d21);
+}
+
+.atlas-loader-track.is-indeterminate .atlas-loader-fill {
+  width: 38% !important;
+  animation: al-scan 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.atlas-loader-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--nasa-text-muted, #727d8d);
+}
+
+.atlas-loader-status {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.atlas-loader-percent {
+  font-family: var(--nasa-font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--nasa-text-soft, #aeb7c4);
+  flex-shrink: 0;
+}
+
+/* Interactive Astronomy Dispatch / Trivia Card with Mini-Animations */
+.atlas-dispatch {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--nasa-radius-lg, 12px);
+  border: 1px solid var(--nasa-border, rgba(255, 255, 255, 0.11));
+  background: var(--nasa-surface-card, rgba(16, 20, 30, 0.64));
+  box-shadow: var(--nasa-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.08));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.atlas-dispatch:hover {
+  border-color: var(--nasa-border-strong, rgba(255, 255, 255, 0.24));
+  background: var(--nasa-surface-card-hover, rgba(24, 30, 44, 0.8));
+}
+
+.atlas-dispatch-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(5, 7, 11, 0.68);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.atlas-dispatch-icon svg {
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+
+.atlas-dispatch-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.atlas-dispatch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--nasa-font-mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--nasa-text-muted, #727d8d);
+}
+
+.atlas-dispatch-tag {
+  color: var(--nasa-blue, #6aa9ff);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-dispatch-next {
+  color: var(--nasa-text-muted, #727d8d);
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.atlas-dispatch:hover .atlas-dispatch-next {
+  color: var(--nasa-text, #f5f7fa);
+}
+
+.atlas-dispatch-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--nasa-text-soft, #aeb7c4);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.atlas-dispatch.is-swapping .atlas-dispatch-text,
+.atlas-dispatch.is-swapping .atlas-dispatch-icon {
+  opacity: 0;
+  transform: translateY(3px);
+}
+
+/* Mini-Illustration Keyframes */
+.mini-photon { animation: mini-slide-x 2.1s cubic-bezier(0.35, 0, 0.25, 1) infinite; }
+.mini-bob { transform-origin: 20px 20px; animation: mini-bob 3s ease-in-out infinite; }
+.mini-mars-cap { transform-origin: 20px 20px; animation: mini-cap-breath 3.4s ease-in-out infinite; }
+.mini-aurora-wave { transform-origin: 20px 20px; animation: mini-aurora 2.6s ease-in-out infinite; }
+.mini-spin-ccw { transform-origin: 20px 20px; animation: al-spin-reverse 7s linear infinite; }
+.mini-spin-cw { transform-origin: 20px 20px; animation: al-spin 5.5s linear infinite; }
+.mini-plume { stroke-dasharray: 24; stroke-dashoffset: 24; animation: mini-plume-flow 2s ease-out infinite; }
+.mini-glint { transform-origin: 20px 14px; animation: al-twinkle 2.2s ease-in-out infinite; }
+.mini-lens-ray { stroke-dasharray: 44; stroke-dashoffset: 44; animation: mini-ray-flow 2.4s ease-in-out infinite; }
+.mini-ripple { transform-origin: 20px 20px; animation: al-radar-ring 3.2s ease-out infinite; }
+
+/* Surface Journey Compact Variant */
+.surface-journey-emblem {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 8px;
+}
+
+.surface-journey-emblem svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.surface-journey-fact {
+  max-width: 340px;
+  margin: 14px auto 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--nasa-text-muted, #727d8d);
+}
+
+@keyframes atlas-stars-breathe {
+  from { opacity: 0.42; }
+  to { opacity: 0.72; }
+}
+
+@keyframes al-spin { to { transform: rotate(360deg); } }
+@keyframes al-spin-slow { to { transform: rotate(360deg); } }
+@keyframes al-spin-reverse { to { transform: rotate(-360deg); } }
+@keyframes al-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.65; }
+  50% { transform: scale(1.16); opacity: 1; }
+}
+@keyframes al-bh-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes al-drift-a {
+  from { transform: rotate(-5deg) scale(0.97); }
+  to { transform: rotate(6deg) scale(1.04); }
+}
+@keyframes al-drift-b {
+  from { transform: rotate(7deg) scale(1.03); }
+  to { transform: rotate(-6deg) scale(0.96); }
+}
+@keyframes al-twinkle {
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@keyframes al-blink {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+@keyframes al-scan {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(300%); }
+}
+@keyframes al-radar-ring {
+  0% { transform: scale(0.45); opacity: 0.85; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+@keyframes mini-slide-x {
+  0% { transform: translateX(0); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateX(20px); opacity: 0; }
+}
+@keyframes mini-bob {
+  0%, 100% { transform: translateY(0) rotate(-14deg); }
+  50% { transform: translateY(-2.6px) rotate(-10deg); }
+}
+@keyframes mini-cap-breath {
+  0%, 100% { transform: scaleX(0.86); opacity: 0.78; }
+  50% { transform: scaleX(1.12); opacity: 1; }
+}
+@keyframes mini-aurora {
+  0%, 100% { transform: translateY(0) scaleX(0.96); opacity: 0.72; }
+  50% { transform: translateY(-1.6px) scaleX(1.05); opacity: 1; }
+}
+@keyframes mini-plume-flow {
+  0% { stroke-dashoffset: 24; opacity: 0.2; }
+  45% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0.15; }
+}
+@keyframes mini-ray-flow {
+  0% { stroke-dashoffset: 44; opacity: 0.35; }
+  55% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0.35; }
+}
+
+@media (max-width: 560px) {
+  .atlas-loader-core { gap: 14px; }
+  .atlas-loader-stage { width: 128px; height: 128px; }
+  .atlas-loader-title { font-size: 17px; }
+  .atlas-dispatch { padding: 10px 12px; gap: 12px; }
+  .atlas-dispatch-text { font-size: 11.5px; }
+}
+
+@media (max-height: 520px) {
+  .atlas-loader-core { gap: 10px; }
+  .atlas-loader-stage { width: 92px; height: 92px; }
+  .atlas-loader-title { font-size: 16px; }
+  .atlas-dispatch { padding: 8px 11px; gap: 10px; grid-template-columns: 40px minmax(0, 1fr); }
+  .atlas-dispatch-icon { width: 40px; height: 40px; }
+  .atlas-dispatch-icon svg { width: 34px; height: 34px; }
+  .atlas-dispatch-text { font-size: 11px; line-height: 1.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-loader,
+  .atlas-loader::before,
+  .atlas-loader *,
+  .surface-journey-emblem * {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

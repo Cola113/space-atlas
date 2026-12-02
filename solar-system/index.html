@@ -554,10 +554,20 @@
         <span class="credits-signature">星际图鉴 / SOLAR ATLAS</span>
       </dialog>
 
-      <div id="loading-screen" class="loading-screen">
-        <i data-lucide="orbit"></i><span>正在抵达太阳系</span>
-        <div class="loading-track"><div id="loading-progress"></div></div>
-        <small id="loading-text" role="status">准备首屏预览</small>
+      <div id="loading-screen" class="loading-screen atlas-loader">
+        <div class="atlas-loader-core">
+          <div class="atlas-loader-head">
+            <span class="atlas-loader-eyebrow"><i aria-hidden="true"></i><span>SOLAR ATLAS // EPHEMERIS</span></span>
+            <h2 class="atlas-loader-title">正在抵达太阳系</h2>
+          </div>
+          <div class="atlas-loader-meter">
+            <div class="atlas-loader-track"><div id="loading-progress" class="atlas-loader-fill"></div></div>
+            <div class="atlas-loader-meta">
+              <small id="loading-text" class="atlas-loader-status" role="status">同步实时星历与星体预览</small>
+              <span class="atlas-loader-percent" aria-hidden="true">0%</span>
+            </div>
+          </div>
+        </div>
       </div>
       <div id="error-screen" class="error-screen" hidden>
         <i data-lucide="orbit"></i>

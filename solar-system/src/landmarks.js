@@ -75,7 +75,8 @@ export const landmarks = {
     },
   ],
   mars: [
-    { id: 'north-pole', name: '北极冰冠', uv: geographic(90, 0), location: '90°N / 北极地区', text: '北极高原保存着水冰与尘埃层，周围季节性冰霜随季节变化。此处为固定地图，未模拟极冠季节伸缩。', source: 'https://www.usgs.gov/maps/geologic-map-north-polar-region-mars' },
+    { id: 'north-pole', name: '北极冰冠', uv: geographic(90, 0), location: '90°N / 北极高原（Planum Boreum）', text: '永久水冰帽保留着逆时针螺旋风蚀峡谷与北极大峡谷（Chasma Boreale），外围季节性二氧化碳干冰霜盖按火星太阳黄经 L_s 随季节在约 80°N–55°N 间伸缩。季节纬度边界有观测依据，螺旋槽与碎裂霜缘为程序示意。', source: 'https://www.usgs.gov/maps/geologic-map-north-polar-region-mars' },
+    { id: 'south-pole', name: '南极冰冠', uv: geographic(-87, 315), location: '约 87°S / 45°W · 南极高原（Planum Australe）', text: '南极永久残余冰冠远小于北极且明显偏离地理南极，由水冰与表层干冰及螺旋裂谷组成；南半球冬季周围会扩展出大范围季节性干冰霜盖，夏季几乎完全升华。季节纬度边界按 L_s 计算，局部峡谷与霜缘形态为程序示意。', source: 'https://www.usgs.gov/maps/geologic-map-south-polar-region-mars' },
     {
       id: "olympus",
       name: "奥林帕斯山",
@@ -123,7 +124,7 @@ export const landmarks = {
     { id: 'nitrogen-plume', name: '南极氮气喷流', dynamic: 'ice-plume', zoom: 1.4, location: '南纬约 55°–60° / 喷流示意', text: '旅行者 2 号 1989 年在海卫一南极区拍到约 8 km 高的氮气喷流，横向被风吹弯。喷口经度当时未确定，此处按同一机制重建，位置与强度为示意，不表示当前正在喷发。', source: 'https://science.nasa.gov/neptune/moons/triton/' },
   ],
   ganymede: [
-    { id: 'auroral-ovals', name: '极光卵', dynamic: 'ice-plume', zoom: 1.4, location: '极区 / 极光卵示意', text: '哈勃观测到木卫三南北两极各有一圈极光卵，随木星磁层的等离子体扫过而来回摆动。这里的相位按木星 System III 自转周期推进，亮度与摆动幅度为示意，不是某次观测的重演。', source: 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/' },
+    { id: 'auroral-ovals', name: '极光卵', dynamic: 'auroral-ovals', zoom: 1.35, location: '南北中纬约 35°–50° / 羽状断续极光幕示意', text: '哈勃（STIS）与朱诺号（UVS）观测到木卫三南北中纬各悬有一圈由断续亮斑与光弧组成的极光卵，随木星 9.925 小时 System III 磁层周期来回摇摆，是其内禀磁场与地下咸水海洋的关键证据。实测辐射以远紫外（135.6 nm）与极暗可见氧线为主，此处三维羽状蓝紫光幕为科普展示增强，非同期观测重演。', source: 'https://esahubble.org/images/opo1509b/' },
   ],
   pluto: [
     {

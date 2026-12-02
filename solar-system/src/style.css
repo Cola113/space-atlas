@@ -918,44 +918,12 @@ dialog .dialog-close {
 .loading-screen {
   position: absolute;
   inset: 0;
-  background: #07090b;
+  background: var(--nasa-bg, #05070b);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  gap: 23px;
   z-index: 100;
-  transition: opacity 0.6s;
-}
-.loading-screen > svg {
-  width: 50px;
-  height: 50px;
-  color: var(--accent);
-  stroke-width: 1;
-  animation: orbit-loader 9s linear infinite;
-}
-.loading-screen > span {
-  font-size: 16px;
-}
-.loading-screen small {
-  font-size: 10px;
-  color: #728779;
-}
-.loading-track {
-  width: 180px;
-  height: 2px;
-  background: #24372b;
-}
-.loading-track > div {
-  height: 100%;
-  width: 0;
-  background: var(--accent);
-  transition: width 0.25s;
-}
-@keyframes orbit-loader {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .error-screen {
   position: absolute;
