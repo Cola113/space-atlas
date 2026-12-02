@@ -79,6 +79,8 @@ import { physicalSubsolarPoint } from './earth-observation.js';
 import { createStarfield } from "./starfield.js";
 import { skyRotation } from "./sky-coordinates.js";
 import { createAsteroidBelt } from "./asteroid-belt.js";
+import { createKuiperBelt } from "./kuiper-belt.js";
+import { JUPITER_POLAR_MAP_URLS } from "./jupiter-weather.js";
 import { bindTitanGlint } from './titan-glint.js';
 import {
   MOMENT_GROUPS,
@@ -174,6 +176,7 @@ let scene,
   controls,
   starfield,
   belt,
+  kuiperBelt,
   sunLight,
   keyLight,
   fillLight,
@@ -321,6 +324,7 @@ function disposeScene() {
   solarCorona?.dispose();
   dynamics?.dispose();
   belt?.dispose();
+  kuiperBelt?.dispose();
   moonTransitDiscs?.dispose();
   orbitMarkers?.dispose();
   songbirdRadio?.dispose();
@@ -620,6 +624,27 @@ async function loadTitanLakeMask() {
   return lakeMask;
 }
 
+let jupiterPolarPromise = null;
+function loadJupiterPolarMaps(priority = 50) {
+  if (jupiterPolarPromise) return jupiterPolarPromise;
+  jupiterPolarPromise = Promise.all([
+    textureResources.texture(JUPITER_POLAR_MAP_URLS.north, { priority, timeout: 15000, longitude: false }),
+    textureResources.texture(JUPITER_POLAR_MAP_URLS.south, { priority, timeout: 15000, longitude: false }),
+  ]).then(([northMap, southMap]) => {
+    const jupiter = objects.get('jupiter');
+    if (jupiter) {
+      jupiter.jupiterNorthPoleMap = northMap;
+      jupiter.jupiterSouthPoleMap = southMap;
+    }
+    dynamics?.setJupiterPolarMaps(northMap, southMap);
+    requestOrbitFrame();
+    return [northMap, southMap];
+  }).catch(() => {
+    jupiterPolarPromise = null;
+  });
+  return jupiterPolarPromise;
+}
+
 async function loadPreview(item) {
   const texture = await textureResources.texture(textureRoot + item.file,
     { priority: 100, timeout: 8000, longitude: item.id !== 'saturn-ring', preempt: state.ready });
@@ -822,6 +847,7 @@ function prioritizeObservation(body) {
   for (const key of body.id === 'earth' ? ['2k_earth_clouds.jpg', 'earth_night_2016.jpg']
     : body.id === 'saturn' ? ['2k_saturn_ring_alpha.png']
       : body.id === 'titan' ? ['2k_titan-haze.png'] : []) void requestBaseTexture(key, 75);
+  if (body.id === 'jupiter') void loadJupiterPolarMaps(92);
   textureResources.queue.setPaused(document.hidden);
   updateResourceStatus();
 }
@@ -836,6 +862,7 @@ function startBackgroundResources() {
   const family = familyOf(selected);
   const related = new Set(family ? systemMembers(family.id).map(body => body.id) : []);
   void loadTitanLakeMask().catch(() => recordTextureFailure('titan-north-lakes-mask.png', loadTitanLakeMask));
+  void loadJupiterPolarMaps(state.selected === 'jupiter' ? 92 : related.has('jupiter') ? 70 : -5);
   for (const body of objects.values()) void requestBody(body, body.id === state.selected ? 90 : related.has(body.id) ? 80 : 0);
   for (const key of ['2k_earth_clouds.jpg', 'earth_night_2016.jpg', '2k_saturn_ring_alpha.png', '2k_titan-haze.png'])
     void requestBaseTexture(key, -5);
@@ -922,6 +949,9 @@ function createStars() {
   belt = createAsteroidBelt({ bodies, physicalData, mobile });
   belt.setDate(state.date);
   scene.add(belt.group);
+  kuiperBelt = createKuiperBelt({ bodies, physicalData, mobile });
+  kuiperBelt.setDate(state.date);
+  scene.add(kuiperBelt.group);
 }
 
 function createBodies(textures) {
@@ -1068,6 +1098,7 @@ function updatePositions() {
   } else {
     belt?.setDate(state.date);
   }
+  kuiperBelt?.setDate(state.date);
   moonTransits?.update(sharedFrame);
   updateSongbird2077Orbit(0);
   if(state.selected) $('physics-accuracy').textContent = (sharedFrame.bodies.get(state.selected)?.accuracy || '等待当前年份星历。') + ' ' + sharedFrame.accuracy;
@@ -1601,8 +1632,15 @@ function setSceneVisibility(dt = 0) {
   orbitMarkers?.update(markerBody, markerOpacity, activeMarkerKind);
   orbitsAnimating = stillAnimating;
 
-  // The asteroid belt is part of the scene, not an orbit guide.
+  // The Main Asteroid Belt and outer Kuiper Belt are part of the scene, not orbit guides.
   belt?.update({
+    camera,
+    context,
+    focused,
+    pixelRatio: renderer.getPixelRatio(),
+    viewportHeight: height,
+  });
+  kuiperBelt?.update({
     camera,
     context,
     focused,
@@ -2130,6 +2168,12 @@ function triggerActivity() {
   if (body.id === 'neptune') {
     dynamics.trigger();
     selectLandmark('neptune-vortex');
+    updateActivityUi();
+    return;
+  }
+  if (body.id === 'uranus') {
+    dynamics.trigger();
+    selectLandmark('uranus-storm');
     updateActivityUi();
     return;
   }
@@ -3757,6 +3801,7 @@ async function init() {
         labels: state.labels,
         starfield: starfield.snapshot(),
         asteroidBelt: belt?.snapshot() || null,
+        kuiperBelt: kuiperBelt?.snapshot() || null,
         atlas: state.atlas,
         followRotation: state.followRotation,
         followActive: rotationFollow.active,

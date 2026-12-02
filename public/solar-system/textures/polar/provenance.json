@@ -1,0 +1,41 @@
+{
+  "updated": "2026-12-02",
+  "purpose": "Real NASA/JPL JunoCam azimuthal polar cap textures blended onto Jupiter's oblate poles in Cartesian polar coordinates (eliminating equirectangular pole pinching while preserving real observed circumpolar cyclone morphology).",
+  "assets": [
+    {
+      "file": "jupiter-north-pole.webp",
+      "dimensions": [1024, 1024],
+      "projection": "Azimuthal equidistant polar projection centered at 90°N, spanning colatitude 0°–14.0° (76.0°N–90.0°N)",
+      "classification": "实拍保留 + 标注/中心缺口局部参考修复（本地像素保护蒙版合成）",
+      "preservedObservedFraction": "~93% of observed PIA24237 interior pixels preserved directly from NASA original",
+      "primarySource": {
+        "id": "PIA24237",
+        "title": "Composite north polar projection map, PJ25-PJ28",
+        "url": "https://images-assets.nasa.gov/image/PIA24237/PIA24237~orig.jpg",
+        "credit": "Image data: NASA/JPL-Caltech/SwRI/MSSS; Image processing: Gerald Eichstädt, John Rogers (CC BY)"
+      },
+      "referenceSourcesForInpaint": [
+        {
+          "title": "Jupiter's Circumpolar Cyclones - North Pole - NASA's Juno PJ65",
+          "url": "https://commons.wikimedia.org/wiki/File:Jupiter_%27s_Circumpolar_Cyclones_-_North_Pole_-_NASA%27s_Juno_PJ65_(54028525933).png",
+          "credit": "NASA/JPL-Caltech/SwRI/MSSS; processing CC BY 2.0",
+          "role": "Morphological reference for the central North Polar Cyclone inside the ~2.5° center crosshair gap"
+        }
+      ],
+      "processing": "Cropped to calibrated 90°N crosshair square (1780×1780 -> 1024×1024); yellow labels (1–8 + arrows) and central ~2.5° dark crosshair gap restored via Vertex AI gemini-nano-banana-2.1 reference edit and composited strictly under a local pixel-preservation mask so all 8 observed circumpolar cyclones retain original PIA24237 pixels; radial-band quadrant exposure equalization & narrow seam feathering applied across the 4 Perijove stitch lines; outer 76°–80°N rim color-harmonized to global Jupiter texture."
+    },
+    {
+      "file": "jupiter-south-pole.webp",
+      "dimensions": [1024, 1024],
+      "projection": "Azimuthal equidistant polar projection centered at 90°S, spanning colatitude 0°–25.0° (65.0°S–90.0°S)",
+      "classification": "纯实拍几何重投影（零 AI 生成像素）",
+      "primarySource": {
+        "id": "PIA21641",
+        "title": "Southern Storms",
+        "url": "https://images-assets.nasa.gov/image/PIA21641/PIA21641~orig.jpg",
+        "credit": "NASA/JPL-Caltech/SwRI/MSSS/Betsy Asher Hall/Gervasio Robles (Public Domain)"
+      },
+      "processing": "Pure geometric perspective-to-azimuthal-equidistant reprojection from Juno altitude (~52,000 km) onto 1024×1024 (65°S–90°S), with moderate chroma moderation from enhanced-color source toward natural JunoCam slate-blue and outer collar color harmonization to global Jupiter texture. Zero AI-generated pixels."
+    }
+  ]
+}

@@ -19,6 +19,8 @@ import { createSaturnWeatherUniforms, patchSaturnWeather } from '../saturn-weath
 import { createSaturnRingShadowUniforms, patchSaturnRingShadow } from '../saturn-ring-shadow.js';
 import { createVenusWeatherUniforms, patchVenusWeather } from '../venus-weather.js';
 import { createNeptuneWeatherUniforms, patchNeptuneWeather } from '../neptune-weather.js';
+import { createJupiterWeatherUniforms, patchJupiterWeather, JUPITER_POLAR_MAP_URLS } from '../jupiter-weather.js';
+import { createUranusWeatherUniforms, patchUranusWeather } from '../uranus-weather.js';
 import { createMarsPolarUniforms, updateMarsPolarUniforms, patchMarsPolar } from '../mars-polar.js';
 import { patchSurfaceSunMaterial } from '../solar-optics.js';
 import { earthAtmosphereGLSL, earthCloudFragment } from './earth-atmosphere.js';
@@ -188,6 +190,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   // world is flattened here too: shading these as spheres made Jupiter and Saturn round
   // discs from their own moons while the overview drew them oblate.
   const earthNight=[];  // {globe, uniforms} for every globe that shows the night side
+  const textureLoader=new THREE.TextureLoader();
   function addGlobe(id,name,radiusKm,map,emissive=false,detailed=Boolean(map)) {
     const isSun = id === 'sun';
     const material=emissive
@@ -195,15 +198,35 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       : new THREE.MeshLambertMaterial({map,color:map?'#ffffff':'#bbbcb6'});
     const globe=new THREE.Mesh(skyGlobeGeometry(id,detailed || isSun),material);
     globe.name=`surface-${name}`;
-    if(name==='Jupiter')windMaterial(material,.0001);
     // The same haze, solar limb darkening and polar morphology as the overview. Surface
     // skies show the representative baseline; demonstration weather events belong to the overview.
     if(isSun)patchSurfaceSunMaterial(material);
+    if(id==='jupiter'){
+      const jupWeather=createJupiterWeatherUniforms();
+      jupWeather.uJupiterEnabled.value=0;
+      jupWeather.uJupiterLightningEnabled.value=0;
+      patchJupiterWeather(material,jupWeather);
+      const loadPole=(url,mapUniform,readyUniform)=>textureLoader.load(url,tex=>{
+        if(signal.aborted){tex.dispose();return;}
+        tex.colorSpace=THREE.SRGBColorSpace;
+        tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+        mapUniform.value=tex;
+        readyUniform.value=1;
+      },undefined,()=>{});
+      loadPole(JUPITER_POLAR_MAP_URLS.north,jupWeather.uJupiterNorthPoleMap,jupWeather.uJupiterNorthPoleReady);
+      loadPole(JUPITER_POLAR_MAP_URLS.south,jupWeather.uJupiterSouthPoleMap,jupWeather.uJupiterSouthPoleReady);
+    }
     if(id==='saturn'){
       patchSaturnRingShadow(material,createSaturnRingShadowUniforms());
       patchSaturnWeather(material,createSaturnWeatherUniforms());
     }
     if(id==='venus')patchVenusWeather(material,createVenusWeatherUniforms());
+    let uranusWeather=null;
+    if(id==='uranus'){
+      uranusWeather=createUranusWeatherUniforms();
+      uranusWeather.uUranusEnabled.value=0;
+      patchUranusWeather(material,uranusWeather);
+    }
     if(id==='neptune')patchNeptuneWeather(material,createNeptuneWeatherUniforms());
     let marsPolar=null;
     if(id==='mars'){
@@ -215,11 +238,10 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     bindPhysicalSun(material,sunlight);
     const physicalScale={value:1};
     bindSkyDepth(material,physicalScale,depthRange);
-    objects.set(name,{globe,radiusKm,sunlight,physicalScale,marsPolar});scene.add(globe);return globe;
+    objects.set(name,{globe,radiusKm,sunlight,physicalScale,marsPolar,uranusWeather});scene.add(globe);return globe;
   }
   // A neighbour is only worth a texture once it is more than a dot: the same key the
   // overview starts from is used, loaded here because this view owns its own sky.
-  const textureLoader=new THREE.TextureLoader();
   function loadNeighbourTexture(globe,id) {
     const url=bodyTexturePath(id);
     if(!url)return;
@@ -449,7 +471,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     const depthTargets = [...objects.keys()].map(name=>frame.targets[name]).filter(Boolean);
     if (l1) depthTargets.push({ distanceKm: l1.distanceKm, radiusKm: 150 });
     depthRange.value.fromArray(skyDepthParameters(depthTargets));
-    for(const [name,{globe,radiusKm,sunlight,physicalScale,marsPolar}] of objects){
+    for(const [name,{globe,radiusKm,sunlight,physicalScale,marsPolar,uranusWeather}] of objects){
       const target=frame.targets[name];
       if(!target){globe.visible=false;continue;}
       globe.visible=true;
@@ -462,11 +484,16 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
         const basis=target.orientation;
         globe.setRotationFromMatrix(new THREE.Matrix4().makeBasis(frame.local(basis.prime),frame.local(basis.north),frame.local(basis.east).negate()));
       }
-      if(marsPolar){
-        updateMarsPolarUniforms(marsPolar,frame.date);
+      if(marsPolar||uranusWeather){
         globe.updateMatrixWorld(true);
-        marsPolar.uMarsSunLocal.value.copy(sunlight)
-          .applyMatrix3(new THREE.Matrix3().setFromMatrix4(globe.matrixWorld).invert()).normalize();
+        const invMat=new THREE.Matrix3().setFromMatrix4(globe.matrixWorld).invert();
+        if(marsPolar){
+          updateMarsPolarUniforms(marsPolar,frame.date);
+          marsPolar.uMarsSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
+        }
+        if(uranusWeather){
+          uranusWeather.uUranusSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
+        }
       }
     }
     easterTargets = { active: active2077, crystalPalace: null, tychoEcho: null };

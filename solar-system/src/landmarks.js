@@ -41,6 +41,16 @@ export const landmarks = {
       source:
         "https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/",
     },
+    {
+      id: "earth-aurora",
+      name: "极光卵",
+      dynamic: "earth-aurora",
+      trackDirection: true,
+      zoom: 1.0,
+      location: "IGRF 地磁南北极约 65°–75° / 磁午夜偏置光幕示意",
+      text: "地球极光环绕地磁两极（北磁极约 80.9°N、72.8°W）而非地理极点，并在太阳风挤压下偏向磁午夜一侧；底层 557.7 nm 氧绿光与高空 630.0 nm 氧红光在暗面与晨昏线附近清晰显现。真实极光强弱取决于太阳风与 Kp 地磁指数（星历无法预报），此处亚暴强度与幕高为科普示意。",
+      source: "https://science.nasa.gov/sun/auroras/",
+    },
   ],
   moon: [
     {
@@ -100,14 +110,49 @@ export const landmarks = {
       name: "大红斑",
       uv: [0.366, 0.383],
       location: "南半球 / 云顶风暴（示意位置）",
-      text: "长期存在的巨大风暴。这里定位的是当前贴图中的大红斑，位置不代表实时经度。",
+      text: "长期存在的巨大反气旋风暴，西侧拖出翻涌的南赤道带湍流尾迹。这里定位的是当前贴图中的大红斑，位置不代表实时经度。",
       source: "https://science.nasa.gov/jupiter/jupiter-facts/",
+    },
+    {
+      id: "north-polar-cyclones",
+      name: "北极八边形气旋群",
+      uv: geographic(90, 0),
+      location: "北极 / 约 83°N 八边形气旋阵列（朱诺号 PIA24237）",
+      text: "朱诺号（JunoCam）实拍揭示木星北极由 1 枚中心气旋与 8 枚环极气旋构成稳定八边形阵列。此处采用 NASA/JPL PIA24237 极投影拼接图（本地像素保护蒙版保留约 93% 已观测气旋像素，仅对原图标注与中心极点缺口作局部参考修复）并叠加微幅程序旋动。",
+      source: "https://photojournal.jpl.nasa.gov/catalog/PIA24237",
+    },
+    {
+      id: "south-polar-cyclones",
+      name: "南极五边形气旋群",
+      uv: geographic(-90, 0),
+      location: "南极 / 约 83.5°S 五边形气旋阵列（朱诺号 PIA21641）",
+      text: "朱诺号（JunoCam）实拍揭示木星南极由 1 枚中心气旋与 5 枚环极气旋构成稳定五边形阵列。此处直接将 NASA/JPL PIA21641 真实多轨极投影拼接图几何重投影至南极（零 AI 生成像素），仅做自然色温与外缘色调融合，并叠加微幅程序旋动。",
+      source: "https://photojournal.jpl.nasa.gov/catalog/PIA21641",
     },
   ],
   saturn: [
     { id: 'ring-shadow', name: '土星环阴影', dynamic: 'ring-shadow', location: '云顶 / 环系投影', text: '光环挡住阳光，在云层上形成暗带。标记依据当前日照与环面计算，阴影对比度经过展示增强。', source: 'https://science.nasa.gov/saturn/facts/' },
     { id: 'hexagon', name: '北极六边形风暴', uv: geographic(90, 0), location: '北极 / 约 78°N 的六边形急流', text: '近六边形的急流边界包围北极，云纹沿边界流动，中央另有带风眼的极地涡旋。这里采用自然色观感与加速程序动画，并非同期影像或流体预报。', source: 'https://science.nasa.gov/mission/cassini/science/saturn/hexagon-in-motion/' },
     { id: 'saturn-storm', name: '白色风暴', dynamic: 'saturn-storm', location: '北半球约 35°N / 经度与演变为示意', text: '参考卡西尼记录的 2010—2011 年巨大风暴：明亮对流云团膨胀，被急流拉成长尾。这里自动间歇演示，也可手动触发；演示频率不代表真实发生周期或当前天气。', source: 'https://science.nasa.gov/resource/spotting-saturns-northern-storm/' },
+  ],
+  uranus: [
+    {
+      id: "uranus-polar-hood",
+      name: "季节性极冠霾",
+      dynamic: "uranus-polar-hood",
+      zoom: 1.18,
+      location: "受照极区（随 97.8° 自转轴倾角季节切换）",
+      text: "天王星以约 97.8° 侧躺公转，漫长的极昼促使向阳半球极区形成淡青白色光化学气溶胶极冠霾，极点附近伴随微弱深色极涡核心（哈勃与韦布观测）。极冠随当前日期真实日下点纬度切换南北与强弱，局部纹理为程序示意。",
+      source: "https://science.nasa.gov/missions/webb/nasa-webb-scores-another-ringed-world-with-new-image-of-uranus/",
+    },
+    {
+      id: "uranus-storm",
+      name: "甲烷亮风暴斑",
+      dynamic: "uranus-storm",
+      location: "向阳中纬约 35°–42° / 经度与演变为示意",
+      text: "参考凯克望远镜 2014 年与哈勃/韦布拍到的天王星高空亮甲烷对流云团：亮白风暴核在中纬顺行急流中向东拖出云尾并逐渐消散。真实风暴无固定可预报周期，位置、时刻与频率均为示意。",
+      source: "https://esahubble.org/images/heic1906a/",
+    },
   ],
   neptune: [
     { id: 'dark-spot', name: '大暗斑', uv: [0.563, 0.409], location: '南半球约 16°S / 贴图示意位置', text: '旅行者 2 号在 1989 年拍到的巨大大气涡旋，周围伴有快速变化的甲烷冰卷云。后续光谱观测支持深层气溶胶变暗的解释。这里保留贴图中的示意位置，演示暗斑的拉伸、边缘扰动与云丝流动；不代表当前天气或实测运动速度。', source: 'https://www.eso.org/public/news/eso2314/' },

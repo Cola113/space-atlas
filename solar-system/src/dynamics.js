@@ -9,10 +9,13 @@ import { RING_PHOTOMETRY_GLSL, RING_DISPLAY_LEVEL } from './ring-photometry.js';
 import { createRingDisplayUniforms, RING_DISPLAY_GLSL } from './ring-display.js';
 import { createMarsPolarUniforms, updateMarsPolarUniforms, patchMarsPolar } from './mars-polar.js';
 import { createGanymedeAurora, ganymedeAuroraAnchor } from './ganymede-aurora.js';
+import { createEarthAurora, earthAuroraAnchor } from './earth-aurora.js';
 import { overviewRingSystems as ringSystems, overviewRingSystemFor as ringSystemFor } from './ring-overview.js';
 import { createSaturnWeatherUniforms, patchSaturnWeather, saturnStormUv, SATURN_STORM_DURATION } from './saturn-weather.js';
 import { createVenusWeatherUniforms, patchVenusWeather, VENUS_WAVE_DURATION } from './venus-weather.js';
 import { createNeptuneWeatherUniforms, patchNeptuneWeather, neptuneVortexOrigin, neptuneVortexUv, NEPTUNE_VORTEX_DURATION } from './neptune-weather.js';
+import { createJupiterWeatherUniforms, patchJupiterWeather, JUPITER_STORM_DURATION } from './jupiter-weather.js';
+import { createUranusWeatherUniforms, patchUranusWeather, uranusStormOrigin, uranusStormUv, URANUS_STORM_DURATION } from './uranus-weather.js';
 import { shapeSurfacePoint, shapeSurfaceNormal } from './body-geometry.js';
 import { saturnShadowFunctions, saturnDirectLighting } from './saturn-ring-lighting.js';
 import { MOON_TRANSIT_GLSL, moonTransitDirectLighting } from './moon-transits.js';
@@ -62,11 +65,11 @@ export const activityProfiles = {
     interval: 38,
   },
   earth: {
-    title: "云层演变与雷暴",
-    text: "云团逐渐聚集、消散，旋涡组织起弯曲云带；雷暴在局部云系中间歇闪现。",
+    title: "云层演变、雷暴与地磁极光",
+    text: "云团逐渐聚集、消散，旋涡组织起弯曲云带；暗面除城市夜光外，围绕 IGRF 地磁两极（约 80.9°N、72.8°W）还悬有偏向磁午夜一侧的三维氧绿/高空氧红极光卵。雷暴与极光亚暴强弱为程序示意，不代表实时空间天气或 Kp 预报。",
     trigger: "模拟雷暴",
-    idle: "云层演变",
-    active: "旋涡与雷暴",
+    idle: "云层与极光卵",
+    active: "旋涡雷暴与极光亚暴",
     duration: 16,
     interval: 35,
   },
@@ -80,12 +83,12 @@ export const activityProfiles = {
     interval: 44,
   },
   jupiter: {
-    title: "差速云带与大红斑",
-    text: "相邻云带沿不同方向流动，大红斑周围的云纹持续卷入巨大的旋涡。",
+    title: "差速云带、极区气旋与浅层闪电",
+    text: "赤道高速顺行急流与中纬交替风带差速剪切，大红斑周缘卷动并拖出南赤道带湍流尾迹；朱诺号揭示的北极八边形（1+8）与南极五边形（1+5）极区气旋群在两极稳定排布，背阳夜侧偶发蓝白色含水氨云浅层闪电。云流速率与闪电时刻为程序示意，非实时观测。",
     trigger: "增强风暴",
-    idle: "云带差速流动",
-    active: "风暴增强",
-    duration: 17,
+    idle: "云带与极区气旋",
+    active: "风暴与闪电增强",
+    duration: JUPITER_STORM_DURATION,
     interval: 37,
   },
   saturn: {
@@ -99,13 +102,14 @@ export const activityProfiles = {
     interval: 43,
   },
   uranus: {
-    title: "低对比度的云层变化",
-    text: "淡青色的大气中，柔和云纹缓慢演变，局部较亮的云团逐渐形成与消散。",
-    trigger: "观测云团",
-    idle: "柔和云流",
-    active: "局部云团发展",
-    duration: 19,
-    interval: 46,
+    title: "季节性极冠霾与离散甲烷亮斑",
+    text: "受 97.8° 自转轴倾角驱动，向阳半球极区随真实日下点纬度形成淡青白色光化学极冠霾与微弱极涡核心；低对比度风带内会间歇冒出明亮的离散甲烷对流风暴斑并被中纬顺行急流向东拉长。亮斑位置与发生时刻为程序示意，非实时气象预报。",
+    trigger: "模拟亮斑风暴",
+    idle: "季节极冠与云流",
+    active: "甲烷亮风暴演变",
+    automatic: true,
+    duration: URANUS_STORM_DURATION,
+    interval: 44,
   },
   neptune: {
     title: "高速风带与暗斑涡旋",
@@ -981,10 +985,11 @@ export function createDynamics(objects, { defer = false } = {}) {
         body.id,
       )
     ) {
-      // Venus, Saturn and Neptune own their map stage through dedicated weather
-      // modules; the remaining gas giants keep the shared gasMap flow.
+      // Venus, Jupiter, Saturn, Uranus and Neptune own their map stage through dedicated
+      // weather modules; Titan keeps the shared gasMap flow.
       const dedicated =
-        body.id === 'saturn' || body.id === 'venus' || body.id === 'neptune';
+        body.id === 'saturn' || body.id === 'venus' || body.id === 'neptune'
+        || body.id === 'jupiter' || body.id === 'uranus';
       patchMaterial(body.mesh.material, body.id, record.uniforms, {
         map_fragment: dedicated ? '#include <map_fragment>' : gasMap(body.id),
         ...(body.id === "saturn"
@@ -1002,6 +1007,23 @@ export function createDynamics(objects, { defer = false } = {}) {
       if (body.id === 'venus') {
         record.weather = createVenusWeatherUniforms();
         patchVenusWeather(body.mesh.material, record.weather);
+      }
+      if (body.id === 'jupiter') {
+        record.weather = createJupiterWeatherUniforms();
+        if (body.jupiterNorthPoleMap) {
+          record.weather.uJupiterNorthPoleMap.value = body.jupiterNorthPoleMap;
+          record.weather.uJupiterNorthPoleReady.value = 1;
+        }
+        if (body.jupiterSouthPoleMap) {
+          record.weather.uJupiterSouthPoleMap.value = body.jupiterSouthPoleMap;
+          record.weather.uJupiterSouthPoleReady.value = 1;
+        }
+        patchJupiterWeather(body.mesh.material, record.weather);
+      }
+      if (body.id === 'uranus') {
+        record.weather = createUranusWeatherUniforms();
+        record.uranusStormOrigin = uranusStormOrigin(0, 0.96);
+        patchUranusWeather(body.mesh.material, record.weather);
       }
       if (body.id === 'neptune') {
         record.weather = createNeptuneWeatherUniforms();
@@ -1048,6 +1070,14 @@ export function createDynamics(objects, { defer = false } = {}) {
     if (record.body.id === "enceladus") createParticles(record, "ice");
     if (record.body.id === "triton") createParticles(record, "ice");
     if (record.body.id === "io") createParticles(record, "volcanic");
+    if (record.body.id === "earth" && !record.earthAurora) {
+      record.earthAurora = createEarthAurora({
+        activityTime: record.uniforms.uActivityTime,
+        activityEvent: record.uniforms.uActivityEvent,
+      });
+      record.body.mesh.add(record.earthAurora.group);
+      record.extras.push(record.earthAurora.group);
+    }
     if (record.body.id === "ganymede" && !record.ganymedeAurora) {
       record.ganymedeAurora = createGanymedeAurora({
         activityTime: record.uniforms.uActivityTime,
@@ -1083,6 +1113,16 @@ export function createDynamics(objects, { defer = false } = {}) {
     }
     if (id === 'venus' && record.weather) {
       record.weather.uVenusProgress.value = 0;
+    }
+    if (id === 'jupiter' && record.weather) {
+      record.weather.uJupiterProgress.value = 0;
+    }
+    if (id === 'uranus' && record.weather) {
+      const sunY = record.uniforms.uSurfaceSun.value.y;
+      record.uranusStormOrigin = uranusStormOrigin(record.eventCount, sunY);
+      record.weather.uUranusSeed.value = record.eventCount;
+      record.weather.uUranusProgress.value = 0;
+      record.weather.uUranusStorm.value.fromArray(uranusStormUv(0, record.uranusStormOrigin));
     }
     if (id === 'neptune' && record.weather) {
       // Birthplace alternates hemispheres and steps the meridian per event; the drift
@@ -1183,6 +1223,30 @@ export function createDynamics(objects, { defer = false } = {}) {
         record.weather.uVenusActivity.value = enabled && layerAvailable ? (inEvent ? envelope : 0) : 0;
         record.weather.uVenusDetail.value = active ? 1 : 0.12;
       }
+      if (id === 'jupiter' && record.weather) {
+        record.weather.uJupiterTime.value = record.time;
+        record.weather.uJupiterProgress.value = enabled && inEvent ? progress : -1;
+        record.weather.uJupiterActivity.value = enabled ? (inEvent ? envelope : 0) : 0;
+        record.weather.uJupiterDetail.value = active ? 1 : 0.12;
+        record.weather.uJupiterEnabled.value = enabled ? 1 : 0;
+        record.weather.uJupiterLightningEnabled.value = enabled ? 1 : 0;
+      }
+      if (id === 'uranus' && record.weather) {
+        record.weather.uUranusTime.value = record.time;
+        record.weather.uUranusProgress.value = enabled && inEvent ? progress : -1;
+        record.weather.uUranusActivity.value = enabled ? (inEvent ? envelope : 0) : 0;
+        record.weather.uUranusDetail.value = active ? 1 : 0.12;
+        record.weather.uUranusEnabled.value = enabled ? 1 : 0;
+        record.weather.uUranusStorm.value.fromArray(
+          uranusStormUv(inEvent ? record.time - record.eventStart : 0, record.uranusStormOrigin),
+        );
+      }
+      if (id === 'earth' && record.earthAurora) {
+        record.earthAurora.update({
+          sunLocal: record.uniforms.uSurfaceSun.value,
+          enabled: enabled && id === focus,
+        });
+      }
       if (id === 'neptune' && record.weather) {
         record.weather.uNeptuneTime.value = record.time;
         record.weather.uNeptuneProgress.value = enabled && inEvent ? progress : -1;
@@ -1204,7 +1268,9 @@ export function createDynamics(objects, { defer = false } = {}) {
           ? prominencesVisible
           : extra === record.eruptionLoop?.group
             ? active && inEvent
-            : active;
+            : extra === record.earthAurora?.group
+              ? enabled && id === focus
+              : active;
       for (const particle of record.particles) {
         particle.mesh.geometry.setDrawRange(
           0,
@@ -1222,6 +1288,18 @@ export function createDynamics(objects, { defer = false } = {}) {
 
   return {
     update, activate, refreshTextures,
+    setJupiterPolarMaps(northMap, southMap) {
+      const record = records.get('jupiter');
+      if (!record?.weather) return;
+      if (northMap) {
+        record.weather.uJupiterNorthPoleMap.value = northMap;
+        record.weather.uJupiterNorthPoleReady.value = 1;
+      }
+      if (southMap) {
+        record.weather.uJupiterSouthPoleMap.value = southMap;
+        record.weather.uJupiterSouthPoleReady.value = 1;
+      }
+    },
     setRingDetails(opticalDepth, scattering, rowBase) {
       ringOpticalDepth.dispose();
       ringOpticalDepth = opticalDepth;
@@ -1235,6 +1313,16 @@ export function createDynamics(objects, { defer = false } = {}) {
     },
     featureAnchor(id, kind) {
       const record = records.get(id);
+      if (kind === 'uranus-polar-hood' && record && focus === id) {
+        const hemi = record.uniforms.uSurfaceSun.value.y >= -0.05 ? 1 : -1;
+        const poleDir = new THREE.Vector3(0, hemi, 0);
+        const local = shapeSurfacePoint(record.body, poleDir);
+        return {
+          point: local.clone().multiplyScalar(1.017),
+          viewDirection: new THREE.Vector3(0.18, hemi * 0.96, 0.20).normalize(),
+          extent: 1.04,
+        };
+      }
       if (!enabled || focus !== id || !record?.detailReady) return null;
       const progress = record.uniforms.uActivityProgress.value;
       const strength = record.uniforms.uActivityEvent.value;
@@ -1242,11 +1330,18 @@ export function createDynamics(objects, { defer = false } = {}) {
       if (kind === 'sunspot-group' && record.lastSunDate != null) {
         return primarySunspotAnchor(record.lastSunDate);
       }
+      if (kind === 'earth-aurora' && record.earthAurora) {
+        return earthAuroraAnchor(record.uniforms.uSurfaceSun.value, record.uniforms.uActivityEvent.value);
+      }
       if (kind === 'auroral-ovals' && record.ganymedeAurora) {
         return ganymedeAuroraAnchor(record.lastAuroraDate ?? Date.now(), record.ganymedeAurora.uniforms.uSunLocal.value);
       }
       if (kind === 'saturn-storm' && record.weather?.uSaturnProgress.value >= 0 && record.weather.uSaturnProgress.value < .98) {
         const local = shapeSurfacePoint(record.body, uvDirection(record.weather.uSaturnStorm.value.toArray()));
+        return { point: local.clone().multiplyScalar(1.017), viewDirection: shapeSurfaceNormal(record.body, local.clone()), extent: 1 };
+      }
+      if (kind === 'uranus-storm' && record.weather?.uUranusProgress.value >= 0 && record.weather.uUranusProgress.value < .96) {
+        const local = shapeSurfacePoint(record.body, uvDirection(record.weather.uUranusStorm.value.toArray()));
         return { point: local.clone().multiplyScalar(1.017), viewDirection: shapeSurfaceNormal(record.body, local.clone()), extent: 1 };
       }
       if (kind === 'neptune-vortex' && record.weather?.uNeptuneProgress.value >= 0 && record.weather.uNeptuneProgress.value < .96) {
@@ -1277,7 +1372,7 @@ export function createDynamics(objects, { defer = false } = {}) {
       uniforms.uObservedCloudBlend.value = mix;
     },
     updateLighting({ nightLights, shadows }, cameraWorld = null) {
-      for (const id of ["earth", "saturn", "mars", "ganymede"]) {
+      for (const id of ["earth", "saturn", "mars", "ganymede", "jupiter", "uranus"]) {
         const record = records.get(id);
         if (!record) continue;
         const body = record.body;
@@ -1293,6 +1388,18 @@ export function createDynamics(objects, { defer = false } = {}) {
         }
         if (record.ganymedeAurora) {
           record.ganymedeAurora.uniforms.uSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
+        }
+        if (record.earthAurora) {
+          record.earthAurora.update({
+            sunLocal: record.uniforms.uSurfaceSun.value,
+            enabled: enabled && focus === 'earth',
+          });
+        }
+        if (id === 'jupiter' && record.weather?.uJupiterSunLocal) {
+          record.weather.uJupiterSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
+        }
+        if (id === 'uranus' && record.weather?.uUranusSunLocal) {
+          record.weather.uUranusSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
         }
         record.uniforms.uNightEnabled.value =
           nightLights && body.nightMap ? 1 : 0;
@@ -1359,17 +1466,19 @@ export function createDynamics(objects, { defer = false } = {}) {
           ...(id === "enceladus" ? [0.2, -0.24, 1] : [0.8, 0.15, 0.6]),
         ).transformDirection(mesh.matrixWorld);
       }
-      const uv = {
-        venus: [0.22, 0.55],
-        earth: [0.773, 0.45],
-        mars: [0.225, 0.46],
-        jupiter: [0.366, 0.383],
-        uranus: [0.24, 0.54],
-        // The dark oval baked into the texture, measured on 2k_neptune.jpg.
-        neptune: [0.563, 0.409],
-      }[id];
-      if (!uv) return null;
       const record = records.get(id);
+      const uv = id === "uranus" && record?.weather?.uUranusProgress.value >= 0
+        ? record.weather.uUranusStorm.value.toArray()
+        : {
+            venus: [0.22, 0.55],
+            earth: [0.773, 0.45],
+            mars: [0.225, 0.46],
+            jupiter: [0.366, 0.383],
+            uranus: [0.24, 0.72],
+            // The dark oval baked into the texture, measured on 2k_neptune.jpg.
+            neptune: [0.563, 0.409],
+          }[id];
+      if (!uv) return null;
       const mesh = record.body.clouds || record.body.mesh;
       mesh.updateWorldMatrix(true, false);
       const phi = uv[0] * TAU;
@@ -1421,6 +1530,23 @@ export function createDynamics(objects, { defer = false } = {}) {
           venus.eventStart = -1000;
           venus.weather.uVenusProgress.value = -1;
         }
+        const jupiter = records.get('jupiter');
+        if (jupiter?.weather) {
+          jupiter.eventStart = -1000;
+          jupiter.weather.uJupiterProgress.value = -1;
+          jupiter.weather.uJupiterEnabled.value = 0;
+          jupiter.weather.uJupiterLightningEnabled.value = 0;
+        }
+        const uranus = records.get('uranus');
+        if (uranus?.weather) {
+          uranus.eventStart = -1000;
+          uranus.weather.uUranusProgress.value = -1;
+          uranus.weather.uUranusEnabled.value = 0;
+        }
+        const earth = records.get('earth');
+        if (earth?.earthAurora) {
+          earth.earthAurora.update({ enabled: false });
+        }
         const neptune = records.get('neptune');
         if (neptune?.weather) {
           neptune.eventStart = -1000;
@@ -1465,8 +1591,21 @@ export function createDynamics(objects, { defer = false } = {}) {
             stormUv: r.weather.uSaturnStorm.value.toArray() } } : {}),
           ...(id === 'venus' && r.weather ? { weather: { time: r.weather.uVenusTime.value, progress: r.weather.uVenusProgress.value,
             cloudVisible: r.weather.uVenusCloudVisible.value } } : {}),
+          ...(id === 'jupiter' && r.weather ? { weather: { time: r.weather.uJupiterTime.value, progress: r.weather.uJupiterProgress.value,
+            activity: r.weather.uJupiterActivity.value, lightningEnabled: r.weather.uJupiterLightningEnabled.value,
+            northPoleReady: r.weather.uJupiterNorthPoleReady.value > 0.5,
+            southPoleReady: r.weather.uJupiterSouthPoleReady.value > 0.5 } } : {}),
+          ...(id === 'uranus' && r.weather ? { weather: { time: r.weather.uUranusTime.value, progress: r.weather.uUranusProgress.value,
+            activity: r.weather.uUranusActivity.value, stormUv: r.weather.uUranusStorm.value.toArray(),
+            subsolarSinLat: Number(r.weather.uUranusSunLocal.value.y.toFixed(4)) } } : {}),
           ...(id === 'neptune' && r.weather ? { weather: { time: r.weather.uNeptuneTime.value, progress: r.weather.uNeptuneProgress.value,
             activity: r.weather.uNeptuneActivity.value, spotUv: r.weather.uNeptuneSpot.value.toArray() } } : {}),
+          ...(id === 'earth' && r.earthAurora ? { earthAurora: {
+            enabled: r.earthAurora.uniforms.uAuroraEnabled.value > 0.5,
+            midnightAzRad: Number(r.earthAurora.state().midnightAzRad.toFixed(3)),
+            poleLatDeg: r.earthAurora.state().poleLatDeg,
+            poleLonDeg: r.earthAurora.state().poleLonDeg,
+          } } : {}),
           ...(id === 'sun' && r.sunspots ? {
             solarFilter: r.solarFilterMode || 'continuum',
             solarCycle: Number((r.solarCycle ?? 0.5).toFixed(3)),
