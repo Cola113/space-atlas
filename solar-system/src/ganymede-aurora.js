@@ -1,19 +1,28 @@
 import * as THREE from 'three';
 
-// Ganymede 3D self-luminous auroral ovals.
+// Ganymede 3D volumetric self-luminous auroral ovals.
 //
-// Hubble Space Telescope (1998–2015) & Juno observations show paired auroral belts encircling
-// Ganymede near ~40–52° latitude, shaped by its ~10°-tilted intrinsic magnetic dipole embedded
-// in Jupiter's magnetosphere. As Jupiter rotates on its System III period (9.925 h), the tilted
-// Jovian magnetic field sweeps across Ganymede and rocks the ovals anti-symmetrically by a few
-// degrees (Saur et al. 2015, JGR). Brightness and visible electric-blue/cyan + upper-altitude
-// crimson-violet oxygen hues are visualization enhancements; real emission is strongest in the
-// far-ultraviolet (135.6 nm O I) alongside faint visible oxygen lines (557.7 / 630.0 nm).
+// Hubble Space Telescope (1998–2015) & Juno UVS (2021–2022) observations show paired auroral belts
+// encircling Ganymede near ~40–52° latitude, shaped by its ~10°-tilted intrinsic magnetic dipole
+// embedded in Jupiter's magnetosphere. As Jupiter rotates on its System III period (9.925 h), the
+// tilted Jovian magnetic field sweeps across Ganymede and rocks the ovals anti-symmetrically by a
+// few degrees (Saur et al. 2015, JGR).
+//
+// Material contrast vs. Earth:
+// Unlike Earth's dense thermosphere (which forms defined vertical curtains), Ganymede's tenuous
+// molecular-oxygen exosphere produces broad, misty, diffuse plasma-glow belts punctuated by soft
+// localized "beaded" bright spots observed by Juno UVS (Greathouse et al. 2022). Visible
+// sapphire-cyan and upper crimson-violet oxygen hues and brightness are visualization enhancements;
+// real emission peaks in the far-ultraviolet (135.6 nm O I) alongside faint visible oxygen lines.
 
 export const GANYMEDE_SYSTEM_III_SECONDS = 9.925 * 3600;
 const DIPOLE_BASE_TILT_RAD = THREE.MathUtils.degToRad(10.0);
 const ROCK_AMPLITUDE_RAD = THREE.MathUtils.degToRad(4.2);
 const OVAL_LATITUDE_DEG = 41.0;
+
+const GANYMEDE_AURORA_CORE_R = 1.000;
+const GANYMEDE_AURORA_BASE_R = 1.005;
+const GANYMEDE_AURORA_TOP_R = 1.096;
 
 export function ganymedeAuroraState(date) {
   const ms = date instanceof Date ? date.getTime() : Number(date);
@@ -59,73 +68,13 @@ export function ganymedeAuroraAnchor(date, sunLocal = null) {
   const surfaceDir = axis.clone().multiplyScalar(sinLat).addScaledVector(radial, cosLat).normalize();
   const point = surfaceDir.clone().multiplyScalar(1.052);
 
-  // Oblique elevated view (~36° latitude slant) so tall feathery curtains rise clearly off the limb.
+  // Oblique elevated view (~36° latitude slant) so the misty plasma belt & beaded clusters read clearly.
   const viewDirection = surfaceDir.clone().multiplyScalar(0.72)
     .addScaledVector(axis, 0.26)
     .addScaledVector(radial, 0.34)
     .normalize();
 
   return { point, viewDirection, extent: 1.12 };
-}
-
-// Build staggered, feathered 3D vertical auroral curtains for both northern and southern ovals.
-// Broad latitude spread + per-layer seed prevent any mechanical concentric-rail look and match
-// Hubble STIS (opo1509b) / NASA visual (opo1509a) / Juno UVS beaded wispy structure.
-// Attributes:
-//   aOvalData: vec4(azimuthRad, height01, hemisphereSign (+1/-1), latOffsetDeg)
-//   aLayerMeta: vec2(layerWeight, layerSeed)
-function createCurtainGeometry() {
-  const segments = 180;
-  const heightSteps = 12;
-  const layers = [
-    { latOffset: -5.2, baseR: 1.008, topR: 1.105, weight: 0.44, seed: 1.13 },
-    { latOffset: -2.2, baseR: 1.006, topR: 1.132, weight: 0.78, seed: 2.71 },
-    { latOffset:  0.0, baseR: 1.005, topR: 1.148, weight: 1.00, seed: 4.37 },
-    { latOffset:  2.4, baseR: 1.007, topR: 1.126, weight: 0.74, seed: 6.19 },
-    { latOffset:  5.4, baseR: 1.010, topR: 1.098, weight: 0.40, seed: 8.43 },
-  ];
-
-  const positions = [];
-  const ovalData = [];
-  const layerMeta = [];
-  const indices = [];
-  let baseVertex = 0;
-
-  for (const hemi of [1, -1]) {
-    for (const layer of layers) {
-      const cols = segments + 1;
-      const rows = heightSteps + 1;
-      for (let j = 0; j < rows; j++) {
-        const h = j / heightSteps;
-        const hCurve = Math.pow(h, 1.18);
-        const radius = THREE.MathUtils.lerp(layer.baseR, layer.topR, hCurve);
-        for (let i = 0; i < cols; i++) {
-          const az = (i / segments) * Math.PI * 2;
-          positions.push(Math.cos(az) * radius, hemi * 0.65 * radius, Math.sin(az) * radius);
-          ovalData.push(az, hCurve, hemi, layer.latOffset);
-          layerMeta.push(layer.weight, layer.seed);
-        }
-      }
-      for (let j = 0; j < heightSteps; j++) {
-        for (let i = 0; i < segments; i++) {
-          const a = baseVertex + j * cols + i;
-          const b = a + 1;
-          const c = a + cols;
-          const d = c + 1;
-          indices.push(a, c, b, b, c, d);
-        }
-      }
-      baseVertex += cols * rows;
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('aOvalData', new THREE.Float32BufferAttribute(ovalData, 4));
-  geometry.setAttribute('aLayerMeta', new THREE.Float32BufferAttribute(layerMeta, 2));
-  geometry.setIndex(indices);
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.24);
-  return geometry;
 }
 
 const AURORA_NOISE_GLSL = /* glsl */ `
@@ -146,8 +95,17 @@ const AURORA_NOISE_GLSL = /* glsl */ `
     );
   }
   float gFbm(vec3 p) {
-    return 0.54 * gNoise(p) + 0.30 * gNoise(p * 2.09 + vec3(5.2, -3.1, 7.4))
-      + 0.16 * gNoise(p * 4.27 + vec3(-8.3, 6.1, -2.9));
+    return 0.56 * gNoise(p)
+      + 0.30 * gNoise(p * 2.09 + vec3(5.2, -3.1, 7.4))
+      + 0.14 * gNoise(p * 4.21 + vec3(-8.3, 6.1, -2.9));
+  }
+  vec2 gIntersectSphere(vec3 ro, vec3 rd, float r) {
+    float b = dot(ro, rd);
+    float c = dot(ro, ro) - r * r;
+    float h = b * b - c;
+    if (h < 0.0) return vec2(1e9, -1e9);
+    h = sqrt(h);
+    return vec2(-b - h, -b + h);
   }
 `;
 
@@ -162,171 +120,11 @@ export function createGanymedeAurora({ activityTime, activityEvent }) {
     uAuroraPhase: { value: 0 },
     uAuroraStrength: { value: 0.85 },
     uAuroraEnabled: { value: 1 },
+    uCameraLocal: { value: new THREE.Vector3(0, 0, 5) },
   };
 
-  // 1. 3D Feathered, Flame-Like Beaded Auroral Curtains (inspired by Hubble STIS, Juno UVS & ESA opo1509a)
-  const curtainMaterial = new THREE.ShaderMaterial({
-    uniforms,
-    vertexShader: /* glsl */ `
-      attribute vec4 aOvalData;
-      attribute vec2 aLayerMeta;
-      uniform vec3 uDipoleAxis;
-      uniform vec3 uDipoleA;
-      uniform vec3 uDipoleB;
-      uniform float uActivityTime;
-      uniform float uAuroraPhase;
-      varying float vAzimuth;
-      varying float vHeight;
-      varying float vHemi;
-      varying float vLayerWeight;
-      varying float vLayerSeed;
-      varying vec3 vLocalDir;
-      varying vec3 vViewNormal;
-      varying vec3 vViewDir;
-
-      void main() {
-        float az = aOvalData.x;
-        float h = aOvalData.y;
-        float hemi = aOvalData.z;
-        float latOffset = aOvalData.w;
-        float seed = aLayerMeta.y;
-
-        // Organic billowing folds that sway outward as the feathery curtains rise.
-        float fold = 3.2 * cos(az - 0.55 + seed * 0.25)
-          + 2.4 * sin(2.0 * az + uAuroraPhase * 0.5 + hemi * 0.9 + seed)
-          + 2.1 * sin(4.0 * az - uActivityTime * 0.22 * hemi + seed * 1.7 + h * 1.8)
-          + 1.25 * cos(7.0 * az + uActivityTime * 0.34 + h * 2.4 - seed);
-        float latDeg = ${OVAL_LATITUDE_DEG.toFixed(1)} + latOffset + fold * (0.55 + 0.65 * h);
-        float latRad = radians(latDeg) * hemi;
-
-        // Tall ethereal plumes flaring smoothly along curved dipole field lines.
-        float baseR = 1.005 + abs(latOffset) * 0.0009;
-        float topR = 1.148 - abs(latOffset) * 0.0082;
-        // Vary plume peak height organically around the oval so flames rise unevenly off the limb.
-        float plumeReach = 0.78 + 0.34 * sin(3.0 * az + seed) * cos(5.0 * az - uActivityTime * 0.16);
-        float radius = mix(baseR, baseR + (topR - baseR) * plumeReach, h);
-
-        vec3 radial = uDipoleA * cos(az) + uDipoleB * sin(az);
-        vec3 surfaceDir = normalize(uDipoleAxis * sin(latRad) + radial * cos(latRad));
-        // Dipole field lines curve gently poleward and slightly spiral with altitude.
-        vec3 tangentAz = -uDipoleA * sin(az) + uDipoleB * cos(az);
-        vec3 fieldUp = normalize(surfaceDir + uDipoleAxis * (0.18 * hemi)
-          + tangentAz * (0.06 * sin(6.0 * az + uActivityTime * 0.35 + seed)));
-        vec3 localPos = surfaceDir * baseR + fieldUp * (radius - baseR);
-
-        vec3 curtainNormal = normalize(radial * sin(latRad) - uDipoleAxis * cos(latRad));
-
-        vAzimuth = az;
-        vHeight = h;
-        vHemi = hemi;
-        vLayerWeight = aLayerMeta.x;
-        vLayerSeed = seed;
-        vLocalDir = normalize(localPos);
-
-        vec4 mvPos = modelViewMatrix * vec4(localPos, 1.0);
-        vViewNormal = normalize(normalMatrix * curtainNormal);
-        vViewDir = normalize(-mvPos.xyz);
-        gl_Position = projectionMatrix * mvPos;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uActivityTime;
-      uniform float uActivityEvent;
-      uniform vec3 uSunLocal;
-      uniform float uAuroraPhase;
-      uniform float uAuroraStrength;
-      uniform float uAuroraEnabled;
-      varying float vAzimuth;
-      varying float vHeight;
-      varying float vHemi;
-      varying float vLayerWeight;
-      varying float vLayerSeed;
-      varying vec3 vLocalDir;
-      varying vec3 vViewNormal;
-      varying vec3 vViewDir;
-      ${AURORA_NOISE_GLSL}
-
-      void main() {
-        if (uAuroraEnabled < 0.5) discard;
-        float h = clamp(vHeight, 0.0, 1.0);
-        float t = uActivityTime;
-
-        // Periodic 3D coordinates around the oval, gently swirled with height for flame-like sway.
-        float sway = 0.08 * sin(vAzimuth * 5.0 - t * 0.45 + vLayerSeed) * h;
-        float azW = vAzimuth + sway;
-        vec3 ringCoord = vec3(cos(azW), sin(azW), vHemi * 0.72);
-
-        // 1. Juno UVS / Hubble STIS discrete beaded clusters & broken arc pockets along the oval
-        //    (breaks up any mechanical continuous ring outline).
-        float beadMacro = gFbm(ringCoord * 3.4 + vec3(t * 0.04, -t * 0.03, vLayerSeed * 0.25));
-        float beadCluster = gFbm(ringCoord * 7.8 + vec3(-t * 0.09, t * 0.07, vLayerSeed * 0.6));
-        float beads = smoothstep(0.24, 0.78, beadMacro * 0.55 + beadCluster * 0.45);
-        // Keep a whisper of diffuse background aurora between bright bead clusters.
-        float brokenArc = 0.07 + 0.93 * pow(beads, 1.35);
-
-        // 2. Feathered flame-like vertical wisps rising along magnetic field lines.
-        float wispWarp = gFbm(ringCoord * 5.5 + vec3(0.0, t * 0.14, h * 1.9 + vLayerSeed)) - 0.5;
-        vec3 wispCoord = vec3(cos(azW + wispWarp * 0.28), sin(azW + wispWarp * 0.28), vHemi * 0.65);
-        float rayBroad = gFbm(wispCoord * 11.5 + vec3(t * 0.12, -t * 0.09, h * 0.95 + vLayerSeed));
-        float rayFine  = gFbm(wispCoord * 28.0 + vec3(-t * 0.20, t * 0.16, h * 1.45 + vLayerSeed * 1.7));
-        float wisps = smoothstep(0.26, 0.86, rayBroad * 0.62 + rayFine * 0.38);
-        wisps = pow(wisps, 1.25);
-
-        // Soft feathered bottom bloom + irregular height reach per flame wisp (no hard lower wire).
-        float localCeiling = clamp(0.45 + 0.55 * (beadCluster * 0.6 + rayBroad * 0.4), 0.35, 1.0);
-        float hNorm = h / localCeiling;
-        float lowerSoft = smoothstep(0.0, 0.24, h);
-        float upperFeather = exp(-hNorm * 2.15) * (1.0 - smoothstep(0.68, 1.05, hNorm));
-        float verticalProfile = lowerSoft * upperFeather;
-
-        // Asymmetric Jovian plasma-sheet brightness sectors.
-        float sectorArc = 0.42
-          + 0.44 * pow(0.5 + 0.5 * cos(vAzimuth - 0.7 - 0.35 * sin(uAuroraPhase)), 1.5)
-          + 0.28 * pow(0.5 + 0.5 * cos(vAzimuth + 2.2 + 0.25 * cos(uAuroraPhase)), 2.0);
-
-        // Limb & grazing enhancement, softened so front-facing curtains feel misty rather than papery.
-        float ndotv = abs(dot(normalize(vViewNormal), normalize(vViewDir)));
-        float limbBoost = mix(0.72, 1.65, pow(1.0 - ndotv, 1.3));
-
-        // Luminous on dark night hemisphere and limb; gently restrained on bright sunlit terrain.
-        float sunCos = dot(normalize(vLocalDir), normalize(uSunLocal));
-        float nightBoost = mix(1.48, 0.46, smoothstep(-0.14, 0.44, sunCos));
-
-        // NASA/ESA opo1509a inspired palette: electric sapphire-cyan luminous wisps fading upward
-        // into dreamy indigo and ethereal violet-magenta atomic oxygen (630 nm) plumes.
-        vec3 brightCyan = vec3(0.28, 0.82, 1.00);
-        vec3 coreElectricBlue = vec3(0.20, 0.54, 1.00);
-        vec3 upperIndigo = vec3(0.36, 0.30, 0.96);
-        vec3 topVioletPlume = vec3(0.68, 0.22, 0.88);
-        vec3 hotFilament = vec3(0.76, 0.95, 1.00);
-
-        vec3 col = mix(brightCyan, coreElectricBlue, smoothstep(0.08, 0.36, hNorm));
-        col = mix(col, upperIndigo, smoothstep(0.28, 0.62, hNorm));
-        col = mix(col, topVioletPlume, smoothstep(0.46, 0.92, hNorm) * 0.92);
-        col = mix(col, hotFilament, smoothstep(0.55, 0.94, wisps * beads) * (1.0 - hNorm * 0.65) * 0.62);
-
-        float boost = (0.98 + 0.56 * uActivityEvent) * uAuroraStrength;
-        float alpha = verticalProfile * brokenArc * (0.20 + 1.28 * wisps) * sectorArc
-          * vLayerWeight * limbBoost * nightBoost * boost * 0.68;
-        alpha = clamp(alpha, 0.0, 0.92);
-        if (alpha < 0.002) discard;
-
-        gl_FragColor = vec4(col, alpha);
-        #include <colorspace_fragment>
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  });
-
-  const curtains = new THREE.Mesh(createCurtainGeometry(), curtainMaterial);
-  curtains.name = 'ganymede-aurora-curtains';
-  curtains.frustumCulled = false;
-  curtains.renderOrder = 5;
-
-  // 2. Patchy Exospheric Glow Veil (soft beaded atmospheric scattering over dark crust)
+  // 1. Localized Exospheric Surface-Glow Footprint over Ganymede's Dark Icy Crust
+  //    Strictly confined to the mid-high latitude oval belts (no full-globe artificial halo).
   const haloMaterial = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: /* glsl */ `
@@ -363,34 +161,38 @@ export function createGanymedeAurora({ activityTime, activityEvent }) {
         float absLat = abs(magLatDeg);
         float hemi = magLatDeg >= 0.0 ? 1.0 : -1.0;
         float az = atan(dot(d, uDipoleB), dot(d, uDipoleA));
+        float t = uActivityTime;
 
         float ovalCenter = ${OVAL_LATITUDE_DEG.toFixed(1)}
-          + 3.2 * cos(az - 0.55)
-          + 2.2 * sin(2.0 * az + uAuroraPhase * 0.5 + hemi * 0.9);
+          + 2.6 * cos(az - 0.55)
+          + 1.8 * sin(2.0 * az + uAuroraPhase * 0.5 + hemi * 0.9);
         float distDeg = abs(absLat - ovalCenter);
-        float band = exp(-pow(distDeg / 9.2, 2.0));
-        if (band < 0.008) discard;
+        float band = exp(-pow(distDeg / 7.8, 2.0));
+        if (band < 0.01) discard;
 
         vec3 ringCoord = vec3(cos(az), sin(az), hemi * 0.72);
-        float patchA = gFbm(ringCoord * 3.4 + vec3(uActivityTime * 0.04, -uActivityTime * 0.03, 0.9));
-        float patchB = gFbm(ringCoord * 8.2 + vec3(-uActivityTime * 0.09, uActivityTime * 0.07, 2.1));
-        float beads = 0.14 + 0.86 * smoothstep(0.28, 0.78, patchA * 0.55 + patchB * 0.45);
-        float sectorArc = 0.42
-          + 0.42 * pow(0.5 + 0.5 * cos(az - 0.7 - 0.35 * sin(uAuroraPhase)), 1.5)
-          + 0.24 * pow(0.5 + 0.5 * cos(az + 2.2 + 0.25 * cos(uAuroraPhase)), 2.0);
+        float patchA = gFbm(ringCoord * 2.8 + vec3(t * 0.032, -t * 0.025, 0.9));
+        float patchB = gFbm(ringCoord * 6.2 + vec3(-t * 0.065, t * 0.050, 2.1));
+        float beads = 0.24 + 0.76 * smoothstep(0.26, 0.80, patchA * 0.58 + patchB * 0.42);
+        float sectorArc = 0.46
+          + 0.38 * pow(0.5 + 0.5 * cos(az - 0.7 - 0.35 * sin(uAuroraPhase)), 1.4)
+          + 0.24 * pow(0.5 + 0.5 * cos(az + 2.2 + 0.25 * cos(uAuroraPhase)), 1.8);
 
+        // Keep halo grounded on the icy surface; fade gently near the extreme silhouette so the
+        // planet rim never develops an artificial uniform glow ring.
         float ndotv = abs(dot(normalize(vViewNormal), normalize(vViewDir)));
-        float limb = mix(0.45, 1.55, pow(1.0 - ndotv, 1.75));
+        float surfaceMask = smoothstep(0.08, 0.42, ndotv);
         float sunCos = dot(d, normalize(uSunLocal));
-        float nightBoost = mix(1.32, 0.32, smoothstep(-0.14, 0.40, sunCos));
+        float nightBoost = mix(1.42, 0.24, smoothstep(-0.14, 0.36, sunCos));
 
-        vec3 glowCol = mix(vec3(0.20, 0.62, 1.0), vec3(0.58, 0.26, 0.92), smoothstep(2.5, 12.0, distDeg));
-        float alpha = band * beads * sectorArc * limb * nightBoost
-          * (0.92 + 0.50 * uActivityEvent) * uAuroraStrength * 0.34;
-        alpha = clamp(alpha, 0.0, 0.58);
+        vec3 glowCol = mix(vec3(0.22, 0.66, 1.00), vec3(0.54, 0.28, 0.92), smoothstep(2.5, 10.5, distDeg));
+        float energy = band * beads * sectorArc * surfaceMask * nightBoost
+          * (0.94 + 0.46 * uActivityEvent) * uAuroraStrength * 0.24;
+        vec3 radiance = 1.0 - exp(-glowCol * energy);
+        float alpha = clamp(max(radiance.r, max(radiance.g, radiance.b)), 0.0, 0.34);
         if (alpha < 0.002) discard;
 
-        gl_FragColor = vec4(glowCol, alpha);
+        gl_FragColor = vec4(radiance / max(alpha, 1e-4), alpha);
         #include <colorspace_fragment>
       }
     `,
@@ -400,10 +202,216 @@ export function createGanymedeAurora({ activityTime, activityEvent }) {
     side: THREE.FrontSide,
   });
 
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.014, 80, 56), haloMaterial);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.010, 80, 56), haloMaterial);
   halo.name = 'ganymede-aurora-halo';
   halo.frustumCulled = false;
   halo.renderOrder = 4;
+  halo.raycast = () => {};
+
+  // 2. 3D Volumetric Raymarched Diffuse Exospheric Plasma Glow + Juno UVS Beaded Bright Spots
+  //    Intentionally misty, broad, and ribbon-free to reflect Ganymede's tenuous O2 exosphere,
+  //    with localized pulsing sapphire-cyan plasma beads lifting dark-side legibility and
+  //    contrasting sharply against Earth's structured vertical curtains.
+  const curtainMaterial = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vLocalPos;
+      void main() {
+        vLocalPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uActivityTime;
+      uniform float uActivityEvent;
+      uniform vec3 uDipoleAxis;
+      uniform vec3 uDipoleA;
+      uniform vec3 uDipoleB;
+      uniform vec3 uSunLocal;
+      uniform float uAuroraPhase;
+      uniform float uAuroraStrength;
+      uniform float uAuroraEnabled;
+      uniform vec3 uCameraLocal;
+      varying vec3 vLocalPos;
+      ${AURORA_NOISE_GLSL}
+
+      const float R_CORE = ${GANYMEDE_AURORA_CORE_R.toFixed(4)};
+      const float R_BASE = ${GANYMEDE_AURORA_BASE_R.toFixed(4)};
+      const float R_TOP  = ${GANYMEDE_AURORA_TOP_R.toFixed(4)};
+      const int STEPS = 18;
+
+      void main() {
+        if (uAuroraEnabled < 0.5) discard;
+
+        vec3 ro = uCameraLocal;
+        vec3 rd = normalize(vLocalPos - ro);
+
+        vec2 hitTop = gIntersectSphere(ro, rd, R_TOP);
+        float tStart = max(0.0, hitTop.x);
+        float tEnd = hitTop.y;
+        if (tEnd <= tStart) discard;
+
+        // Occlude cleanly behind Ganymede's icy sphere.
+        vec2 hitCore = gIntersectSphere(ro, rd, R_CORE);
+        bool hitsCore = (hitCore.y > 0.0 && hitCore.x < tEnd);
+        if (hitsCore) {
+          tEnd = min(tEnd, max(0.0, hitCore.x));
+        }
+        if (tEnd <= tStart) discard;
+
+        // Keep 100% of raymarch steps inside the [R_BASE, R_TOP] exospheric shell.
+        vec2 hitBase = gIntersectSphere(ro, rd, R_BASE);
+        float segA0 = tStart;
+        float segA1 = tEnd;
+        float segB0 = 0.0;
+        float segB1 = 0.0;
+        if (hitBase.y > tStart && hitBase.x < tEnd) {
+          segA1 = clamp(hitBase.x, tStart, tEnd);
+          segB0 = clamp(hitBase.y, tStart, tEnd);
+          segB1 = tEnd;
+        }
+        float lenA = max(0.0, segA1 - segA0);
+        float lenB = max(0.0, segB1 - segB0);
+        float totalLen = lenA + lenB;
+        if (totalLen <= 1e-4) discard;
+
+        vec3 axis = normalize(uDipoleAxis);
+        vec3 sunDir = normalize(uSunLocal);
+
+        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float ds = totalLen / float(STEPS);
+        // Compress tangent limb path length strongly so Ganymede's tenuous exosphere does not
+        // form a bright full-planet ring around its horizon; keeps glow localized to the ovals.
+        float rawPath = totalLen / (R_TOP - R_BASE);
+        float dsWeight = (rawPath / (1.0 + 0.72 * rawPath)) / float(STEPS);
+        // Gentle extra restraint for rays passing completely off the icy limb.
+        float offLimbAtten = hitsCore ? 1.0 : 0.42;
+
+        float t = uActivityTime;
+        float boost = (1.08 + 0.50 * clamp(uActivityEvent, 0.0, 1.0)) * uAuroraStrength;
+
+        // Misty sapphire-cyan -> cobalt-indigo -> tenuous upper violet oxygen palette + beaded pearls.
+        vec3 mistyCyan   = vec3(0.26, 0.80, 1.00);
+        vec3 electricBlu = vec3(0.20, 0.52, 1.00);
+        vec3 upperIndigo = vec3(0.36, 0.28, 0.94);
+        vec3 violetHaze  = vec3(0.66, 0.24, 0.88);
+        vec3 beadCore    = vec3(0.74, 0.95, 1.00);
+
+        vec3 accum = vec3(0.0);
+
+        for (int i = 0; i < STEPS; i++) {
+          float s = (float(i) + jitter) * ds;
+          float rayT = s < lenA ? (segA0 + s) : (segB0 + (s - lenA));
+          vec3 p = ro + rd * rayT;
+          float r = length(p);
+          float h = clamp((r - R_BASE) / (R_TOP - R_BASE), 0.0, 1.0);
+          if (h <= 0.001 || h >= 0.999) continue;
+
+          vec3 d = p / r;
+          float sinLat = clamp(dot(d, axis), -1.0, 1.0);
+          float cosLat = sqrt(max(1.0 - sinLat * sinLat, 1e-5));
+          // Gentle dipole L-shell flaring for Ganymede's intrinsic dipole field.
+          float cosFoot = clamp(cosLat * sqrt(R_BASE / r), 0.0, 1.0);
+          float footLatDeg = degrees(acos(cosFoot));
+          float hemi = sinLat >= 0.0 ? 1.0 : -1.0;
+
+          float az = atan(dot(d, uDipoleB), dot(d, uDipoleA));
+
+          // Smooth oval undulation (no overlapping sharp multi-layer waves).
+          float ovalCenter = ${OVAL_LATITUDE_DEG.toFixed(1)}
+            + 2.6 * cos(az - 0.55)
+            + 1.8 * sin(2.0 * az + uAuroraPhase * 0.5 + hemi * 0.9)
+            + 0.9 * sin(3.0 * az - t * 0.14 * hemi);
+          float relLat = footLatDeg - ovalCenter;
+          if (abs(relLat) > 15.5) continue;
+
+          // Broad, cloud-like diffuse plasma belt (distinctly mistier & softer than Earth's curtains,
+          // yet cleanly bounded to the real ~35-52 deg ovals).
+          float beltSigma = 3.4 + 3.4 * pow(h, 0.85);
+          float beltMask = exp(-pow(relLat / beltSigma, 2.0));
+          float outerHaze = exp(-pow(relLat / (6.4 + 3.2 * h), 2.0));
+          if (beltMask + outerHaze * 0.25 < 0.01) continue;
+
+          // Slow billowing exospheric plasma mist (no sharp vertical curtain needles).
+          vec3 ringCoord = vec3(cos(az), sin(az), hemi * 0.70);
+          float cloudA = gFbm(ringCoord * 2.6 + vec3(t * 0.030, -t * 0.024, h * 0.55));
+          float cloudB = gFbm(ringCoord * 5.8 + vec3(-t * 0.058, t * 0.045, h * 0.85 + 1.9));
+          float mistMod = 0.26 + 0.74 * smoothstep(0.22, 0.82, cloudA * 0.58 + cloudB * 0.42);
+
+          // Juno UVS-inspired irregular "beaded bright spots" softly pulsing inside the diffuse belt.
+          // Noise-driven clusters prevent mechanical periodic dot spacing while preserving local highlights.
+          float beadWarp = (gFbm(ringCoord * 2.8 + vec3(0.0, t * 0.04, 3.1)) - 0.5) * 1.35;
+          vec3 beadCoord = vec3(cos(az + beadWarp * 0.45), sin(az + beadWarp * 0.45), hemi * 0.72);
+          float beadClusterA = smoothstep(0.50, 0.84, gFbm(beadCoord * 4.6 + vec3(t * 0.045, -t * 0.036, h * 0.25 + 1.7)));
+          float beadClusterB = smoothstep(0.54, 0.86, gFbm(beadCoord * 8.2 + vec3(-t * 0.055, t * 0.042, h * 0.35 + 5.1)));
+          float beadPulse = 0.68 + 0.32 * sin(t * 0.32 + az * 2.0 + beadWarp * 2.4 + hemi * 1.3);
+          float beadLat = exp(-pow((relLat - beadWarp * 1.6) / (2.5 + 2.4 * h), 2.0));
+          float beadSpot = clamp((pow(beadClusterA, 1.35) * 0.95 + pow(beadClusterB, 1.65) * 0.85) * beadPulse, 0.0, 1.35)
+            * beadLat;
+
+          // Soft misty vertical profile: gradual bottom rise dissolving smoothly into space.
+          float lowerRise = smoothstep(0.0, 0.26, h);
+          float diffuseVert = lowerRise * exp(-h * 1.95) * (1.0 - smoothstep(0.54, 1.0, h));
+          float beadVert = smoothstep(0.0, 0.20, h) * exp(-pow((h - 0.22) / 0.22, 2.0)) * (1.0 - smoothstep(0.62, 1.0, h));
+
+          // Asymmetric Jovian plasma-sheet brightness sectors.
+          float sectorArc = 0.44
+            + 0.40 * pow(0.5 + 0.5 * cos(az - 0.7 - 0.35 * sin(uAuroraPhase)), 1.4)
+            + 0.26 * pow(0.5 + 0.5 * cos(az + 2.2 + 0.25 * cos(uAuroraPhase)), 1.8);
+
+          // High readability on dark icy nightside; gently restrained over sunlit craters.
+          float sunCos = dot(d, sunDir);
+          float nightBoost = mix(1.75, 0.24, smoothstep(-0.14, 0.38, sunCos));
+
+          // Color grading: electric sapphire-cyan belt transitioning smoothly into indigo-violet haze,
+          // with beaded bright spots lifting toward luminous ice-cyan pearls.
+          vec3 col = mix(mistyCyan, electricBlu, smoothstep(0.08, 0.34, h));
+          col = mix(col, upperIndigo, smoothstep(0.28, 0.62, h));
+          col = mix(col, violetHaze, smoothstep(0.48, 0.90, h) * 0.90);
+
+          vec3 hazeCol = mix(electricBlu, violetHaze, smoothstep(0.22, 0.85, h) * 0.80);
+
+          float diffuseDensity = beltMask * diffuseVert * mistMod * 0.92;
+          float hazeDensity = outerHaze * diffuseVert * (0.35 + 0.65 * mistMod) * 0.16;
+          float beadDensity = beadSpot * beadVert * 2.45;
+
+          vec3 sampleCol = col * diffuseDensity + hazeCol * hazeDensity + mix(mistyCyan, beadCore, 0.72) * beadDensity;
+          accum += sampleCol * sectorArc * nightBoost * boost * offLimbAtten * dsWeight;
+        }
+
+        // Smooth HDR plasma roll-off keeps bright beaded knots luminous without harsh edge clipping.
+        vec3 radiance = 1.0 - exp(-accum * 1.10);
+        float alpha = clamp(max(radiance.r, max(radiance.g, radiance.b)), 0.0, 0.92);
+        if (alpha < 0.002) discard;
+
+        gl_FragColor = vec4(radiance / max(alpha, 1e-4), alpha);
+        #include <colorspace_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.FrontSide,
+  });
+
+  const curtains = new THREE.Mesh(
+    new THREE.SphereGeometry(GANYMEDE_AURORA_TOP_R, 64, 48),
+    curtainMaterial,
+  );
+  curtains.name = 'ganymede-aurora-curtains';
+  curtains.frustumCulled = false;
+  curtains.renderOrder = 5;
+  curtains.raycast = () => {};
+
+  const invModel = new THREE.Matrix4();
+  const insideLimitSq = (GANYMEDE_AURORA_TOP_R * 1.03) ** 2;
+  curtains.onBeforeRender = (_renderer, _scene, camera) => {
+    invModel.copy(curtains.matrixWorld).invert();
+    uniforms.uCameraLocal.value.copy(camera.position).applyMatrix4(invModel);
+    const inside = uniforms.uCameraLocal.value.lengthSq() < insideLimitSq;
+    curtainMaterial.side = inside ? THREE.BackSide : THREE.FrontSide;
+    curtainMaterial.depthTest = !inside;
+  };
 
   const group = new THREE.Group();
   group.name = 'ganymede-aurora';

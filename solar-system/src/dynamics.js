@@ -547,9 +547,11 @@ function attachSolarSurface(record) {
 function attachEarthClouds(record) {
   record.body.clouds.material.opacity = 0.9;
   patchMaterial(record.body.clouds.material, "earth-clouds", record.uniforms, {
-    map_fragment: "diffuseColor.rgb *= vec3(.98, .99, 1.0);",
+    map_fragment: "diffuseColor.rgb *= vec3(.96, .98, 1.0);",
     alphamap_fragment: /* glsl */ `
-      diffuseColor.a *= earthCloudDensity(vActivityUv,normalize(vActivityDir));
+      vec3 cloudDir = normalize(vActivityDir);
+      float cloudDensity = earthCloudDensity(vActivityUv, cloudDir);
+      diffuseColor.a *= cloudDensity;
     `,
     emissivemap_fragment: /* glsl */ `
       #include <emissivemap_fragment>
@@ -558,6 +560,34 @@ function attachEarthClouds(record) {
       float flash = pow(max(sin(uActivityTime * 4.7),0.0), 18.0);
       totalEmissiveRadiance += vec3(.48,.65,1.0) * thunderArea * flash
         * uActivityEvent * uActivityDetail * uActivityEnabled * (1.0 - uObservedClouds) * 1.3;
+    `,
+    lights_fragment_end: /* glsl */ `
+      #include <lights_fragment_end>
+      vec3 cloudSun = normalize(uSurfaceToCloud * uSurfaceSun);
+      float cloudSunDot = dot(cloudDir, cloudSun);
+      // Gentle sunward cloud-top relief so dense polar/Antarctic decks show billow depth
+      // instead of reading as a flat bright slab.
+      vec3 sunTan = cloudSun - cloudDir * cloudSunDot;
+      float sunTanLen = length(sunTan);
+      vec3 stepVec = sunTanLen > 1e-4 ? (sunTan / sunTanLen) : vec3(0.0);
+      vec3 sunwardDir = normalize(cloudDir + stepVec * 0.0042);
+      vec2 uvShift = directionUv(sunwardDir) - directionUv(cloudDir);
+      uvShift.x = fract(uvShift.x + 0.5) - 0.5;
+      float densitySunward = earthCloudDensity(vActivityUv + uvShift, sunwardDir);
+      float relief = clamp((cloudDensity - densitySunward) * 2.4, -0.34, 0.34);
+      float lowSunFactor = 1.0 - smoothstep(0.05, 0.72, max(cloudSunDot, 0.0));
+      float reliefShade = 1.0 + relief * (0.24 + 0.38 * lowSunFactor);
+      float polarZone = smoothstep(0.62, 0.92, abs(cloudDir.y));
+      float denseMask = smoothstep(0.38, 0.95, cloudDensity);
+      float deckAtten = 1.0 - denseMask * (0.07 + 0.13 * polarZone);
+      vec3 troughTint = mix(vec3(0.88, 0.93, 1.0), vec3(1.0), smoothstep(-0.28, 0.14, relief));
+      float grazingWarm = smoothstep(-0.04, 0.12, cloudSunDot) * (1.0 - smoothstep(0.12, 0.34, cloudSunDot));
+      reflectedLight.directDiffuse *= reliefShade * deckAtten * troughTint
+        * mix(vec3(1.0), vec3(1.05, 0.94, 0.85), grazingWarm * 0.45);
+      reflectedLight.indirectDiffuse *= (1.0 - denseMask * 0.14 * polarZone) * troughTint;
+      // Soft atmospheric twilight scatter bridging the sunlit polar cloud deck into polar night.
+      float twilightWrap = smoothstep(-0.18, 0.02, cloudSunDot) * (1.0 - smoothstep(0.04, 0.24, cloudSunDot));
+      reflectedLight.indirectDiffuse += vec3(0.028, 0.046, 0.095) * twilightWrap * (0.55 + 0.45 * cloudDensity);
     `,
   });
 }
