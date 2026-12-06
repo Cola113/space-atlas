@@ -81,6 +81,7 @@ import { skyRotation } from "./sky-coordinates.js";
 import { createAsteroidBelt } from "./asteroid-belt.js";
 import { createKuiperBelt } from "./kuiper-belt.js";
 import { JUPITER_POLAR_MAP_URLS } from "./jupiter-weather.js";
+import { SATURN_POLAR_MAP_URLS } from "./saturn-weather.js";
 import { bindTitanGlint } from './titan-glint.js';
 import {
   MOMENT_GROUPS,
@@ -717,6 +718,56 @@ function loadJupiterPolarMaps(priority = -5, preempt = false) {
   ]);
 }
 
+const saturnPolarJobs = { spring: null, summer: null };
+const saturnPolarLoaded = { spring: false, summer: false };
+
+function loadSaturnPolarMap(season, priority = -5, preempt = false) {
+  const url = SATURN_POLAR_MAP_URLS[season];
+  const failureKey = `polar/saturn-north-pole-${season}.webp`;
+  if (saturnPolarLoaded[season]) {
+    const saturn = objects.get('saturn');
+    return Promise.resolve(season === 'spring' ? saturn?.saturnNorthSpringMap || null : saturn?.saturnNorthSummerMap || null);
+  }
+  textureResources.queue.reprioritize(url, priority);
+  if (saturnPolarJobs[season]) {
+    if (preempt) {
+      void textureResources.texture(url, { priority, timeout: 30000, longitude: false, preempt: true }).catch(() => {});
+    }
+    return saturnPolarJobs[season];
+  }
+  const retry = () => loadSaturnPolarMap(season, 100, true);
+  const job = textureResources.texture(url, { priority, timeout: 30000, longitude: false, preempt })
+    .then(map => {
+      if (disposed) return null;
+      saturnPolarLoaded[season] = true;
+      const saturn = objects.get('saturn');
+      if (saturn) {
+        if (season === 'spring') saturn.saturnNorthSpringMap = map;
+        else saturn.saturnNorthSummerMap = map;
+      }
+      dynamics?.setSaturnPolarMaps(season === 'spring' ? map : null, season === 'summer' ? map : null);
+      clearTextureFailure(failureKey);
+      requestOrbitFrame();
+      return map;
+    })
+    .catch(() => {
+      recordTextureFailure(failureKey, retry);
+      return null;
+    })
+    .finally(() => {
+      if (saturnPolarJobs[season] === job) saturnPolarJobs[season] = null;
+    });
+  saturnPolarJobs[season] = job;
+  return job;
+}
+
+function loadSaturnPolarMaps(priority = -5, preempt = false) {
+  return Promise.all([
+    loadSaturnPolarMap('spring', priority, preempt),
+    loadSaturnPolarMap('summer', priority, preempt),
+  ]);
+}
+
 async function loadPreview(item) {
   const texture = await textureResources.texture(textureRoot + item.file,
     { priority: 100, timeout: 8000, longitude: item.id !== 'saturn-ring', preempt: state.ready });
@@ -1010,6 +1061,7 @@ function auxiliaryPriorities(selected, relatedIds) {
   const venus = objects.get('venus');
   return {
     jupiterPolar: id === 'jupiter' ? 92 : relatedIds.has('jupiter') ? 70 : -5,
+    saturnPolar: id === 'saturn' ? 92 : relatedIds.has('saturn') ? 70 : -5,
     titanLakeMask: id === 'titan' ? 92 : relatedIds.has('titan') ? 70 : -5,
     baseKeys: {
       '2k_earth_clouds.jpg': id === 'earth' ? 75 : -5,
@@ -1064,6 +1116,11 @@ function prioritizeObservation(body) {
     textureResources.queue.reprioritize(JUPITER_POLAR_MAP_URLS.north, aux.jupiterPolar);
     textureResources.queue.reprioritize(JUPITER_POLAR_MAP_URLS.south, aux.jupiterPolar);
   }
+  if (aux.saturnPolar > 0) void loadSaturnPolarMaps(aux.saturnPolar);
+  else {
+    textureResources.queue.reprioritize(SATURN_POLAR_MAP_URLS.spring, aux.saturnPolar);
+    textureResources.queue.reprioritize(SATURN_POLAR_MAP_URLS.summer, aux.saturnPolar);
+  }
   if (aux.titanLakeMask > 0) void loadTitanLakeMask(aux.titanLakeMask);
   else textureResources.queue.reprioritize(TITAN_LAKE_MASK_URL, aux.titanLakeMask);
   for (const member of members) if (member && member !== body) void requestBody(member, 80);
@@ -1086,6 +1143,7 @@ function startBackgroundResources() {
   for (const key of PRELOAD_AUXILIARY_BASE_KEYS) void requestBaseTexture(key, aux.baseKeys[key]);
   void loadTitanLakeMask(aux.titanLakeMask);
   void loadJupiterPolarMaps(aux.jupiterPolar);
+  void loadSaturnPolarMaps(aux.saturnPolar);
   starfield.loadBackground();
   if (selected) {
     prioritizeObservation(selected);

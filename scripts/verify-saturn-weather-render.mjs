@@ -19,7 +19,7 @@ try {
   await page.goto(base+'/__saturn-weather-probe');
   await page.evaluate(async()=>{
     const THREE=await import('/node_modules/three/build/three.module.js');
-    const {patchSaturnWeather,createSaturnWeatherUniforms,saturnStormUv}=await import('/solar-system/src/saturn-weather.js');
+    const {patchSaturnWeather,createSaturnWeatherUniforms,saturnStormUv,SATURN_POLAR_MAP_URLS}=await import('/solar-system/src/saturn-weather.js');
     const {bodyModels}=await import('/solar-system/src/body-models.js');
     const {createBodyGeometry}=await import('/solar-system/src/body-geometry.js');
     const {uvDirection}=await import('/solar-system/src/feature-anchors.js');
@@ -28,9 +28,23 @@ try {
     const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
     renderer.setSize(800,800);renderer.setPixelRatio(1);document.body.append(renderer.domElement);
     const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(34,1,.1,10);
-    const map=await new THREE.TextureLoader().loadAsync('/solar-system/textures/8k_saturn.jpg');
+    const loader=new THREE.TextureLoader();
+    const [map,springPole,summerPole]=await Promise.all([
+      loader.loadAsync('/solar-system/textures/8k_saturn.jpg'),
+      loader.loadAsync(SATURN_POLAR_MAP_URLS.spring),
+      loader.loadAsync(SATURN_POLAR_MAP_URLS.summer),
+    ]);
     map.colorSpace=THREE.SRGBColorSpace;map.wrapS=THREE.RepeatWrapping;map.anisotropy=4;
+    for(const poleMap of [springPole,summerPole]){
+      poleMap.colorSpace=THREE.SRGBColorSpace;
+      poleMap.wrapS=poleMap.wrapT=THREE.ClampToEdgeWrapping;
+      poleMap.anisotropy=4;
+    }
     const uniforms=createSaturnWeatherUniforms();
+    uniforms.uSaturnNorthSpringMap.value=springPole;
+    uniforms.uSaturnNorthSummerMap.value=summerPole;
+    uniforms.uSaturnNorthSpringReady.value=1;
+    uniforms.uSaturnNorthSummerReady.value=1;
     const sun=new THREE.Vector3(),light=new THREE.DirectionalLight('white',2.2);
     scene.add(light,new THREE.AmbientLight('white',.018));
     const materials=[new THREE.MeshStandardMaterial({map,roughness:1}),new THREE.MeshLambertMaterial({map})];

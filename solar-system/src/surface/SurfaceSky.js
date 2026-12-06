@@ -15,7 +15,7 @@ import { createRingSystemGeometry, ringSystemFor } from '../ring-systems.js';
 import { createRingScatteringTexture, SCATTERING_ROW_BASE, shippedScatteringTable } from '../ring-multiple-scattering.js';
 import { createRingSurfaceMaterial } from '../ring-photometry.js';
 import { patchEarthNightMaterial } from '../earth-night.js';
-import { createSaturnWeatherUniforms, patchSaturnWeather } from '../saturn-weather.js';
+import { createSaturnWeatherUniforms, patchSaturnWeather, SATURN_POLAR_MAP_URLS } from '../saturn-weather.js';
 import { createSaturnRingShadowUniforms, patchSaturnRingShadow } from '../saturn-ring-shadow.js';
 import { createVenusWeatherUniforms, patchVenusWeather } from '../venus-weather.js';
 import { createNeptuneWeatherUniforms, patchNeptuneWeather } from '../neptune-weather.js';
@@ -241,9 +241,20 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       loadPole(JUPITER_POLAR_MAP_URLS.north,jupWeather.uJupiterNorthPoleMap,jupWeather.uJupiterNorthPoleReady);
       loadPole(JUPITER_POLAR_MAP_URLS.south,jupWeather.uJupiterSouthPoleMap,jupWeather.uJupiterSouthPoleReady);
     }
+    let saturnWeather=null;
     if(id==='saturn'){
       patchSaturnRingShadow(material,createSaturnRingShadowUniforms());
-      patchSaturnWeather(material,createSaturnWeatherUniforms());
+      saturnWeather=createSaturnWeatherUniforms();
+      patchSaturnWeather(material,saturnWeather);
+      const loadSatPole=(url,mapUniform,readyUniform)=>loadSkyTexture(url,tex=>{
+        tex.colorSpace=THREE.SRGBColorSpace;
+        tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+        mapUniform.value=tex;
+        readyUniform.value=1;
+        onCatalogueReady?.();
+      });
+      loadSatPole(SATURN_POLAR_MAP_URLS.spring,saturnWeather.uSaturnNorthSpringMap,saturnWeather.uSaturnNorthSpringReady);
+      loadSatPole(SATURN_POLAR_MAP_URLS.summer,saturnWeather.uSaturnNorthSummerMap,saturnWeather.uSaturnNorthSummerReady);
     }
     if(id==='venus')patchVenusWeather(material,createVenusWeatherUniforms());
     let uranusWeather=null;
@@ -263,7 +274,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     bindPhysicalSun(material,sunlight);
     const physicalScale={value:1};
     bindSkyDepth(material,physicalScale,depthRange);
-    objects.set(name,{globe,radiusKm,sunlight,physicalScale,marsPolar,uranusWeather});scene.add(globe);return globe;
+    objects.set(name,{globe,radiusKm,sunlight,physicalScale,marsPolar,saturnWeather,uranusWeather});scene.add(globe);return globe;
   }
   // A neighbour is only worth a texture once it is more than a dot: the same key the
   // overview starts from is used, loaded here because this view owns its own sky.
@@ -495,7 +506,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     const depthTargets = [...objects.keys()].map(name=>frame.targets[name]).filter(Boolean);
     if (l1) depthTargets.push({ distanceKm: l1.distanceKm, radiusKm: 150 });
     depthRange.value.fromArray(skyDepthParameters(depthTargets));
-    for(const [name,{globe,radiusKm,sunlight,physicalScale,marsPolar,uranusWeather}] of objects){
+    for(const [name,{globe,radiusKm,sunlight,physicalScale,marsPolar,saturnWeather,uranusWeather}] of objects){
       const target=frame.targets[name];
       if(!target){globe.visible=false;continue;}
       globe.visible=true;
@@ -508,12 +519,15 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
         const basis=target.orientation;
         globe.setRotationFromMatrix(new THREE.Matrix4().makeBasis(frame.local(basis.prime),frame.local(basis.north),frame.local(basis.east).negate()));
       }
-      if(marsPolar||uranusWeather){
+      if(marsPolar||saturnWeather||uranusWeather){
         globe.updateMatrixWorld(true);
         const invMat=new THREE.Matrix3().setFromMatrix4(globe.matrixWorld).invert();
         if(marsPolar){
           updateMarsPolarUniforms(marsPolar,frame.date);
           marsPolar.uMarsSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
+        }
+        if(saturnWeather){
+          saturnWeather.uSaturnSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
         }
         if(uranusWeather){
           uranusWeather.uUranusSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();

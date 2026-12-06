@@ -1,7 +1,35 @@
 {
-  "updated": "2026-12-02",
-  "purpose": "Real NASA/JPL JunoCam azimuthal polar cap textures blended onto Jupiter's oblate poles in Cartesian polar coordinates (eliminating equirectangular pole pinching while preserving real observed circumpolar cyclone morphology).",
+  "updated": "2026-12-06",
+  "purpose": "Real NASA/JPL planetary azimuthal polar cap textures (JunoCam for Jupiter, Cassini ISS for Saturn) blended onto oblate poles in Cartesian polar coordinates, eliminating equirectangular pole pinching while preserving real observed polar vortex morphology.",
   "assets": [
+    {
+      "file": "saturn-north-pole-spring.webp",
+      "dimensions": [1024, 1024],
+      "projection": "Azimuthal equidistant polar projection centered at 90°N, spanning planetocentric colatitude 0°–19.0° (71.0°N–90.0°N planetocentric / ~74.4°N–90.0°N planetographic)",
+      "classification": "纯实拍几何重投影（零 AI 生成像素）",
+      "primarySource": {
+        "id": "PIA21611",
+        "title": "Saturn's Hexagon as Summer Solstice Approaches (June 25, 2013 natural-color view)",
+        "url": "https://photojournal.jpl.nasa.gov/catalog/PIA21611",
+        "assetUrl": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia21/pia21611/PIA21611.tif",
+        "credit": "NASA/JPL-Caltech/Space Science Institute/Hampton University (Public Domain)"
+      },
+      "processing": "Extracted left 1024×1024 lossless TIFF panel (June 25, 2013 northern spring natural-color RGB polar stereographic projection, centered at measured polar vortex eye (519.5, 519.2)); pure Catmull-Rom geometric polar-stereographic-to-azimuthal-equidistant reprojection rotated by -53.81° to canonical hexagon vertex alignment (0°/+60°); subtle m=1 dipole solar-phase shading flattening, gentle optical unsharp/contrast calibration, and outer 71°–74°N rim harmonization to 8k_saturn.jpg. Zero AI-generated pixels."
+    },
+    {
+      "file": "saturn-north-pole-summer.webp",
+      "dimensions": [1024, 1024],
+      "projection": "Azimuthal equidistant polar projection centered at 90°N, spanning planetocentric colatitude 0°–19.0° (71.0°N–90.0°N planetocentric / ~74.4°N–90.0°N planetographic)",
+      "classification": "纯实拍几何重投影（零 AI 生成像素）",
+      "primarySource": {
+        "id": "PIA21611",
+        "title": "Saturn's Hexagon as Summer Solstice Approaches (April 25, 2017 natural-color view)",
+        "url": "https://photojournal.jpl.nasa.gov/catalog/PIA21611",
+        "assetUrl": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia21/pia21611/PIA21611.tif",
+        "credit": "NASA/JPL-Caltech/Space Science Institute/Hampton University (Public Domain)"
+      },
+      "processing": "Extracted right 1024×1024 lossless TIFF panel (April 25, 2017 approaching northern summer solstice natural-color RGB polar stereographic projection, centered at measured polar vortex eye (519.7, 519.7)); pure Catmull-Rom geometric polar-stereographic-to-azimuthal-equidistant reprojection rotated by -27.35° to lock exact 6-sided vertex alignment with the 2013 spring frame; subtle m=1 dipole solar-phase shading flattening, gentle optical unsharp/contrast calibration, and outer 71°–74°N rim harmonization to 8k_saturn.jpg. Zero AI-generated pixels."
+    },
     {
       "file": "jupiter-north-pole.webp",
       "dimensions": [1024, 1024],

@@ -132,7 +132,7 @@ export const landmarks = {
   ],
   saturn: [
     { id: 'ring-shadow', name: '土星环阴影', dynamic: 'ring-shadow', location: '云顶 / 环系投影', text: '光环挡住阳光，在云层上形成暗带。标记依据当前日照与环面计算，阴影对比度经过展示增强。', source: 'https://science.nasa.gov/saturn/facts/' },
-    { id: 'hexagon', name: '北极六边形风暴', uv: geographic(90, 0), location: '北极 / 约 78°N 的六边形急流', text: '近六边形的急流边界包围北极，云纹沿边界流动，中央另有带风眼的极地涡旋。这里采用自然色观感与加速程序动画，并非同期影像或流体预报。', source: 'https://science.nasa.gov/mission/cassini/science/saturn/hexagon-in-motion/' },
+    { id: 'hexagon', name: '北极六边形风暴', uv: geographic(90, 0), location: '北极 / 约 78°N 六边形急流（卡西尼号 PIA21611）', text: '卡西尼号自然色实拍揭示土星北极被约 78°N 六边形急流与中心极地飓风眼包围，且随季节从 2013 年春季的蓝绿色演变为 2017 年夏至前的金黄色光化学霾（唯独风眼仍呈淡蓝色）。此处采用 NASA/JPL PIA21611 纯几何重投影实拍底图（零 AI 生成像素），随当前土星日下点纬度在春/夏实拍态间过渡，并叠加沿六边形流线的加速云流示意。', source: 'https://photojournal.jpl.nasa.gov/catalog/PIA21611' },
     { id: 'saturn-storm', name: '白色风暴', dynamic: 'saturn-storm', location: '北半球约 35°N / 经度与演变为示意', text: '参考卡西尼记录的 2010—2011 年巨大风暴：明亮对流云团膨胀，被急流拉成长尾。这里自动间歇演示，也可手动触发；演示频率不代表真实发生周期或当前天气。', source: 'https://science.nasa.gov/resource/spotting-saturns-northern-storm/' },
   ],
   uranus: [

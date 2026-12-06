@@ -1146,6 +1146,14 @@ export function createDynamics(objects, { defer = false } = {}) {
       }
       if (body.id === 'saturn') {
         record.weather = createSaturnWeatherUniforms();
+        if (body.saturnNorthSpringMap) {
+          record.weather.uSaturnNorthSpringMap.value = body.saturnNorthSpringMap;
+          record.weather.uSaturnNorthSpringReady.value = 1;
+        }
+        if (body.saturnNorthSummerMap) {
+          record.weather.uSaturnNorthSummerMap.value = body.saturnNorthSummerMap;
+          record.weather.uSaturnNorthSummerReady.value = 1;
+        }
       }
       if (body.id === 'venus') {
         record.weather = createVenusWeatherUniforms();
@@ -1430,6 +1438,18 @@ export function createDynamics(objects, { defer = false } = {}) {
 
   return {
     update, activate, patchSurfaceMaterial, refreshTextures,
+    setSaturnPolarMaps(springMap, summerMap) {
+      const record = records.get('saturn');
+      if (!record?.weather) return;
+      if (springMap) {
+        record.weather.uSaturnNorthSpringMap.value = springMap;
+        record.weather.uSaturnNorthSpringReady.value = 1;
+      }
+      if (summerMap) {
+        record.weather.uSaturnNorthSummerMap.value = summerMap;
+        record.weather.uSaturnNorthSummerReady.value = 1;
+      }
+    },
     setJupiterPolarMaps(northMap, southMap) {
       const record = records.get('jupiter');
       if (!record?.weather) return;
@@ -1536,6 +1556,9 @@ export function createDynamics(objects, { defer = false } = {}) {
             sunLocal: record.uniforms.uSurfaceSun.value,
             enabled: enabled && focus === 'earth',
           });
+        }
+        if (id === 'saturn' && record.weather?.uSaturnSunLocal) {
+          record.weather.uSaturnSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
         }
         if (id === 'jupiter' && record.weather?.uJupiterSunLocal) {
           record.weather.uJupiterSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
@@ -1730,7 +1753,11 @@ export function createDynamics(objects, { defer = false } = {}) {
           eventProgress: r.uniforms.uActivityProgress.value,
           eventCount: r.eventCount,
           ...(id === 'saturn' && r.weather ? { weather: { time: r.weather.uSaturnTime.value, progress: r.weather.uSaturnProgress.value,
-            stormUv: r.weather.uSaturnStorm.value.toArray() } } : {}),
+            stormUv: r.weather.uSaturnStorm.value.toArray(),
+            northPoleReady: r.weather.uSaturnNorthSpringReady.value > 0.5 && r.weather.uSaturnNorthSummerReady.value > 0.5,
+            northSpringReady: r.weather.uSaturnNorthSpringReady.value > 0.5,
+            northSummerReady: r.weather.uSaturnNorthSummerReady.value > 0.5,
+            subsolarSinLat: Number(r.weather.uSaturnSunLocal.value.y.toFixed(4)) } } : {}),
           ...(id === 'venus' && r.weather ? { weather: { time: r.weather.uVenusTime.value, progress: r.weather.uVenusProgress.value,
             cloudVisible: r.weather.uVenusCloudVisible.value } } : {}),
           ...(id === 'jupiter' && r.weather ? { weather: { time: r.weather.uJupiterTime.value, progress: r.weather.uJupiterProgress.value,

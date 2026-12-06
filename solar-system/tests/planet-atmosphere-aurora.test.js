@@ -23,6 +23,12 @@ import {
   createEarthAurora,
 } from '../src/earth-aurora.js';
 import {
+  SATURN_POLAR_MAP_URLS,
+  saturnNorthSeasonMix,
+  createSaturnWeatherUniforms,
+  patchSaturnWeather,
+} from '../src/saturn-weather.js';
+import {
   URANUS_STORM_DURATION,
   uranusStormOrigin,
   uranusStormUv,
@@ -173,6 +179,54 @@ test('Uranus seasonal polar hood tracks real physical subsolar latitude across V
     material.onBeforeCompile(mockShader, null);
     assert.ok(mockShader.fragmentShader.includes('uranusAtmosphere(map, vMapUv)'));
     assert.equal(mockShader.uniforms.uUranusSunLocal, uniforms.uUranusSunLocal);
+    material.dispose();
+  }
+});
+
+test('Saturn north polar hexagon uses real Cassini PIA21611 maps with seasonal spring-to-summer transition', () => {
+  const uniforms = createSaturnWeatherUniforms();
+  assert.equal(uniforms.uSaturnNorthSpringReady.value, 0);
+  assert.equal(uniforms.uSaturnNorthSummerReady.value, 0);
+  for (const rel of Object.values(SATURN_POLAR_MAP_URLS)) {
+    const fileUrl = new URL(`../../public${rel}`, import.meta.url);
+    assert.ok(existsSync(fileUrl), `missing Saturn polar map asset ${rel}`);
+    assert.ok(statSync(fileUrl).size > 20000, `Saturn polar map ${rel} is unexpectedly tiny`);
+  }
+
+  // Verify seasonal mix against Cassini PIA21611 dates using live physics ephemeris.
+  const physics = localPhysics();
+  try {
+    const subsolarSinFor = (iso) => {
+      const f = physics.frame(new Date(iso));
+      const sat = f.bodies.get('saturn');
+      const toSun = sat.positionKm.clone().negate().normalize();
+      return toSun.dot(sat.orientation.north);
+    };
+    const spring2013 = saturnNorthSeasonMix(subsolarSinFor('2013-06-25T12:00:00Z'));
+    const mid2015 = saturnNorthSeasonMix(subsolarSinFor('2015-06-01T12:00:00Z'));
+    const summer2017 = saturnNorthSeasonMix(subsolarSinFor('2017-05-24T12:00:00Z'));
+    assert.ok(spring2013 < 0.05, `expected 2013 spring blue state, got ${spring2013}`);
+    assert.ok(mid2015 > 0.45 && mid2015 < 0.95, `expected 2015 intermediate transition, got ${mid2015}`);
+    assert.ok(summer2017 > 0.98, `expected 2017 summer solstice gold haze state, got ${summer2017}`);
+  } finally {
+    physics.dispose();
+  }
+
+  // Shader patch compiles cleanly on Standard (overview) and Lambert (landing sky) materials.
+  for (const material of [new THREE.MeshStandardMaterial(), new THREE.MeshLambertMaterial()]) {
+    patchSaturnWeather(material, uniforms);
+    assert.match(material.customProgramCacheKey(), /saturn-weather-v2/);
+    const mockShader = {
+      uniforms: {},
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader: '#include <common>\n#include <map_fragment>',
+    };
+    material.onBeforeCompile(mockShader, null);
+    assert.ok(mockShader.fragmentShader.includes('saturnAtmosphere(map,vMapUv)'));
+    assert.ok(mockShader.fragmentShader.includes('saturnSamplePolarCap'));
+    assert.equal(mockShader.uniforms.uSaturnSunLocal, uniforms.uSaturnSunLocal);
+    assert.equal(mockShader.uniforms.uSaturnNorthSpringMap, uniforms.uSaturnNorthSpringMap);
+    assert.equal(mockShader.uniforms.uSaturnNorthSummerMap, uniforms.uSaturnNorthSummerMap);
     material.dispose();
   }
 });

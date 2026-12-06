@@ -169,8 +169,8 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     cameraMode: 'north-pole',
     schematic: true,
     brief: '北夏至阳光直射，俯瞰 78°N 急流',
-    summary: '2017 年土星北夏至太阳直射北纬 26.7°，整个北极 78°N 六边形急流与极地风眼处于明亮日照中。',
-    provenance: 'Astronomy Engine + NAIF PCK00011 · 六边形云流为自然色程序动画示意',
+    summary: '2017 年土星北夏至太阳直射北纬 26.7°，整个北极 78°N 六边形急流与淡蓝色极地风眼沐浴在明朗日照与金黄光化学霾之中。',
+    provenance: 'Astronomy Engine + NAIF PCK00011 · 卡西尼号自然色实拍极投影（PIA21611）叠加沿六边形流线加速云流示意',
   },
   {
     id: 'titan-sea-glint',
