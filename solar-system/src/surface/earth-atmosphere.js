@@ -1,20 +1,31 @@
-// Display atmosphere for the artistic Mauna Kea panorama. These colours are
-// not a radiative-transfer model; the Sun direction comes from the shared sky.
-// Work in linear colour so the renderer applies the sRGB transfer only once.
+// Display atmosphere for the artistic Mauna Kea panorama (4,207 m alpine summit).
+// These colours are a physically inspired display model rather than radiative transfer;
+// the Sun direction comes from the shared sky. Work in linear colour so the renderer
+// applies the sRGB transfer once.
 export const earthAtmosphereGLSL = `
 vec3 earthSkyColour(vec3 direction, vec3 solarDirection, float solarAltitude) {
   float up=max(direction.y,0.);
   float alignment=max(0.,dot(direction,solarDirection));
   float day=smoothstep(-7.,10.,solarAltitude);
-  float horizon=exp(-up*5.5);
-  vec3 blue=mix(vec3(.012,.055,.18),vec3(.32,.51,.73),horizon)*day;
-  float twilight=exp(-pow((solarAltitude+1.)/7.,2.));
-  float facing=pow(max(0.,dot(normalize(vec3(direction.x,.001,direction.z)),
-    normalize(vec3(solarDirection.x,.001,solarDirection.z)))),4.);
-  vec3 amber=vec3(.58,.18,.038)*exp(-up*9.)*facing*twilight;
-  vec3 rose=vec3(.065,.019,.058)*exp(-pow((up-.10)*5.,2.))*twilight*(1.-facing*.7);
-  float glow=pow(alignment,80.)*.09+pow(alignment,900.)*.13;
-  return blue+amber+rose+vec3(1.,.72,.42)*glow*day;
+  float highSun=smoothstep(6.,28.,solarAltitude);
+  float horizon=exp(-up*5.2);
+  vec3 zenithCol=mix(vec3(.009,.042,.15),vec3(.016,.064,.22),highSun);
+  vec3 horizonCol=mix(vec3(.24,.42,.66),vec3(.36,.56,.80),highSun);
+  vec3 blue=mix(zenithCol,horizonCol,horizon)*day;
+  float twilight=exp(-pow((solarAltitude+1.2)/6.8,2.));
+  vec2 dHoriz=normalize(vec2(direction.x,direction.z)+vec2(1e-5,0.));
+  vec2 sHoriz=normalize(vec2(solarDirection.x,solarDirection.z)+vec2(1e-5,0.));
+  float facing=pow(max(0.,dot(dHoriz,sHoriz)),3.6);
+  float antiSolar=pow(max(0.,-dot(dHoriz,sHoriz)),2.2);
+  vec3 amber=vec3(.62,.20,.042)*exp(-up*8.8)*facing*twilight;
+  // Classic high-altitude Mauna Kea "Belt of Venus" rosy arch hovering above Earth's indigo shadow.
+  float beltBand=exp(-pow((up-.095)*6.2,2.));
+  float earthShadow=exp(-up*16.)*antiSolar*twilight;
+  vec3 rose=vec3(.11,.032,.082)*beltBand*twilight*(.45+.55*antiSolar)*(1.-facing*.65);
+  vec3 shadowArch=vec3(.018,.032,.075)*earthShadow;
+  float glow=pow(alignment,65.)*.10+pow(alignment,650.)*.15;
+  vec3 sky=blue+amber+rose+shadowArch+vec3(1.,.74,.44)*glow*day;
+  return sky/(1.+sky*.24);
 }
 vec3 earthLightTint(float solarAltitude, float brightness) {
   vec3 night=mix(vec3(.58,.72,1.),vec3(1.),smoothstep(.025,.3,brightness));

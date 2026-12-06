@@ -8,6 +8,20 @@ import { EARTH_NIGHT_GLSL } from './earth-night.js';
 import { RING_PHOTOMETRY_GLSL, RING_DISPLAY_LEVEL } from './ring-photometry.js';
 import { createRingDisplayUniforms, RING_DISPLAY_GLSL } from './ring-display.js';
 import { createMarsPolarUniforms, updateMarsPolarUniforms, patchMarsPolar } from './mars-polar.js';
+import {
+  MARS_DUST_STORM_DURATION,
+  createMarsAtmosphereUniforms,
+  updateMarsAtmosphereSeasonUniforms,
+  patchMarsSurfaceAtmosphere,
+  createMarsAtmosphereShell,
+  marsDustStormOrigin,
+  marsDustStormUv,
+  marsDustStormAnchor,
+} from './mars-atmosphere.js';
+import {
+  createSurfaceAerialUniforms,
+  patchPlanetarySurfaceAtmosphere,
+} from './planetary-atmosphere.js';
 import { createGanymedeAurora, ganymedeAuroraAnchor } from './ganymede-aurora.js';
 import { createEarthAurora, earthAuroraAnchor } from './earth-aurora.js';
 import { overviewRingSystems as ringSystems, overviewRingSystemFor as ringSystemFor } from './ring-overview.js';
@@ -74,13 +88,14 @@ export const activityProfiles = {
     interval: 35,
   },
   mars: {
-    title: "尘埃输运与沙尘暴",
-    text: "近地尘埃随风飘移，局部沙尘逐渐扬起、扩散，再缓慢沉降。",
+    title: "稀薄大气、水冰云与区域沙尘暴",
+    text: "稀薄大气在临边呈现下暖橙、上冷蓝的双色散射，晨昏线泛起微弱青蓝薄雾；随火星太阳黄经 L_s 呈现远日点水冰云带、塔尔西斯与奥林帕斯山地形尾迹云及冬季极地云罩，并间歇在赫拉斯盆地、水手号峡谷与索利斯高原廊道扬起区域沙尘暴。季节窗口依据真实 L_s，云纹、风暴时刻与大气高度比例为程序示意。",
     trigger: "模拟沙尘暴",
-    idle: "尘埃输运",
-    active: "局部沙尘暴",
-    duration: 19,
-    interval: 44,
+    idle: "大气薄雾与季节云系",
+    active: "区域沙尘暴演变",
+    automatic: true,
+    duration: MARS_DUST_STORM_DURATION,
+    interval: 42,
   },
   jupiter: {
     title: "差速云带、极区气旋与浅层闪电",
@@ -781,42 +796,27 @@ function attachRingSurface(record) {
 }
 
 // Mars's seasonal caps & permanent polar morphology are owned by mars-polar.js,
-// shared between overview and landing skies.
+// and its orbital limb atmosphere, water-ice clouds & regional dust storms are owned
+// by mars-atmosphere.js (both shared between overview and landing skies).
 function ensureMarsFrostUniforms(record) {
   record.marsPolar ??= createMarsPolarUniforms();
+  record.marsAtmo ??= createMarsAtmosphereUniforms();
+  record.marsDustOrigin ??= marsDustStormOrigin(0);
 }
 
 function attachMarsFrost(record, material = record.body.mesh?.material) {
   if (!material) return;
   ensureMarsFrostUniforms(record);
   patchMarsPolar(material, record.marsPolar);
+  patchMarsSurfaceAtmosphere(material, record.marsAtmo);
 }
 
-function attachDust(record) {
-  const material = new THREE.MeshStandardMaterial({
-    color: "#b98758",
-    roughness: 1,
-    transparent: true,
-    depthWrite: false,
-    opacity: 1,
-  });
-  patchMaterial(material, "mars-dust", record.uniforms, {
-    alphamap_fragment: /* glsl */ `
-      float dustNoise = weatherNoise(vActivityDir * 12.0 + vec3(uActivityTime * .065, 0.0, uActivityTime * .02));
-      float fineDust = snoise(vActivityDir * 58.0 + uActivityTime * .08);
-      vec2 dustDelta = (vActivityUv - vec2(.225 + .015 * sin(uActivityTime * .05), .46)) * vec2(2.0,1.0);
-      float dustFront = exp(-dot(dustDelta,dustDelta) * 28.0);
-      float dust = smoothstep(-.08,.65,dustNoise + fineDust * .15);
-      diffuseColor.a *= dust * (.12 + dustFront * uActivityEvent * .75)
-        * uActivityEnabled * uActivityDetail;
-    `,
-  });
-  const shell = new THREE.Mesh(
-    new THREE.SphereGeometry(1.012, 80, 56),
-    material,
-  );
-  record.body.mesh.add(shell);
-  record.extras.push(shell);
+function attachMarsAtmosphereShell(record) {
+  if (record.marsAtmoShell) return;
+  ensureMarsFrostUniforms(record);
+  record.marsAtmoShell = createMarsAtmosphereShell({ uniforms: record.marsAtmo });
+  record.body.mesh.add(record.marsAtmoShell.mesh);
+  record.extras.push(record.marsAtmoShell.mesh);
 }
 
 function makeRandom(seed) {
@@ -902,17 +902,39 @@ function createParticles(record, kind) {
       vAlpha = sin(age * 3.14159265) * (.16 + uActivityEvent * .58);
     `;
   } else {
+    // Martian suspended dust particles: concentrate lofted dust around the active regional dust storm
+    // front and strictly gate illumination by local solar incidence so Mars's night hemisphere never
+    // shows glowing brown specks.
     positionCode = /* glsl */ `
-      float angle = aSeed.x * 6.2831853 + uActivityTime * (.025 + aSeed.z * .016);
-      float latitude = (aSeed.y - .5) * .85 + .04 * sin(uActivityTime * .2 + aSeed.x * 20.0);
-      vec3 p = vec3(cos(angle)*cos(latitude),sin(latitude),sin(angle)*cos(latitude))
-        * (1.009 + aSeed.w * .018);
-      vAlpha = (.10 + uActivityEvent * .55) * aSeed.z;
+      float inStorm = step(0.28, aSeed.y);
+      float age = fract(aSeed.x + uActivityTime * (.028 + aSeed.z * .022));
+      float stormSpread = 0.08 + 0.14 * clamp(uMarsDustProgress, 0.0, 1.0);
+      float uStorm = fract(uMarsDustCenter.x + (age - 0.35) * stormSpread * 1.45 + (aSeed.w - 0.5) * stormSpread * 0.9);
+      float vStorm = clamp(uMarsDustCenter.y + (aSeed.z - 0.5) * stormSpread * 0.65 - (age - 0.35) * stormSpread * 0.22, 0.12, 0.86);
+      float uBg = fract(aSeed.x + uActivityTime * (.004 + aSeed.z * .003));
+      float vBg = 0.5 + (aSeed.y - 0.5) * 0.52 + 0.025 * sin(uActivityTime * 0.16 + aSeed.x * 18.0);
+      float u = mix(uBg, uStorm, inStorm);
+      float v = mix(vBg, vStorm, inStorm);
+      float phi = u * 6.2831853;
+      float lat = (v - 0.5) * 3.14159265;
+      vec3 dir = vec3(-cos(phi) * cos(lat), sin(lat), sin(phi) * cos(lat));
+      float loft = mix(0.004 + aSeed.w * 0.008, 0.006 + sin(age * 3.14159265) * (0.011 + aSeed.w * 0.010), inStorm);
+      vec3 p = dir * vec3(1.0, uBodyPolarRatio, 1.0) * (1.0 + loft);
+      float sunLit = smoothstep(-0.08, 0.24, dot(normalize(dir), normalize(uSurfaceSun)));
+      float lifeAlpha = mix(0.06 + 0.08 * aSeed.z, sin(age * 3.14159265) * (0.58 * uActivityEvent), inStorm);
+      vHeat = clamp(0.3 + 0.7 * sunLit, 0.0, 1.0);
+      vAlpha = lifeAlpha * sunLit * (0.45 + 0.55 * aSeed.z);
     `;
   }
   const material = new THREE.ShaderMaterial({
     uniforms: {
       ...record.uniforms,
+      ...(kind === 'dust' && record.marsAtmo
+        ? {
+            uMarsDustCenter: record.marsAtmo.uMarsDustCenter,
+            uMarsDustProgress: record.marsAtmo.uMarsDustProgress,
+          }
+        : {}),
       // A convective cloud outbreak does not brighten the ring particles.
       ...(kind === 'rings' ? { uActivityEvent: { value: 0 } } : {}),
       uParticleScale: { value: 1 },
@@ -926,7 +948,7 @@ function createParticles(record, kind) {
                 ? "#ff9b37"
                 : kind === "rings"
                   ? "#e1d4ad"
-                  : "#c68f59",
+                  : "#d99362",
         ),
       },
     },
@@ -940,6 +962,8 @@ function createParticles(record, kind) {
       uniform float uShadowEnabled;
       uniform float uSunAngularRadius;
       uniform vec3 uEruptionAxis;
+      uniform float uBodyPolarRatio;
+      ${kind === "dust" ? `uniform vec2 uMarsDustCenter;\nuniform float uMarsDustProgress;` : ""}
       varying float vAlpha;
       varying float vHeat;
       void main() {
@@ -967,6 +991,8 @@ function createParticles(record, kind) {
           vec3 hot = mix(vec3(1.0, 0.92, 0.62), vec3(1.0, 0.62, 0.45), uSolarFilter);
           col = mix(cool, warm, smoothstep(0.05, 0.55, vHeat));
           col = mix(col, hot, smoothstep(0.55, 0.98, vHeat));
+        ` : kind === "dust" ? `
+          col *= mix(vec3(0.74, 0.42, 0.26), vec3(1.08, 0.92, 0.78), vHeat);
         ` : ""}
         gl_FragColor = vec4(col, (1.0-smoothstep(.20,1.0,r)) * vAlpha);
         #include <colorspace_fragment>
@@ -1110,11 +1136,14 @@ export function createDynamics(objects, { defer = false } = {}) {
     if (body.id === "sun") attachSolarSurface(record);
     if (body.id === "mars") {
       ensureMarsFrostUniforms(record);
+      attachMarsAtmosphereShell(record);
       if (!deferSurface) attachMarsFrost(record);
     }
     if (body.id === "earth") {
       attachEarthClouds(record);
       attachEarthSurface(record);
+      record.surfaceAerial = createSurfaceAerialUniforms("earth");
+      patchPlanetarySurfaceAtmosphere(body.mesh.material, record.surfaceAerial, "earth");
     }
     if (body.id === "io") {
       patchMaterial(body.mesh.material, "io", record.uniforms, {
@@ -1143,6 +1172,8 @@ export function createDynamics(objects, { defer = false } = {}) {
         patchMaterial(body.mesh.material, body.id, record.uniforms, {
           map_fragment: gasMap(body.id),
         });
+        record.surfaceAerial = createSurfaceAerialUniforms("titan");
+        patchPlanetarySurfaceAtmosphere(body.mesh.material, record.surfaceAerial, "titan");
       }
       if (body.id === 'saturn') {
         record.weather = createSaturnWeatherUniforms();
@@ -1213,7 +1244,7 @@ export function createDynamics(objects, { defer = false } = {}) {
       createParticles(record, "solar");
     }
     if (record.body.id === "mars") {
-      attachDust(record);
+      attachMarsAtmosphereShell(record);
       createParticles(record, "dust");
     }
     if (record.body.id === "saturn") createParticles(record, "rings");
@@ -1282,6 +1313,15 @@ export function createDynamics(objects, { defer = false } = {}) {
       record.weather.uNeptuneProgress.value = 0;
       record.weather.uNeptuneSpot.value.fromArray(neptuneVortexUv(0, record.vortexOrigin));
     }
+    if (id === 'mars' && record.marsAtmo) {
+      record.marsDustOrigin = marsDustStormOrigin(
+        record.eventCount,
+        record.lastMarsLs ?? 255,
+        record.uniforms.uSurfaceSun.value,
+      );
+      record.marsAtmo.uMarsDustProgress.value = 0;
+      record.marsAtmo.uMarsDustCenter.value.fromArray(marsDustStormUv(0, record.marsDustOrigin));
+    }
     return true;
   }
 
@@ -1306,7 +1346,12 @@ export function createDynamics(objects, { defer = false } = {}) {
     const day = Math.floor(new Date(date).getTime() / 86400000);
     if (day === marsFrostDay) return;
     marsFrostDay = day;
-    updateMarsPolarUniforms(mars.marsPolar, date);
+    const polar = updateMarsPolarUniforms(mars.marsPolar, date);
+    if (mars.marsAtmo) {
+      const season = updateMarsAtmosphereSeasonUniforms(mars.marsAtmo, date);
+      if (season) mars.lastMarsLs = season.solarLongitude;
+      else if (polar) mars.lastMarsLs = polar.solarLongitude;
+    }
   }
 
   function updateGanymedeAurora(date) {
@@ -1348,7 +1393,19 @@ export function createDynamics(objects, { defer = false } = {}) {
         record.solarCycle = date != null ? schematicSolarCycleActivity(date) : 0.5;
         record.activeSunspots = updateSolarSunspotUniforms(record.sunspots, date, enabled);
       }
-      if (id === "mars") updateMarsFrost(date);
+      if (id === "mars") {
+        updateMarsFrost(date);
+        if (record.marsAtmo) {
+          record.marsAtmo.uMarsAtmoTime.value = record.time;
+          record.marsAtmo.uMarsAtmoEnabled.value = enabled ? 1 : 0;
+          record.marsAtmo.uMarsAtmoDetail.value = active ? 1 : 0.25;
+          record.marsAtmo.uMarsDustProgress.value = enabled && inEvent ? progress : -1;
+          record.marsAtmo.uMarsDustEvent.value = enabled && inEvent ? envelope : 0;
+          record.marsAtmo.uMarsDustCenter.value.fromArray(
+            marsDustStormUv(inEvent ? record.time - record.eventStart : 0, record.marsDustOrigin),
+          );
+        }
+      }
       if (id === "ganymede") updateGanymedeAurora(date);
       record.uniforms.uFlowPhase.value = (record.time / FLOW_PERIOD) % 1;
       record.uniforms.uWeatherOffset.value.set(
@@ -1416,11 +1473,13 @@ export function createDynamics(objects, { defer = false } = {}) {
       for (const extra of record.extras)
         extra.visible = extra === record.prominences
           ? prominencesVisible
-          : extra === record.eruptionLoop?.group
-            ? active && inEvent
-            : extra === record.earthAurora?.group
-              ? enabled && id === focus
-              : active;
+          : extra === record.marsAtmoShell?.mesh
+            ? true
+            : extra === record.eruptionLoop?.group
+              ? active && inEvent
+              : extra === record.earthAurora?.group
+                ? enabled && id === focus
+                : active;
       for (const particle of record.particles) {
         particle.mesh.geometry.setDrawRange(
           0,
@@ -1498,6 +1557,9 @@ export function createDynamics(objects, { defer = false } = {}) {
       if (kind === 'auroral-ovals' && record.ganymedeAurora) {
         return ganymedeAuroraAnchor(record.lastAuroraDate ?? Date.now(), record.ganymedeAurora.uniforms.uSunLocal.value);
       }
+      if (kind === 'mars-dust-storm' && record.marsAtmo?.uMarsDustProgress.value >= 0 && record.marsAtmo.uMarsDustProgress.value < .96) {
+        return marsDustStormAnchor(record.marsAtmo.uMarsDustCenter.value.toArray(), record.body);
+      }
       if (kind === 'saturn-storm' && record.weather?.uSaturnProgress.value >= 0 && record.weather.uSaturnProgress.value < .98) {
         const local = shapeSurfacePoint(record.body, uvDirection(record.weather.uSaturnStorm.value.toArray()));
         return { point: local.clone().multiplyScalar(1.017), viewDirection: shapeSurfaceNormal(record.body, local.clone()), extent: 1 };
@@ -1548,6 +1610,9 @@ export function createDynamics(objects, { defer = false } = {}) {
         if (record.marsPolar) {
           record.marsPolar.uMarsSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
         }
+        if (record.marsAtmo) {
+          record.marsAtmo.uMarsAtmoSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
+        }
         if (record.ganymedeAurora) {
           record.ganymedeAurora.uniforms.uSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
         }
@@ -1565,6 +1630,9 @@ export function createDynamics(objects, { defer = false } = {}) {
         }
         if (id === 'uranus' && record.weather?.uUranusSunLocal) {
           record.weather.uUranusSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
+        }
+        if (record.surfaceAerial) {
+          record.surfaceAerial.uSurfAtmoSunLocal.value.copy(record.uniforms.uSurfaceSun.value).normalize();
         }
         record.uniforms.uNightEnabled.value =
           nightLights && body.nightMap ? 1 : 0;
@@ -1634,15 +1702,19 @@ export function createDynamics(objects, { defer = false } = {}) {
       const record = records.get(id);
       const uv = id === "uranus" && record?.weather?.uUranusProgress.value >= 0
         ? record.weather.uUranusStorm.value.toArray()
-        : {
-            venus: [0.22, 0.55],
-            earth: [0.773, 0.45],
-            mars: [0.225, 0.46],
-            jupiter: [0.366, 0.383],
-            uranus: [0.24, 0.72],
-            // The dark oval baked into the texture, measured on 2k_neptune.jpg.
-            neptune: [0.563, 0.409],
-          }[id];
+        : id === "mars" && record?.marsAtmo
+          ? (record.marsAtmo.uMarsDustProgress.value >= 0
+              ? record.marsAtmo.uMarsDustCenter.value.toArray()
+              : marsDustStormOrigin(record.eventCount, record.lastMarsLs ?? 255, record.uniforms.uSurfaceSun.value).uv)
+          : {
+              venus: [0.22, 0.55],
+              earth: [0.773, 0.45],
+              mars: [0.225, 0.46],
+              jupiter: [0.366, 0.383],
+              uranus: [0.24, 0.72],
+              // The dark oval baked into the texture, measured on 2k_neptune.jpg.
+              neptune: [0.563, 0.409],
+            }[id];
       if (!uv) return null;
       const mesh = record.body.clouds || record.body.mesh;
       mesh.updateWorldMatrix(true, false);
@@ -1717,6 +1789,13 @@ export function createDynamics(objects, { defer = false } = {}) {
           neptune.eventStart = -1000;
           neptune.weather.uNeptuneProgress.value = -1;
         }
+        const mars = records.get('mars');
+        if (mars?.marsAtmo) {
+          mars.eventStart = -1000;
+          mars.marsAtmo.uMarsDustProgress.value = -1;
+          mars.marsAtmo.uMarsDustEvent.value = 0;
+          mars.marsAtmo.uMarsAtmoEnabled.value = 0;
+        }
       }
     },
     setRate(value) {
@@ -1789,6 +1868,15 @@ export function createDynamics(objects, { defer = false } = {}) {
           ...(id === 'mars' && r.marsPolar ? { marsPolar: {
             northLatitude: Number(r.marsPolar.uMarsFrostNorth.value.toFixed(2)),
             southLatitude: Number(r.marsPolar.uMarsFrostSouth.value.toFixed(2)),
+          } } : {}),
+          ...(id === 'mars' && r.marsAtmo ? { marsAtmosphere: {
+            solarLongitude: Number((r.lastMarsLs ?? 0).toFixed(1)),
+            aphelionCloud: Number(r.marsAtmo.uMarsAphelionCloud.value.toFixed(3)),
+            dustSeason: Number(r.marsAtmo.uMarsDustSeason.value.toFixed(3)),
+            dustEvent: Number(r.marsAtmo.uMarsDustEvent.value.toFixed(3)),
+            dustProgress: Number(r.marsAtmo.uMarsDustProgress.value.toFixed(3)),
+            dustCenter: r.marsAtmo.uMarsDustCenter.value.toArray().map((n) => Number(n.toFixed(4))),
+            limbShellAttached: Boolean(r.marsAtmoShell?.mesh?.parent),
           } } : {}),
           ...(id === 'ganymede' && r.ganymedeAurora ? { ganymedeAurora: {
             phase: Number(r.ganymedeAurora.state().phase.toFixed(3)),

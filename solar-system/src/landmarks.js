@@ -103,6 +103,14 @@ export const landmarks = {
       text: "横贯赤道以南的巨大峡谷群，分支与断裂向两侧延伸。",
       source: "https://planetarynames.wr.usgs.gov/Feature/6288",
     },
+    {
+      id: "mars-dust-storm",
+      name: "区域沙尘暴",
+      dynamic: "mars-dust-storm",
+      location: "中低纬沙尘廊道 / 演变为示意",
+      text: "火星稀薄大气中的区域沙尘暴常在赫拉斯盆地边缘、水手号峡谷至克律塞平原或索利斯高原扬起，并随风扩张拖出斜向尘羽锋面。这里自动间歇演示，也可点击「模拟沙尘暴」触发；风暴时刻、位置与扩散速率为程序示意，不代表实时天气。",
+      source: "https://science.nasa.gov/mars/weather/",
+    },
   ],
   jupiter: [
     {

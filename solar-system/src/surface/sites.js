@@ -225,8 +225,8 @@ export const additionalLandingSites = Object.freeze({
     provenance:'南极氮冰原 · AI 艺术重建', credit:'地貌依据 NASA/JPL 旅行者 2 号海卫一观测资料 · 地表艺术重建 gemini-nano-banana-2.1',
     source:'https://science.nasa.gov/neptune/moons/triton/',
     description:'淡粉白色的固态氮与甲烷冰霜向南极延伸，暗色条纹顺风铺开，蔚蓝色的海王星悬在北方低空。',
-    notes:'海卫一没有真实着陆全景。近地地貌依据旅行者 2 号 1989 年飞掠影像与南极 55°S–60°S 喷流带资料进行艺术重建，不代表实测高程；全幅由 gemini-nano-banana-2.1 生成并降采样至 4096×2048（非原生 2:1）。1900—2100 年轨道采用随站发布的 NAIF NEP098（DE442）真实星历，姿态独立采用 IAU PCK00011；在 60°S / 0°E 处海王星仰角约 29.8°、视直径约 8.0°。约 14 微巴的稀薄氮气近地霾借用稀薄大气着色分支作展示近似；向南可见的氮气喷流依据旅行者 2 号历史观测动画重建，不表示当前时刻正在喷发。',
-    atmosphere:'pluto', activity:'ice', solarDay:5.876854, initialHeading:3, initialPitch:8, referenceSolarAltitude:18,
+    notes:'海卫一没有真实着陆全景。近地地貌依据旅行者 2 号 1989 年飞掠影像与南极 55°S–60°S 喷流带资料进行艺术重建，不代表实测高程；全幅由 gemini-nano-banana-2.1 生成并降采样至 4096×2048（非原生 2:1）。1900—2100 年轨道采用随站发布的 NAIF NEP098（DE442）真实星历，姿态独立采用 IAU PCK00011；在 60°S / 0°E 处海王星仰角约 29.8°、视直径约 8.0°。约 14 微巴的稀薄氮气近地霾采用专用极寒氮霾散射示意；向南可见的氮气喷流依据旅行者 2 号历史观测动画重建，不表示当前时刻正在喷发。',
+    atmosphere:'triton', activity:'ice', solarDay:5.876854, initialHeading:3, initialPitch:8, referenceSolarAltitude:18,
     coordinateNote:'拟定南纬 60° / 0°E 观景坐标；地貌、风纹与历史观测喷流位置为艺术重建，不能用于测量。',
   },
   iapetus: {

@@ -22,8 +22,24 @@ import { createNeptuneWeatherUniforms, patchNeptuneWeather } from '../neptune-we
 import { createJupiterWeatherUniforms, patchJupiterWeather, JUPITER_POLAR_MAP_URLS } from '../jupiter-weather.js';
 import { createUranusWeatherUniforms, patchUranusWeather } from '../uranus-weather.js';
 import { createMarsPolarUniforms, updateMarsPolarUniforms, patchMarsPolar } from '../mars-polar.js';
+import {
+  createMarsAtmosphereUniforms,
+  updateMarsAtmosphereSeasonUniforms,
+  patchMarsSurfaceAtmosphere,
+  createMarsAtmosphereShell,
+} from '../mars-atmosphere.js';
+import {
+  hasPlanetaryAtmosphere,
+  createPlanetaryAtmosphereShell,
+  createSurfaceAerialUniforms,
+  patchPlanetarySurfaceAtmosphere,
+} from '../planetary-atmosphere.js';
 import { patchSurfaceSunMaterial } from '../solar-optics.js';
 import { earthAtmosphereGLSL, earthCloudFragment } from './earth-atmosphere.js';
+import { marsAtmosphereGLSL } from './mars-atmosphere.js';
+import { titanAtmosphereGLSL } from './titan-atmosphere.js';
+import { venusAtmosphereGLSL } from './venus-atmosphere.js';
+import { cryoAtmosphereGLSL } from './cryo-atmosphere.js';
 import {
   isSongbird2077Active,
   computeEarthMoonL1,
@@ -125,7 +141,10 @@ export function surfaceLight(frame, site, referenceAltitude) {
   }
   return { altitude, eclipse,
     brightness: clamp((site.nightFloor??.008) + moonlight + clamp(direct/reference,0,1.5)*eclipse
-      + (site.atmosphere==='earth'?.09*smoothstep(altitude,-9,0)*(1-smoothstep(altitude,0,10))*eclipse:0), 0, 1.5),
+      + (site.atmosphere==='earth'?.09*smoothstep(altitude,-9,0)*(1-smoothstep(altitude,0,10))*eclipse:0)
+      + (site.atmosphere==='mars'?.065*smoothstep(altitude,-11.5,-.5)*(1-smoothstep(altitude,0,12))*eclipse:0)
+      + (site.atmosphere==='titan'?.085*smoothstep(altitude,-15,-.5)*(1-smoothstep(altitude,0,14))*eclipse:0)
+      + (site.atmosphere==='venus'?.08*smoothstep(altitude,-12,-.5)*(1-smoothstep(altitude,0,14))*eclipse:0), 0, 1.5),
     stars:THREE.MathUtils.lerp(1.25,.35,smoothstep(direct*eclipse+moonlight,0,.15)) };
 }
 
@@ -265,16 +284,46 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     }
     if(id==='neptune')patchNeptuneWeather(material,createNeptuneWeatherUniforms());
     let marsPolar=null;
+    let marsAtmo=null;
+    let surfaceAerial=null;
     if(id==='mars'){
       marsPolar=createMarsPolarUniforms();
       updateMarsPolarUniforms(marsPolar,frame.date);
       patchMarsPolar(material,marsPolar);
+      marsAtmo=createMarsAtmosphereUniforms();
+      marsAtmo.uMarsAtmoEnabled.value=0;
+      updateMarsAtmosphereSeasonUniforms(marsAtmo,frame.date);
+      patchMarsSurfaceAtmosphere(material,marsAtmo);
+    }
+    if(id==='earth'||id==='titan'){
+      surfaceAerial=createSurfaceAerialUniforms(id);
+      patchPlanetarySurfaceAtmosphere(material,surfaceAerial,id);
     }
     const sunlight=new THREE.Vector3();
     bindPhysicalSun(material,sunlight);
     const physicalScale={value:1};
     bindSkyDepth(material,physicalScale,depthRange);
-    objects.set(name,{globe,radiusKm,sunlight,physicalScale,marsPolar,saturnWeather,uranusWeather});scene.add(globe);return globe;
+    if(id==='mars' && marsAtmo){
+      // Share the same oblate limb-scattering atmosphere shell as the overview so Mars seen
+      // from Phobos (~42 deg across) carries its two-tone haze and backlit eclipse ring.
+      const marsLimb=createMarsAtmosphereShell({
+        uniforms:marsAtmo,
+        configureMaterial:shellMaterial=>bindSkyDepth(shellMaterial,physicalScale,depthRange),
+      });
+      globe.add(marsLimb.mesh);
+    } else if(hasPlanetaryAtmosphere(id)){
+      // Share the same oblate limb-scattering shell (and backlit eclipse ring, e.g. Earth's
+      // lunar-eclipse crimson ring from the Moon, Pluto's icy-blue haze from Charon, or
+      // Jupiter/Saturn/Uranus/Neptune limb scattering from their moons).
+      const limb=createPlanetaryAtmosphereShell({
+        bodyId:id,
+        sunWorld:sunlight,
+        detailed:Boolean(detailed),
+        configureMaterial:shellMaterial=>bindSkyDepth(shellMaterial,physicalScale,depthRange),
+      });
+      globe.add(limb.mesh);
+    }
+    objects.set(name,{globe,radiusKm,sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather});scene.add(globe);return globe;
   }
   // A neighbour is only worth a texture once it is more than a dot: the same key the
   // overview starts from is used, loaded here because this view owns its own sky.
@@ -378,38 +427,48 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   if(objects.get('Earth')?.globe.material.map)enableEarthNight(objects.get('Earth').globe);
 
   const atmosphere=site.atmosphere?new THREE.Mesh(new THREE.SphereGeometry(1800,48,32),new THREE.ShaderMaterial({
-    uniforms:{sun:{value:frame.targets.Sun.direction.clone()},day:{value:1},kind:{value:{mars:1,titan:2,pluto:3,venus:4,earth:5}[site.atmosphere]},
-      sunAlt:{value:horizonAngles(frame.targets.Sun.direction).altitude}},
+    uniforms:{sun:{value:frame.targets.Sun.direction.clone()},day:{value:1},
+      kind:{value:{mars:1,titan:2,pluto:3,venus:4,earth:5,triton:6}[site.atmosphere]||0},
+      sunAlt:{value:horizonAngles(frame.targets.Sun.direction).altitude},eclipse:{value:1},wind:windCycle},
     vertexShader:'varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 direction;uniform vec3 sun;uniform float day;uniform float kind;uniform float sunAlt;
+    fragmentShader:`varying vec3 direction;uniform vec3 sun;uniform float day;uniform float kind;uniform float sunAlt;uniform float eclipse;uniform vec3 wind;
       ${earthAtmosphereGLSL}
-      void main(){vec3 d=normalize(direction);float h=exp(-max(d.y,0.)*3.);float alignment=max(0.,dot(d,sun));
-        vec3 colour;float opacity;
-        if(kind<1.5){colour=mix(vec3(.18,.11,.08),vec3(.53,.34,.23),h)*day;
-          colour+=vec3(.16,.24,.32)*pow(alignment,90.)*day;opacity=mix(.06,.96,day);}
-        else if(kind<2.5){colour=mix(vec3(.24,.11,.03),vec3(.48,.26,.09),h)*(.04+.96*day);
-          colour+=vec3(.16,.095,.028)*pow(alignment,18.)*day;opacity=1.;}
-        else if(kind<3.5){float haze=exp(-max(d.y,0.)*9.);
-          colour=(vec3(.14,.28,.46)*haze+vec3(.18,.35,.50)*pow(alignment,16.))*day;
-          opacity=clamp((.08*haze+.22*pow(alignment,16.))*day,0.,.35);}
+      ${marsAtmosphereGLSL}
+      ${titanAtmosphereGLSL}
+      ${venusAtmosphereGLSL}
+      ${cryoAtmosphereGLSL}
+      void main(){vec3 d=normalize(direction);
+        vec3 colour;float opacity=1.;
+        if(kind<1.5){
+          // Mars: butterscotch dust dome, blue sunrise/sunset Mie cone, and high twilight clouds.
+          colour=marsSkyColour(d,sun,sunAlt,eclipse,wind);
+        }
+        else if(kind<2.5){
+          // Titan: opaque 1.45-bar Huygens orange tholin haze with diffused solar glow & methane streaks.
+          colour=titanSkyColour(d,sun,sunAlt,eclipse,wind);
+        }
+        else if(kind<3.5){
+          // Pluto: ultra-tenuous ~10 ubar New Horizons layered icy-blue horizon haze (additive).
+          colour=cryoSkyColour(d,sun,sunAlt,eclipse,0.);
+        }
         else if(kind<4.5){
-          vec3 ochre=mix(vec3(.42,.26,.08),vec3(.64,.44,.18),exp(-max(d.y,0.)*1.5));
-          colour=(ochre+vec3(.32,.25,.10)*pow(alignment,2.5))*(.02+.98*day);
-          opacity=mix(.1,1.,day);
+          // Venus: always-opaque 92-bar Venera saffron-ochre overcast sulfuric-acid sky.
+          colour=venusSkyColour(d,sun,sunAlt,eclipse,wind);
+        }
+        else if(kind<5.5){
+          // Earth: Mauna Kea alpine Rayleigh dome & Belt of Venus twilight keyed to solar altitude.
+          colour=earthSkyColour(d,sun,sunAlt);
         }
         else{
-          // Earth keys its sky to the Sun's altitude, not to ground brightness:
-          // moonlight lifts the ground at night without painting the sky blue.
-          colour=earthSkyColour(d,sun,sunAlt);
-          opacity=1.;
+          // Triton: ultra-tenuous ~14 ubar pale silvery-cyan nitrogen horizon mist (additive).
+          colour=cryoSkyColour(d,sun,sunAlt,eclipse,1.);
         }
         gl_FragColor=vec4(colour,opacity);
         #include <colorspace_fragment>
       }`,side:THREE.BackSide,transparent:true,depthWrite:false,depthTest:false,
-      // Scattered daylight adds radiance to the Earth sky and the lunar night
-      // side, while the direct solar disk stays visible. Dense atmospheres keep
-      // their existing obscuring blend.
-      blending:site.atmosphere==='earth'?THREE.AdditiveBlending:THREE.NormalBlending,
+      // Thin & cryogenic atmospheres add scattered light while keeping the Sun, companions,
+      // and stars crisp. Opaque Titan (1.45 bar) and Venus (92 bar) skies keep NormalBlending.
+      blending:['earth','mars','pluto','triton'].includes(site.atmosphere)?THREE.AdditiveBlending:THREE.NormalBlending,
   })):null;
   if(atmosphere){atmosphere.renderOrder=10;scene.add(atmosphere);}
   const plume=site.activity==='ice'?new THREE.Mesh(new THREE.PlaneGeometry(155,450),new THREE.ShaderMaterial({
@@ -428,9 +487,9 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
 
   // Use a camera-facing disc with a soft exposure halo + delicate totality corona ring.
   const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({
-    uniforms:{visibility:{value:1},sunAlt:{value:10},solarLimb:{value:1/7}},
+    uniforms:{visibility:{value:1},sunAlt:{value:10},solarLimb:{value:1/7},marsSky:{value:site.atmosphere==='mars'?1:0}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;\n#include <project_vertex>\n}',
-    fragmentShader:`varying vec2 vUv;uniform float visibility;uniform float sunAlt;uniform float solarLimb;void main(){
+    fragmentShader:`varying vec2 vUv;uniform float visibility;uniform float sunAlt;uniform float solarLimb;uniform float marsSky;void main(){
       #include <logdepthbuf_fragment>
       vec2 p=vUv-.5;
       float r=length(p)*2.;
@@ -444,7 +503,9 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       float rays=.72+.28*sin(ang*2.+.4)*cos(ang*5.-.8);
       float ring=smoothstep(solarLimb*.78,solarLimb*1.12,r)*exp(-max(r-solarLimb,0.)*6.8)*outerCut;
       float coronaAlpha=ring*rays*.42*totality;
-      vec3 col=mix(vec3(1.,.86,.60),vec3(.93,.96,1.),clamp(coronaAlpha/(dayGlow+coronaAlpha+1e-4),0.,1.));
+      float marsBlueSun=marsSky*smoothstep(-3.,1.,sunAlt)*(1.-smoothstep(5.,18.,sunAlt));
+      vec3 sunGlowCol=mix(vec3(1.,.86,.60),mix(vec3(.96,.98,1.),vec3(.62,.84,1.),smoothstep(solarLimb*.9,solarLimb*3.2,r)),marsBlueSun*.82);
+      vec3 col=mix(sunGlowCol,vec3(.93,.96,1.),clamp(coronaAlpha/(dayGlow+coronaAlpha+1e-4),0.,1.));
       float a=clamp(dayGlow+coronaAlpha,0.,.9);
       if(a<=.001)discard;
       gl_FragColor=vec4(col,a);
@@ -506,7 +567,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     const depthTargets = [...objects.keys()].map(name=>frame.targets[name]).filter(Boolean);
     if (l1) depthTargets.push({ distanceKm: l1.distanceKm, radiusKm: 150 });
     depthRange.value.fromArray(skyDepthParameters(depthTargets));
-    for(const [name,{globe,radiusKm,sunlight,physicalScale,marsPolar,saturnWeather,uranusWeather}] of objects){
+    for(const [name,{globe,radiusKm,sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather}] of objects){
       const target=frame.targets[name];
       if(!target){globe.visible=false;continue;}
       globe.visible=true;
@@ -519,12 +580,20 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
         const basis=target.orientation;
         globe.setRotationFromMatrix(new THREE.Matrix4().makeBasis(frame.local(basis.prime),frame.local(basis.north),frame.local(basis.east).negate()));
       }
-      if(marsPolar||saturnWeather||uranusWeather){
+      if(marsPolar||marsAtmo||surfaceAerial||saturnWeather||uranusWeather){
         globe.updateMatrixWorld(true);
         const invMat=new THREE.Matrix3().setFromMatrix4(globe.matrixWorld).invert();
         if(marsPolar){
           updateMarsPolarUniforms(marsPolar,frame.date);
           marsPolar.uMarsSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
+        }
+        if(marsAtmo){
+          updateMarsAtmosphereSeasonUniforms(marsAtmo,frame.date);
+          marsAtmo.uMarsAtmoSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
+          marsAtmo.uMarsAtmoTime.value=((time-epoch)/HOURS)%1440;
+        }
+        if(surfaceAerial){
+          surfaceAerial.uSurfAtmoSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
         }
         if(saturnWeather){
           saturnWeather.uSaturnSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
@@ -599,10 +668,14 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     }
     illumination=surfaceLight(frame,site,referenceAltitude);
     if(atmosphere){atmosphere.material.uniforms.sun.value.copy(frame.targets.Sun.direction);
-      atmosphere.material.uniforms.sunAlt.value=illumination.altitude;}
+      atmosphere.material.uniforms.sunAlt.value=illumination.altitude;
+      atmosphere.material.uniforms.eclipse.value=illumination.eclipse;}
     if(cloudLayer){cloudLayer.material.uniforms.sun.value.copy(frame.targets.Sun.direction);
       cloudLayer.material.uniforms.sunAlt.value=illumination.altitude;}
     if(groundMaterial.uniforms.sunAlt)groundMaterial.uniforms.sunAlt.value=illumination.altitude;
+    if(groundMaterial.uniforms.sun)groundMaterial.uniforms.sun.value.copy(frame.targets.Sun.direction);
+    if(groundMaterial.uniforms.eclipse)groundMaterial.uniforms.eclipse.value=illumination.eclipse;
+    if(groundMaterial.uniforms.wind)groundMaterial.uniforms.wind.value.copy(windCycle.value);
     if(resetExposure||!exposure.value)exposure.reset(illumination);
     advanceExposure(0);
     stars.material.uniforms.rotation.value.copy(frame.rotation);
@@ -625,8 +698,10 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     if(!illumination)return;
     const display=exposure.update(illumination,elapsedSeconds);
     groundMaterial.uniforms.daylight.value=display.brightness;
-    stars.material.uniforms.exposure.value=display.stars*(site.atmosphere==='mars'?1-smoothstep(display.brightness,.025,.12):1);
+    stars.material.uniforms.exposure.value=display.stars;
+    if(site.atmosphere==='mars')stars.material.uniforms.exposure.value*=1-smoothstep(illumination.altitude,-11.5,2.5);
     if(site.atmosphere==='earth')stars.material.uniforms.exposure.value*=1-smoothstep(illumination.altitude,-8,2);
+    if(site.atmosphere==='titan'||site.atmosphere==='venus')stars.material.uniforms.exposure.value=0;
     if(atmosphere)atmosphere.material.uniforms.day.value=smoothstep(display.brightness,0,1);
     if(cloudLayer)cloudLayer.material.uniforms.daylight.value=display.brightness;
     if(plume){plume.material.uniforms.time.value=((frame.date.getTime()-epoch)/3600000)%72;plume.material.uniforms.light.value=clamp(display.brightness,.035,1);}

@@ -8,6 +8,10 @@ import { simulationRates, formatSimulationRate, simulationRateEquivalent, simula
 import { SurfaceJourney } from './SurfaceJourney.js';
 import { createSurfaceSky, surfaceCameraRange } from './SurfaceSky.js';
 import { earthAtmosphereGLSL } from './earth-atmosphere.js';
+import { marsAtmosphereGLSL } from './mars-atmosphere.js';
+import { titanAtmosphereGLSL } from './titan-atmosphere.js';
+import { venusAtmosphereGLSL } from './venus-atmosphere.js';
+import { cryoAtmosphereGLSL } from './cryo-atmosphere.js';
 import './surface.css';
 import { SURFACE_FOV_DEGREES, MIN_MAGNIFICATION, MAX_MAGNIFICATION, telescopeFieldOfView } from './lens.js';
 import { physicalState } from '../physics/state.js';
@@ -649,11 +653,17 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         uniforms:{panorama:{value:ground},center:{value:rad(site.panoramaCenter)},daylight:{value:1},activityTime:{value:0},lava:{value:site.activity==='lava'?1:0},
           tychoBeacon:{value:site.siteId==='moon-tycho'&&isSongbird2077Active(clock.time)?1:0},
           reducedMotion:{value:reducedMotion?1:0},
-          earth:{value:site.atmosphere==='earth'?1:0},sunAlt:{value:0}},
+          atmoKind:{value:{mars:1,titan:2,pluto:3,venus:4,earth:5,triton:6}[site.atmosphere]||0},sunAlt:{value:0},
+          sun:{value:frame.targets.Sun.direction.clone()},eclipse:{value:1},wind:{value:new THREE.Vector3()}},
         vertexShader:'varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader:`uniform sampler2D panorama;uniform float center;uniform float daylight;uniform float activityTime;uniform float lava;
-          uniform float tychoBeacon;uniform float reducedMotion;uniform float earth;uniform float sunAlt;varying vec3 direction;
+          uniform float tychoBeacon;uniform float reducedMotion;uniform float atmoKind;uniform float sunAlt;
+          uniform vec3 sun;uniform float eclipse;uniform vec3 wind;varying vec3 direction;
           ${earthAtmosphereGLSL}
+          ${marsAtmosphereGLSL}
+          ${titanAtmosphereGLSL}
+          ${venusAtmosphereGLSL}
+          ${cryoAtmosphereGLSL}
           void main(){vec3 d=normalize(direction);vec2 uv=vec2((atan(d.x,-d.z)-center)/6.28318530718+.5,.5+asin(clamp(d.y,-1.,1.))/3.14159265359);
           // Correct the longitude derivative across the wrap, avoiding a
           // full-texture mip sample that would draw a vertical seam in the sky.
@@ -665,8 +675,38 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
           float cyanLed=tychoBeacon*inPuck*step(c.r*1.28,c.b)*step(c.r*1.08,c.g)*step(.32,c.b);
           float beaconPulse=mix(.65+.28*sin(mod(activityTime,86400.)*.0015),.82,reducedMotion);
           emission+=cyanLed*vec3(.38,.88,1.)*beaconPulse;
-          vec3 tint=earth>.5?earthLightTint(sunAlt,daylight):mix(vec3(.7,.79,1.),vec3(1.),smoothstep(.015,.25,daylight));
-          c.rgb*=daylight*tint;c.rgb+=emission;gl_FragColor=c;
+          vec3 tint=mix(vec3(.7,.79,1.),vec3(1.),smoothstep(.015,.25,daylight));
+          if(atmoKind>.5&&atmoKind<1.5)tint=marsLightTint(sunAlt,daylight);
+          else if(atmoKind>1.5&&atmoKind<2.5)tint=titanLightTint(sunAlt,daylight);
+          else if(atmoKind>3.5&&atmoKind<4.5)tint=venusLightTint(sunAlt,daylight);
+          else if(atmoKind>4.5&&atmoKind<5.5)tint=earthLightTint(sunAlt,daylight);
+          c.rgb*=daylight*tint;
+          if(atmoKind>.5){
+            // Measure actual distance below the panorama's skyline cutout so atmospheric
+            // distance haze clings strictly to distant ridges regardless of horizon elevation.
+            float skyAbove1=1.-textureGrad(panorama,vec2(uv.x,min(uv.y+.014,.998)),dx,dy).a;
+            float skyAbove2=1.-textureGrad(panorama,vec2(uv.x,min(uv.y+.042,.998)),dx,dy).a;
+            float skyAbove3=1.-textureGrad(panorama,vec2(uv.x,min(uv.y+.085,.998)),dx,dy).a;
+            float nearSkyline=clamp(skyAbove1*.58+skyAbove2*.30+skyAbove3*.18,0.,1.);
+            vec3 hDir=normalize(vec3(d.x,max(d.y,.012),d.z));
+            if(atmoKind<1.5){
+              float ridgeHaze=marsHorizonHazeFactor(d,sunAlt);
+              if(ridgeHaze>.001)c.rgb=mix(c.rgb,marsSkyColour(hDir,sun,sunAlt,eclipse,wind),ridgeHaze);
+            }else if(atmoKind<2.5){
+              float ridgeHaze=titanHorizonHazeFactor(d,sunAlt)*nearSkyline;
+              if(ridgeHaze>.001)c.rgb=mix(c.rgb,titanSkyColour(hDir,sun,sunAlt,eclipse,wind),ridgeHaze);
+            }else if(atmoKind<3.5){
+              float ridgeHaze=cryoHorizonHazeFactor(d,sunAlt,0.)*nearSkyline;
+              if(ridgeHaze>.001)c.rgb=mix(c.rgb,cryoSkyColour(hDir,sun,sunAlt,eclipse,0.),ridgeHaze);
+            }else if(atmoKind<4.5){
+              float ridgeHaze=venusHorizonHazeFactor(d,sunAlt)*nearSkyline;
+              if(ridgeHaze>.001)c.rgb=mix(c.rgb,venusSkyColour(hDir,sun,sunAlt,eclipse,wind),ridgeHaze);
+            }else if(atmoKind>5.5){
+              float ridgeHaze=cryoHorizonHazeFactor(d,sunAlt,1.)*nearSkyline;
+              if(ridgeHaze>.001)c.rgb=mix(c.rgb,cryoSkyColour(hDir,sun,sunAlt,eclipse,1.),ridgeHaze);
+            }
+          }
+          c.rgb+=emission;gl_FragColor=c;
           #include <colorspace_fragment>
           }`,
         side:THREE.BackSide,transparent:true,depthWrite:false,depthTest:false,

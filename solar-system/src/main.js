@@ -83,6 +83,7 @@ import { createKuiperBelt } from "./kuiper-belt.js";
 import { JUPITER_POLAR_MAP_URLS } from "./jupiter-weather.js";
 import { SATURN_POLAR_MAP_URLS } from "./saturn-weather.js";
 import { bindTitanGlint } from './titan-glint.js';
+import { hasPlanetaryAtmosphere, createPlanetaryAtmosphereShell } from './planetary-atmosphere.js';
 import {
   MOMENT_GROUPS,
   CELESTIAL_MOMENTS,
@@ -1191,43 +1192,6 @@ function needsRingDetails(focused) {
   });
 }
 
-function addAtmosphere(group, radius, color, strength = 0.5, sunDirection) {
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      tint: { value: new THREE.Color(color) },
-      strength: { value: strength },
-      sunDirection: { value: sunDirection },
-    },
-    vertexShader: `varying vec3 vNormal; varying vec3 vView;
-      varying vec3 vWorldNormal; varying vec3 vWorldPosition;
-      void main(){
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz);
-        vWorldNormal = normalize(mat3(modelMatrix) * normal);
-        vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `uniform vec3 tint; uniform float strength; uniform vec3 sunDirection;
-      varying vec3 vNormal; varying vec3 vView; varying vec3 vWorldNormal; varying vec3 vWorldPosition;
-      void main(){
-        float facing = abs(dot(normalize(vNormal), normalize(vView)));
-        float daylight = smoothstep(-.12, .2, dot(normalize(vWorldNormal), normalize(sunDirection)));
-        float glow = pow(1.0 - facing, 4.5) * strength * mix(.04, 1.0, daylight);
-        gl_FragColor = vec4(tint, glow);
-      }`,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.FrontSide,
-  });
-  const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(radius * 1.025, 64, 48),
-    material,
-  );
-  group.add(atmosphere);
-  return atmosphere;
-}
-
 function createStars() {
   starfield = createStarfield(renderer, { resources: textureResources, frameWork, autoStart: false });
   scene.add(starfield.group);
@@ -1300,7 +1264,6 @@ function attachBodyDetails(body, textures) {
     clouds.scale.setScalar(body.radius * 1.012);
     clouds.rotation.y = mesh.rotation.y;
     tilted.add(clouds);
-    addAtmosphere(tilted, body.radius, "#489dd8", 0.74, body.sunDirection);
   }
   if (body.id === "titan") {
     clouds = new THREE.Mesh(
@@ -1328,8 +1291,15 @@ function attachBodyDetails(body, textures) {
     });
     root.add(solarCorona.group);
   }
-  if (["venus", "uranus", "neptune", "titan"].includes(body.id))
-    addAtmosphere(tilted, body.radius, body.color, 0.23, body.sunDirection);
+  let atmosphere = null;
+  if (hasPlanetaryAtmosphere(body.id)) {
+    atmosphere = createPlanetaryAtmosphereShell({
+      bodyId: body.id,
+      sunWorld: body.sunDirection,
+    });
+    if (body.id === "venus") atmosphere.mesh.visible = body.layerVisible;
+    mesh.add(atmosphere.mesh);
+  }
   const ringSystem = ringDetails?.[body.id] || ringSystemFor(body.id);
   if (ringSystem) {
     // Every declared ring system is drawn the same way: one annulus per region at its
@@ -1363,7 +1333,7 @@ function attachBodyDetails(body, textures) {
     orbitLine.visible = false;
     scene.add(orbitLine);
   }
-  Object.assign(body, { clouds, ring, orbitLine, orbitTrack });
+  Object.assign(body, { clouds, ring, orbitLine, orbitTrack, atmosphere });
 }
 
 const _jupiterVelocityScene = new THREE.Vector3();
@@ -2234,6 +2204,7 @@ function setLayer(visible) {
       ? body.lowMap
       : highTextures.get(body.id) || body.surfaceMap;
     body.mesh.material.needsUpdate = true;
+    if (body.atmosphere) body.atmosphere.mesh.visible = visible;
     $("caption-title").textContent = visible ? "金星云层" : "金星地表";
     $("caption-detail").textContent = visible
       ? "硫酸云 / 浓密大气"

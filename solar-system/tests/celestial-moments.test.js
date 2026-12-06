@@ -238,7 +238,7 @@ test('surface moments verify real Phobos daylight/Mars sky and Miranda 2085 summ
 
     // Verify all additional curated surface moments are genuinely sunlit and non-eclipsed.
     for (const id of [
-      'moon-chang-e-4', 'mars-curiosity', 'mercury-pole-horizon', 'venus-venera13',
+      'moon-chang-e-4', 'mars-curiosity', 'mars-blue-twilight', 'mercury-pole-horizon', 'venus-venera13',
       'io-subjovian-sky', 'europa-subjovian-sky', 'enceladus-south-surface',
       'titan-huygens-surface', 'charon-pluto-sky',
     ]) {
@@ -249,6 +249,9 @@ test('surface moments verify real Phobos daylight/Mars sky and Miranda 2085 summ
       assert.equal(sunHiddenByParent(f, site), false, `${id} should not be eclipsed by parent`);
       const sunAlt = horizonAngles(f.targets.Sun.direction).altitude;
       assert.ok(sunAlt > 1.5, `${id} expected sunlit sky, got sunAlt=${sunAlt}`);
+      if (id === 'mars-blue-twilight') {
+        assert.ok(sunAlt < 3.0, `mars-blue-twilight must sit in the low-altitude blue sunrise window, got ${sunAlt}`);
+      }
     }
   } finally {
     provider.dispose();

@@ -4,6 +4,23 @@ import * as THREE from 'three';
 import {marsSolarLongitude, marsPolarFrostEdges} from '../src/mars-seasons.js';
 import {createMarsPolarUniforms, updateMarsPolarUniforms, patchMarsPolar} from '../src/mars-polar.js';
 import {
+  MARS_DUST_STORM_DURATION,
+  MARS_ATMO_OUTER_RADIUS,
+  MARS_DUST_CORRIDORS,
+  marsAtmosphereSeason,
+  marsDustStormOrigin,
+  marsDustStormUv,
+  marsDustStormAnchor,
+  createMarsAtmosphereUniforms,
+  updateMarsAtmosphereSeasonUniforms,
+  patchMarsSurfaceAtmosphere,
+  createMarsAtmosphereShell,
+} from '../src/mars-atmosphere.js';
+import { marsAtmosphereGLSL } from '../src/surface/mars-atmosphere.js';
+import { surfaceLight } from '../src/surface/SurfaceSky.js';
+import { bodyModels } from '../src/body-models.js';
+import { landmarks } from '../src/landmarks.js';
+import {
   GANYMEDE_SYSTEM_III_SECONDS,
   ganymedeAuroraState,
   ganymedeDipoleBasis,
@@ -56,6 +73,93 @@ test('mars-polar uniforms track seasonal dates and patch both Standard and Lambe
     assert.match(material.customProgramCacheKey(), /mars-polar-v1/);
     material.dispose();
   }
+});
+
+test('mars-atmosphere tracks L_s cloud/dust/polar-hood seasons, chains after mars-polar, and builds oblate limb shell', () => {
+  // Aphelion cloud belt peaks near northern summer (~L_s 95), dust season near perihelion (~L_s 255).
+  const aphelion = marsAtmosphereSeason(95);
+  const perihelion = marsAtmosphereSeason(255);
+  assert.ok(aphelion.aphelionCloud > 0.95 && aphelion.aphelionCloud > perihelion.aphelionCloud);
+  assert.ok(perihelion.dustSeason > 0.95 && perihelion.dustSeason > aphelion.dustSeason);
+  assert.ok(aphelion.southPolarHood > aphelion.northPolarHood, 'southern winter must enhance south polar hood');
+  assert.ok(perihelion.northPolarHood > perihelion.southPolarHood, 'northern winter must enhance north polar hood');
+
+  // Regional dust storm corridors cycle across observed genesis zones and drift smoothly with time.
+  assert.equal(MARS_DUST_CORRIDORS.length, 3);
+  const origin0 = marsDustStormOrigin(0, 260);
+  const origin1 = marsDustStormOrigin(1, 260);
+  assert.notEqual(origin0.name, origin1.name);
+  const sunlitOrigin = marsDustStormOrigin(0, 260, new THREE.Vector3(-0.3, -0.4, -0.86).normalize());
+  assert.ok(sunlitOrigin && sunlitOrigin.uv.length === 2);
+  const uv0 = marsDustStormUv(0, origin0);
+  const uv1 = marsDustStormUv(MARS_DUST_STORM_DURATION * 0.5, origin0);
+  assert.notDeepEqual(uv0, uv1);
+  assert.ok(uv1[1] >= 0.14 && uv1[1] <= 0.82);
+
+  // Dynamic dust storm landmark exists and anchors above Mars's measured oblate shape.
+  const dustLandmark = landmarks.mars.find((f) => f.id === 'mars-dust-storm');
+  assert.ok(dustLandmark && dustLandmark.dynamic === 'mars-dust-storm');
+  const anchor = marsDustStormAnchor(uv0, { shape: bodyModels.mars.shape });
+  assert.ok(anchor.point.length() > 1.01 && anchor.point.length() < 1.04);
+  assert.ok(Math.abs(anchor.viewDirection.length() - 1) < 1e-10);
+
+  // Surface atmosphere patch must chain cleanly AFTER mars-polar on both Standard (overview) and Lambert (Phobos sky).
+  const polarUniforms = createMarsPolarUniforms();
+  const atmoUniforms = createMarsAtmosphereUniforms();
+  const season = updateMarsAtmosphereSeasonUniforms(atmoUniforms, new Date('2026-06-15T06:51:00Z'));
+  assert.ok(season && season.solarLongitude > 290 && season.solarLongitude < 315);
+  assert.equal(atmoUniforms.uMarsDustSeason.value, season.dustSeason);
+
+  for (const material of [new THREE.MeshStandardMaterial(), new THREE.MeshLambertMaterial()]) {
+    patchMarsPolar(material, polarUniforms);
+    patchMarsSurfaceAtmosphere(material, atmoUniforms);
+    assert.match(material.customProgramCacheKey(), /mars-polar-v1.*mars-surface-atmo-v1/);
+    const mockShader = {
+      uniforms: {},
+      vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>',
+      fragmentShader: '#include <common>\n#include <map_fragment>\n#include <lights_fragment_end>',
+    };
+    material.onBeforeCompile(mockShader, null);
+    assert.ok(mockShader.fragmentShader.includes('evaluateMarsPolar('));
+    assert.ok(mockShader.fragmentShader.includes('evaluateMarsWeather('));
+    assert.ok(mockShader.fragmentShader.includes('coolTwilightCol'));
+    assert.equal(mockShader.uniforms.uMarsAtmoSunLocal, atmoUniforms.uMarsAtmoSunLocal);
+    material.dispose();
+  }
+
+  // Oblate limb shell matches Mars PCK00011 flattening, is BackSide/Additive, and is non-raycastable.
+  const shell = createMarsAtmosphereShell({ uniforms: atmoUniforms });
+  assert.equal(shell.mesh.raycast(), undefined);
+  assert.equal(shell.material.side, THREE.BackSide);
+  assert.equal(shell.material.blending, THREE.AdditiveBlending);
+  shell.mesh.geometry.computeBoundingBox();
+  const box = shell.mesh.geometry.boundingBox;
+  const rx = (box.max.x - box.min.x) / 2;
+  const ry = (box.max.y - box.min.y) / 2;
+  assert.ok(Math.abs(rx - MARS_ATMO_OUTER_RADIUS) < 1e-4);
+  assert.ok(Math.abs(ry / rx - bodyModels.mars.shape[1]) < 1e-5, `limb shell flattening ${ry / rx} must match Mars ${bodyModels.mars.shape[1]}`);
+  shell.mesh.geometry.dispose();
+  shell.material.dispose();
+});
+
+test('Martian surface atmosphere exports blue-twilight GLSL and sustains smooth twilight brightness below 0 deg', () => {
+  for (const symbol of ['marsSkyColour(', 'marsLightTint(', 'marsHorizonHazeFactor(', 'marsCirrusSample(']) {
+    assert.ok(marsAtmosphereGLSL.includes(symbol), `missing GLSL symbol ${symbol}`);
+  }
+  const makeFrame = (altDeg) => {
+    const rad = THREE.MathUtils.degToRad(altDeg);
+    return {
+      targets: {
+        Sun: { direction: new THREE.Vector3(Math.cos(rad), Math.sin(rad), 0), distanceKm: 2.28e8 },
+      },
+    };
+  };
+  const marsSite = { atmosphere: 'mars', nightFloor: 0.025, parent: 'Sun', parentRadiusKm: 695700 };
+  const deepNight = surfaceLight(makeFrame(-18), marsSite, 25);
+  const twilight = surfaceLight(makeFrame(-4), marsSite, 25);
+  const sunrise = surfaceLight(makeFrame(1.86), marsSite, 25);
+  assert.ok(twilight.brightness > deepNight.brightness + 0.02, 'Mars must retain dusty twilight glow at -4 deg');
+  assert.ok(sunrise.brightness > twilight.brightness, 'sunrise brightness must exceed twilight');
 });
 
 test('ganymede 3D aurora rocks on Jupiter System III period and frames an oblique mid-high latitude arc', () => {
