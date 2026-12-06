@@ -169,10 +169,16 @@ let backgroundStarted = false;
 let ringDetails = null;
 let ringDetailJob = null;
 const ringedBodies = Object.keys(overviewRingSystems);
+const DEFERRED_OVERVIEW_WEATHER_ORDER = ['saturn', 'jupiter', 'mars', 'venus', 'uranus', 'neptune'];
+const DEFERRED_OVERVIEW_WEATHER_SET = new Set(DEFERRED_OVERVIEW_WEATHER_ORDER);
+const surfaceShaderJobs = new Map();
 let orbitFrame = 0;
 let firstFrameAt = null;
 let interactiveAt = null;
 let renderedFrames = 0;
+let shadersReady = false;
+let shaderCompileMs = null;
+let firstRenderMs = null;
 let sceneLoader = null;
 let scene,
   camera,
@@ -322,6 +328,7 @@ function disposeScene() {
   for (const timer of thumbnailRetryTimers) clearTimeout(timer);
   thumbnailRetryTimers.clear();
   frameWork.dispose();
+  surfaceShaderJobs.clear();
   cancelAnimationFrame(orbitFrame);
   textureResources.dispose();
   detailSphere.dispose();
@@ -613,7 +620,7 @@ async function loadBaseTextures() {
     catch { recordTextureFailure(item.file, retry); }
     finally {
       loaded++;
-      const ratio = (loaded / firstScreenTextures.length) * 0.62;
+      const ratio = 0.05 + (loaded / firstScreenTextures.length) * 0.50;
       sceneLoader?.setProgress(ratio, `同步首屏星体纹理 ${loaded} / ${firstScreenTextures.length}`);
     }
   }));
@@ -871,6 +878,87 @@ function requestBaseTexture(key, priority = 0, preempt = false) {
   return promise;
 }
 
+function buildUpgradedSurfaceMaterial(body) {
+  const current = body.mesh.material;
+  const next = new THREE.MeshStandardMaterial({
+    map: current.map,
+    color: current.color.clone(),
+    roughness: current.roughness,
+    metalness: current.metalness,
+  });
+  if (current.bumpMap) {
+    next.bumpMap = current.bumpMap;
+    next.bumpScale = current.bumpScale;
+  }
+  dynamics.patchSurfaceMaterial(body.id, next);
+  bindPhysicalSun(next, body.sunDirection);
+  return next;
+}
+
+function upgradeBodySurfaceShader(body, { immediate = false } = {}) {
+  if (!body || !body.surfaceShaderDeferred || body.surfaceShaderReady || disposed || contextLost) {
+    return Promise.resolve();
+  }
+  if (immediate) {
+    const old = body.mesh.material;
+    const next = buildUpgradedSurfaceMaterial(body);
+    body.mesh.material = next;
+    body.surfaceShaderReady = true;
+    body.surfaceShaderDeferred = false;
+    old.dispose();
+    requestOrbitFrame();
+    return Promise.resolve();
+  }
+  if (surfaceShaderJobs.has(body.id)) return surfaceShaderJobs.get(body.id);
+  const job = (async () => {
+    const next = buildUpgradedSurfaceMaterial(body);
+    const probe = new THREE.Mesh(body.mesh.geometry, next);
+    try {
+      const parallel = Boolean(renderer.extensions?.has?.("KHR_parallel_shader_compile"))
+        && typeof renderer.compileAsync === "function";
+      if (parallel) {
+        await renderer.compileAsync(probe, camera, scene);
+      } else {
+        if (!document.hidden) await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (disposed || contextLost) { next.dispose(); return; }
+        renderer.compile(probe, camera, scene);
+      }
+    } catch (error) {
+      console.warn(`Background shader compile skipped for ${body.id}:`, error);
+    }
+    if (disposed || contextLost || body.surfaceShaderReady) {
+      next.dispose();
+      return;
+    }
+    const old = body.mesh.material;
+    const mapChanged = Boolean(next.map) !== Boolean(old.map);
+    const bumpChanged = Boolean(next.bumpMap) !== Boolean(old.bumpMap);
+    next.map = old.map;
+    next.color.copy(old.color);
+    next.bumpMap = old.bumpMap;
+    next.bumpScale = old.bumpScale;
+    if (mapChanged || bumpChanged) next.needsUpdate = true;
+    body.mesh.material = next;
+    body.surfaceShaderReady = true;
+    body.surfaceShaderDeferred = false;
+    old.dispose();
+    requestOrbitFrame();
+  })().finally(() => {
+    if (surfaceShaderJobs.get(body.id) === job) surfaceShaderJobs.delete(body.id);
+  });
+  surfaceShaderJobs.set(body.id, job);
+  return job;
+}
+
+async function warmDeferredSurfaceShaders() {
+  for (const id of DEFERRED_OVERVIEW_WEATHER_ORDER) {
+    if (disposed || contextLost) return;
+    const body = objects.get(id);
+    if (!body?.surfaceShaderDeferred || body.surfaceShaderReady) continue;
+    await upgradeBodySurfaceShader(body, { immediate: false });
+  }
+}
+
 function prepareBody(body, priority = 0) {
   if (body.detailReady) return Promise.resolve();
   return frameWork.run(`body:${body.id}`, () => {
@@ -878,7 +966,10 @@ function prepareBody(body, priority = 0) {
     body.mesh.geometry = createBodyGeometry(body, detailSphere);
     if (oldGeometry !== body.placeholderGeometry) oldGeometry.dispose();
     attachBodyDetails(body, textureMap);
-    dynamics.activate(body.id);
+    const deferSurface = firstFrameAt === null && state.selected !== body.id && DEFERRED_OVERVIEW_WEATHER_SET.has(body.id);
+    dynamics.activate(body.id, { deferSurface });
+    body.surfaceShaderDeferred = deferSurface;
+    body.surfaceShaderReady = !deferSurface;
     // Weather owns the initial material hook; compose glint after it.
     if (body.id === 'titan') body.titanGlintUniforms = bindTitanGlint(body.mesh.material, body.titanLakeMask, body.sunDirection);
     body.tilted.traverse(child => { if(child.material) bindPhysicalSun(child.material,body.sunDirection); });
@@ -1003,6 +1094,7 @@ function startBackgroundResources() {
     textureResources.queue.setPaused(document.hidden);
   }
   observedClouds.startBackground();
+  void warmDeferredSurfaceShaders();
 }
 
 function loadRingDetails() {
@@ -2168,6 +2260,13 @@ function selectBody(id) {
   controls.enablePan = false;
   controls.rotateSpeed = 0.55;
   controls.maxPolarAngle = Math.PI - 0.05;
+  if (body.surfaceShaderDeferred && !body.surfaceShaderReady) {
+    void upgradeBodySurfaceShader(body, { immediate: true });
+  }
+  const parentBody = body.parent ? objects.get(body.parent) : null;
+  if (parentBody?.surfaceShaderDeferred && !parentBody.surfaceShaderReady) {
+    void upgradeBodySurfaceShader(parentBody, { immediate: true });
+  }
   dynamics.setFocus(id);
   landmarkView.setBody(id);
   updateFamilyPicker();
@@ -3447,11 +3546,6 @@ function bindCanvas() {
     },
     { capture: true, passive: false },
   );
-  canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
-    contextLost = true;
-    fatal("图形连接已中断，请重新加载页面。");
-  });
 }
 
 function labelPosition({ x, y, radius }, disks, reserved) {
@@ -3588,13 +3682,14 @@ function brightSkyOccupancy() {
 }
 
 function requestOrbitFrame() {
-  if (!orbitFrame && state.ready && !disposed && !contextLost && !document.hidden && !surfaceView && !landingBusy)
+  if (!orbitFrame && state.ready && shadersReady && !disposed && !contextLost && !document.hidden && !surfaceView && !landingBusy)
     orbitFrame = requestAnimationFrame(animate);
 }
 
 function animate(now) {
   orbitFrame = 0;
-  if (contextLost || document.hidden || surfaceView || landingBusy || disposed) return;
+  if (!shadersReady || contextLost || document.hidden || surfaceView || landingBusy || disposed) return;
+  try {
   const elapsed = Math.max(0, now - (lastFrame || now));
   const dt = Math.min(elapsed / 1000, 0.05);
   lastFrame = now;
@@ -3704,10 +3799,12 @@ function animate(now) {
   moonTransitDiscs?.update(sharedFrame, camera, { selected: state.selected });
   const exposureChanging = starfield.update({ camera, date: state.date, physicalTime: sharedFrame.time, dt, brightOccupancy: brightSkyOccupancy() });
   const processedResources = frameWork.drainOne();
+  const renderStart = firstFrameAt === null ? performance.now() : 0;
   renderer.render(scene, camera);
   renderedFrames++;
   if (firstFrameAt === null) {
     firstFrameAt = performance.now();
+    firstRenderMs = firstFrameAt - renderStart;
     // Interaction handlers and session restoration are already active. Dissolve
     // the cover smoothly after a real scene frame, then admit background requests.
     sceneLoader?.setProgress(1, '星历同步完成');
@@ -3749,6 +3846,105 @@ function animate(now) {
   }
   if (animateMore) requestOrbitFrame();
   if (!orbitFrame) lastFrame = 0;
+  } catch (error) {
+    if (firstFrameAt === null && !disposed) {
+      console.error(error);
+      disposed = true;
+      fatal("浏览器无法渲染 3D 场景。请使用支持 WebGL 2 的浏览器，并启用硬件加速。");
+      return;
+    }
+    throw error;
+  }
+}
+
+function materialCompileSignature(object, material) {
+  if (material.isShaderMaterial) {
+    return `shader|${material.vertexShader}|${material.fragmentShader}|${material.side}|${material.transparent}|${material.blending}|${material.toneMapped}`;
+  }
+  const customKey = typeof material.customProgramCacheKey === "function"
+    ? material.customProgramCacheKey()
+    : "";
+  return `${material.type}|${customKey}|${Boolean(material.map)}|${Boolean(material.bumpMap)}|${Boolean(material.alphaMap)}|${material.transparent}|${material.side}|${material.blending}|${material.toneMapped}|${Boolean(object.isInstancedMesh)}|${Boolean(object.isPoints)}|${Boolean(object.isLine)}`;
+}
+
+function collectVisibleCompileTargets(rootScene) {
+  const seen = new Set();
+  const targets = [];
+  rootScene.traverseVisible((object) => {
+    if (!(object.isMesh || object.isPoints || object.isLine || object.isSprite) || !object.material) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    let hasUnseen = false;
+    for (const material of materials) {
+      if (!material) continue;
+      const signature = materialCompileSignature(object, material);
+      if (!seen.has(signature)) {
+        seen.add(signature);
+        hasUnseen = true;
+      }
+    }
+    if (hasUnseen) targets.push(object);
+  });
+  return targets;
+}
+
+async function precompileVisibleShaders(onProgress) {
+  const targets = collectVisibleCompileTargets(scene);
+  const total = targets.length;
+  if (!total) {
+    shaderCompileMs = 0;
+    return;
+  }
+  const started = performance.now();
+  let compiled = 0;
+  onProgress(0, total);
+  const parallel = Boolean(renderer.extensions?.has?.("KHR_parallel_shader_compile"))
+    && typeof renderer.compileAsync === "function";
+  if (!document.hidden) await new Promise((resolve) => requestAnimationFrame(resolve));
+  if (disposed || contextLost) return;
+  if (parallel) {
+    // Dispatch every visible shader program together so ANGLE / the WebGL driver
+    // compiles and links them in parallel off the main thread while the loader animates.
+    const jobs = targets.map((target) =>
+      Promise.resolve()
+        .then(() => renderer.compileAsync(target, camera, scene))
+        .catch((error) => {
+          console.warn("Shader precompile skipped:", error);
+        })
+        .finally(() => {
+          compiled++;
+          if (!disposed) onProgress(compiled, total);
+        }),
+    );
+    await new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearInterval(guard);
+        resolve();
+      };
+      const guard = setInterval(() => {
+        if (disposed || contextLost) done();
+      }, 100);
+      void Promise.all(jobs).then(done);
+    });
+  } else {
+    // Without KHR_parallel_shader_compile, pace compilation to one program per frame
+    // so the main thread and loading progress remain responsive.
+    for (const target of targets) {
+      if (disposed || contextLost) return;
+      if (!document.hidden) await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (disposed || contextLost) return;
+      try {
+        renderer.compile(target, camera, scene);
+      } catch (error) {
+        console.warn("Shader precompile skipped:", error);
+      }
+      compiled++;
+      onProgress(compiled, total);
+    }
+  }
+  shaderCompileMs = performance.now() - started;
 }
 
 async function prepareFirstScreen(tasks, onProgress) {
@@ -3798,6 +3994,11 @@ async function init() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     $("universe").append(renderer.domElement);
+    renderer.domElement.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      contextLost = true;
+      fatal("图形连接已中断，请重新加载页面。");
+    });
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !reducedMotion;
     controls.dampingFactor = 0.075;
@@ -3830,7 +4031,7 @@ async function init() {
     let preparedCount = 0;
     const preparationCount = uniqueTextures.length + firstScreenIds.size;
     const preparationProgress = () => {
-      const ratio = 0.62 + (preparedCount / Math.max(1, preparationCount)) * 0.34;
+      const ratio = 0.55 + (preparedCount / Math.max(1, preparationCount)) * 0.21;
       sceneLoader?.setProgress(ratio, `构建星体与轨道几何 ${preparedCount} / ${preparationCount}`);
     };
     preparationProgress();
@@ -3933,11 +4134,51 @@ async function init() {
     for (const selector of ['.topbar', '.explorer-bottom', '#planet-info', '#observation-tools', '#landmark-brief'])
       layout.observe(document.querySelector(selector));
     window.addEventListener('pagehide', () => layout.disconnect(), { once: true });
+    // Sync all first-frame uniforms, visibility, and lazily created visible extras
+    // (such as solar prominences when Sun is in view) before precompiling shaders
+    // so the first renderer.render() compiles zero additional programs.
+    camera.updateMatrixWorld();
+    dynamics.update({
+      date: state.date,
+      dt: 0,
+      moving: false,
+      selected: state.system ? null : state.selected,
+      isMobile: mobile,
+      pixelScale: height * renderer.getPixelRatio(),
+      sunInView: state.dynamics && sunProminencesInView(),
+    });
+    solarCorona?.update({
+      camera,
+      sunBody: objects.get("sun"),
+      isOverview: !state.selected,
+      solarCycleValue: dynamics.solarState()?.solarCycle ?? 0.5,
+      activityEnabled: state.dynamics,
+    });
+    objects.get("sun").root.getWorldPosition(sunLight.position);
+    dynamics.updateLighting(state, camera.position);
+    moonTransits?.setEnabled(state.shadows);
+    updateSongbird2077Orbit(0);
+    moonTransitDiscs?.update(sharedFrame, camera, { selected: state.selected });
+    starfield.update({
+      camera,
+      date: state.date,
+      physicalTime: sharedFrame.time,
+      dt: 0,
+      brightOccupancy: brightSkyOccupancy(),
+    });
+    await precompileVisibleShaders((compiled, total) => {
+      const ratio = 0.76 + (compiled / Math.max(1, total)) * 0.22;
+      sceneLoader?.setProgress(ratio, `编译天体与大气着色器 ${compiled} / ${total}`);
+    });
+    if (disposed || contextLost) return;
+    sceneLoader?.setProgress(0.99, '绘制首帧观测画面');
+    shadersReady = true;
     requestOrbitFrame();
     window.solarAtlas = {
       snapshot: () => ({
         ready: state.ready,
         loading: { firstFrameAt, interactiveAt, renderedFrames, backgroundStarted,
+          shaderCompileMs, firstRenderMs,
           queue: textureResources.queue.snapshot(), frameWork: frameWork.entries.size,
           highTextureBytes: cachedHighTextureBytes(), highTextureBudget: highTextureBudget(), ringDetails: Boolean(ringDetails) },
         selected: state.selected,

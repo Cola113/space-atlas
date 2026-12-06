@@ -62,8 +62,7 @@ const MARS_POLAR_GLSL = /* glsl */ `
   }
 
   // Footprint-filtered 4-octave spherical fBM to prevent high-frequency shimmer at distance.
-  float marsFbm(vec3 p) {
-    float fp = max(length(dFdx(p)), length(dFdy(p)));
+  float marsFbmWithFp(vec3 p, float fp) {
     float n = 0.52 * marsNoise3(p);
     float w2 = 1.0 - smoothstep(0.28, 0.95, fp * 2.07);
     n += 0.27 * marsNoise3(p * 2.07 + vec3(11.3, 4.7, -8.2)) * w2;
@@ -74,6 +73,10 @@ const MARS_POLAR_GLSL = /* glsl */ `
     return n;
   }
 
+  float marsFbm(vec3 p) {
+    return marsFbmWithFp(p, max(length(dFdx(p)), length(dFdy(p))));
+  }
+
   // Returns vec4(permIce, seasonalFrost, troughCut, iceRoughnessMask)
   vec4 evaluateMarsPolar(vec3 dir, vec3 baseRgb) {
     float latDeg = degrees(asin(clamp(dir.y, -1.0, 1.0)));
@@ -82,9 +85,11 @@ const MARS_POLAR_GLSL = /* glsl */ `
     float brightTerrain = smoothstep(0.045, 0.24, baseLuma);
 
     // Multi-scale 3D noise on unit sphere (seam-free and pole-pinch-free).
-    float macroN = marsFbm(dir * 5.2 + vec3(1.7, -2.3, 0.9));
-    float mesoN  = marsFbm(dir * 16.5 + vec3(-4.1, 3.2, 6.4));
-    float fineN  = marsFbm(dir * 42.0 + vec3(8.5, -7.2, -3.1));
+    // Compute screen-space derivative once outside conditional latitude branches.
+    float dirFp = max(length(dFdx(dir)), length(dFdy(dir)));
+    float macroN = marsFbmWithFp(dir * 5.2 + vec3(1.7, -2.3, 0.9), dirFp * 5.2);
+    float mesoN  = marsFbmWithFp(dir * 16.5 + vec3(-4.1, 3.2, 6.4), dirFp * 16.5);
+    float fineN  = marsFbmWithFp(dir * 42.0 + vec3(8.5, -7.2, -3.1), dirFp * 42.0);
 
     // ------------------------------------------------------------------
     // 1. Permanent North Polar Residual Cap — Planum Boreum (~80N–90N)
@@ -125,8 +130,8 @@ const MARS_POLAR_GLSL = /* glsl */ `
       float rawB = sin(spiralCoordB);
       float grooveA = smoothstep(0.46, 0.90, rawA);
       float grooveB = smoothstep(0.56, 0.94, rawB) * 0.62;
-      float canyonBreakA = smoothstep(-0.18, 0.44, marsFbm(dir * 9.5 + vec3(2.4, -1.7, -5.1)));
-      float canyonBreakB = smoothstep(-0.08, 0.52, marsFbm(dir * 18.0 + vec3(-4.2, 3.8, 1.9)));
+      float canyonBreakA = smoothstep(-0.18, 0.44, marsFbmWithFp(dir * 9.5 + vec3(2.4, -1.7, -5.1), dirFp * 9.5));
+      float canyonBreakB = smoothstep(-0.08, 0.52, marsFbmWithFp(dir * 18.0 + vec3(-4.2, 3.8, 1.9), dirFp * 18.0));
       float radialBand = smoothstep(0.18, 0.36, rN) * (1.0 - smoothstep(0.86, 1.06, rN));
       float spiralGrooves = clamp(grooveA * (0.25 + 0.75 * canyonBreakA) + grooveB * canyonBreakB, 0.0, 1.0) * radialBand;
 

@@ -97,6 +97,19 @@ const weather = /* glsl */ `
       + 0.11 * jupNoise(p * 4.21 + vec3(-5.2, 8.7, -3.4)) * (1.0 - smoothstep(0.24, 0.96, fp * 4.21));
   }
 
+  // Derivative-free fBM for conditional/looped branches so ANGLE/FXC never has to
+  // force-unroll screen-space derivatives across dynamic control flow.
+  float jupFbm(vec3 p) {
+    return 0.68 * jupNoise(p)
+      + 0.32 * jupNoise(p * 2.09 + vec3(7.3, -4.1, 5.9));
+  }
+
+  float jupFbm3(vec3 p) {
+    return 0.62 * jupNoise(p)
+      + 0.27 * jupNoise(p * 2.09 + vec3(7.3, -4.1, 5.9))
+      + 0.11 * jupNoise(p * 4.21 + vec3(-5.2, 8.7, -3.4));
+  }
+
   vec3 jupSphere(vec2 uv) {
     float lon = uv.x * 6.2831853, lat = (uv.y - 0.5) * 3.14159265;
     return vec3(-cos(lon) * cos(lat), sin(lat), sin(lon) * cos(lat));
@@ -130,8 +143,8 @@ const weather = /* glsl */ `
     float dist = sqrt(d2);
     float twist = spinSign * (3.15 * exp(-dist * 0.85) - time * 0.15);
     vec2 sVec = jupRotate(q, twist);
-    float nBroad = jupCloud(vec3(sVec * vec2(2.6, 5.2) + vec2(seed, -seed * 0.7), dist * 2.2));
-    float nFine  = jupCloud(vec3(sVec * 8.4 + vec2(seed * 1.7, seed * 0.6), 1.4));
+    float nBroad = jupFbm(vec3(sVec * vec2(2.6, 5.2) + vec2(seed, -seed * 0.7), dist * 2.2));
+    float nFine  = jupFbm(vec3(sVec * 8.4 + vec2(seed * 1.7, seed * 0.6), 1.4));
     float armBand = pow(0.5 + 0.5 * sin((sVec.x * 3.8 + sVec.y * 2.8) + nBroad * 2.5), 1.25);
     float wall = smoothstep(0.10, 0.38, dist) * (1.0 - smoothstep(0.76, 1.38, dist + nBroad * 0.14));
     float eye = exp(-d2 * 11.0) * (0.84 + 0.16 * nFine);
@@ -233,8 +246,8 @@ const weather = /* glsl */ `
 
     // Subtle polar atmospheric turbulence in Cartesian coordinates (blue-slate JunoCam haze).
     vec2 slowRot = jupRotate(p, -spinSign * time * 0.018);
-    float polarSwirl = jupCloud(vec3(slowRot * 26.0, isNorth * 4.5 + r * 14.0));
-    float polarFilaments = jupCloud(vec3(slowRot * 62.0 + polarSwirl * 1.1, isNorth * 9.2 + 2.1));
+    float polarSwirl = jupFbm(vec3(slowRot * 26.0, isNorth * 4.5 + r * 14.0));
+    float polarFilaments = jupFbm(vec3(slowRot * 62.0 + polarSwirl * 1.1, isNorth * 9.2 + 2.1));
 
     // Base polar palette: JunoCam moody slate-indigo haze blended with muted beige-ochre cloud tops.
     vec3 slateBase = mix(vec3(0.24, 0.34, 0.47), vec3(0.42, 0.50, 0.58), polarSwirl * 0.5 + 0.5);
@@ -352,7 +365,7 @@ const weather = /* glsl */ `
     float wakeEnv = smoothstep(0.018, 0.048, wakeX) * (1.0 - smoothstep(0.085, 0.185, wakeX))
       * exp(-pow(wakeY / 0.034, 2.0));
     if (wakeEnv > 0.005) {
-      float wakeCurl = jupCloud(vec3(wakeX * 85.0 - time * 0.14, wakeY * 140.0, time * 0.04 + 2.7));
+      float wakeCurl = jupFbm3(vec3(wakeX * 85.0 - time * 0.14, wakeY * 140.0, time * 0.04 + 2.7));
       float wakeWisp = smoothstep(-0.10, 0.68, wakeCurl);
       colour = mix(colour, vec3(0.88, 0.83, 0.74), wakeEnv * wakeWisp * (0.14 + 0.18 * activity) * detail);
     }
@@ -361,7 +374,7 @@ const weather = /* glsl */ `
     float grsRim = exp(-pow((gR - 0.96) / 0.24, 2.0));
     if (grsRim > 0.01) {
       vec2 rimSpin = jupRotate(gQ, -time * 0.14);
-      float rimCloud = jupCloud(vec3(rimSpin * 5.2, 4.1 + time * 0.03));
+      float rimCloud = jupFbm3(vec3(rimSpin * 5.2, 4.1 + time * 0.03));
       colour *= 1.0 + grsRim * rimCloud * (0.045 + 0.055 * activity) * detail * uJupiterEnabled;
     }
 

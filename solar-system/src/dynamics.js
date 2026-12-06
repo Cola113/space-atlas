@@ -182,52 +182,20 @@ export const activityProfiles = {
   },
 };
 
-const common = /* glsl */ `
-  ${EARTH_NIGHT_GLSL}
+const activityBaseUniforms = /* glsl */ `
   uniform float uActivityTime;
   uniform float uActivityEnabled;
   uniform float uActivityDetail;
   uniform float uActivityEvent;
   uniform float uActivityProgress;
+`;
+
+const flowUniforms = /* glsl */ `
   uniform float uFlowPhase;
   uniform vec3 uWeatherOffset;
-  uniform vec3 uSurfaceSun;
-  uniform vec3 uRingSun;
-  uniform mat3 uSurfaceToCloud;
-  uniform sampler2D uCloudTexture;
-  uniform sampler2D uObservedCloudPrevious;
-  uniform sampler2D uObservedCloudNext;
-  uniform float uObservedClouds;
-  uniform float uObservedCloudAvailable;
-  uniform float uObservedCloudBlend;
-  uniform sampler2D uNightTexture;
-  uniform sampler2D uRingOpticalDepth;
-  uniform sampler2D uRingScattering;
-  uniform float uRingScatteringRow;
-  uniform float uRingScatteringRows;
-  uniform vec2 uRingSpan;
-  uniform vec3 uRingCamera;
-  uniform float uRingPhaseG;
-  uniform float uRingSurgeScale;
-  ${RING_PHOTOMETRY_GLSL}
-  uniform float uCloudAvailable;
-  uniform float uCloudVisible;
-  uniform float uNightEnabled;
-  uniform float uShadowEnabled;
-  // Polar/equatorial semi-axis ratio, 1 for a round body. Shadows and occlusions here
-  // are measured in units of the equatorial radius, which is the unit the globe and the
-  // ring geometry are both built in, so the scene's own radius scale never enters.
-  uniform float uBodyPolarRatio;
-  uniform float uSunAngularRadius;
-  ${MOON_TRANSIT_GLSL}
-  varying vec3 vActivityDir;
-  varying vec2 vActivityUv;
-  varying vec3 vActivityPosition;
-  ${simplex}
-  float weatherNoise(vec3 p) {
-    return .64 * snoise(p) + .27 * snoise(p * 2.03 + 7.1)
-      + .09 * snoise(p * 4.07 - 2.3);
-  }
+`;
+
+const sampleGlobeGlsl = /* glsl */ `
   vec4 sampleGlobe(sampler2D image, vec2 uv) {
     // Keep longitude continuous for filtering; the sampler handles wrapping.
     uv.y = clamp(uv.y, .002, .998);
@@ -237,11 +205,17 @@ const common = /* glsl */ `
     dy.x -= floor(dy.x + .5);
     return textureGrad(image, uv, dx, dy);
   }
+`;
+
+const flowCycleGlsl = /* glsl */ `
   vec3 flowCycle() {
     // The resetting sample has zero weight and zero weight derivative.
     return vec3((vec2(uFlowPhase, fract(uFlowPhase + .5)) - .5) * ${FLOW_PERIOD.toFixed(1)},
       .5 - .5 * cos(uFlowPhase * 6.2831853));
   }
+`;
+
+const vortexUvGlsl = /* glsl */ `
   vec2 vortexUv(vec2 p, vec2 center, vec2 size, float angle) {
     vec2 d = p - center;
     d.x = fract(d.x + .5) - .5;
@@ -251,6 +225,33 @@ const common = /* glsl */ `
     q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
     return p + q * size - d;
   }
+`;
+
+const weatherNoiseGlsl = /* glsl */ `
+  float weatherNoise(vec3 p) {
+    return .64 * snoise(p) + .27 * snoise(p * 2.03 + 7.1)
+      + .09 * snoise(p * 4.07 - 2.3);
+  }
+`;
+
+const earthNightBlockGlsl = /* glsl */ `
+  ${EARTH_NIGHT_GLSL}
+  uniform sampler2D uNightTexture;
+  uniform float uNightEnabled;
+`;
+
+const earthCloudBlockGlsl = /* glsl */ `
+  uniform vec3 uSurfaceSun;
+  uniform mat3 uSurfaceToCloud;
+  uniform sampler2D uCloudTexture;
+  uniform sampler2D uObservedCloudPrevious;
+  uniform sampler2D uObservedCloudNext;
+  uniform float uObservedClouds;
+  uniform float uObservedCloudAvailable;
+  uniform float uObservedCloudBlend;
+  uniform float uCloudAvailable;
+  uniform float uCloudVisible;
+  uniform float uShadowEnabled;
   float stormCloud(vec2 uv, vec2 center, float time) {
     vec2 d = uv - center;
     d.x = fract(d.x + .5) - .5;
@@ -294,23 +295,88 @@ const common = /* glsl */ `
     vapor = max(vapor, stormCloud(uv,vec2(.773,.45),t) * a * (.24 + uActivityEvent * .74));
     return mix(mapped,vapor,a);
   }
-  float sphereShadow(vec3 p, vec3 sunDirection) {
-    float along = dot(p,sunDirection);
-    float closest = sqrt(max(dot(p,p) - along * along,0.0));
-    return along < 0.0 ? smoothstep(.982,1.018,closest) : 1.0;
-  }
 `;
+
+const ringShadowUniformsGlsl = /* glsl */ `
+  uniform sampler2D uRingOpticalDepth;
+  uniform vec2 uRingSpan;
+  uniform float uShadowEnabled;
+  // Polar/equatorial semi-axis ratio, 1 for a round body. Shadows and occlusions here
+  // are measured in units of the equatorial radius, which is the unit the globe and the
+  // ring geometry are both built in, so the scene's own radius scale never enters.
+  uniform float uBodyPolarRatio;
+  uniform float uSunAngularRadius;
+`;
+
+const ringPhotometryBlockGlsl = /* glsl */ `
+  uniform vec3 uRingSun;
+  uniform sampler2D uRingScattering;
+  uniform float uRingScatteringRow;
+  uniform float uRingScatteringRows;
+  uniform vec3 uRingCamera;
+  uniform float uRingPhaseG;
+  uniform float uRingSurgeScale;
+  ${RING_PHOTOMETRY_GLSL}
+`;
+
+function fragmentHeaderFor(key) {
+  const isSun = key === "sun";
+  const isEarthSurface = key === "earth-surface";
+  const isEarthClouds = key === "earth-clouds";
+  const isEarth = isEarthSurface || isEarthClouds;
+  const isRingSurface = key === "ring-surface";
+  const isSaturnShadow = key === "saturn" || key === "saturn-rings" || isRingSurface;
+  const hasMoonTransit = key === "jupiter" || key === "saturn" || key === "neptune";
+  const isTitan = key === "titan";
+  const isIo = key === "io";
+  const isMarsDust = key === "mars-dust";
+  const needsActivityDirUv = isSun || isEarth || isTitan || isIo || isMarsDust;
+  const parts = [
+    needsActivityDirUv
+      ? "varying vec3 vActivityDir; varying vec2 vActivityUv; varying vec3 vActivityPosition;"
+      : "varying vec3 vActivityPosition;",
+  ];
+  if (isSun || isEarth || isTitan || isIo || isMarsDust) parts.push(activityBaseUniforms);
+  if (isEarth || isTitan) parts.push(flowUniforms);
+  if (isSun || isEarth || isTitan || isIo || isMarsDust) parts.push(simplex);
+  if (isEarth || isTitan || isIo || isMarsDust) parts.push(weatherNoiseGlsl);
+  if (isSun || isEarth || isTitan) parts.push(sampleGlobeGlsl);
+  if (isEarth || isTitan) parts.push(flowCycleGlsl);
+  if (isTitan) parts.push(vortexUvGlsl);
+  if (isEarthSurface) parts.push(earthNightBlockGlsl);
+  if (isEarth) parts.push(earthCloudBlockGlsl);
+  if (isSaturnShadow) parts.push(ringShadowUniformsGlsl);
+  if (isRingSurface) parts.push(ringPhotometryBlockGlsl, ringSurfaceVaryings);
+  if (isSaturnShadow) parts.push(saturnShadowFunctions);
+  if (hasMoonTransit) parts.push(MOON_TRANSIT_GLSL);
+  if (isSun) {
+    parts.push(`
+      varying vec3 vSolarViewNormal;
+      varying vec3 vSolarViewDir;
+      uniform float uSolarFilter;
+      uniform vec3 uEruptionAxis;
+      ${SOLAR_OPTICS_GLSL}
+      ${SOLAR_SUNSPOT_GLSL}
+    `);
+  }
+  return parts.join("\n");
+}
 
 function patchMaterial(material, key, uniforms, snippets) {
   material.onBeforeCompile = (shader) => {
     const isSun = key === "sun";
     const ringSurface = key === "ring-surface";
     const saturnShadow = key === "saturn" || key === "saturn-rings" || ringSurface;
+    const needsActivityDirUv = isSun || key === "earth-surface" || key === "earth-clouds"
+      || key === "titan" || key === "io" || key === "mars-dust";
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vActivityDir; varying vec2 vActivityUv; varying vec3 vActivityPosition;" +
+        "#include <common>\n" +
+          (needsActivityDirUv
+            ? "varying vec3 vActivityDir; varying vec2 vActivityUv; varying vec3 vActivityPosition;"
+            : "varying vec3 vActivityPosition;") +
           (isSun ? "\nvarying vec3 vSolarViewNormal; varying vec3 vSolarViewDir;" : "") +
           (saturnShadow ? "\nvarying mat3 vActivityViewToLocal;" : "") +
           (ringSurface ? "\nattribute vec4 aRingProfile; attribute float aRingRegion; attribute float aRingEdge; attribute float aRingHalfWidth; attribute float aRingRoom;"
@@ -319,7 +385,10 @@ function patchMaterial(material, key, uniforms, snippets) {
       )
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvActivityDir = normalize(position); vActivityUv = uv; vActivityPosition = position;" +
+        "#include <begin_vertex>\n" +
+          (needsActivityDirUv
+            ? "vActivityDir = normalize(position); vActivityUv = uv; vActivityPosition = position;"
+            : "vActivityPosition = position;") +
           (saturnShadow ? "\nvActivityViewToLocal = transpose(mat3(modelViewMatrix));" : "") +
           (ringSurface ? /* glsl */ `
             vRingProfile = aRingProfile; vRingRegion = aRingRegion;
@@ -363,7 +432,7 @@ function patchMaterial(material, key, uniforms, snippets) {
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <common>",
-      `#include <common>\n${common}${isSun ? `\nvarying vec3 vSolarViewNormal; varying vec3 vSolarViewDir;\nuniform float uSolarFilter;\nuniform vec3 uEruptionAxis;\n${SOLAR_OPTICS_GLSL}\n${SOLAR_SUNSPOT_GLSL}` : ""}${ringSurface ? ringSurfaceVaryings : ""}${saturnShadow ? saturnShadowFunctions : ""}`,
+      `#include <common>\n${fragmentHeaderFor(key)}`,
     );
     for (const [chunk, source] of Object.entries(snippets)) {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -713,10 +782,14 @@ function attachRingSurface(record) {
 
 // Mars's seasonal caps & permanent polar morphology are owned by mars-polar.js,
 // shared between overview and landing skies.
-function attachMarsFrost(record) {
-  if (!record.body.mesh?.material) return;
-  record.marsPolar = createMarsPolarUniforms();
-  patchMarsPolar(record.body.mesh.material, record.marsPolar);
+function ensureMarsFrostUniforms(record) {
+  record.marsPolar ??= createMarsPolarUniforms();
+}
+
+function attachMarsFrost(record, material = record.body.mesh?.material) {
+  if (!material) return;
+  ensureMarsFrostUniforms(record);
+  patchMarsPolar(material, record.marsPolar);
 }
 
 function attachDust(record) {
@@ -984,14 +1057,61 @@ export function createDynamics(objects, { defer = false } = {}) {
     if (!defer) activate(body.id);
   }
 
-  function activate(id) {
+  function patchSurfaceMaterial(id, material) {
+    const record = records.get(id);
+    if (!record || !material) return false;
+    const body = record.body;
+    if (body.id === "mars") {
+      attachMarsFrost(record, material);
+      return true;
+    }
+    if (body.id === "saturn") {
+      patchMaterial(material, body.id, record.uniforms, {
+        lights_fragment_begin: moonTransitDirectLighting(saturnDirectLighting(
+          // Origin the shadow ray at the real surface point. Re-normalising it would
+          // lift the ray off a flattened globe and slide the band in latitude.
+          "ringTransmission(vActivityPosition,normalize(vActivityViewToLocal * directLight.direction))",
+        )),
+      });
+      patchSaturnWeather(material, record.weather);
+      return true;
+    }
+    if (body.id === "venus") {
+      patchVenusWeather(material, record.weather);
+      return true;
+    }
+    if (body.id === "jupiter") {
+      patchMaterial(material, body.id, record.uniforms, {
+        lights_fragment_begin: moonTransitDirectLighting(),
+      });
+      patchJupiterWeather(material, record.weather);
+      return true;
+    }
+    if (body.id === "uranus") {
+      patchUranusWeather(material, record.weather);
+      return true;
+    }
+    if (body.id === "neptune") {
+      patchMaterial(material, body.id, record.uniforms, {
+        lights_fragment_begin: moonTransitDirectLighting(),
+      });
+      patchNeptuneWeather(material, record.weather);
+      return true;
+    }
+    return false;
+  }
+
+  function activate(id, { deferSurface = false } = {}) {
     const record = records.get(id);
     if (!record || record.activated) return;
     record.activated = true;
     const body = record.body;
     refreshTextures(id);
     if (body.id === "sun") attachSolarSurface(record);
-    if (body.id === "mars") attachMarsFrost(record);
+    if (body.id === "mars") {
+      ensureMarsFrostUniforms(record);
+      if (!deferSurface) attachMarsFrost(record);
+    }
     if (body.id === "earth") {
       attachEarthClouds(record);
       attachEarthSurface(record);
@@ -1016,27 +1136,19 @@ export function createDynamics(objects, { defer = false } = {}) {
       )
     ) {
       // Venus, Jupiter, Saturn, Uranus and Neptune own their map stage through dedicated
-      // weather modules; Titan keeps the shared gasMap flow.
-      const dedicated =
-        body.id === 'saturn' || body.id === 'venus' || body.id === 'neptune'
-        || body.id === 'jupiter' || body.id === 'uranus';
-      patchMaterial(body.mesh.material, body.id, record.uniforms, {
-        map_fragment: dedicated ? '#include <map_fragment>' : gasMap(body.id),
-        ...(body.id === "saturn"
-          ? { lights_fragment_begin: moonTransitDirectLighting(saturnDirectLighting(
-              // Origin the shadow ray at the real surface point. Re-normalising it would
-              // lift the ray off a flattened globe and slide the band in latitude.
-              "ringTransmission(vActivityPosition,normalize(vActivityViewToLocal * directLight.direction))",
-            )) }
-          : body.id === 'jupiter' || body.id === 'neptune' ? { lights_fragment_begin: moonTransitDirectLighting() } : {}),
-      });
+      // weather modules; Titan keeps the shared gasMap flow. Uniforms are always created
+      // upfront so snapshots, polar maps and lighting sync stay valid even when the heavy
+      // surface shader is deferred for fast overview startup.
+      if (body.id === "titan") {
+        patchMaterial(body.mesh.material, body.id, record.uniforms, {
+          map_fragment: gasMap(body.id),
+        });
+      }
       if (body.id === 'saturn') {
         record.weather = createSaturnWeatherUniforms();
-        patchSaturnWeather(body.mesh.material, record.weather);
       }
       if (body.id === 'venus') {
         record.weather = createVenusWeatherUniforms();
-        patchVenusWeather(body.mesh.material, record.weather);
       }
       if (body.id === 'jupiter') {
         record.weather = createJupiterWeatherUniforms();
@@ -1048,17 +1160,17 @@ export function createDynamics(objects, { defer = false } = {}) {
           record.weather.uJupiterSouthPoleMap.value = body.jupiterSouthPoleMap;
           record.weather.uJupiterSouthPoleReady.value = 1;
         }
-        patchJupiterWeather(body.mesh.material, record.weather);
       }
       if (body.id === 'uranus') {
         record.weather = createUranusWeatherUniforms();
         record.uranusStormOrigin = uranusStormOrigin(0, 0.96);
-        patchUranusWeather(body.mesh.material, record.weather);
       }
       if (body.id === 'neptune') {
         record.weather = createNeptuneWeatherUniforms();
         record.vortexOrigin = neptuneVortexOrigin(0);
-        patchNeptuneWeather(body.mesh.material, record.weather);
+      }
+      if (!deferSurface && body.id !== "titan") {
+        patchSurfaceMaterial(body.id, body.mesh.material);
       }
     }
     if (body.ring && ringSystems[body.id]) attachRingSurface(record);
@@ -1317,7 +1429,7 @@ export function createDynamics(objects, { defer = false } = {}) {
   }
 
   return {
-    update, activate, refreshTextures,
+    update, activate, patchSurfaceMaterial, refreshTextures,
     setJupiterPolarMaps(northMap, southMap) {
       const record = records.get('jupiter');
       if (!record?.weather) return;
