@@ -43,21 +43,24 @@ SITES = [
       'references': ['NASA/JPL-Caltech/University of Arizona HiRISE PSP_007769_9010 (orbital morphology only)',
                      'atlas-work/refs/phobos-20260927/SOURCES.md (local source log)'],
       'requestedSizeAccepted': None, 'sourceNative2to1': False, 'aiUpscaled': False}),
-    ('phobos-311e', 'phobos-311E-raw.png',
-     'reference-redraw with MRO HiRISE orbital imagery',
-     'Provider frame 1376x768 was reparameterized to 360x180 at 3840x1920; it is not a native 2:1 '
-     'source and the local Lanczos resize is not AI upscaling. Black vacuum sky removed above a per-column '
-     'source-pixel skyline; all terrain below it stays opaque, including dark crater-wall shadows; '
-     'narrow wrap blend; nadir smoothing; WebP encoding. Phobos has no ground panorama: the Stickney '
-     'candidate terrain is a new ground-level redraw informed by the saved MRO HiRISE orbital references, '
-     'with no source pixel claimed as surveyed ground.',
-     {'generatedOn': '2026-09-27',
-      'model': 'unverified (Antigravity generate_image)',
-      'requestedQuality': None, 'requestedSize': None, 'requestedAspectRatio': '16:9',
+    ('phobos-311e', 'phobos-311e-raw.png',
+     'reference-redraw with MRO HiRISE orbital morphology (gemini-nano-banana-2.1 4K)',
+     'Native 4K 16:9 frame (5504x3072) generated via GCP Vertex AI gemini-nano-banana-2.1; '
+     '96px left and 64px right outer smear margins trimmed, seamlessly wrapped across a 300-column DP '
+     'wavy overlap seam, per-column vacuum skyline traced and placed with peak rim at 45.5 deg '
+     '(~32.4-45.3 deg around the basin, ~36.4 deg toward Mars azimuth 91 deg) to restore deep Stickney '
+     'Crater walls and lower-limb Mars rim occlusion while keeping Mars center (38.1-43.8 deg) clear '
+     'for aiming, downsampled via Lanczos to 4096x2048 RGBA WebP (no upscaling), RGB seam-blended '
+     'and nadir smoothed with solid interior alpha preserved.',
+     {'generatedOn': '2026-12-01',
+      'reprocessedOn': '2026-12-07',
+      'model': 'gemini-nano-banana-2.1',
+      'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
       'generationRecord': 'phobos-generation-notes-20260927.md',
       'references': ['NASA/JPL-Caltech/University of Arizona HiRISE PSP_007769_9010 (orbital morphology only)',
                      'atlas-work/refs/phobos-20260927/SOURCES.md (local source log)'],
-      'requestedSizeAccepted': None, 'sourceNative2to1': False, 'aiUpscaled': False}),
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
     ('moon-farside', 'moon-farside-retry-1.png',
      'reference-edit with same-body material reference',
      'Provider frame 3840x2160 reparameterized to 360x180 at 3840x1920; top-connected black sky removed; '
@@ -235,8 +238,10 @@ for site_id, filename, mode, processing, extra in SITES:
     source = args.sources / 'raw' / filename
     # The earth sky carries an atmospheric band the black flood fill would keep;
     # its transparent region needs the per-column skyline trace instead.
-    if site_id in ('phobos-60e', 'phobos-311e'):
+    if site_id == 'phobos-60e':
         image = panorama_with_vacuum_skyline(source)
+    elif site_id == 'phobos-311e':
+        image = panorama_with_vacuum_dp_wrap(source, size=(4096, 2048), overlap=300, max_horizon_deg=45.5, trim_x=(96, 64))
     elif site_id == 'triton':
         image = panorama_with_vacuum_dp_wrap(source, size=(4096, 2048), overlap=280)
     elif site_id == 'iapetus':

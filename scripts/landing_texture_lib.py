@@ -248,9 +248,15 @@ def panorama_with_dp_wrap(source, size=(3840, 1920), overlap=240):
     return Image.fromarray(np.uint8(np.clip(a, 0, 255)))
 
 
-def panorama_with_vacuum_dp_wrap(source, size=(4096, 2048), overlap=280, max_horizon_deg=None):
+def panorama_with_vacuum_dp_wrap(source, size=(4096, 2048), overlap=280, max_horizon_deg=None, trim_x=0):
     """DP wavy seam wrap followed by per-column vacuum skyline trace at source resolution."""
     original = Image.open(source).convert('RGB')
+    if isinstance(trim_x, (tuple, list)):
+        trim_left, trim_right = int(trim_x[0]), int(trim_x[1])
+    else:
+        trim_left = trim_right = int(trim_x or 0)
+    if trim_left or trim_right:
+        original = original.crop((trim_left, 0, original.width - trim_right, original.height))
     arr = np.asarray(original, dtype=np.float32)
     height, width, _ = arr.shape
     overlap = min(overlap, width // 6)
@@ -311,15 +317,24 @@ def panorama_with_vacuum_dp_wrap(source, size=(4096, 2048), overlap=280, max_hor
     alpha = np.uint8(np.round(coverage * 255))
     rgba = np.dstack([rgb, alpha])
     if max_horizon_deg is None:
-        resized = Image.fromarray(rgba).resize(size, Image.Resampling.LANCZOS)
-        return wrap(resized)
+        result = Image.fromarray(rgba).resize(size, Image.Resampling.LANCZOS)
+    else:
+        src_top = max(0, int(np.floor(boundary.min())) - 4)
+        dst_top = round(size[1] * (0.5 - max_horizon_deg / 180.0))
+        terrain = Image.fromarray(rgba[src_top:, :, :]).resize((size[0], size[1] - dst_top), Image.Resampling.LANCZOS)
+        result = Image.new('RGBA', size, (0, 0, 0, 0))
+        result.paste(terrain, (0, dst_top))
 
-    src_top = max(0, int(np.floor(boundary.min())) - 4)
-    dst_top = round(size[1] * (0.5 - max_horizon_deg / 180.0))
-    terrain = Image.fromarray(rgba[src_top:, :, :]).resize((size[0], size[1] - dst_top), Image.Resampling.LANCZOS)
-    canvas = Image.new('RGBA', size, (0, 0, 0, 0))
-    canvas.paste(terrain, (0, dst_top))
-    return wrap(canvas)
+    # Keep RGB edge-blended and nadir-smoothed via wrap(), while preserving the
+    # crisp per-column vacuum alpha (so edge alpha never subtracts 1-2 from an
+    # adjacent higher ridge 40px away and triggers a terrain-hole failure).
+    orig_alpha = np.asarray(result)[..., 3].copy()
+    edge_alpha = np.uint8(np.round((orig_alpha[:, 0].astype(np.float32) + orig_alpha[:, -1].astype(np.float32)) * 0.5))
+    orig_alpha[:, 0] = edge_alpha
+    orig_alpha[:, -1] = edge_alpha
+    wrapped = np.asarray(wrap(result)).copy()
+    wrapped[..., 3] = orig_alpha
+    return Image.fromarray(wrapped)
 
 
 def sha256(path):

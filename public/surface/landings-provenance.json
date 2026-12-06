@@ -503,6 +503,7 @@
     {
       "id": "phobos-311e",
       "generatedOn": "2026-12-01",
+      "reprocessedOn": "2026-12-07",
       "mode": "reference-redraw with MRO HiRISE orbital morphology (gemini-nano-banana-2.1 4K)",
       "sourceFile": "phobos-311e-raw.png",
       "sourceDimensions": [
@@ -513,11 +514,11 @@
         4096,
         2048
       ],
-      "sourceSha256": "e517548a7feb409d8d354a05dc308565e2120ced8e653ae2f2591fb05328ed9c",
+      "sourceSha256": "732fa44ce62e21187e4c0b418aa8cd8a65d8abad54ee8ae25f5c74bff57fa29f",
       "file": "phobos-311e.webp",
-      "sha256": "b9382ccd508a333dd1486b837c8d454de722da735a5b1c35259ef8661e145ca4",
-      "bytes": 925110,
-      "processing": "Native 4K 16:9 frame (5504x3072) generated via GCP Vertex AI gemini-nano-banana-2.1; 64px outer margin trimmed, seamlessly wrapped across a 300-column DP wavy overlap seam, per-column vacuum skyline traced and placed <= 18 deg peak rim so overhead Mars (38-44 deg) remains unobstructed, downsampled via Lanczos to 4096x2048 RGBA WebP (no upscaling), nadir smoothed.",
+      "sha256": "381f7542725d6a90815a8af609321406509a28086a574f3caf312d0964ee48ff",
+      "bytes": 1540600,
+      "processing": "Native 4K 16:9 frame (5504x3072) generated via GCP Vertex AI gemini-nano-banana-2.1; 96px left and 64px right outer smear margins trimmed, seamlessly wrapped across a 300-column DP wavy overlap seam, per-column vacuum skyline traced and placed with peak rim at 45.5 deg (~32.4-45.3 deg around the basin, ~36.4 deg toward Mars azimuth 91 deg) to restore deep Stickney Crater walls and lower-limb Mars rim occlusion while keeping Mars center (38.1-43.8 deg) clear for aiming, downsampled via Lanczos to 4096x2048 RGBA WebP (no upscaling), RGB seam-blended and nadir smoothed with solid interior alpha preserved.",
       "model": "gemini-nano-banana-2.1",
       "requestedQuality": null,
       "requestedSize": "4K",
@@ -532,8 +533,8 @@
       "sourceNative2to1": false,
       "aiUpscaled": false,
       "provider": "gcp-vertex-ai",
-      "fileSha256": "dbd5154c1faaef6bb471b53894331de14373364270a52768de8323f8c0019e58",
-      "fileBytes": 1186528
+      "fileSha256": "381f7542725d6a90815a8af609321406509a28086a574f3caf312d0964ee48ff",
+      "fileBytes": 1540600
     },
     {
       "id": "moon-tycho",
@@ -655,5 +656,5 @@
       "processing": "100% of real 1971 Apollo 15 Hadley-Apennine panorama pixels including Lunar Module Falcon (rows 0..2460) preserved byte-for-byte (maxDiff=0). Lower flat-grey unobserved nadir zone (rows 2500..4096) regenerated from two overlapping 4K 16:9 (5504x3072) reference tiles via gemini-nano-banana-2.1, 5-level Laplacian pyramid blended across both 384px horizontal overlaps, tone-matched, nadir smoothed, and derived to moon-4k.webp (4096x2048)."
     }
   ],
-  "updatedOn": "2026-11-28"
+  "updatedOn": "2026-12-07"
 }

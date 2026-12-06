@@ -677,24 +677,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1205242,
-      "sourceSha256": "a130b75d1a6d0a73b1bf5f76db45204621437b5f1ff25c528d12023620d01fa0",
+      "sourceBytes": 1540600,
+      "sourceSha256": "381f7542725d6a90815a8af609321406509a28086a574f3caf312d0964ee48ff",
       "output": "surface/optimized/phobos-311e-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 267206,
-      "sha256": "348e2892ec7de247d0701e79654d86af39544b4e30bb555ed73a5339cfa57d06",
+      "bytes": 343444,
+      "sha256": "38e9a413fffe7cf96137bb02d65fd126de9216ce78c68ecb5cff1961253394e1",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.85333738041148,
-      "sourceSeam": 3.0864583333333333,
-      "seam": 3.9270833333333335,
+      "psnr": 39.07629740556,
+      "sourceSeam": 4.279861111111111,
+      "seam": 5.064583333333333,
       "alphaIdentical": true
     },
     {
