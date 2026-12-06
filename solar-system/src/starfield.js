@@ -107,17 +107,23 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
   group.add(dome);
 
   let background;
+  let catalogueJob = null;
+  let galaxyJob = null;
   function schedule(key, work) {
     return frameWork ? frameWork.run(key, work, { priority: -10 }) : Promise.resolve().then(work);
   }
-  function loadBackground() {
-    if (background) return background;
+  function loadCatalogueTask() {
+    if (fullCatalogue) return Promise.resolve();
+    if (catalogueJob) return catalogueJob;
+    catalogueFailed = false;
     const loadCatalogue = async signal => {
       const response = await fetch('/solar-system/sky/hyg-v41-mag65.json', { signal });
       if (!response.ok) throw new Error('Star catalogue unavailable');
       return response.json();
     };
-    const catalogueReady = (resources ? resources.queue.run('star-catalogue', loadCatalogue, { priority: -10 }) : loadCatalogue(abort.signal))
+    const job = (resources
+      ? resources.queue.run('star-catalogue', loadCatalogue, { priority: -10, timeout: 30000 })
+      : loadCatalogue(abort.signal))
       .then(data => {
         if (disposed) return;
         if (data.version !== 1 || data.epoch !== 'J2000.0' || !Array.isArray(data.stars) || data.stars.length < 8000 || data.stars.length > 12000 ||
@@ -128,11 +134,22 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
           if (disposed) return;
           const geometry = geometryFor(data.stars);
           points.geometry.dispose(); points.geometry = geometry;
-          count = data.stars.length; fullCatalogue = true;
+          count = data.stars.length; fullCatalogue = true; catalogueFailed = false;
         });
-      }).catch(() => { if (!disposed) catalogueFailed = true; });
+      })
+      .catch(() => { if (!disposed) catalogueFailed = true; })
+      .finally(() => { if (catalogueJob === job) catalogueJob = null; });
+    catalogueJob = job;
+    return job;
+  }
+  function loadGalaxyTask() {
+    if (galaxyReady) return Promise.resolve();
+    if (galaxyJob) return galaxyJob;
+    galaxyFailed = false;
     const galaxyUrl = '/solar-system/sky/gaia-edr3-diffuse.webp';
-    const galaxyPromise = (resources ? resources.texture(galaxyUrl, { priority: -10 }) : new THREE.TextureLoader().loadAsync(galaxyUrl))
+    const job = (resources
+      ? resources.texture(galaxyUrl, { priority: -10, timeout: 30000 })
+      : new THREE.TextureLoader().loadAsync(galaxyUrl))
       .then(texture => {
         if (disposed) { texture.dispose(); return; }
         return schedule('galaxy-upload', () => {
@@ -142,16 +159,34 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
           renderer.initTexture(texture);
           dome.material.uniforms.uMap.value.dispose();
           dome.material.uniforms.uMap.value = texture;
-          galaxyReady = true;
+          galaxyReady = true; galaxyFailed = false;
         });
-      }).catch(() => { if (!disposed) galaxyFailed = true; });
-    background = Promise.all([catalogueReady, galaxyPromise]);
+      })
+      .catch(() => { if (!disposed) galaxyFailed = true; })
+      .finally(() => { if (galaxyJob === job) galaxyJob = null; });
+    galaxyJob = job;
+    return job;
+  }
+  function loadBackground() {
+    if (disposed) return Promise.resolve();
+    if (!background || catalogueFailed || galaxyFailed) {
+      background = Promise.all([loadCatalogueTask(), loadGalaxyTask()]);
+    }
+    return background;
+  }
+  function retryFailed() {
+    if (disposed || (!catalogueFailed && !galaxyFailed)) return Promise.resolve();
+    const tasks = [];
+    if (catalogueFailed) tasks.push(loadCatalogueTask());
+    if (galaxyFailed) tasks.push(loadGalaxyTask());
+    background = Promise.all(tasks);
     return background;
   }
   if (autoStart) loadBackground();
   return {
     group,
     loadBackground,
+    retryFailed,
     get ready() { return background || Promise.resolve(); },
     update({ camera, date, physicalTime, dt, brightOccupancy = 0 }) {
       group.position.copy(camera.position);

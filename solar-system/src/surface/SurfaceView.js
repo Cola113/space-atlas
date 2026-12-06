@@ -575,12 +575,22 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     if (moves[event.key]) {event.preventDefault();motion=null;heading+=moves[event.key][0]/magnification;pitch+=moves[event.key][1]/magnification;invalidate();}
   });
 
-  async function texture(url) {
-    const result = await new THREE.TextureLoader().loadAsync(url);
-    if(disposed){result.dispose();throw new Error('观景已关闭');}
-    textures.add(result);result.colorSpace=THREE.SRGBColorSpace;
-    result.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-    return result;
+  async function texture(url, attempts = 2) {
+    let failure;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        const result = await new THREE.TextureLoader().loadAsync(url);
+        if(disposed){result.dispose();throw new Error('观景已关闭');}
+        textures.add(result);result.colorSpace=THREE.SRGBColorSpace;
+        result.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+        return result;
+      } catch (error) {
+        if (disposed) throw error;
+        failure = error;
+        if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, 600 * attempt));
+      }
+    }
+    throw failure;
   }
   async function panorama(url) {
     const optimized = optimizedPanoramas[url];

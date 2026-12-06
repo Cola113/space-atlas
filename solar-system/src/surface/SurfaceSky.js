@@ -191,6 +191,31 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   // discs from their own moons while the overview drew them oblate.
   const earthNight=[];  // {globe, uniforms} for every globe that shows the night side
   const textureLoader=new THREE.TextureLoader();
+  const ownedTextures=new Set();
+  const retryTimers=new Set();
+  signal?.addEventListener('abort',()=>{
+    for(const timer of retryTimers)clearTimeout(timer);
+    retryTimers.clear();
+    for(const tex of ownedTextures)tex.dispose();
+    ownedTextures.clear();
+  },{once:true});
+  function loadSkyTexture(url,onLoad,{attempts=2,delayMs=800}={}){
+    let attempt=0;
+    const run=()=>{
+      if(signal.aborted)return;
+      attempt++;
+      textureLoader.load(url,tex=>{
+        if(signal.aborted){tex.dispose();return;}
+        ownedTextures.add(tex);
+        onLoad(tex);
+      },undefined,()=>{
+        if(signal.aborted||attempt>=attempts)return;
+        const timer=setTimeout(()=>{retryTimers.delete(timer);run();},delayMs*attempt);
+        retryTimers.add(timer);
+      });
+    };
+    run();
+  }
   function addGlobe(id,name,radiusKm,map,emissive=false,detailed=Boolean(map)) {
     const isSun = id === 'sun';
     const material=emissive
@@ -206,13 +231,13 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       jupWeather.uJupiterEnabled.value=0;
       jupWeather.uJupiterLightningEnabled.value=0;
       patchJupiterWeather(material,jupWeather);
-      const loadPole=(url,mapUniform,readyUniform)=>textureLoader.load(url,tex=>{
-        if(signal.aborted){tex.dispose();return;}
+      const loadPole=(url,mapUniform,readyUniform)=>loadSkyTexture(url,tex=>{
         tex.colorSpace=THREE.SRGBColorSpace;
         tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
         mapUniform.value=tex;
         readyUniform.value=1;
-      },undefined,()=>{});
+        onCatalogueReady?.();
+      });
       loadPole(JUPITER_POLAR_MAP_URLS.north,jupWeather.uJupiterNorthPoleMap,jupWeather.uJupiterNorthPoleReady);
       loadPole(JUPITER_POLAR_MAP_URLS.south,jupWeather.uJupiterSouthPoleMap,jupWeather.uJupiterSouthPoleReady);
     }
@@ -245,11 +270,10 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   function loadNeighbourTexture(globe,id) {
     const url=bodyTexturePath(id);
     if(!url)return;
-    textureLoader.load(url,texture=>{
-      if(signal.aborted){texture.dispose();return;}
+    loadSkyTexture(url,texture=>{
       texture.colorSpace=THREE.SRGBColorSpace;
       setGlobeMap(globe, texture);
-    },undefined,()=>{});
+    });
   }
   if(parentMap)parentMap.wrapS=THREE.RepeatWrapping;
   const globe=addGlobe(site.parent.toLowerCase(),site.parent,site.parentRadiusKm,parentMap,site.parent==='Sun',true);
@@ -331,14 +355,14 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   function enableEarthNight(globe){
     if(!globe||!globe.material.map||globe.userData.earthNight)return;
     globe.userData.earthNight=true;
-    textureLoader.load('/solar-system/textures/earth_night_2016.jpg',nightMap=>{
-      if(signal.aborted){nightMap.dispose();return;}
+    loadSkyTexture('/solar-system/textures/earth_night_2016.jpg',nightMap=>{
       nightMap.colorSpace=THREE.SRGBColorSpace;
       const uniforms=patchEarthNightMaterial(globe.material,nightMap);
       const entry={globe,uniforms};
       syncEarthNightEntry(entry);
       earthNight.push(entry);
-    },undefined,()=>{});
+      onCatalogueReady?.();
+    });
   }
   if(objects.get('Earth')?.globe.material.map)enableEarthNight(objects.get('Earth').globe);
 

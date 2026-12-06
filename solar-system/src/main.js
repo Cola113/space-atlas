@@ -157,8 +157,12 @@ const textureResources = createTextureResources(configureTexture);
 const frameWork = new FrameWorkQueue(requestOrbitFrame);
 const textureFailures = new Map();
 const baseJobs = new Map();
+const baseTextureJobs = new Map();
+const loadedBaseTextures = new Set();
+const baseTexturePriorities = new Map();
 const textureMap = new Map();
 const uploadJobs = new Map();
+let onlineRetryHandler = null;
 const detailSphere = new THREE.SphereGeometry(1, 112, 80);
 let thumbnailObserver;
 let backgroundStarted = false;
@@ -308,6 +312,10 @@ function disposeScene() {
   if (disposed) return;
   disposed = true;
   contextLost = true;
+  if (onlineRetryHandler) {
+    window.removeEventListener('online', onlineRetryHandler);
+    onlineRetryHandler = null;
+  }
   sceneLoader?.dispose();
   observationGate?.dispose(); physicalState.dispose();
   thumbnailObserver?.disconnect();
@@ -372,6 +380,7 @@ function applyThumbnailPreview(id, url) {
     body.mesh.material.needsUpdate = true;
     dynamics?.refreshTextures(body.id);
     if (state.selected === body.id) updateResolution(body);
+    requestOrbitFrame();
   }).catch(() => { body.thumbPreviewLoading = false; });
 }
 
@@ -611,38 +620,94 @@ async function loadBaseTextures() {
   return textureMap;
 }
 
-async function loadTitanLakeMask() {
-  const lakeMask = await textureResources.texture('/surface/titan-north-lakes-mask.png',
-    { priority: 80, timeout: 15000, longitude: true });
-  textureMap.set('titan-north-lakes-mask.png', lakeMask);
-  const titan = objects.get('titan');
-  if (titan) titan.titanLakeMask = lakeMask;
-  if (titan?.detailReady) {
-    titan.titanGlintUniforms = bindTitanGlint(titan.mesh.material, lakeMask, titan.sunDirection);
+const TITAN_LAKE_MASK_URL = '/surface/titan-north-lakes-mask.png';
+const TITAN_LAKE_MASK_KEY = 'titan-north-lakes-mask.png';
+let titanLakeMaskJob = null;
+let titanLakeMaskLoaded = false;
+
+function loadTitanLakeMask(priority = -5, preempt = false) {
+  if (titanLakeMaskLoaded) return Promise.resolve(textureMap.get(TITAN_LAKE_MASK_KEY) || null);
+  textureResources.queue.reprioritize(TITAN_LAKE_MASK_URL, priority);
+  if (titanLakeMaskJob) {
+    if (preempt) {
+      void textureResources.texture(TITAN_LAKE_MASK_URL, { priority, timeout: 30000, longitude: true, preempt: true }).catch(() => {});
+    }
+    return titanLakeMaskJob;
   }
-  clearTextureFailure('titan-north-lakes-mask.png');
-  return lakeMask;
+  const retry = () => loadTitanLakeMask(100, true);
+  const job = textureResources.texture(TITAN_LAKE_MASK_URL, { priority, timeout: 30000, longitude: true, preempt })
+    .then(lakeMask => {
+      if (disposed) return null;
+      titanLakeMaskLoaded = true;
+      textureMap.set(TITAN_LAKE_MASK_KEY, lakeMask);
+      const titan = objects.get('titan');
+      if (titan) titan.titanLakeMask = lakeMask;
+      if (titan?.detailReady) {
+        titan.titanGlintUniforms = bindTitanGlint(titan.mesh.material, lakeMask, titan.sunDirection);
+      }
+      clearTextureFailure(TITAN_LAKE_MASK_KEY);
+      requestOrbitFrame();
+      return lakeMask;
+    })
+    .catch(() => {
+      recordTextureFailure(TITAN_LAKE_MASK_KEY, retry);
+      return null;
+    })
+    .finally(() => {
+      if (titanLakeMaskJob === job) titanLakeMaskJob = null;
+    });
+  titanLakeMaskJob = job;
+  return job;
 }
 
-let jupiterPolarPromise = null;
-function loadJupiterPolarMaps(priority = 50) {
-  if (jupiterPolarPromise) return jupiterPolarPromise;
-  jupiterPolarPromise = Promise.all([
-    textureResources.texture(JUPITER_POLAR_MAP_URLS.north, { priority, timeout: 15000, longitude: false }),
-    textureResources.texture(JUPITER_POLAR_MAP_URLS.south, { priority, timeout: 15000, longitude: false }),
-  ]).then(([northMap, southMap]) => {
+const jupiterPolarJobs = { north: null, south: null };
+const jupiterPolarLoaded = { north: false, south: false };
+
+function loadJupiterPolarMap(side, priority = -5, preempt = false) {
+  const url = JUPITER_POLAR_MAP_URLS[side];
+  const failureKey = `polar/jupiter-${side}-pole.webp`;
+  if (jupiterPolarLoaded[side]) {
     const jupiter = objects.get('jupiter');
-    if (jupiter) {
-      jupiter.jupiterNorthPoleMap = northMap;
-      jupiter.jupiterSouthPoleMap = southMap;
+    return Promise.resolve(side === 'north' ? jupiter?.jupiterNorthPoleMap || null : jupiter?.jupiterSouthPoleMap || null);
+  }
+  textureResources.queue.reprioritize(url, priority);
+  if (jupiterPolarJobs[side]) {
+    if (preempt) {
+      void textureResources.texture(url, { priority, timeout: 30000, longitude: false, preempt: true }).catch(() => {});
     }
-    dynamics?.setJupiterPolarMaps(northMap, southMap);
-    requestOrbitFrame();
-    return [northMap, southMap];
-  }).catch(() => {
-    jupiterPolarPromise = null;
-  });
-  return jupiterPolarPromise;
+    return jupiterPolarJobs[side];
+  }
+  const retry = () => loadJupiterPolarMap(side, 100, true);
+  const job = textureResources.texture(url, { priority, timeout: 30000, longitude: false, preempt })
+    .then(map => {
+      if (disposed) return null;
+      jupiterPolarLoaded[side] = true;
+      const jupiter = objects.get('jupiter');
+      if (jupiter) {
+        if (side === 'north') jupiter.jupiterNorthPoleMap = map;
+        else jupiter.jupiterSouthPoleMap = map;
+      }
+      dynamics?.setJupiterPolarMaps(side === 'north' ? map : null, side === 'south' ? map : null);
+      clearTextureFailure(failureKey);
+      requestOrbitFrame();
+      return map;
+    })
+    .catch(() => {
+      recordTextureFailure(failureKey, retry);
+      return null;
+    })
+    .finally(() => {
+      if (jupiterPolarJobs[side] === job) jupiterPolarJobs[side] = null;
+    });
+  jupiterPolarJobs[side] = job;
+  return job;
+}
+
+function loadJupiterPolarMaps(priority = -5, preempt = false) {
+  return Promise.all([
+    loadJupiterPolarMap('north', priority, preempt),
+    loadJupiterPolarMap('south', priority, preempt),
+  ]);
 }
 
 async function loadPreview(item) {
@@ -693,6 +758,9 @@ function updateResourceStatus() {
 }
 
 const baseKey = baseTextureKey;
+const baseTextureUrl = key => textureRoot + (optimizedBaseTextures[key] || key);
+const PRELOAD_AUXILIARY_BASE_KEYS = ['2k_earth_clouds.jpg', 'earth_night_2016.jpg', '2k_saturn_ring_alpha.png', '2k_titan-haze.png'];
+const ALL_AUXILIARY_BASE_KEYS = [...PRELOAD_AUXILIARY_BASE_KEYS, '2k_venus_surface.jpg'];
 function bodiesForTexture(key) {
   if (key === '2k_earth_clouds.jpg' || key === 'earth_night_2016.jpg') return [objects.get('earth')];
   if (key === '2k_venus_surface.jpg') return [objects.get('venus')];
@@ -764,24 +832,43 @@ function queueTextureUpload(key, texture, priority = 0) {
   return promise;
 }
 
-async function requestBaseTexture(key, priority = 0, preempt = false) {
+function requestBaseTexture(key, priority = 0, preempt = false) {
+  const preferred = optimizedBaseTextures[key];
+  const url = textureRoot + (preferred || key);
+  baseTexturePriorities.set(key, priority);
+  textureResources.queue.reprioritize(url, priority);
+  frameWork.reprioritize(`upload:${key}`, priority);
+  if (loadedBaseTextures.has(key)) return Promise.resolve(textureMap.get(key));
+  if (baseTextureJobs.has(key)) {
+    if (preempt) {
+      void textureResources.texture(url, {
+        priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt: true,
+        fallbacks: preferred ? [textureRoot + key] : [],
+      }).catch(() => {});
+    }
+    return baseTextureJobs.get(key);
+  }
   const retry = () => requestBaseTexture(key, 100, true);
-  try {
-    const preferred = optimizedBaseTextures[key];
-    const texture = await textureResources.texture(textureRoot + (preferred || key), {
-      priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt,
-      fallbacks: preferred ? [textureRoot + key] : [],
-    });
+  const promise = textureResources.texture(url, {
+    priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt,
+    fallbacks: preferred ? [textureRoot + key] : [],
+  }).then(texture => {
     if (disposed) return;
+    loadedBaseTextures.add(key);
     textureMap.set(key, texture);
     clearTextureFailure(key);
     // Download completion and GPU upload have separate lifetimes. Invisible
     // bodies keep their decoded map in CPU memory until it can be seen.
-    void queueTextureUpload(key, texture, priority).catch(() => {});
+    const uploadPriority = baseTexturePriorities.get(key) ?? priority;
+    void queueTextureUpload(key, texture, uploadPriority).catch(() => {});
     return texture;
-  } catch {
+  }).catch(() => {
     recordTextureFailure(key, retry);
-  }
+  }).finally(() => {
+    if (baseTextureJobs.get(key) === promise) baseTextureJobs.delete(key);
+  });
+  baseTextureJobs.set(key, promise);
+  return promise;
 }
 
 function prepareBody(body, priority = 0) {
@@ -807,7 +894,8 @@ function prepareBody(body, priority = 0) {
 function requestBody(body, priority = 0) {
   void prepareBody(body, priority).catch(() => {});
   const key = baseKey(body);
-  textureResources.queue.reprioritize(textureRoot + key, priority);
+  baseTexturePriorities.set(key, priority);
+  textureResources.queue.reprioritize(baseTextureUrl(key), priority);
   frameWork.reprioritize(`upload:${key}`, priority);
   if (baseJobs.has(body.id)) return baseJobs.get(body.id);
   const promise = requestBaseTexture(key, priority).finally(() => {
@@ -826,28 +914,69 @@ function highTexturePriority(body, retry = false) {
   return hasSatellites ? 65 : 85;
 }
 
+function auxiliaryPriorities(selected, relatedIds) {
+  const id = selected?.id || null;
+  const venus = objects.get('venus');
+  return {
+    jupiterPolar: id === 'jupiter' ? 92 : relatedIds.has('jupiter') ? 70 : -5,
+    titanLakeMask: id === 'titan' ? 92 : relatedIds.has('titan') ? 70 : -5,
+    baseKeys: {
+      '2k_earth_clouds.jpg': id === 'earth' ? 75 : -5,
+      'earth_night_2016.jpg': id === 'earth' ? 75 : -5,
+      '2k_saturn_ring_alpha.png': id === 'saturn' ? 75 : -5,
+      '2k_titan-haze.png': id === 'titan' ? 75 : -5,
+      '2k_venus_surface.jpg': id === 'venus' && venus && !venus.layerVisible ? 90 : -5,
+    },
+  };
+}
+
 function prioritizeObservation(body) {
   const family = familyOf(body);
   const members = family ? systemMembers(family.id).map(item => objects.get(item.id)) : [body];
+  const memberSet = new Set(members.filter(Boolean));
+  const relatedIds = new Set([...memberSet].map(item => item.id));
+  const basePriorities = new Map();
+  const highPriorities = new Map();
   textureResources.queue.setPaused(true);
   for (const item of objects.values()) {
-    const priority = item.id === body.id ? 90 : members.includes(item) ? 80 : 0;
+    const priority = item.id === body.id ? 90 : memberSet.has(item) ? 80 : 0;
     const highPriority = item.id === body.id ? highTexturePriority(item) : 0;
-    textureResources.queue.reprioritize(textureRoot + baseKey(item), priority);
+    const key = baseKey(item);
+    basePriorities.set(key, Math.max(basePriorities.get(key) ?? -Infinity, priority));
     if (item.high) {
-      textureResources.queue.reprioritize(textureRoot + highTextureCandidates(item.high)[0], highPriority);
-      if (largeTextureKeys.has(item.high)) textureResources.queue.reprioritize(textureRoot + item.high, highPriority);
+      const candidateUrl = textureRoot + highTextureCandidates(item.high)[0];
+      highPriorities.set(candidateUrl, Math.max(highPriorities.get(candidateUrl) ?? -Infinity, highPriority));
+      if (largeTextureKeys.has(item.high)) {
+        const fullUrl = textureRoot + item.high;
+        highPriorities.set(fullUrl, Math.max(highPriorities.get(fullUrl) ?? -Infinity, highPriority));
+      }
     }
     frameWork.reprioritize(`body:${item.id}`, priority);
-    frameWork.reprioritize(`upload:${baseKey(item)}`, priority);
     frameWork.reprioritize(`high:${item.id}`, highPriority);
   }
+  for (const [key, priority] of basePriorities) {
+    baseTexturePriorities.set(key, priority);
+    textureResources.queue.reprioritize(baseTextureUrl(key), priority);
+    frameWork.reprioritize(`upload:${key}`, priority);
+  }
+  for (const [url, priority] of highPriorities) textureResources.queue.reprioritize(url, priority);
+  const aux = auxiliaryPriorities(body, relatedIds);
+  for (const key of ALL_AUXILIARY_BASE_KEYS) {
+    const auxPriority = aux.baseKeys[key];
+    baseTexturePriorities.set(key, auxPriority);
+    textureResources.queue.reprioritize(baseTextureUrl(key), auxPriority);
+    frameWork.reprioritize(`upload:${key}`, auxPriority);
+    if (auxPriority > 0) void requestBaseTexture(key, auxPriority);
+  }
+  if (aux.jupiterPolar > 0) void loadJupiterPolarMaps(aux.jupiterPolar);
+  else {
+    textureResources.queue.reprioritize(JUPITER_POLAR_MAP_URLS.north, aux.jupiterPolar);
+    textureResources.queue.reprioritize(JUPITER_POLAR_MAP_URLS.south, aux.jupiterPolar);
+  }
+  if (aux.titanLakeMask > 0) void loadTitanLakeMask(aux.titanLakeMask);
+  else textureResources.queue.reprioritize(TITAN_LAKE_MASK_URL, aux.titanLakeMask);
+  for (const member of members) if (member && member !== body) void requestBody(member, 80);
   void requestBody(body, 90);
-  for (const member of members) if (member !== body) void requestBody(member, 80);
-  for (const key of body.id === 'earth' ? ['2k_earth_clouds.jpg', 'earth_night_2016.jpg']
-    : body.id === 'saturn' ? ['2k_saturn_ring_alpha.png']
-      : body.id === 'titan' ? ['2k_titan-haze.png'] : []) void requestBaseTexture(key, 75);
-  if (body.id === 'jupiter') void loadJupiterPolarMaps(92);
   textureResources.queue.setPaused(document.hidden);
   updateResourceStatus();
 }
@@ -857,16 +986,22 @@ function startBackgroundResources() {
   backgroundStarted = true;
   refreshObservationGate();
   const selected = objects.get(state.selected);
-  if (selected) { prioritizeObservation(selected); loadHighTexture(selected); }
-  startThumbnails();
   const family = familyOf(selected);
   const related = new Set(family ? systemMembers(family.id).map(body => body.id) : []);
-  void loadTitanLakeMask().catch(() => recordTextureFailure('titan-north-lakes-mask.png', loadTitanLakeMask));
-  void loadJupiterPolarMaps(state.selected === 'jupiter' ? 92 : related.has('jupiter') ? 70 : -5);
+  const aux = auxiliaryPriorities(selected, related);
+  startThumbnails();
+  textureResources.queue.setPaused(true);
   for (const body of objects.values()) void requestBody(body, body.id === state.selected ? 90 : related.has(body.id) ? 80 : 0);
-  for (const key of ['2k_earth_clouds.jpg', 'earth_night_2016.jpg', '2k_saturn_ring_alpha.png', '2k_titan-haze.png'])
-    void requestBaseTexture(key, -5);
+  for (const key of PRELOAD_AUXILIARY_BASE_KEYS) void requestBaseTexture(key, aux.baseKeys[key]);
+  void loadTitanLakeMask(aux.titanLakeMask);
+  void loadJupiterPolarMaps(aux.jupiterPolar);
   starfield.loadBackground();
+  if (selected) {
+    prioritizeObservation(selected);
+    loadHighTexture(selected);
+  } else {
+    textureResources.queue.setPaused(document.hidden);
+  }
   observedClouds.startBackground();
 }
 
@@ -1856,7 +1991,6 @@ function wantsFullTexture(body) {
 
 async function loadHighTexture(body, retry = false, fullResolution = false) {
   if (!body.high) return;
-  if (highInFlight.has(body.id)) return highInFlight.get(body.id);
   const previous = highTextures.get(body.id);
   if (previous && (!fullResolution || previous.image.width >= 8192)) {
     highTextures.delete(body.id);
@@ -1865,11 +1999,25 @@ async function loadHighTexture(body, retry = false, fullResolution = false) {
     return;
   }
   const [preferred, ...fallbacks] = highTextureCandidates(body.high, fullResolution);
+  const priority = highTexturePriority(body, retry);
+  if (highInFlight.has(body.id)) {
+    const active = highInFlight.get(body.id);
+    if (active.preferred === preferred) {
+      textureResources.queue.reprioritize(textureRoot + preferred, priority);
+      if (retry) {
+        void textureResources.texture(textureRoot + preferred, {
+          priority, timeout: 30000, preempt: true,
+          fallbacks: fallbacks.map(key => textureRoot + key),
+        }).catch(() => {});
+      }
+    }
+    return active.promise;
+  }
   const failureKey = fullResolution ? body.high : preferred;
   const promise = (async () => {
     try {
       const loaded = await textureResources.texture(textureRoot + preferred, {
-        priority: highTexturePriority(body, retry), timeout: 30000, preempt: retry,
+        priority, timeout: 30000, preempt: retry,
         fallbacks: fallbacks.map(key => textureRoot + key),
       });
       if (disposed) return;
@@ -1886,11 +2034,11 @@ async function loadHighTexture(body, retry = false, fullResolution = false) {
     } catch {
       recordTextureFailure(failureKey, () => loadHighTexture(body, true, fullResolution));
     } finally {
-      highInFlight.delete(body.id);
+      if (highInFlight.get(body.id)?.promise === promise) highInFlight.delete(body.id);
       updateResourceStatus();
     }
   })();
-  highInFlight.set(body.id, promise);
+  highInFlight.set(body.id, { preferred, promise });
   updateResourceStatus();
   return promise;
 }
@@ -1917,6 +2065,7 @@ function applyHighTexture(body) {
     tempPreview?.dispose();
   }
   if (state.selected === body.id) updateResolution(body);
+  requestOrbitFrame();
 }
 
 function setLayer(visible) {
@@ -1926,6 +2075,11 @@ function setLayer(visible) {
   if (body.clouds) body.clouds.visible = visible;
   if (body.id === "venus") {
     if (!visible && !body.surfaceMap) void requestBaseTexture('2k_venus_surface.jpg', 90);
+    else if (visible) {
+      baseTexturePriorities.set('2k_venus_surface.jpg', -5);
+      textureResources.queue.reprioritize(baseTextureUrl('2k_venus_surface.jpg'), -5);
+      frameWork.reprioritize('upload:2k_venus_surface.jpg', -5);
+    }
     body.mesh.material.map = visible
       ? body.lowMap
       : highTextures.get(body.id) || body.surfaceMap;
@@ -3755,11 +3909,18 @@ async function init() {
       document.querySelectorAll('[data-thumbnail]').forEach(element => {
         if (!element.style.getPropertyValue('--texture')) thumbnailObserver?.observe(element);
       });
-      await Promise.allSettled(retries.map(retry => retry()));
+      await Promise.allSettled([...retries.map(retry => retry()), starfield?.retryFailed?.()]);
       $('resource-retry').disabled = false;
       $('resource-retry').textContent = '重试纹理';
       updateResourceStatus();
     });
+    onlineRetryHandler = () => {
+      if (disposed || document.hidden) return;
+      const retries = [...textureFailures.values()];
+      if (retries.length) void Promise.allSettled(retries.map(retry => retry()));
+      void starfield?.retryFailed?.();
+    };
+    window.addEventListener('online', onlineRetryHandler);
     document.addEventListener('visibilitychange', () => {
       textureResources.queue.setPaused(document.hidden);
       textureResources.thumbQueue.setPaused(document.hidden);

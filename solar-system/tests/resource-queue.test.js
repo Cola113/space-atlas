@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ResourceQueue, FrameWorkQueue } from '../src/resource-queue.js';
+import { optimizedBaseTextures } from '../src/texture-variants.js';
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
@@ -116,4 +117,79 @@ test('thumbnail queue stays independent from a saturated heavy-texture queue and
   await Promise.all([h1, h2]);
   heavy.dispose();
   thumbs.dispose();
+});
+
+test('FrameWorkQueue.run never downgrades an already-promoted upload while reprioritize can explicitly lower it', async () => {
+  const queue = new FrameWorkQueue(), order = [];
+  const p1 = queue.run('upload:jupiter', () => order.push('jupiter'), { priority: 90 });
+  const p2 = queue.run('upload:jupiter', () => order.push('duplicate'), { priority: -5 });
+  assert.equal(p2, p1);
+  const p3 = queue.run('upload:mars', () => order.push('mars'), { priority: 40 });
+  assert.equal(queue.drainOne(), true);
+  assert.deepEqual(order, ['jupiter'], 'duplicate low-priority run must not downgrade priority below mars');
+  assert.equal(queue.drainOne(), true);
+  assert.deepEqual(order, ['jupiter', 'mars']);
+  await Promise.all([p1, p3]);
+
+  const a = queue.run('upload:earth-clouds', () => order.push('earth-clouds'), { priority: 75 });
+  const b = queue.run('upload:saturn', () => order.push('saturn'), { priority: 50 });
+  queue.reprioritize('upload:earth-clouds', -5);
+  assert.equal(queue.drainOne(), true);
+  assert.equal(order.at(-1), 'saturn', 'explicit reprioritize must be able to demote unselected auxiliary work');
+  assert.equal(queue.drainOne(), true);
+  await Promise.all([a, b]);
+  queue.dispose();
+});
+
+test('low-priority auxiliary and polar maps promote ahead of queued body textures, resolve independently, and retry cleanly', async () => {
+  const queue = new ResourceQueue(2);
+  const starts = [], releases = new Map();
+  const enqueue = (key, priority) => queue.run(key, signal => new Promise((resolve, reject) => {
+    starts.push(key);
+    releases.set(key, { resolve, reject });
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  }), { priority });
+
+  queue.setPaused(true);
+  const bodyA = enqueue('/solar-system/textures/2k_sun.jpg', 0);
+  const bodyB = enqueue('/solar-system/textures/2k_mercury.jpg', 0);
+  const bodyC = enqueue('/solar-system/textures/2k_mars.jpg', 0);
+  const north = enqueue('/solar-system/textures/polar/jupiter-north-pole.webp', -5);
+  const south = enqueue('/solar-system/textures/polar/jupiter-south-pole.webp', -5);
+  const titanHazeUrl = '/solar-system/textures/' + optimizedBaseTextures['2k_titan-haze.png'];
+  const titanHaze = enqueue(titanHazeUrl, -5);
+  queue.setPaused(false);
+  await turn();
+  assert.deepEqual(starts, ['/solar-system/textures/2k_sun.jpg', '/solar-system/textures/2k_mercury.jpg'],
+    'paused batch enqueue must admit priority-0 bodies ahead of -5 auxiliary maps');
+
+  // Selecting Jupiter promotes both polar maps above queued priority-0 bodies.
+  queue.reprioritize('/solar-system/textures/polar/jupiter-north-pole.webp', 92);
+  queue.reprioritize('/solar-system/textures/polar/jupiter-south-pole.webp', 92);
+  releases.get('/solar-system/textures/2k_sun.jpg').resolve('sun');
+  releases.get('/solar-system/textures/2k_mercury.jpg').resolve('mercury');
+  await turn();
+  assert.deepEqual(starts.slice(2, 4), [
+    '/solar-system/textures/polar/jupiter-north-pole.webp',
+    '/solar-system/textures/polar/jupiter-south-pole.webp',
+  ]);
+
+  // Reprioritize the optimized auxiliary URL before releasing polar slots so it wins ahead of bodyC.
+  queue.reprioritize(titanHazeUrl, 75);
+  releases.get('/solar-system/textures/polar/jupiter-north-pole.webp').resolve('north-map');
+  releases.get('/solar-system/textures/polar/jupiter-south-pole.webp').reject(new Error('timeout'));
+  assert.equal(await north, 'north-map');
+  await assert.rejects(south, /timeout/);
+  await turn();
+  assert.equal(starts[4], titanHazeUrl, 'reprioritizing the optimized base URL must beat remaining priority-0 body maps');
+
+  // Explicit retry of the failed south pole can preempt the remaining lower-priority bodyC without losing subscribers.
+  const southRetry = queue.run('/solar-system/textures/polar/jupiter-south-pole.webp', () => 'south-map-recovered', { priority: 100, preempt: true });
+  assert.equal(await southRetry, 'south-map-recovered');
+  await turn();
+  releases.get(titanHazeUrl).resolve('haze');
+  await turn();
+  releases.get('/solar-system/textures/2k_mars.jpg').resolve('mars');
+  await Promise.all([bodyA, bodyB, bodyC, titanHaze]);
+  queue.dispose();
 });

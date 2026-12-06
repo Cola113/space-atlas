@@ -115,7 +115,7 @@ export class FrameWorkQueue {
   run(key, work, { priority = 0, visible = () => true } = {}) {
     if (this.closed) return Promise.reject(new Error('Frame queue disposed'));
     const existing = this.entries.get(key);
-    if (existing) { existing.priority = priority; return existing.promise; }
+    if (existing) { existing.priority = Math.max(existing.priority, priority); return existing.promise; }
     const entry = { key, work, priority, visible, order: this.sequence++ };
     entry.promise = new Promise((resolve, reject) => Object.assign(entry, { resolve, reject }));
     this.entries.set(key, entry);
