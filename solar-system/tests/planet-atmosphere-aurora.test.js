@@ -62,6 +62,10 @@ test('Jupiter weather module patches Standard and Lambert materials and preserve
     material.onBeforeCompile(mockShader, null);
     assert.ok(mockShader.fragmentShader.includes('jupiterAtmosphere(map, vMapUv)'));
     assert.ok(mockShader.fragmentShader.includes('jupiterNightLightning(vJupiterLocalPos)'));
+    assert.ok(mockShader.fragmentShader.includes('jupPolarFilamentDynamics('));
+    // Guard against two-phase rotated cross-fade ghosting: each real JunoCam polar map must be sampled once.
+    assert.equal(mockShader.fragmentShader.match(/texture2D\(\s*uJupiterNorthPoleMap\b/g)?.length, 1);
+    assert.equal(mockShader.fragmentShader.match(/texture2D\(\s*uJupiterSouthPoleMap\b/g)?.length, 1);
     // Must leave lights_fragment_begin intact so moonTransitDirectLighting composes cleanly.
     assert.ok(mockShader.fragmentShader.includes('#include <lights_fragment_begin>'));
     assert.equal(mockShader.uniforms.uJupiterSunLocal, uniforms.uJupiterSunLocal);

@@ -1,5 +1,4 @@
 import { Vector3 } from 'three';
-import { bodyModels } from './body-models.js';
 
 // Jupiter-specific atmospheric weather, Juno circumpolar cyclone polygons, Great Red Spot
 // anticyclonic swirl, and schematic night-side shallow ammonia-water lightning.
@@ -36,8 +35,6 @@ export const JUPITER_POLAR_MAP_URLS = Object.freeze({
   north: '/solar-system/textures/polar/jupiter-north-pole.webp',
   south: '/solar-system/textures/polar/jupiter-south-pole.webp',
 });
-
-const polarRatio = bodyModels.jupiter.shape[1];
 
 export function createJupiterWeatherUniforms() {
   return {
@@ -153,12 +150,45 @@ const weather = /* glsl */ `
     return vec3(cover, bright, eye);
   }
 
+  // Subtle un-ghosted cyclonic upper-cloud wisps over real JunoCam polar pixels.
+  // Evaluated in the same right-handed polar-cap plane cRel as the polar texture so
+  // wisps glide smoothly in the exact same cyclonic direction (CCW North, CW South).
+  vec3 jupPolarFilamentDynamics(vec3 col, vec2 cRel, float rFrac, float isNorth, float spinSign, float time, float detail, float activity) {
+    float activeAmt = detail * uJupiterEnabled;
+    if (activeAmt < 0.01) return col;
+
+    // Constant angular velocities (never multiplied by varying activity) so flow stays
+    // strictly monotonic with zero reversal when storm enhancement fades.
+    float baseSpin = 0.028;
+    float omegaA = baseSpin + 0.028 * (1.0 - 0.45 * smoothstep(0.15, 0.92, rFrac));
+    float omegaB = baseSpin + 0.044 * (1.0 - 0.50 * smoothstep(0.15, 0.92, rFrac));
+    vec2 flowA = jupRotate(cRel, spinSign * time * omegaA);
+    vec2 flowB = jupRotate(cRel, spinSign * time * omegaB);
+
+    float swirl = jupFbm(vec3(flowA * 10.5 + vec2(isNorth * 4.3, -isNorth * 2.9), rFrac * 3.8 + time * 0.012));
+    vec2 curled = jupRotate(flowB, -spinSign * swirl * 0.22);
+    float fineGate = smoothstep(0.25, 0.85, detail);
+    float wisp = jupFbm(vec3(curled * 24.0 + vec2(-isNorth * 6.1, isNorth * 3.7), 1.7 + rFrac * 6.0)) * fineGate;
+    float crest = smoothstep(0.10, 0.74, wisp * 0.55 + swirl * 0.45);
+
+    float env = (1.0 - smoothstep(0.62, 0.95, rFrac)) * activeAmt;
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    float cloudMask = smoothstep(0.03, 0.24, luma);
+    float sheenStrength = (0.040 + 0.048 * activity) * env * cloudMask;
+    vec3 wispTint = isNorth > 0.5 ? vec3(0.86, 0.91, 0.96) : vec3(0.78, 0.90, 0.99);
+
+    col *= 1.0 + (swirl * 0.026 + wisp * 0.022) * (0.65 + 0.70 * activity) * env;
+    col = mix(col, max(col, wispTint * (luma * 1.26 + 0.025)), crest * sheenStrength);
+    return col;
+  }
+
   // Juno polar cyclone crystals:
   // Primary path: real NASA/JPL JunoCam azimuthal polar projection maps
   //   - North pole (PIA24237, 93% preserved observed pixels + masked label/center-gap restoration, 74N..90N)
   //   - South pole (PIA21641, pure geometric reprojection of real JunoCam mosaic, 65S..90S)
-  // Evaluated strictly in Cartesian polar coordinates (zero equirectangular pole pinch) with
-  // subtle bounded two-phase cyclonic micro-swirl when dynamics are active.
+  // Evaluated strictly in 3D Cartesian polar coordinates (zero equirectangular pole pinch) with
+  // single-sample rigid polar-cap rotation (zero two-phase cross-fade ghosting, zero radial
+  // twisting) plus delicate un-ghosted cyclonic high-cloud filament circulation.
   // Fallback path: procedural 1+8 / 1+5 morphology while polar WebP maps finish loading.
   vec3 jupPolarRegion(vec3 baseCol, vec3 physical, float time, float detail, float activity) {
     float absY = abs(physical.y);
@@ -172,39 +202,36 @@ const weather = /* glsl */ `
     vec2 p = vec2(physical.x, physical.z);
     float r = length(p);
     vec2 dirXZ = p / max(r, 1e-6);
+    // Slow continuous single-sample rigid rotation (~1.6 deg/s, 0 when dynamics disabled).
+    float polarSpin = time * 0.028;
 
     // 1. Real NASA/JPL JunoCam North Pole map (PIA24237, colat 0..19.2 deg -> 70.8N..90N)
     if (isNorth > 0.5 && uJupiterNorthPoleReady > 0.5) {
       if (colatDeg >= 19.2) return baseCol;
       float rFrac = colatDeg / 19.2;
       // Right-handed top-down orientation (+X right, -Z top -> preserves real CCW swirl).
-      vec2 baseUv = vec2(0.5 + dirXZ.x * rFrac * 0.5, 0.5 - dirXZ.y * rFrac * 0.5);
+      vec2 cRel = vec2(dirXZ.x, -dirXZ.y) * (rFrac * 0.5);
+      // Single crisp sample rotated continuously CCW (+polarSpin); zero double-image ghosting.
+      vec2 rotUv = vec2(0.5) + jupRotate(cRel, polarSpin);
+      vec3 rawNorth = texture2D(uJupiterNorthPoleMap, clamp(rotUv, 0.004, 0.996)).rgb;
 
-      // Gentle bounded two-phase cyclonic micro-circulation over real JunoCam pixels (0 when paused).
-      float pPhase = fract(time / 34.0);
-      vec2 pAges = (vec2(pPhase, fract(pPhase + 0.5)) - 0.5) * 34.0;
-      float pBlend = 0.5 - 0.5 * cos(pPhase * 6.2831853);
-      float swirlAmt = (0.0028 + 0.0018 * activity) * (1.0 - smoothstep(0.60, 0.96, rFrac)) * detail;
-      vec2 cRel = baseUv - vec2(0.5);
-      vec2 uvA = vec2(0.5) + jupRotate(cRel, -pAges.x * swirlAmt);
-      vec2 uvB = vec2(0.5) + jupRotate(cRel, -pAges.y * swirlAmt);
-      vec3 rawNorth = mix(
-        texture2D(uJupiterNorthPoleMap, clamp(uvB, 0.004, 0.996)).rgb,
-        texture2D(uJupiterNorthPoleMap, clamp(uvA, 0.004, 0.996)).rgb,
-        pBlend
-      );
-      // Calibrate enhanced-contrast JunoCam linear albedo to Jupiter's real high-latitude
-      // cloud-top reflectance so the polar cap never drops into a dark puddle near the
-      // grazing polar terminator while keeping night-side self-emission strictly zero.
-      vec3 realNorth = pow(max(rawNorth, vec3(0.0001)), vec3(0.68)) * vec3(1.26, 1.24, 1.20);
-      realNorth = mix(vec3(0.045, 0.052, 0.062), realNorth, 0.92);
+      // Calibrate JunoCam linear albedo to preserve crisp cyclone contrast and rich blue-slate /
+      // cream-ochre tones while remaining legible near Jupiter's grazing polar terminator.
+      vec3 realNorth = pow(max(rawNorth, vec3(0.0001)), vec3(0.78)) * vec3(1.24, 1.22, 1.19);
+      // Gentle exposure equalization for PIA24237's slightly shadowed central polar cyclone.
+      realNorth *= 1.0 + 0.18 * (1.0 - smoothstep(0.06, 0.24, rFrac));
+      // Recover subtle chromaticity compressed by the linear gamma lift.
+      float northRawLuma = dot(realNorth, vec3(0.2126, 0.7152, 0.0722));
+      realNorth = max(mix(vec3(northRawLuma), realNorth, 1.14), vec3(0.0));
+      realNorth = jupPolarFilamentDynamics(realNorth, cRel, rFrac, 1.0, spinSign, time, detail, activity);
+
       float baseLuma = max(dot(baseCol, vec3(0.2126, 0.7152, 0.0722)), 0.05);
       float poleLuma = max(dot(realNorth, vec3(0.2126, 0.7152, 0.0722)), 0.05);
       // Match outer rim brightness smoothly to global 8K map while keeping rich internal cyclone contrast.
-      float rimMatch = smoothstep(0.50, 0.94, rFrac);
-      realNorth *= mix(1.0, clamp(baseLuma / poleLuma, 0.80, 1.55), rimMatch * 0.80);
-      // Soft feather into 8K global Jupiter map across 71.2N..77.2N (colat 12.8..18.8 deg).
-      float feather = 1.0 - smoothstep(12.2, 18.8, colatDeg);
+      float rimMatch = smoothstep(0.54, 0.94, rFrac);
+      realNorth *= mix(1.0, clamp(baseLuma / poleLuma, 0.80, 1.50), rimMatch * 0.82);
+      // Soft feather into 8K global Jupiter map across 71.2N..77.5N (colat 12.5..18.8 deg).
+      float feather = 1.0 - smoothstep(12.5, 18.8, colatDeg);
       return mix(baseCol, realNorth, feather);
     }
 
@@ -213,27 +240,21 @@ const weather = /* glsl */ `
       if (colatDeg >= 26.0) return baseCol;
       float rFrac = colatDeg / 26.0;
       // Right-handed bottom-up orientation (+X right, +Z top -> preserves real CW swirl).
-      vec2 baseUv = vec2(0.5 + dirXZ.x * rFrac * 0.5, 0.5 + dirXZ.y * rFrac * 0.5);
+      vec2 cRel = vec2(dirXZ.x, dirXZ.y) * (rFrac * 0.5);
+      // Single crisp sample rotated continuously CW (-polarSpin); zero double-image ghosting.
+      vec2 rotUv = vec2(0.5) + jupRotate(cRel, -polarSpin);
+      vec3 rawSouth = texture2D(uJupiterSouthPoleMap, clamp(rotUv, 0.004, 0.996)).rgb;
 
-      float pPhase = fract(time / 34.0);
-      vec2 pAges = (vec2(pPhase, fract(pPhase + 0.5)) - 0.5) * 34.0;
-      float pBlend = 0.5 - 0.5 * cos(pPhase * 6.2831853);
-      float swirlAmt = (0.0026 + 0.0018 * activity) * (1.0 - smoothstep(0.58, 0.96, rFrac)) * detail;
-      vec2 cRel = baseUv - vec2(0.5);
-      vec2 uvA = vec2(0.5) + jupRotate(cRel, pAges.x * swirlAmt);
-      vec2 uvB = vec2(0.5) + jupRotate(cRel, pAges.y * swirlAmt);
-      vec3 rawSouth = mix(
-        texture2D(uJupiterSouthPoleMap, clamp(uvB, 0.004, 0.996)).rgb,
-        texture2D(uJupiterSouthPoleMap, clamp(uvA, 0.004, 0.996)).rgb,
-        pBlend
-      );
-      // Lift deep-contrast PIA21641 blue core in linear albedo space to match global Jovian reflectance.
-      vec3 realSouth = pow(max(rawSouth, vec3(0.0001)), vec3(0.62)) * vec3(1.24, 1.24, 1.22);
-      realSouth = mix(vec3(0.048, 0.062, 0.078), realSouth, 0.90);
+      // Lift deep-contrast PIA21641 sapphire core without milky grey veiling, keeping crisp ovals.
+      vec3 realSouth = pow(max(rawSouth, vec3(0.0001)), vec3(0.73)) * vec3(1.22, 1.23, 1.22);
+      float southRawLuma = dot(realSouth, vec3(0.2126, 0.7152, 0.0722));
+      realSouth = max(mix(vec3(southRawLuma), realSouth, 1.16), vec3(0.0));
+      realSouth = jupPolarFilamentDynamics(realSouth, cRel, rFrac, 0.0, spinSign, time, detail, activity);
+
       float baseLuma = max(dot(baseCol, vec3(0.2126, 0.7152, 0.0722)), 0.05);
       float poleLuma = max(dot(realSouth, vec3(0.2126, 0.7152, 0.0722)), 0.05);
-      float rimMatch = smoothstep(0.50, 0.94, rFrac);
-      realSouth *= mix(1.0, clamp(baseLuma / poleLuma, 0.80, 1.55), rimMatch * 0.80);
+      float rimMatch = smoothstep(0.54, 0.94, rFrac);
+      realSouth *= mix(1.0, clamp(baseLuma / poleLuma, 0.80, 1.50), rimMatch * 0.82);
       // Soft feather into 8K global Jupiter map across 64.8S..73.5S (colat 16.5..25.2 deg).
       float feather = 1.0 - smoothstep(16.5, 25.2, colatDeg);
       return mix(baseCol, realSouth, feather);
@@ -317,10 +338,12 @@ const weather = /* glsl */ `
     float activity = uJupiterActivity * uJupiterEnabled;
 
     vec3 sphere = jupSphere(uv);
-    vec3 physical = normalize(sphere * vec3(1.0, ${polarRatio.toFixed(9)}, 1.0));
+    vec3 physical = normalize(vJupiterLocalPos);
     float lat = asin(clamp(physical.y, -1.0, 1.0));
     float absLat = abs(lat);
-    float midLatFade = (1.0 - smoothstep(1.12, 1.36, absLat));
+    // Taper zonal jet advection cleanly before Jupiter's chaotic polar-margin domain (~48..63 deg)
+    // so the collar surrounding both JunoCam polar caps stays crisp with zero circular double-smear.
+    float midLatFade = (1.0 - smoothstep(0.84, 1.10, absLat));
 
     // Realistic alternating Jovian zonal jets:
     // Strong prograde equatorial super-jet (+u) flanked by alternating belt/zone jets.
