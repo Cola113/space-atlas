@@ -1,5 +1,5 @@
 import { resolvePhysicalFacts } from './catalog-facts.js';
-import { meanElements } from './physics/definitions.js';
+import { physicalDefinitions } from './physics/definitions.js';
 import { bodyModels } from './body-models.js';
 
 const rock = {
@@ -546,4 +546,4 @@ export const additionalBodies = [
       ? "该卫星缺少完整全球测绘，图中地貌为艺术构建，呈现冰质平原、裂隙与撞击结构。"
       : body.featureText,
   } : {}),
-})).map(body => ({...body, featureText: `${body.featureText}${body.spinNote ? ` ${body.spinNote}。` : meanElements.bodies[body.id]?.tumbling ? ' 自转采用观测周期附近的非规则翻滚示意，不用于姿态预测。' : ''}`}));
+})).map(body => ({...body, featureText: `${body.featureText}${body.spinNote ? ` ${body.spinNote}。` : physicalDefinitions.bodies[body.id]?.rotation?.provider === 'illustrative-tumbling' ? ' 自转采用观测周期附近的非规则翻滚示意，不用于姿态预测。' : ''}`}));

@@ -29,11 +29,13 @@ window.inspectSky=async sample=>{
   const sky=createSurfaceSky({scene,renderer,site,parentMap:map,groundMaterial:{uniforms:{daylight:{value:0}}},
     signal:controller.signal,onCatalogueReady:()=>{},onCatalogueError:()=>{},initialFrame:frame});
   sky.update(date.getTime(),camera,{resetExposure:true});
-  // Atmosphere has its own full-scene tests. Hide it here so a geometrically
-  // hidden parent can still exercise its actual material and phase shader.
-  for(const o of scene.children)if(o.material?.depthTest===false)o.visible=false;
-  renderer.render(scene,camera);scene.updateMatrixWorld(true);
+  // Atmosphere and foreground ring meshes have their own full-scene tests (verify-sky-bodies).
+  // Hide them here so a geometrically hidden or ring-crossed parent (e.g. Mimas/Pan) still
+  // exercises its actual globe material, phase shader, and Saturn ring-shadow uniform cleanly.
+  for(const o of scene.children)if(o.material?.depthTest===false||o.name==='sky-pan-encke-rings')o.visible=false;
   const globe=scene.getObjectByName('surface-'+site.parent);
+  for(const c of globe.children)if(c.isMesh)c.visible=false;
+  renderer.render(scene,camera);scene.updateMatrixWorld(true);
   const normalMatrix=new THREE.Matrix3().getNormalMatrix(globe.matrixWorld);
   const invWorld=globe.matrixWorld.clone().invert();
   const invLinear=new THREE.Matrix3().setFromMatrix4(invWorld);
@@ -80,7 +82,7 @@ window.inspectSky=async sample=>{
 window.inspectDepth=async ({foreground,satellite=false})=>{
   controller?.abort();controller=new AbortController();
   const scene=new THREE.Scene(),au=149597870.7,date=new Date('2000-01-01T12:00:00Z');
-  const orientation={prime:new THREE.Vector3(1,0,0),east:new THREE.Vector3(0,1,0),north:new THREE.Vector3(0,0,1)};
+  const orientation={prime:new THREE.Vector3(1,0,0),east:new THREE.Vector3(0,0,-1),north:new THREE.Vector3(0,1,0)};
   const b=(name,parent,positionKm,radiusKm)=>({name,parent,positionKm:new THREE.Vector3(...positionKm),radiusKm,orientation});
   const bodies=satellite?[
     ['test',b('Test','jupiter',[0,0,-au],1)],['sun',b('Sun',null,[0,0,0],695700)],
@@ -114,7 +116,7 @@ try{
   await page.goto('http://127.0.0.1:5192/data/science-audit/sky-render.html');
   await page.waitForFunction(()=>window.ready);
   const data=JSON.parse(await readFile('solar-system/tests/ground-audit-reference.json','utf8'));
-  for(const id of ['moon','moon-farside','io','europa','enceladus','titan','iapetus','miranda','triton','pluto','charon']){
+  for(const id of ['moon','moon-farside','io','europa','ganymede','amalthea','metis','mimas','enceladus','titan','hyperion','iapetus','pan','miranda','triton','proteus','pluto','charon']){
     const samples=data.fixtures.filter(f=>(f.siteId||f.id)===id);
     for(const phase of [.1,.5,.9]){
       const sample=samples.reduce((best,f)=>Math.abs(f.targets[f.parent].illuminatedFraction-phase)<Math.abs(best.targets[best.parent].illuminatedFraction-phase)?f:best);

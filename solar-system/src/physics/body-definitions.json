@@ -114,9 +114,8 @@
     },
     "illustration": {
       "url": "/solar-system/BODY_MODELS.md",
-      "reference": "Explicit illustration assumptions; not a measurement or a dynamical forecast",
-      "retrieved": "2026-09-15",
-      "reference": "in-repository document as of this revision, not a fetched source"
+      "reference": "in-repository document as of this revision, not a fetched source",
+      "retrieved": "2026-09-15"
     },
     "ceres-sbdb": {
       "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?des=1&phys-par=1&full-prec=1",
@@ -235,7 +234,11 @@
         "source": "planet-parameters",
         "reference": "2439.4 [D] ±0.1",
         "uncertainty": 0.1,
-        "semiAxesKm": [2440.53, 2440.53, 2438.26],
+        "semiAxesKm": [
+          2440.53,
+          2440.53,
+          2438.26
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -279,8 +282,12 @@
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
         "source": "planet-parameters",
         "reference": "6051.8 [D] ±1.0",
-        "uncertainty": 1.0,
-        "semiAxesKm": [6051.8, 6051.8, 6051.8],
+        "uncertainty": 1,
+        "semiAxesKm": [
+          6051.8,
+          6051.8,
+          6051.8
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -326,7 +333,11 @@
         "reference": "6371.0084 [D] ±0.0001",
         "uncertainty": 0.0001,
         "note": "JPL Mean Radius 列采用值；与 PCK 的 (2a+c)/3 一致。该数值不是严格的体积等效半径。",
-        "semiAxesKm": [6378.14, 6378.14, 6356.75],
+        "semiAxesKm": [
+          6378.14,
+          6378.14,
+          6356.75
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -371,7 +382,11 @@
         "source": "planet-parameters",
         "reference": "3389.50 [D] ±0.2",
         "uncertainty": 0.2,
-        "semiAxesKm": [3396.19, 3396.19, 3376.2],
+        "semiAxesKm": [
+          3396.19,
+          3396.19,
+          3376.2
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -407,7 +422,7 @@
       "name": "木星",
       "parent": "sun",
       "radius": {
-        "value": 69911.0,
+        "value": 69911,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
@@ -415,8 +430,12 @@
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
         "source": "planet-parameters",
         "reference": "69911 [D] ±6",
-        "uncertainty": 6.0,
-        "semiAxesKm": [71492, 71492, 66854],
+        "uncertainty": 6,
+        "semiAxesKm": [
+          71492,
+          71492,
+          66854
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -452,7 +471,7 @@
       "name": "土星",
       "parent": "sun",
       "radius": {
-        "value": 58232.0,
+        "value": 58232,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
@@ -460,11 +479,19 @@
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
         "source": "planet-parameters",
         "reference": "58232 [D] ±6",
-        "uncertainty": 6.0,
-        "semiAxesKm": [60268, 60268, 54364],
+        "uncertainty": 6,
+        "semiAxesKm": [
+          60268,
+          60268,
+          54364
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的 BODY699_RADII 与 NASA 的 120,536 / 108,728 千米直径一致。",
-        "semiAxesUncertaintyKm": [4, 4, 10],
+        "semiAxesUncertaintyKm": [
+          4,
+          4,
+          10
+        ],
         "note": "赤道与极半径取 JPL 行星物理参数表 1 bar 层数值；极轴/赤道轴 = 54364/60268 = 0.9020。体积等效半径与半轴不是同一物理量，不得互相换算。"
       },
       "orbit": {
@@ -499,7 +526,7 @@
       "name": "天王星",
       "parent": "sun",
       "radius": {
-        "value": 25362.0,
+        "value": 25362,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
@@ -507,8 +534,12 @@
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
         "source": "planet-parameters",
         "reference": "25362 [D] ±7",
-        "uncertainty": 7.0,
-        "semiAxesKm": [25559, 25559, 24973],
+        "uncertainty": 7,
+        "semiAxesKm": [
+          25559,
+          25559,
+          24973
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -544,7 +575,7 @@
       "name": "海王星",
       "parent": "sun",
       "radius": {
-        "value": 24622.0,
+        "value": 24622,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
@@ -552,8 +583,12 @@
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
         "source": "planet-parameters",
         "reference": "24622 [D] ±19",
-        "uncertainty": 19.0,
-        "semiAxesKm": [24764, 24764, 24341],
+        "uncertainty": 19,
+        "semiAxesKm": [
+          24764,
+          24764,
+          24341
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -598,7 +633,11 @@
         "source": "planet-parameters",
         "reference": "1188.3 [D] ±1.6",
         "uncertainty": 1.6,
-        "semiAxesKm": [1188.3, 1188.3, 1188.3],
+        "semiAxesKm": [
+          1188.3,
+          1188.3,
+          1188.3
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -642,7 +681,11 @@
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
         "source": "planet-parameters",
         "reference": "469.7 [O]",
-        "semiAxesKm": [487.3, 487.3, 446],
+        "semiAxesKm": [
+          487.3,
+          487.3,
+          446
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -682,7 +725,7 @@
       "name": "鸟神星",
       "parent": "sun",
       "radius": {
-        "value": 714.0,
+        "value": 714,
         "unit": "km",
         "type": "inferred-volume-equivalent",
         "label": "等效半径 · 推定",
@@ -690,7 +733,7 @@
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
         "source": "planet-parameters",
         "reference": "714 [T] ±7",
-        "uncertainty": 7.0,
+        "uncertainty": 7,
         "estimated": true,
         "note": "采用 JPL 引用 Brown (2013) 的掩星/形状模型结果；三维形状依赖先验，并非直接地表测绘。"
       },
@@ -758,9 +801,9 @@
         "semiAxesNote": "Ortiz 等 2017 的掩星与光变联合三轴拟合，半轴 1161、852、513 千米；形状依赖极轴假设。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由本地 JPL 星历提供。重点校准 1900—2100，范围外明确近似。",
         "a": {
           "value": 43.06029023650952,
           "unit": "au"
@@ -778,7 +821,8 @@
         "reference": "SBDB orbit 132",
         "periodSource": "haumea-sbdb",
         "periodEpochTdbJd": 2461200.5,
-        "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
+        "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。",
+        "stateSource": "local-ephemeris"
       },
       "rotation": {
         "provider": "mean-spin",
@@ -869,9 +913,9 @@
         "semiAxesNote": "Park 等 2025 的有效直径经 SBDB 获取；三轴尺寸为同一来源的形状归一化，不是三条独立测量。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由本地 JPL 星历提供。重点校准 1900—2100，范围外明确近似。",
         "a": {
           "value": 2.361365965127599,
           "unit": "au"
@@ -889,7 +933,8 @@
         "reference": "SBDB orbit 36",
         "periodSource": "vesta-sbdb",
         "periodEpochTdbJd": 2461200.5,
-        "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
+        "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。",
+        "stateSource": "local-ephemeris"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -912,7 +957,11 @@
         "uncertainty": 0.1,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [1737.4, 1737.4, 1737.4],
+        "semiAxesKm": [
+          1737.4,
+          1737.4,
+          1737.4
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -922,7 +971,7 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "astronomy-engine",
         "a": {
-          "value": 384400.0,
+          "value": 384400,
           "unit": "km"
         },
         "e": 0.0554,
@@ -932,12 +981,12 @@
         "ascendingNodeDegrees": 125.08,
         "periodDays": 27.322,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "ecliptic",
         "source": "satellite-elements",
         "reference": "DE405/LE405; table ref. n/a",
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -960,7 +1009,11 @@
         "uncertainty": 0.04,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [13, 11.4, 9.1],
+        "semiAxesKm": [
+          13,
+          11.4,
+          9.1
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -970,7 +1023,7 @@
         "center": "parent",
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；1900—2100 真实日期状态由 MAR099 原始星历提供，范围外以边界二体外推并明确标注近似。",
         "a": {
-          "value": 9375.0,
+          "value": 9375,
           "unit": "km"
         },
         "e": 0.015,
@@ -980,7 +1033,7 @@
         "ascendingNodeDegrees": 169.2,
         "periodDays": 0.3187,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "MAR099; table ref. 7",
@@ -990,7 +1043,7 @@
           "frame": "ICRF equatorial"
         },
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -1014,7 +1067,11 @@
         "uncertainty": 0.5,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [1829.4, 1819.4, 1815.7],
+        "semiAxesKm": [
+          1829.4,
+          1819.4,
+          1815.7
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1024,17 +1081,17 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "astronomy-engine",
         "a": {
-          "value": 421800.0,
+          "value": 421800,
           "unit": "km"
         },
         "e": 0.004,
         "argumentPeriapsisDegrees": 49.1,
         "meanAnomalyDegrees": 330.9,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 1.769138,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "JUP365; table ref. 29",
@@ -1068,7 +1125,11 @@
         "uncertainty": 0.3,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [1562.6, 1560.3, 1559.5],
+        "semiAxesKm": [
+          1562.6,
+          1560.3,
+          1559.5
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1078,17 +1139,17 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "astronomy-engine",
         "a": {
-          "value": 671100.0,
+          "value": 671100,
           "unit": "km"
         },
         "e": 0.009,
-        "argumentPeriapsisDegrees": 45.0,
+        "argumentPeriapsisDegrees": 45,
         "meanAnomalyDegrees": 345.4,
         "inclinationDegrees": 0.5,
-        "ascendingNodeDegrees": 184.0,
+        "ascendingNodeDegrees": 184,
         "periodDays": 3.551181,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "JUP365; table ref. 29",
@@ -1122,7 +1183,11 @@
         "uncertainty": 1.7,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [2631.2, 2631.2, 2631.2],
+        "semiAxesKm": [
+          2631.2,
+          2631.2,
+          2631.2
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -1132,7 +1197,7 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "astronomy-engine",
         "a": {
-          "value": 1070400.0,
+          "value": 1070400,
           "unit": "km"
         },
         "e": 0.001,
@@ -1142,7 +1207,7 @@
         "ascendingNodeDegrees": 58.5,
         "periodDays": 7.154553,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "JUP365; table ref. 29",
@@ -1176,7 +1241,11 @@
         "uncertainty": 1.5,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [2410.3, 2410.3, 2410.3],
+        "semiAxesKm": [
+          2410.3,
+          2410.3,
+          2410.3
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -1186,7 +1255,7 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "astronomy-engine",
         "a": {
-          "value": 1882700.0,
+          "value": 1882700,
           "unit": "km"
         },
         "e": 0.007,
@@ -1196,7 +1265,7 @@
         "ascendingNodeDegrees": 309.1,
         "periodDays": 16.689017,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "JUP365; table ref. 29",
@@ -1230,7 +1299,11 @@
         "uncertainty": 0.2,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [256.6, 251.4, 248.3],
+        "semiAxesKm": [
+          256.6,
+          251.4,
+          248.3
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1240,17 +1313,17 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "local-ephemeris",
         "a": {
-          "value": 238400.0,
+          "value": 238400,
           "unit": "km"
         },
         "e": 0.005,
         "argumentPeriapsisDegrees": 119.5,
-        "meanAnomalyDegrees": 57.0,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "meanAnomalyDegrees": 57,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 1.370218,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
@@ -1284,7 +1357,11 @@
         "uncertainty": 0.02,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [2575.15, 2574.78, 2574.47],
+        "semiAxesKm": [
+          2575.15,
+          2574.78,
+          2574.47
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1294,7 +1371,7 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "local-ephemeris",
         "a": {
-          "value": 1221900.0,
+          "value": 1221900,
           "unit": "km"
         },
         "e": 0.029,
@@ -1304,13 +1381,13 @@
         "ascendingNodeDegrees": 78.6,
         "periodDays": 15.945421,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
         "referencePole": {
           "raDegrees": 36.4,
-          "decDegrees": 84.0,
+          "decDegrees": 84,
           "frame": "ICRF equatorial"
         },
         "periodSource": "nasa-saturnian-periods",
@@ -1338,7 +1415,11 @@
         "uncertainty": 2.4,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [1352.6, 1352.6, 1352.6],
+        "semiAxesKm": [
+          1352.6,
+          1352.6,
+          1352.6
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -1348,17 +1429,17 @@
         "center": "parent",
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；1900—2100 真实日期状态由 NEP098 原始星历提供，范围外以边界二体外推并明确标注近似。",
         "a": {
-          "value": 354800.0,
+          "value": 354800,
           "unit": "km"
         },
-        "e": 0.0,
-        "argumentPeriapsisDegrees": 0.0,
-        "meanAnomalyDegrees": 63.0,
+        "e": 0,
+        "argumentPeriapsisDegrees": 0,
+        "meanAnomalyDegrees": 63,
         "inclinationDegrees": 157.3,
         "ascendingNodeDegrees": 178.1,
         "periodDays": 5.876854,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "NEP097; table ref. 24",
@@ -1383,7 +1464,7 @@
       "name": "冥卫一",
       "parent": "pluto",
       "radius": {
-        "value": 606.0,
+        "value": 606,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
@@ -1392,7 +1473,11 @@
         "uncertainty": 0.5,
         "source": "satellite-radii",
         "reference": "Nimmo et al. (2017), Icarus 287, 12–29",
-        "semiAxesKm": [606, 606, 606],
+        "semiAxesKm": [
+          606,
+          606,
+          606
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -1402,22 +1487,22 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "local-ephemeris",
         "a": {
-          "value": 19600.0,
+          "value": 19600,
           "unit": "km"
         },
-        "e": 0.0,
-        "argumentPeriapsisDegrees": 0.0,
+        "e": 0,
+        "argumentPeriapsisDegrees": 0,
         "meanAnomalyDegrees": 304.1,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 6.387222,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "PLU060; table ref. 6",
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -1441,7 +1526,11 @@
         "uncertainty": 0.7,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [240.4, 234.2, 232.9],
+        "semiAxesKm": [
+          240.4,
+          234.2,
+          232.9
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1451,17 +1540,17 @@
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由指定星历提供。重点校准 1900—2100，范围外明确近似。",
         "stateSource": "local-ephemeris",
         "a": {
-          "value": 129846.0,
+          "value": 129846,
           "unit": "km"
         },
         "e": 0.001,
         "argumentPeriapsisDegrees": 154.8,
-        "meanAnomalyDegrees": 73.0,
+        "meanAnomalyDegrees": 73,
         "inclinationDegrees": 4.4,
         "ascendingNodeDegrees": 100.9,
         "periodDays": 1.413479,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "URA182; table ref. 45",
@@ -1490,7 +1579,11 @@
         "uncertainty": 0.24,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [7.8, 6, 5.1],
+        "semiAxesKm": [
+          7.8,
+          6,
+          5.1
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1499,17 +1592,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 23457.0,
+          "value": 23457,
           "unit": "km"
         },
-        "e": 0.0,
-        "argumentPeriapsisDegrees": 0.0,
-        "meanAnomalyDegrees": 205.0,
+        "e": 0,
+        "argumentPeriapsisDegrees": 0,
+        "meanAnomalyDegrees": 205,
         "inclinationDegrees": 1.8,
         "ascendingNodeDegrees": 54.3,
         "periodDays": 1.2625,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "MAR099; table ref. 7",
@@ -1519,7 +1612,7 @@
           "frame": "ICRF equatorial"
         },
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -1540,19 +1633,23 @@
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 3.0,
+        "uncertainty": 3,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [125, 73, 64],
+        "semiAxesKm": [
+          125,
+          73,
+          64
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由本地 JPL 星历提供。重点校准 1900—2100，范围外明确近似。",
         "a": {
-          "value": 181400.0,
+          "value": 181400,
           "unit": "km"
         },
         "e": 0.003,
@@ -1562,7 +1659,7 @@
         "ascendingNodeDegrees": 282.9,
         "periodDays": 0.498179,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "JUP365; table ref. 29",
@@ -1573,7 +1670,8 @@
         },
         "periodSource": "nasa-jovian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "local-ephemeris"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -1593,10 +1691,14 @@
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 4.0,
+        "uncertainty": 4,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [58, 49, 42],
+        "semiAxesKm": [
+          58,
+          49,
+          42
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1605,7 +1707,7 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 221900.0,
+          "value": 221900,
           "unit": "km"
         },
         "e": 0.018,
@@ -1615,7 +1717,7 @@
         "ascendingNodeDegrees": 340.4,
         "periodDays": 0.6745,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "JUP365; table ref. 29",
@@ -1646,10 +1748,14 @@
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 4.0,
+        "uncertainty": 4,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [10, 8, 7],
+        "semiAxesKm": [
+          10,
+          8,
+          7
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1658,17 +1764,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 129000.0,
+          "value": 129000,
           "unit": "km"
         },
-        "e": 0.0,
-        "argumentPeriapsisDegrees": 0.0,
+        "e": 0,
+        "argumentPeriapsisDegrees": 0,
         "meanAnomalyDegrees": 214.5,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 0.29826,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "JUP365; table ref. 29",
@@ -1699,29 +1805,33 @@
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 4.0,
+        "uncertainty": 4,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [30, 20, 17],
+        "semiAxesKm": [
+          30,
+          20,
+          17
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由本地 JPL 星历提供。重点校准 1900—2100，范围外明确近似。",
         "a": {
-          "value": 128000.0,
+          "value": 128000,
           "unit": "km"
         },
-        "e": 0.0,
-        "argumentPeriapsisDegrees": 0.0,
-        "meanAnomalyDegrees": 166.0,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "e": 0,
+        "argumentPeriapsisDegrees": 0,
+        "meanAnomalyDegrees": 166,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 0.294779,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "JUP365; table ref. 29",
@@ -1732,7 +1842,8 @@
         },
         "periodSource": "nasa-jovian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "local-ephemeris"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -1746,16 +1857,20 @@
       "name": "木卫六",
       "parent": "jupiter",
       "radius": {
-        "value": 85.0,
+        "value": 85,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 10.0,
+        "uncertainty": 10,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [85, 85, 85],
+        "semiAxesKm": [
+          85,
+          85,
+          85
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -1764,7 +1879,7 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 11439000.0,
+          "value": 11439000,
           "unit": "km"
         },
         "e": 0.16,
@@ -1774,12 +1889,12 @@
         "ascendingNodeDegrees": 64.2,
         "periodDays": 249.909,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "ecliptic",
         "source": "satellite-elements",
         "reference": "JUP347; table ref. 47",
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -1809,16 +1924,20 @@
         "uncertainty": 0.4,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [207.8, 196.7, 190.6],
+        "semiAxesKm": [
+          207.8,
+          196.7,
+          190.6
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由本地 JPL 星历提供。重点校准 1900—2100，范围外明确近似。",
         "a": {
-          "value": 186000.0,
+          "value": 186000,
           "unit": "km"
         },
         "e": 0.02,
@@ -1828,7 +1947,7 @@
         "ascendingNodeDegrees": 66.2,
         "periodDays": 0.9424218,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
@@ -1839,7 +1958,8 @@
         },
         "periodSource": "nasa-saturnian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "local-ephemeris"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -1862,7 +1982,11 @@
         "uncertainty": 0.6,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [538.4, 528.3, 526.3],
+        "semiAxesKm": [
+          538.4,
+          528.3,
+          526.3
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1871,17 +1995,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 295000.0,
+          "value": 295000,
           "unit": "km"
         },
         "e": 0.001,
         "argumentPeriapsisDegrees": 335.3,
-        "meanAnomalyDegrees": 0.0,
+        "meanAnomalyDegrees": 0,
         "inclinationDegrees": 1.1,
-        "ascendingNodeDegrees": 273.0,
+        "ascendingNodeDegrees": 273,
         "periodDays": 1.887802,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
@@ -1915,7 +2039,11 @@
         "uncertainty": 0.4,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [563.4, 561.3, 559.6],
+        "semiAxesKm": [
+          563.4,
+          561.3,
+          559.6
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1924,17 +2052,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 377700.0,
+          "value": 377700,
           "unit": "km"
         },
         "e": 0.002,
-        "argumentPeriapsisDegrees": 116.0,
-        "meanAnomalyDegrees": 212.0,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "argumentPeriapsisDegrees": 116,
+        "meanAnomalyDegrees": 212,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 2.736915,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
@@ -1968,7 +2096,11 @@
         "uncertainty": 0.6,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [765, 763.1, 762.4],
+        "semiAxesKm": [
+          765,
+          763.1,
+          762.4
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -1977,7 +2109,7 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 527200.0,
+          "value": 527200,
           "unit": "km"
         },
         "e": 0.001,
@@ -1987,7 +2119,7 @@
         "ascendingNodeDegrees": 133.7,
         "periodDays": 4.5175,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
@@ -2021,7 +2153,11 @@
         "uncertainty": 2.8,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [745.7, 745.7, 712.1],
+        "semiAxesKm": [
+          745.7,
+          745.7,
+          712.1
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -2031,7 +2167,7 @@
         "center": "parent",
         "validity": "轨道尺寸/周期仅用于目录与显示尺度；1900—2100 真实日期状态由 SAT441 原始星历提供，范围外以边界二体外推并明确标注近似。",
         "a": {
-          "value": 3561700.0,
+          "value": 3561700,
           "unit": "km"
         },
         "e": 0.028,
@@ -2041,7 +2177,7 @@
         "ascendingNodeDegrees": 86.5,
         "periodDays": 79.330183,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
@@ -2075,7 +2211,11 @@
         "uncertainty": 0.7,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [109.4, 108.5, 101.8],
+        "semiAxesKm": [
+          109.4,
+          108.5,
+          101.8
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -2084,27 +2224,27 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 12929400.0,
+          "value": 12929400,
           "unit": "km"
         },
         "e": 0.164,
         "argumentPeriapsisDegrees": 240.3,
-        "meanAnomalyDegrees": 308.0,
+        "meanAnomalyDegrees": 308,
         "inclinationDegrees": 175.2,
         "ascendingNodeDegrees": 192.7,
         "periodDays": 550.30391,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
         "referencePole": {
-          "raDegrees": 276.0,
+          "raDegrees": 276,
           "decDegrees": 67.5,
           "frame": "ICRF equatorial"
         },
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -2119,35 +2259,39 @@
       "name": "土卫七",
       "parent": "saturn",
       "radius": {
-        "value": 135.0,
+        "value": 135,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 4.0,
+        "uncertainty": 4,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [180.1, 133, 102.7],
+        "semiAxesKm": [
+          180.1,
+          133,
+          102.7
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由本地 JPL 星历提供。重点校准 1900—2100，范围外明确近似。",
         "a": {
-          "value": 1481500.0,
+          "value": 1481500,
           "unit": "km"
         },
         "e": 0.105,
-        "argumentPeriapsisDegrees": 214.0,
+        "argumentPeriapsisDegrees": 214,
         "meanAnomalyDegrees": 122.9,
         "inclinationDegrees": 0.6,
         "ascendingNodeDegrees": 87.1,
         "periodDays": 21.276609,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT441; table ref. 36",
@@ -2158,7 +2302,8 @@
         },
         "periodSource": "nasa-saturnian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "local-ephemeris"
       },
       "rotation": {
         "provider": "illustrative-tumbling",
@@ -2187,7 +2332,11 @@
         "uncertainty": 0.8,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [101.7, 93, 76.3],
+        "semiAxesKm": [
+          101.7,
+          93,
+          76.3
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -2196,7 +2345,7 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。 未模拟真实的约四年共轨道交换，不能解读为两颗放大模型的避碰轨迹。",
         "a": {
-          "value": 151500.0,
+          "value": 151500,
           "unit": "km"
         },
         "e": 0.007,
@@ -2206,7 +2355,7 @@
         "ascendingNodeDegrees": 159.9,
         "periodDays": 0.6945,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT415; table ref. 17",
@@ -2240,7 +2389,11 @@
         "uncertainty": 1.2,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [64.9, 57.3, 53],
+        "semiAxesKm": [
+          64.9,
+          57.3,
+          53
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -2249,7 +2402,7 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。 未模拟真实的约四年共轨道交换，不能解读为两颗放大模型的避碰轨迹。",
         "a": {
-          "value": 151400.0,
+          "value": 151400,
           "unit": "km"
         },
         "e": 0.02,
@@ -2259,7 +2412,7 @@
         "ascendingNodeDegrees": 189.8,
         "periodDays": 0.6942,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT415; table ref. 17",
@@ -2294,7 +2447,11 @@
         "uncertainty": 1.2,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [68.2, 41.6, 28.2],
+        "semiAxesKm": [
+          68.2,
+          41.6,
+          28.2
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -2303,17 +2460,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 139400.0,
+          "value": 139400,
           "unit": "km"
         },
         "e": 0.002,
         "argumentPeriapsisDegrees": 341.9,
         "meanAnomalyDegrees": 135.4,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 0.613,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT415; table ref. 17",
@@ -2347,7 +2504,11 @@
         "uncertainty": 1.5,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [52.2, 40.8, 31.5],
+        "semiAxesKm": [
+          52.2,
+          40.8,
+          31.5
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -2356,17 +2517,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 141700.0,
+          "value": 141700,
           "unit": "km"
         },
         "e": 0.004,
         "argumentPeriapsisDegrees": 217.9,
         "meanAnomalyDegrees": 123.9,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 0.6285,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT415; table ref. 17",
@@ -2400,7 +2561,11 @@
         "uncertainty": 0.8,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [20.5, 17.8, 9.4],
+        "semiAxesKm": [
+          20.5,
+          17.8,
+          9.4
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -2409,17 +2574,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 137700.0,
+          "value": 137700,
           "unit": "km"
         },
         "e": 0.001,
         "argumentPeriapsisDegrees": 82.3,
         "meanAnomalyDegrees": 289.1,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 0.6019,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT415; table ref. 17",
@@ -2444,7 +2609,7 @@
       "name": "土卫十八",
       "parent": "saturn",
       "radius": {
-        "value": 14.0,
+        "value": 14,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
@@ -2453,26 +2618,30 @@
         "uncertainty": 1.2,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [17.2, 15.4, 10.4],
+        "semiAxesKm": [
+          17.2,
+          15.4,
+          10.4
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；1950—2049 年真实日期状态由本地 JPL SAT415 星历提供，范围外采用边界二体椭圆外推并标注近似。",
         "a": {
-          "value": 133600.0,
+          "value": 133600,
           "unit": "km"
         },
-        "e": 0.0,
-        "argumentPeriapsisDegrees": 0.0,
+        "e": 0,
+        "argumentPeriapsisDegrees": 0,
         "meanAnomalyDegrees": 146.6,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 0.575,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "SAT415; table ref. 17",
@@ -2483,7 +2652,8 @@
         },
         "periodSource": "nasa-saturnian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "local-ephemeris"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -2506,7 +2676,11 @@
         "uncertainty": 0.6,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [581.1, 577.9, 577.7],
+        "semiAxesKm": [
+          581.1,
+          577.9,
+          577.7
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
@@ -2515,17 +2689,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 190929.0,
+          "value": 190929,
           "unit": "km"
         },
         "e": 0.001,
         "argumentPeriapsisDegrees": 9.6,
         "meanAnomalyDegrees": 193.5,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 2.520379,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "URA182; table ref. 45",
@@ -2554,7 +2728,11 @@
         "uncertainty": 2.8,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [584.7, 584.7, 584.7],
+        "semiAxesKm": [
+          584.7,
+          584.7,
+          584.7
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -2563,17 +2741,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 265986.0,
+          "value": 265986,
           "unit": "km"
         },
         "e": 0.004,
         "argumentPeriapsisDegrees": 183.4,
-        "meanAnomalyDegrees": 253.0,
+        "meanAnomalyDegrees": 253,
         "inclinationDegrees": 0.1,
         "ascendingNodeDegrees": 174.8,
         "periodDays": 4.144176,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "URA182; table ref. 45",
@@ -2602,7 +2780,11 @@
         "uncertainty": 1.8,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [788.9, 788.9, 788.9],
+        "semiAxesKm": [
+          788.9,
+          788.9,
+          788.9
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -2611,17 +2793,17 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 436298.0,
+          "value": 436298,
           "unit": "km"
         },
         "e": 0.002,
-        "argumentPeriapsisDegrees": 184.0,
+        "argumentPeriapsisDegrees": 184,
         "meanAnomalyDegrees": 68.1,
         "inclinationDegrees": 0.1,
         "ascendingNodeDegrees": 29.5,
         "periodDays": 8.705867,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "URA182; table ref. 45",
@@ -2650,7 +2832,11 @@
         "uncertainty": 2.6,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [761.4, 761.4, 761.4],
+        "semiAxesKm": [
+          761.4,
+          761.4,
+          761.4
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -2659,7 +2845,7 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 583511.0,
+          "value": 583511,
           "unit": "km"
         },
         "e": 0.002,
@@ -2669,7 +2855,7 @@
         "ascendingNodeDegrees": 76.8,
         "periodDays": 13.463234,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "URA182; table ref. 45",
@@ -2689,16 +2875,20 @@
       "name": "海卫二",
       "parent": "neptune",
       "radius": {
-        "value": 170.0,
+        "value": 170,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 25.0,
+        "uncertainty": 25,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [170, 170, 170],
+        "semiAxesKm": [
+          170,
+          170,
+          170
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
@@ -2707,7 +2897,7 @@
         "center": "parent",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 5513900.0,
+          "value": 5513900,
           "unit": "km"
         },
         "e": 0.751,
@@ -2743,35 +2933,39 @@
       "name": "海卫八",
       "parent": "neptune",
       "radius": {
-        "value": 208.0,
+        "value": 208,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 8.0,
+        "uncertainty": 8,
         "source": "satellite-radii",
         "reference": "Archinal et al. (2018), WGCCRE 2015",
-        "semiAxesKm": [218, 208, 201],
+        "semiAxesKm": [
+          218,
+          208,
+          201
+        ],
         "semiAxesSource": "pck",
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；真实日期状态由本地 JPL 星历提供。重点校准 1900—2100，范围外明确近似。",
         "a": {
-          "value": 117600.0,
+          "value": 117600,
           "unit": "km"
         },
-        "e": 0.0,
-        "argumentPeriapsisDegrees": 0.0,
+        "e": 0,
+        "argumentPeriapsisDegrees": 0,
         "meanAnomalyDegrees": 276.8,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 1.122315,
         "periodType": "nominal orbital period (NASA catalog summary)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "Laplace",
         "source": "satellite-elements",
         "reference": "NEP097; table ref. 24",
@@ -2782,7 +2976,8 @@
         },
         "periodSource": "nasa-neptunian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "local-ephemeris"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -2802,10 +2997,14 @@
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 1.0,
+        "uncertainty": 1,
         "source": "satellite-radii",
         "reference": "Stern et al. (2018), ARA&A 56, 357–392",
-        "semiAxesKm": [8, 4.5, 4],
+        "semiAxesKm": [
+          8,
+          4.5,
+          4
+        ],
         "semiAxesSource": "pluto-small-shape",
         "semiAxesNote": "Weaver 等 2016 表 2 给的是三维椭球直径，此处取直径之半为半轴，顺序与体固坐标一致；冥卫四为双瓣形状，椭球拟合本身不完整。"
       },
@@ -2814,22 +3013,22 @@
         "center": "barycenter",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 43200.0,
+          "value": 43200,
           "unit": "km"
         },
         "e": 0.025,
         "argumentPeriapsisDegrees": 322.5,
         "meanAnomalyDegrees": 358.1,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 20.16,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "PLU060; table ref. 6",
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -2850,16 +3049,20 @@
       "name": "冥卫二",
       "parent": "pluto",
       "radius": {
-        "value": 18.0,
+        "value": 18,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 1.0,
+        "uncertainty": 1,
         "source": "satellite-radii",
         "reference": "Stern et al. (2018), ARA&A 56, 357–392",
-        "semiAxesKm": [25, 17.5, 16.5],
+        "semiAxesKm": [
+          25,
+          17.5,
+          16.5
+        ],
         "semiAxesSource": "pluto-small-shape",
         "semiAxesNote": "Weaver 等 2016 表 2 给的是三维椭球直径，此处取直径之半为半轴，顺序与体固坐标一致；冥卫四为双瓣形状，椭球拟合本身不完整。"
       },
@@ -2868,22 +3071,22 @@
         "center": "barycenter",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 49300.0,
+          "value": 49300,
           "unit": "km"
         },
         "e": 0.015,
         "argumentPeriapsisDegrees": 31.4,
         "meanAnomalyDegrees": 338.2,
-        "inclinationDegrees": 0.0,
-        "ascendingNodeDegrees": 0.0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
         "periodDays": 24.85,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "PLU060; table ref. 6",
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -2904,16 +3107,20 @@
       "name": "冥卫四",
       "parent": "pluto",
       "radius": {
-        "value": 6.0,
+        "value": 6,
         "unit": "km",
         "type": "volume-equivalent",
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 1.0,
+        "uncertainty": 1,
         "source": "satellite-radii",
         "reference": "Stern et al. (2018), ARA&A 56, 357–392",
-        "semiAxesKm": [9.5, 5, 4.5],
+        "semiAxesKm": [
+          9.5,
+          5,
+          4.5
+        ],
         "semiAxesSource": "pluto-small-shape",
         "semiAxesNote": "Weaver 等 2016 表 2 给的是三维椭球直径，此处取直径之半为半轴，顺序与体固坐标一致；冥卫四为双瓣形状，椭球拟合本身不完整。"
       },
@@ -2922,7 +3129,7 @@
         "center": "barycenter",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 58300.0,
+          "value": 58300,
           "unit": "km"
         },
         "e": 0.01,
@@ -2932,12 +3139,12 @@
         "ascendingNodeDegrees": 314.3,
         "periodDays": 32.17,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "PLU060; table ref. 6",
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {
@@ -2964,10 +3171,14 @@
         "label": "体积等效半径",
         "epoch": null,
         "validity": "固定形状摘要；以球面近似计算角直径与观察位置，不代表局部地形高度。",
-        "uncertainty": 1.0,
+        "uncertainty": 1,
         "source": "satellite-radii",
         "reference": "Stern et al. (2018), ARA&A 56, 357–392",
-        "semiAxesKm": [32.5, 22.5, 12.5],
+        "semiAxesKm": [
+          32.5,
+          22.5,
+          12.5
+        ],
         "semiAxesSource": "pluto-small-shape",
         "semiAxesNote": "Weaver 等 2016 表 2 给的是三维椭球直径，此处取直径之半为半轴，顺序与体固坐标一致；冥卫四为双瓣形状，椭球拟合本身不完整。"
       },
@@ -2976,22 +3187,22 @@
         "center": "barycenter",
         "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
         "a": {
-          "value": 65200.0,
+          "value": 65200,
           "unit": "km"
         },
         "e": 0.009,
         "argumentPeriapsisDegrees": 139.3,
-        "meanAnomalyDegrees": 335.0,
+        "meanAnomalyDegrees": 335,
         "inclinationDegrees": 0.3,
         "ascendingNodeDegrees": 114.3,
         "periodDays": 38.2,
         "periodType": "JPL table P (sidereal; mean-element approximation)",
-        "epochTdbJd": 2451545.0,
+        "epochTdbJd": 2451545,
         "referencePlane": "equatorial",
         "source": "satellite-elements",
         "reference": "PLU060; table ref. 6",
         "periodSource": "satellite-elements",
-        "periodEpochTdbJd": 2451545.0,
+        "periodEpochTdbJd": 2451545,
         "periodValidity": "所列来源的参考周期；保留该来源的定义与平均模型限制，不是任意观测日期的瞬时周期。"
       },
       "rotation": {

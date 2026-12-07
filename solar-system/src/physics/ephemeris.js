@@ -1,10 +1,26 @@
 export const EPHEMERIS_YEARS = Object.freeze({ first: 1900, last: 2100 });
-export const EPHEMERIS_SYSTEMS = Object.freeze({
-  enceladus: 'saturn', titan: 'saturn', iapetus: 'saturn', miranda: 'uranus', triton: 'neptune', pluto: 'pluto', charon: 'pluto',
-  ceres: 'ceres', phobos: 'phobos',
+export const SYSTEM_EPHEMERIS_YEARS = Object.freeze({
+  pan: Object.freeze({ first: 1950, last: 2049 }),
 });
-export const EPHEMERIS_SYSTEM_IDS = Object.freeze(Object.keys(EPHEMERIS_SYSTEMS).concat(['saturn','uranus','neptune']));
-const SYSTEM_NAMES = Object.freeze({ saturn:'土星', uranus:'天王星', neptune:'海王星', pluto:'冥王星', ceres:'谷神星', phobos:'火卫一' });
+export const EPHEMERIS_SYSTEMS = Object.freeze({
+  mimas: 'saturn', enceladus: 'saturn', titan: 'saturn', hyperion: 'saturn', iapetus: 'saturn',
+  pan: 'pan',
+  miranda: 'uranus',
+  triton: 'neptune', proteus: 'proteus',
+  pluto: 'pluto', charon: 'pluto',
+  ceres: 'ceres', vesta: 'vesta', haumea: 'haumea',
+  phobos: 'phobos',
+  amalthea: 'jupiter', metis: 'jupiter',
+});
+export const EPHEMERIS_SYSTEM_IDS = Object.freeze([...new Set(Object.values(EPHEMERIS_SYSTEMS))]);
+const SYSTEM_NAMES = Object.freeze({
+  saturn:'土星', uranus:'天王星', neptune:'海王星', proteus:'海卫八', pluto:'冥王星',
+  ceres:'谷神星', vesta:'灶神星', haumea:'妊神星', phobos:'火卫一', jupiter:'木星内卫星', pan:'土卫十八',
+});
+
+export function ephemerisRangeFor(system) {
+  return SYSTEM_EPHEMERIS_YEARS[system] || EPHEMERIS_YEARS;
+}
 
 export class MissingEphemerisError extends Error {
   constructor(system, year, cause) {
@@ -54,13 +70,14 @@ export function evaluateEphemeris(bundle, target, center, tdbSeconds) {
   return output;
 }
 
-export function inEphemerisRange(date) {
+export function inEphemerisRange(date, system = null) {
   const year = date.getUTCFullYear();
-  return year >= EPHEMERIS_YEARS.first && year <= EPHEMERIS_YEARS.last;
+  const range = system ? ephemerisRangeFor(system) : EPHEMERIS_YEARS;
+  return year >= range.first && year <= range.last;
 }
 
 export class EphemerisStore {
-  constructor({fetcher = (...args) => globalThis.fetch(...args), maxEntries = 24, timeoutMs = 15000} = {}) {
+  constructor({fetcher = (...args) => globalThis.fetch(...args), maxEntries = 48, timeoutMs = 15000} = {}) {
     this.fetcher = fetcher; this.maxEntries = maxEntries; this.timeoutMs = timeoutMs;
     this.cache = new Map(); this.pending = new Map(); this.failures = new Map();
     this.disposed = false; this.revision = 0;
@@ -71,14 +88,15 @@ export class EphemerisStore {
     return bundle;
   }
   require(system, date) {
-    if (!inEphemerisRange(date)) return null;
+    if (!inEphemerisRange(date, system)) return null;
     const year = date.getUTCFullYear(), bundle = this.get(system, year);
     if (!bundle) throw new MissingEphemerisError(system, year, this.failures.get(`${system}/${year}`));
     return bundle;
   }
   load(system, year) {
     if (this.disposed) return Promise.reject(new Error('Ephemeris store disposed'));
-    if (!EPHEMERIS_SYSTEM_IDS.includes(system) || !Number.isInteger(year) || year < EPHEMERIS_YEARS.first || year > EPHEMERIS_YEARS.last) return Promise.reject(new RangeError('Unsupported ephemeris year or system'));
+    const range = ephemerisRangeFor(system);
+    if (!EPHEMERIS_SYSTEM_IDS.includes(system) || !Number.isInteger(year) || year < range.first || year > range.last) return Promise.reject(new RangeError('Unsupported ephemeris year or system'));
     const key = `${system}/${year}`, cached = this.get(system, year);
     if (cached) return Promise.resolve(cached);
     if (this.pending.has(key)) return this.pending.get(key).promise;
@@ -100,11 +118,15 @@ export class EphemerisStore {
     return promise;
   }
   async ensure(date, systems, {prefetch = true} = {}) {
-    if (!inEphemerisRange(date)) return;
     const year = date.getUTCFullYear(), unique = [...new Set(systems)];
-    await Promise.all(unique.map(system => this.load(system, year)));
-    if (prefetch) for (const system of unique) for (const neighbor of [year - 1, year + 1]) {
-      if (neighbor >= EPHEMERIS_YEARS.first && neighbor <= EPHEMERIS_YEARS.last) void this.load(system, neighbor).catch(() => {});
+    const loadable = unique.filter(system => inEphemerisRange(date, system));
+    if (!loadable.length) return;
+    await Promise.all(loadable.map(system => this.load(system, year)));
+    if (prefetch) for (const system of loadable) {
+      const range = ephemerisRangeFor(system);
+      for (const neighbor of [year - 1, year + 1]) {
+        if (neighbor >= range.first && neighbor <= range.last) void this.load(system, neighbor).catch(() => {});
+      }
     }
   }
   dispose() {

@@ -50,7 +50,7 @@ export function defaultSiteId(bodyId) {
 }
 
 // Resolve either a canonical scientific site or an unlocked easter-egg site.
-// Keeping easter-egg sites out of `landingSites` preserves the 21-site scientific
+// Keeping easter-egg sites out of `landingSites` preserves the 32-site scientific
 // baseline and independent DE440/Horizons/CSPICE audit coverage.
 export function resolveLandingSite(siteId) {
   return landingSites[siteId] || easterEggLandingSites[siteId] || null;

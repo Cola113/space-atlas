@@ -12,7 +12,7 @@ const output=new URL(process.env.ATLAS_OUTPUT||'../test-results/landings/',impor
 await mkdir(output,{recursive:true});
 const browser=await launchBrowser();
 const report=[];
-const ids=(process.env.ATLAS_LANDING_IDS||'earth,moon,moon-farside,europa,europa-subjovian,mars,mars-phoenix,io,io-subjovian,titan,enceladus,iapetus,triton,pluto,pluto-charonface,miranda,mercury,mercury-pole,charon,venus,ceres,phobos-60e,phobos-311e').split(',').filter(Boolean);
+const ids=(process.env.ATLAS_LANDING_IDS||'earth,moon,moon-farside,europa,europa-subjovian,mars,mars-phoenix,io,io-subjovian,titan,enceladus,iapetus,triton,pluto,pluto-charonface,miranda,mercury,mercury-pole,charon,venus,ceres,phobos-60e,phobos-311e,mimas,amalthea,metis,proteus,ganymede,haumea,hyperion,pan,vesta').split(',').filter(Boolean);
 const allViewports=[['desktop',{width:1440,height:900}],['phone',{width:390,height:844}],['tablet',{width:800,height:450}],['short',{width:640,height:360}]];
 const viewportFilter=(process.env.ATLAS_VIEWPORTS||'').split(',').filter(Boolean);
 const viewports=viewportFilter.length?allViewports.filter(([name])=>viewportFilter.includes(name)):allViewports;

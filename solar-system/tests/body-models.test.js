@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import * as THREE from 'three';
 import { bodies } from '../src/data.js';
-import { physicalDefinitions, sourceFor } from '../src/physics/definitions.js';
+import { physicalDefinitions, rotationPeriodDays, sourceFor } from '../src/physics/definitions.js';
 import { physicalData } from '../src/physical-scale.js';
 import { createBodyGeometry, createNarrowRing } from '../src/body-geometry.js';
 import { landmarks, landmarkFrame } from '../src/landmarks.js';
@@ -11,14 +11,14 @@ import { uvDirection } from '../src/feature-anchors.js';
 import { updateDisplayState } from '../src/orbits.js';
 import { meanElements } from '../src/physics/mean-motion.js';
 import { physicalTime } from '../src/physics/time.js';
+import { ephemerisBodyIds } from '../src/physics/state.js';
 import { localPhysics } from './physical-fixture.js';
 const provider=localPhysics();
-// Ceres supplies dated states now, so its year bundle belongs in the fixture list
-// alongside the Pluto system: without it the scene drops the body instead of
-// exercising it, and "not rotating" would report a missing bundle as a dead attitude.
-await provider.ensure(new Date('2000-01-01T12:00:00Z'),['enceladus','miranda','triton','pluto','ceres','phobos'],{prefetch:false});
+// Every dated ephemeris system belongs in the fixture list: without it the scene drops
+// those bodies instead of exercising them, and "not rotating" would report a missing
+// bundle as a dead attitude.
+await provider.ensure(new Date('2000-01-01T12:00:00Z'),[...ephemerisBodyIds],{prefetch:false});
 const SIMULATION_EPOCH=Date.UTC(2000,0,1,12);
-const ROTATION_PERIOD_DAYS=Object.fromEntries(Object.entries(meanElements.bodies).map(([id,e])=>[id,e.spinDays]));
 const day = 86400000;
 const date = days => new Date(SIMULATION_EPOCH + days * day);
 function scene() {
@@ -92,7 +92,7 @@ test('independent rotation matches a quarter turn without inheriting the orbital
   for (const id of ['makemake','haumea','phoebe','himalia','nereid','hiiaka']) {
     const b = objects.get(id);
     update(objects, 0); const initial = b.mesh.quaternion.clone();
-    update(objects, ROTATION_PERIOD_DAYS[id] / 4);
+    update(objects, rotationPeriodDays(id) / 4);
     // Date truncates sub-millisecond fractions of the quarter period.
     assert.ok(Math.abs(initial.angleTo(b.mesh.quaternion) - Math.PI/2) < 1e-6, id);
   }

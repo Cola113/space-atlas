@@ -12,8 +12,8 @@ const altitudeOf=(site,target,offsetMs=0)=>
   horizonAngles(surfaceFrame(site,new Date(Date.parse(site.date)+offsetMs)).targets[target].direction).altitude;
 
 test('every landing site has a decodable local image and never draws the observer body in the sky',async()=>{
-  assert.equal(landableBodyIds.length,16);
-  assert.equal(Object.keys(landingSites).length,23);
+  assert.equal(landableBodyIds.length,25);
+  assert.equal(Object.keys(landingSites).length,32);
   for(const [siteId,site] of Object.entries(landingSites)){
     assert.equal(site.siteId,siteId,'a site id must match its key');
     const frame=surfaceFrame(site);
@@ -206,4 +206,33 @@ test('Triton and Iapetus sites honor NEP098/SAT441 sky scale, daylight, and sunl
   const bObs=-MathUtils.radToDeg(Math.asin(MathUtils.clamp(los.dot(sat.orientation.north),-1,1)));
   const bSun=-MathUtils.radToDeg(Math.asin(MathUtils.clamp(sat.positionKm.clone().normalize().dot(sat.orientation.north),-1,1)));
   assert.ok(Math.abs(bObs)>14&&bObs*bSun>0,`expected sunlit wide-open Saturn rings on Iapetus, got B_obs=${bObs}, B_sun=${bSun}`);
+});
+
+test('2026-12-07 9-site batch honors horizon framing, angular scale, and daylight windows',()=>{
+  const expected = [
+    ['mimas',    'Saturn',  [4, 9],    [36, 39], true],
+    ['amalthea', 'Jupiter', [8, 13],   [44, 47], true],
+    ['metis',    'Jupiter', [8, 13],   [65, 68], true],
+    ['proteus',  'Neptune', [7, 12],   [23, 26], true],
+    ['ganymede', 'Jupiter', [5, 10],   [7, 8.2], false],
+    ['hyperion', 'Saturn',  [10, 16],  [4.0, 5.2], false],
+    ['pan',      'Saturn',  [18, 24],  [50, 53], true],
+  ];
+  for (const [id, parent, altRange, diamRange, halfBuried] of expected) {
+    const site = landingSites[id], f = surfaceFrame(site);
+    const pAlt = horizonAngles(f.targets[parent].direction).altitude;
+    const pDiam = MathUtils.radToDeg(angularDiameter(site.parentRadiusKm, f.targets[parent].distanceKm));
+    const sAlt = horizonAngles(f.targets.Sun.direction).altitude;
+    assert.ok(pAlt >= altRange[0] && pAlt <= altRange[1], `${id} ${parent} alt ${pAlt}`);
+    assert.ok(pDiam >= diamRange[0] && pDiam <= diamRange[1], `${id} ${parent} diam ${pDiam}`);
+    assert.ok(sAlt > 9, `${id} default Sun alt ${sAlt}`);
+    assert.equal(sunHiddenByParent(f, site), false, `${id} must not default inside eclipse`);
+    if (halfBuried) {
+      assert.ok(pAlt - pDiam / 2 < 0, `${id}: expected lower limb buried below horizon (${pAlt} - ${pDiam/2})`);
+    }
+  }
+  for (const id of ['haumea', 'vesta']) {
+    const site = landingSites[id], f = surfaceFrame(site);
+    assert.ok(horizonAngles(f.targets.Sun.direction).altitude > 14, `${id} default instant is sunlit`);
+  }
 });

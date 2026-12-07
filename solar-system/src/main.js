@@ -2713,6 +2713,8 @@ async function applyCelestialMoment(moment) {
 
     const site = moment.siteId ? resolveLandingSite(moment.siteId) : null;
     const needed = new Set([moment.bodyId]);
+    const family = familyOf(targetBody);
+    if (family) for (const member of systemMembers(family.id)) needed.add(member.id);
     if (moment.transitMoon) needed.add(moment.transitMoon);
     if (moment.transitMoons) for (const moonId of moment.transitMoons) needed.add(moonId);
     if (site?.parent) needed.add(site.parent.toLowerCase());

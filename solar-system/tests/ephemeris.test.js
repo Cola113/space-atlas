@@ -12,7 +12,8 @@ test('all published yearly bundles reproduce original JPL reference positions wi
   const references = JSON.parse(await readFile(new URL('ephemeris-reference.json', import.meta.url), 'utf8'));
   let checked = 0, maximum = 0;
   for (const [system, source] of Object.entries(manifest.sources)) {
-    assert.equal(Object.keys(source.files).length, 201);
+    const expectedYears = (source.throughYear ?? manifest.throughYear) - (source.fromYear ?? manifest.fromYear) + 1;
+    assert.equal(Object.keys(source.files).length, expectedYears, system);
     for (const track of source.tracks) assert.ok(track.encodingBoundKm < .1);
     for (const [year, expected] of Object.entries(source.files)) {
       const buffer = await readYear(system, year);

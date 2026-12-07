@@ -40,6 +40,10 @@ import { marsAtmosphereGLSL } from './mars-atmosphere.js';
 import { titanAtmosphereGLSL } from './titan-atmosphere.js';
 import { venusAtmosphereGLSL } from './venus-atmosphere.js';
 import { cryoAtmosphereGLSL } from './cryo-atmosphere.js';
+import { createSurfaceCryoPlumes } from './cryo-plume.js';
+import { createGanymedeSurfaceAurora } from './ganymede-surface-aurora.js';
+import { createHaumeaSurfaceRing } from './haumea-surface-ring.js';
+import { createPanEnckeRings } from './pan-encke-rings.js';
 import {
   isSongbird2077Active,
   computeEarthMoonL1,
@@ -348,8 +352,13 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   // The rings are the measured system, not a textured band: the same 401 regions, the same
   // span and the same slab photometry the overview uses. A Lambert annulus receives nothing
   // at grazing incidence, which is exactly how the rings look from inside the ring plane.
-  let ring=null;
-  if(site.parent==='Saturn'){
+  // For embedded ring moons (Pan inside the Encke Gap), an analytical ray-plane renderer
+  // shares the exact 401-region photometry without near-plane clipping 162 km from the wall.
+  let ring=null, panEnckeRings=null, haumeaRing=null;
+  if(site.parent==='Saturn' && site.id==='pan'){
+    panEnckeRings=createPanEnckeRings({scene,depthRange});
+    signal?.addEventListener('abort',()=>panEnckeRings.dispose(),{once:true});
+  } else if(site.parent==='Saturn'){
     const system=ringSystemFor('saturn');
     const scatteringRows=Object.values(shippedScatteringTable().systems).reduce((total,entry)=>total+2*entry.regions.length,0);
     const material=createRingSurfaceMaterial({
@@ -359,6 +368,9 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     bindSkyDepth(material,objects.get(site.parent).physicalScale,depthRange);
     ring=new THREE.Mesh(createRingSystemGeometry(system),material);
     ring.rotation.x=-Math.PI/2;globe.add(ring);
+  }
+  if(site.id==='haumea'){
+    haumeaRing=createHaumeaSurfaceRing({site,scene,depthRange});
   }
   function setParentClouds(cloudMap){
     cloudMap.wrapS=THREE.RepeatWrapping;
@@ -471,19 +483,9 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       blending:['earth','mars','pluto','triton'].includes(site.atmosphere)?THREE.AdditiveBlending:THREE.NormalBlending,
   })):null;
   if(atmosphere){atmosphere.renderOrder=10;scene.add(atmosphere);}
-  const plume=site.activity==='ice'?new THREE.Mesh(new THREE.PlaneGeometry(155,450),new THREE.ShaderMaterial({
-    uniforms:{time:{value:0},light:{value:1}},
-    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec2 vUv;uniform float time;uniform float light;
-      void main(){float y=vUv.y,x=vUv.x;float density=0.;
-        for(int i=0;i<3;i++){float p=float(i);float centre=.3+p*.18+.025*y*sin(y*9.-time+p);
-          float width=.009+y*.05;density+=exp(-pow((x-centre)/width,2.))*(1.-smoothstep(.25,1.,y))*(.8+.2*sin(y*34.-time*2.+p));}
-        float a=clamp(density,0.,1.)*.4*light*smoothstep(0.,.06,y);
-        gl_FragColor=vec4(.77,.87,1.,a);
-        #include <colorspace_fragment>
-      }`,transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide
-  })):null;
-  if(plume){plume.position.set(-100,208,950);plume.lookAt(0,208,0);plume.renderOrder=12;scene.add(plume);}
+  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cryoPlumes = site.activity === 'ice' ? createSurfaceCryoPlumes({ site, scene, reducedMotion }) : null;
+  const ganymedeAurora = site.id === 'ganymede' ? createGanymedeSurfaceAurora({ scene, reducedMotion }) : null;
 
   // Use a camera-facing disc with a soft exposure halo + delicate totality corona ring.
   const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({
@@ -527,7 +529,6 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     solarGlobe.globe.add(group);
   }
 
-  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const crystalPalacePhysicalScale = { value: 1 };
   const crystalPalaceSunDir = new THREE.Vector3(1, 0, 0);
   const crystalPalaceSky = site.id === 'moon' && site.siteId !== 'moon-farside'
@@ -566,6 +567,8 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     const l1 = active2077 && crystalPalaceSky ? computeEarthMoonL1(frame, { halo: true }) : null;
     const depthTargets = [...objects.keys()].map(name=>frame.targets[name]).filter(Boolean);
     if (l1) depthTargets.push({ distanceKm: l1.distanceKm, radiusKm: 150 });
+    if (panEnckeRings) depthTargets.push({ distanceKm: 162, radiusKm: 0 });
+    if (haumeaRing) depthTargets.push({ distanceKm: 1600, radiusKm: 0 });
     depthRange.value.fromArray(skyDepthParameters(depthTargets));
     for(const [name,{globe,radiusKm,sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather}] of objects){
       const target=frame.targets[name];
@@ -666,6 +669,8 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       ring.material.uniforms.uRingSun.value.copy(frame.targets.Sun.direction)
         .applyMatrix3(new THREE.Matrix3().setFromMatrix4(ring.matrixWorld).invert()).normalize();
     }
+    if(panEnckeRings) panEnckeRings.update(frame);
+    if(haumeaRing) haumeaRing.update(frame);
     illumination=surfaceLight(frame,site,referenceAltitude);
     if(atmosphere){atmosphere.material.uniforms.sun.value.copy(frame.targets.Sun.direction);
       atmosphere.material.uniforms.sunAlt.value=illumination.altitude;
@@ -704,7 +709,23 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     if(site.atmosphere==='titan'||site.atmosphere==='venus')stars.material.uniforms.exposure.value=0;
     if(atmosphere)atmosphere.material.uniforms.day.value=smoothstep(display.brightness,0,1);
     if(cloudLayer)cloudLayer.material.uniforms.daylight.value=display.brightness;
-    if(plume){plume.material.uniforms.time.value=((frame.date.getTime()-epoch)/3600000)%72;plume.material.uniforms.light.value=clamp(display.brightness,.035,1);}
+    if(cryoPlumes){
+      cryoPlumes.update({
+        hours:((frame.date.getTime()-epoch)/3600000)%72,
+        light:clamp(display.brightness,.04,1.25),
+        sunDir:frame.targets.Sun.direction,
+        eclipse:illumination.eclipse,
+        pixelRatio:renderer.getPixelRatio(),
+      });
+    }
+    if(ganymedeAurora){
+      ganymedeAurora.update({
+        date:frame.date,
+        hours:((frame.date.getTime()-epoch)/3600000)%1440,
+        sunAlt:illumination.altitude,
+        eclipse:illumination.eclipse,
+      });
+    }
     if(groundMaterial.uniforms.activityTime)groundMaterial.uniforms.activityTime.value=THREE.MathUtils.euclideanModulo((frame.date.getTime()-epoch)/1000,86400);
   }
   return {

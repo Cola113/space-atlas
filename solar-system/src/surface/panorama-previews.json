@@ -22,5 +22,13 @@
   "/surface/ceres.webp": "/surface/optimized/ceres-preview.webp",
   "/surface/earth.webp": "/surface/optimized/earth-preview.webp",
   "/surface/iapetus.webp": "/surface/optimized/iapetus-preview.webp",
+  "/surface/mimas.webp": "/surface/optimized/mimas-preview.webp",
+  "/surface/amalthea.webp": "/surface/optimized/amalthea-preview.webp",
+  "/surface/metis.webp": "/surface/optimized/metis-preview.webp",
+  "/surface/proteus.webp": "/surface/optimized/proteus-preview.webp",
+  "/surface/ganymede.webp": "/surface/optimized/ganymede-preview.webp",
+  "/surface/haumea.webp": "/surface/optimized/haumea-preview.webp",
+  "/surface/hyperion.webp": "/surface/optimized/hyperion-preview.webp",
+  "/surface/vesta.webp": "/surface/optimized/vesta-preview.webp",
   "/surface/moon-tycho.webp": "/surface/optimized/moon-tycho-preview.webp"
 }

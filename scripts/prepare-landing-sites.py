@@ -211,6 +211,96 @@ SITES = [
       'requestedSizeAccepted': True,
       'sourceNative2to1': False,
       'aiUpscaled': False}),
+    ('mimas', 'mimas-v1.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced above terrain with peak rim placed at +52 deg '
+     'so the central Herschel eastern saddle sits near 0 deg while towering icy walls frame half-buried 37.3 deg Saturn '
+     'and its vertical 94.7 deg ring arc, downsampled via Lanczos to 4096x2048 RGBA WebP (not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['NASA/JPL-Caltech Cassini Mimas Herschel Crater observations (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
+    ('amalthea', 'amalthea-v1.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced with peak red cliffs at +58 deg and central '
+     'gorge near -4 deg so 45.2 deg marbled Jupiter rises half-buried through the rust-red canyon, downsampled via '
+     'Lanczos to 4096x2048 RGBA WebP (not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['NASA Galileo Amalthea observations (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
+    ('metis', 'metis-v1.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced keeping native canyon relief so 66.2 deg '
+     'colossal Jupiter rises from the dark fractured chasm between soaring umber crags, downsampled via Lanczos to '
+     '4096x2048 RGBA WebP (not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['NASA Galileo Metis observations (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
+    ('proteus', 'proteus-v1.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced keeping monolithic charcoal-black polyhedral '
+     'cliffs flanking the central chasm so 24.2 deg cobalt Neptune rises half-buried behind obsidian facets, '
+     'downsampled via Lanczos to 4096x2048 RGBA WebP (not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['NASA/JPL Voyager 2 Proteus observations (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
+    ('ganymede', 'ganymede-v2.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced with peak Galileo Regio escarpment placed at '
+     '+44 deg so the bright grooved Sulci valley horizon sits at +1.5 deg below low-hovering 7.5 deg Jupiter and '
+     'overhead volumetric auroras, downsampled via Lanczos to 4096x2048 RGBA WebP (not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['NASA Galileo and Juno Ganymede observations (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
+    ('haumea', 'haumea-v1.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced with peak crystalline water-ice hills placed '
+     'at +12 deg leaving the upper sky wide open for Haumea\'s 180-degree equatorial ice ring and ellipsoidal shadow, '
+     'downsampled via Lanczos to 4096x2048 RGBA WebP (not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['Ortiz et al. 2017 Nature & Kuiper Belt spectroscopy of Haumea (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
+    ('hyperion', 'hyperion-v1.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced with peak honeycomb sponge walls placed at '
+     '+40 deg so the central serrated rim sits near +3.5 deg below tumbling golden Saturn and its wide-open rings, '
+     'downsampled via Lanczos to 4096x2048 RGBA WebP (not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['NASA/JPL-Caltech Cassini Hyperion flyby observations (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
+    ('pan', 'pan-v1.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced keeping the smooth creamy equatorial ridge '
+     'right along -4 to +3 deg so 51.7 deg Saturn and 360-degree Encke Gap A-ring walls sweep unimpeded around the moon, '
+     'downsampled via Lanczos to 4096x2048 RGBA WebP (not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['NASA/JPL-Caltech Cassini Pan PIA21436 observations (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
+    ('vesta', 'vesta-v1.png',
+     'text-to-image (gemini-nano-banana-2.1)',
+     'Provider frame 5504x3072 (requested 4K 16:9 via GCP Vertex AI gemini-nano-banana-2.1) seamlessly wrapped across '
+     'a 280-column DP wavy overlap seam, per-column vacuum skyline traced with the 22 km Rheasilvia central peak placed '
+     'at +29 deg and the curving 505 km basin rim at +6 to +12 deg, downsampled via Lanczos to 4096x2048 RGBA WebP '
+     '(not native 2:1; zero upscaling).',
+     {'generatedOn': '2026-12-07', 'model': 'gemini-nano-banana-2.1', 'provider': 'gcp-vertex-ai',
+      'requestedQuality': None, 'requestedSize': '4K', 'requestedAspectRatio': '16:9',
+      'references': ['NASA/JPL-Caltech Dawn Vesta Rheasilvia observations (text description only)'],
+      'requestedSizeAccepted': True, 'sourceNative2to1': False, 'aiUpscaled': False}),
 ]
 
 parser = argparse.ArgumentParser()
@@ -246,6 +336,19 @@ for site_id, filename, mode, processing, extra in SITES:
         image = panorama_with_vacuum_dp_wrap(source, size=(4096, 2048), overlap=280)
     elif site_id == 'iapetus':
         image = panorama_with_vacuum_dp_wrap(source, size=(4096, 2048), overlap=280, max_horizon_deg=12.0)
+    elif site_id in ('mimas', 'amalthea', 'metis', 'proteus', 'ganymede', 'haumea', 'hyperion', 'pan', 'vesta'):
+        max_h = {
+            'mimas': 52.0,
+            'amalthea': 58.0,
+            'metis': None,
+            'proteus': None,
+            'ganymede': 44.0,
+            'haumea': 12.0,
+            'hyperion': 40.0,
+            'pan': None,
+            'vesta': 29.0,
+        }[site_id]
+        image = panorama_with_vacuum_dp_wrap(source, size=(4096, 2048), overlap=280, max_horizon_deg=max_h)
     elif site_id == 'moon-tycho':
         image = panorama_with_dp_wrap(source)
     elif site_id == 'earth':

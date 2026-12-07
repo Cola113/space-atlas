@@ -66,6 +66,28 @@ SOURCES = {
                 'Dawn flight-project trajectory solution rather than a fresh '
                 'numerical integration of osculating elements.',
     },
+    'vesta': {
+        'command': "'4;'",
+        'target': 20000004,
+        'center': 10,
+        'parent': 'sun',
+        'id': '2000004',
+        'start': '1899-11-20',
+        'stop': '2101-02-10',
+        'step': '30 d',
+        'note': 'Horizons SPK for 4 Vesta (Dawn-era JPL solution, 1900-2100).',
+    },
+    'haumea': {
+        'command': "'136108;'",
+        'target': 20136108,
+        'center': 10,
+        'parent': 'sun',
+        'id': '2136108',
+        'start': '1899-11-20',
+        'stop': '2101-02-10',
+        'step': '30 d',
+        'note': 'Horizons SPK for 136108 Haumea (heliocentric 1900-2100; spin pole/phase remain illustrative).',
+    },
 }
 
 
