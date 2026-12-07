@@ -163,6 +163,17 @@ test('daylight jump advances a night landing to an actually illuminated time',()
     assert.ok(time>start,id);
     assert.ok(horizonAngles(surfaceFrame(site,new Date(time)).targets.Sun.direction).altitude>8,id);
   }
+  // When local terrain blocks low elevations, nextDaylight must climb clear of the ridge in one click.
+  const mars = landingSites.mars;
+  const nightStart = Date.parse('2026-12-07T07:23:00Z') + 12 * 3600000;
+  const cleared = nextDaylight(mars, nightStart, undefined, { isOccluded: (_az, alt) => alt < 35 });
+  assert.ok(cleared > nightStart);
+  const clearedAlt = horizonAngles(surfaceFrame(mars, new Date(cleared)).targets.Sun.direction).altitude;
+  assert.ok(clearedAlt >= 35, `expected Sun to clear 35° terrain ridge, got ${clearedAlt.toFixed(1)}°`);
+  // Clicking again from already-bright midday advances to the next solar day's bright window (not +15 min downward).
+  const nextCycle = nextDaylight(mars, cleared, undefined, { isOccluded: (_az, alt) => alt < 35 });
+  assert.ok(nextCycle - cleared > 12 * 3600000, `expected next solar day jump, got ${((nextCycle - cleared) / 3600000).toFixed(2)}h`);
+  assert.ok(horizonAngles(surfaceFrame(mars, new Date(nextCycle)).targets.Sun.direction).altitude >= 35);
 });
 
 test('the daylight jump never lands inside the parent\'s shadow',()=>{

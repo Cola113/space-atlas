@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RING_PHASE_G, RING_SURGE_SCALE_RAD } from './ring-optics.js';
 import { createRingDisplayUniforms, RING_DISPLAY_GLSL } from './ring-display.js';
+import { bodyModels } from './body-models.js';
 
 // Ring photometry, shared by the solar-system view and the landing sky.
 //
@@ -114,6 +115,7 @@ export const RING_DISPLAY_LEVEL = 0.85;
 // The landing sky lights its globes with a directional light of this intensity, so the ring
 // is scaled by the same number to stay commensurate with the planet beside it.
 export function createRingSurfaceMaterial({ scattering, rowBase = 0, rows, phaseG = RING_PHASE_G, lightIntensity = 1, bodyId = 'saturn' }) {
+  const polarRatio = bodyModels[bodyId]?.shape?.[1] ?? 1.0;
   return new THREE.ShaderMaterial({
     transparent: true,
     side: THREE.DoubleSide,
@@ -125,6 +127,8 @@ export function createRingSurfaceMaterial({ scattering, rowBase = 0, rows, phase
       uRingPhaseG: { value: phaseG }, uRingSun: { value: new THREE.Vector3() },
       uRingCamera: { value: new THREE.Vector3() }, uRingLight: { value: lightIntensity },
       uRingDisplayLevel: { value: RING_DISPLAY_LEVEL },
+      uBodyPolarRatio: { value: polarRatio },
+      uSunAngularRadius: { value: 0.0005 },
     },
     vertexShader: /* glsl */ `
       attribute vec4 aRingProfile;
@@ -136,7 +140,8 @@ export function createRingSurfaceMaterial({ scattering, rowBase = 0, rows, phase
         vRingProfile = aRingProfile;
         vRingRegion = aRingRegion;
         vRingLocal = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec3 transformed = position;
+        #include <project_vertex>
       }`,
     fragmentShader: /* glsl */ `
       varying vec4 vRingProfile;
@@ -146,6 +151,8 @@ export function createRingSurfaceMaterial({ scattering, rowBase = 0, rows, phase
       uniform vec3 uRingCamera;
       uniform float uRingLight;
       uniform float uRingDisplayLevel;
+      uniform float uBodyPolarRatio;
+      uniform float uSunAngularRadius;
       // The shared photometry reads these; the solar-system path declares them in its own
       // material, so the two views agree on the names as well as on the model.
       uniform sampler2D uRingScattering;
@@ -155,7 +162,17 @@ export function createRingSurfaceMaterial({ scattering, rowBase = 0, rows, phase
       uniform float uRingSurgeScale;
       ${RING_PHOTOMETRY_GLSL}
       ${RING_DISPLAY_GLSL}
+      float ringPlanetTransmission(vec3 p, vec3 lightDirection) {
+        vec3 light = vec3(lightDirection.x, lightDirection.y, lightDirection.z / uBodyPolarRatio);
+        vec3 point = vec3(p.x, p.y, p.z / uBodyPolarRatio);
+        float lightLength = length(light);
+        float along = dot(point, light) / lightLength;
+        float closest = length(cross(point, light)) / lightLength;
+        float feather = max(fwidth(closest) * 1.5, 0.001 + max(-along, 0.0) * tan(uSunAngularRadius));
+        return along < 0.0 ? smoothstep(1.0 - feather, 1.0 + feather, closest) : 1.0;
+      }
       void main() {
+        #include <logdepthbuf_fragment>
         vec3 sunLocal = normalize(uRingSun);
         vec3 viewLocal = normalize(uRingCamera - vRingLocal);
         float mu0 = clamp(abs(sunLocal.z), .001, 1.0);
@@ -169,9 +186,10 @@ export function createRingSurfaceMaterial({ scattering, rowBase = 0, rows, phase
           : ringSlabTransmittance(tau, albedo, mu, mu0, cosAlpha, vRingRegion, uRingPhaseG);
         vec3 colour = ringDisplayColour(ringParticleColour(vRingProfile.a));
         radiance = ringDisplayRadiance(radiance, tau, mu0, sunLocal.z * viewLocal.z);
+        float planetShadow = ringPlanetTransmission(vRingLocal, sunLocal);
         // Opacity follows the same optical depth, so a gap lets the background through and
         // cannot disagree with the region whose depth it uses.
-        gl_FragColor = vec4(colour * radiance * uRingDisplayLevel * uRingLight,
+        gl_FragColor = vec4(colour * radiance * planetShadow * uRingDisplayLevel * uRingLight,
           ringDisplayOpacity(1.0 - exp(-tau / mu), 1.0, tau));
         #include <colorspace_fragment>
       }`,

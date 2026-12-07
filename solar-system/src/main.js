@@ -31,6 +31,7 @@ import {
   MoonStar,
   Layers,
   Sparkles,
+  Shuffle,
 } from "lucide";
 import { bodies, ORBIT_SPACING, SYSTEM_RADIUS } from "./data.js";
 import { createDynamics, activityProfiles } from "./dynamics.js";
@@ -88,8 +89,8 @@ import {
   MOMENT_GROUPS,
   CELESTIAL_MOMENTS,
   momentById,
+  pickRandomMoment,
   computeMomentCameraOffset,
-  findNextJupiterShadowTransit,
 } from './celestial-moments.js';
 import { FrameWorkQueue } from './resource-queue.js';
 import { createTextureResources, firstScreenTextures, firstScreenIds, textureRoot } from './texture-resources.js';
@@ -122,6 +123,7 @@ const icons = {
   MoonStar,
   Layers,
   Sparkles,
+  Shuffle,
 };
 const $ = (id) => document.getElementById(id);
 const refreshIcons = () =>
@@ -244,6 +246,7 @@ let surfaceOrbitPose = null;
 let momentsOpener = null;
 let momentBusy = false;
 let activeMomentGroup = "all";
+let lastRandomMomentId = null;
 
 function saveObservation() {
   const body = objects.get(state.selected);
@@ -3064,14 +3067,12 @@ function bindEvents() {
       }
     }
   });
-  $("find-next-jupiter-transit").addEventListener("click", () => {
-    const found = findNextJupiterShadowTransit(state.date, physicalState);
-    if (!found) {
-      $("moments-live-status").textContent = "未来 96 小时内未检出中心影凌，可先选择下方推荐时刻。";
-      return;
-    }
-    $("moments-live-status").textContent = `已找到：${found.title}（${found.subtitle}，本影约 ${found.umbraKm} km）`;
-    void applyCelestialMoment(found);
+  $("random-moment-button").addEventListener("click", () => {
+    const chosen = pickRandomMoment({ group: activeMomentGroup, excludeId: lastRandomMomentId });
+    if (!chosen) return;
+    lastRandomMomentId = chosen.id;
+    $("moments-live-status").textContent = `随机直达：${chosen.title}（${chosen.meta || chosen.subtitle}）`;
+    void applyCelestialMoment(chosen);
   });
   $("surface-button").addEventListener("click", toggleClose);
   $("landmark-brief-close").addEventListener("click", () => closeLandmarkBrief(true));

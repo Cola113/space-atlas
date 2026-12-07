@@ -18,12 +18,18 @@ export function bindSkyDepth(material,physicalPerDisplay,parameters) {
     previous.call(this,shader,renderer);
     shader.uniforms.uSkyPhysicalScale=physicalPerDisplay;
     shader.uniforms.uSkyDepthRange=parameters;
+    const vertexAnchor=shader.vertexShader.includes('#include <project_vertex>')
+      ? '#include <project_vertex>'
+      : '#include <logdepthbuf_vertex>';
     shader.vertexShader='varying float vSkyViewDepth;\n'+shader.vertexShader.replace(
-      '#include <project_vertex>','#include <project_vertex>\n vSkyViewDepth = -mvPosition.z;');
+      vertexAnchor,
+      vertexAnchor==='#include <project_vertex>'
+        ? '#include <project_vertex>\n vSkyViewDepth = -mvPosition.z;'
+        : 'vSkyViewDepth = -mvPosition.z;\n #include <logdepthbuf_vertex>');
     shader.fragmentShader='varying float vSkyViewDepth;\nuniform float uSkyPhysicalScale;\nuniform vec2 uSkyDepthRange;\n'+shader.fragmentShader.replace(
       '#include <logdepthbuf_fragment>',
       'gl_FragDepth = .91 + .08 * clamp(log(max(uSkyDepthRange.x,vSkyViewDepth*uSkyPhysicalScale)/uSkyDepthRange.x)/uSkyDepthRange.y,0.,1.);');
   };
-  material.customProgramCacheKey=()=>key+'-physical-sky-depth-v1';
+  material.customProgramCacheKey=()=>key+'-physical-sky-depth-v2';
   material.needsUpdate=true;
 }

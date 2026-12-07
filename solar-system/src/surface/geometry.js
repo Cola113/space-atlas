@@ -114,18 +114,123 @@ export function sunHiddenByParent(frame, site) {
   return sun.direction.angleTo(parent.direction) < angularRadius(sun) + angularRadius(parent);
 }
 
-export function nextDaylight(site,time,provider = physicalState) {
+function daylightTargets(site) {
+  const minAlt = site.daylightAltitude ?? 8;
+  const desiredAlt = site.daylightAltitude != null
+    ? site.daylightAltitude * 1.5
+    : Math.min(25, Math.max(18, site.referenceSolarAltitude ?? 22));
+  return { minAlt, desiredAlt };
+}
+
+function evaluateDaylightSample(site, time, frame, minAlt, isOccluded) {
+  const angles = horizonAngles(frame.targets.Sun.direction);
+  const valid = angles.altitude > minAlt && !sunHiddenByParent(frame, site);
+  const clear = valid && !(isOccluded?.(angles.azimuth, angles.altitude));
+  return { time, alt: angles.altitude, valid, clear };
+}
+
+function createDaylightSelector(site, initial) {
+  const { minAlt, desiredAlt } = daylightTargets(site);
+  const alreadyBright = initial.clear && initial.alt >= desiredAlt;
+  let skippingCurrentArc = alreadyBright;
+  let passedInitialArc = !initial.valid;
+  let currentArcHasImprovement = false;
+  let bestClear = null;
+  let bestValid = null;
+  let fallbackClear = null;
+  let fallbackValid = null;
+  let seenTrough = false;
+  let prevAlt = initial.alt;
+  let continuousValidCount = initial.valid ? 1 : 0;
+  let stepsSinceSkip = skippingCurrentArc ? 0 : 1;
+
+  return {
+    minAlt,
+    desiredAlt,
+    step(sample) {
+      if (sample.valid) continuousValidCount++;
+      else continuousValidCount = 0;
+
+      if (skippingCurrentArc) {
+        if (!sample.valid) {
+          skippingCurrentArc = false;
+          passedInitialArc = true;
+        } else {
+          if (sample.alt < prevAlt) seenTrough = true;
+          if (seenTrough && sample.alt > prevAlt && continuousValidCount >= 48) {
+            skippingCurrentArc = false;
+            passedInitialArc = true;
+          }
+        }
+        prevAlt = sample.alt;
+        if (skippingCurrentArc) return null;
+      }
+
+      stepsSinceSkip++;
+
+      if (sample.valid) {
+        if (sample.clear && (!bestClear || sample.alt > bestClear.alt)) bestClear = sample;
+        if (!bestValid || sample.alt > bestValid.alt) bestValid = sample;
+        if (!passedInitialArc && sample.clear && (!initial.clear || sample.alt >= Math.min(desiredAlt, initial.alt + 2))) {
+          currentArcHasImprovement = true;
+        }
+        // Ideal moment: Sun is cleanly above both the comfortable altitude and local terrain.
+        if (sample.clear && sample.alt >= desiredAlt) return sample.time;
+        // Under polar midnight sun without dipping below minAlt, return once peak passes after 1 cycle.
+        if (continuousValidCount >= 96 && sample.alt < prevAlt && (bestClear || bestValid)) {
+          return (bestClear || bestValid).time;
+        }
+        prevAlt = sample.alt;
+        return null;
+      }
+
+      // A valid arc ended (sunset or parent eclipse). Record its best candidate as fallback
+      // unless it was just the descending remainder of the initial afternoon arc.
+      prevAlt = sample.alt;
+      if (!passedInitialArc) {
+        passedInitialArc = true;
+        if (initial.clear && !currentArcHasImprovement) {
+          bestClear = null;
+          bestValid = null;
+          return null;
+        }
+      }
+      if (bestClear && (!fallbackClear || bestClear.alt > fallbackClear.alt)) fallbackClear = bestClear;
+      if (bestValid && (!fallbackValid || bestValid.alt > fallbackValid.alt)) fallbackValid = bestValid;
+      bestClear = null;
+      bestValid = null;
+
+      // Once a full solar day has elapsed after leaving any initial bright arc, return the best fallback found.
+      if (stepsSinceSkip >= 96 && (fallbackClear || fallbackValid)) {
+        return (fallbackClear || fallbackValid).time;
+      }
+      return null;
+    },
+    finish() {
+      const clear = (bestClear && (!fallbackClear || bestClear.alt > fallbackClear.alt) && (passedInitialArc || !initial.clear || currentArcHasImprovement))
+        ? bestClear : fallbackClear;
+      if (clear) return clear.time;
+      const valid = (bestValid && (!fallbackValid || bestValid.alt > fallbackValid.alt) && (passedInitialArc || !initial.clear || currentArcHasImprovement))
+        ? bestValid : fallbackValid;
+      return valid ? valid.time : null;
+    },
+  };
+}
+
+export function nextDaylight(site,time,provider = physicalState,{isOccluded} = {}) {
   const cycle=(site.solarDay||29.53)*86400000;
-  // Polar sites never reach the default viewing height, so a site may lower it.
-  const threshold=site.daylightAltitude??8;
-  // Also cover polar night; samples are at most a quarter local solar hour.
+  const { minAlt } = daylightTargets(site);
+  const initial=evaluateDaylightSample(site,time,surfaceFrame(site,new Date(time),provider),minAlt,isOccluded);
+  const selector=createDaylightSelector(site,initial);
+  // Cover up to two local solar days; samples are a quarter local solar hour apart.
   const step=cycle/96;
   for(let n=1;n<=192;n++) {
     const candidate=time+n*step;
     const frame=surfaceFrame(site,new Date(candidate),provider);
-    if(horizonAngles(frame.targets.Sun.direction).altitude>threshold&&!sunHiddenByParent(frame,site)) return candidate;
+    const chosen=selector.step(evaluateDaylightSample(site,candidate,frame,minAlt,isOccluded));
+    if(chosen!==null) return chosen;
   }
-  return null;
+  return selector.finish();
 }
 
 export function horizonAngles(direction) {
@@ -138,15 +243,20 @@ export function lookDirection(heading, pitch) {
 }
 
 // The search can cross a year boundary or the JPL coverage boundary.
-export async function nextDaylightAsync(site,time,provider = physicalState,{signal} = {}) {
+export async function nextDaylightAsync(site,time,provider = physicalState,{signal,isOccluded} = {}) {
   const step=(site.solarDay||29.53)*86400000/96;
-  const threshold=site.daylightAltitude??8;
+  const { minAlt } = daylightTargets(site);
+  const startDate=new Date(time);
+  await provider.ensure(startDate,[site.id,site.parent.toLowerCase()]);
+  const initial=evaluateDaylightSample(site,time,surfaceFrame(site,startDate,provider),minAlt,isOccluded);
+  const selector=createDaylightSelector(site,initial);
   for(let n=1;n<=192;n++) {
     if(signal?.aborted)throw signal.reason;
     const candidate=time+n*step, date=new Date(candidate);
     await provider.ensure(date,[site.id,site.parent.toLowerCase()]);
     const frame=surfaceFrame(site,date,provider);
-    if(horizonAngles(frame.targets.Sun.direction).altitude>threshold&&!sunHiddenByParent(frame,site))return candidate;
+    const chosen=selector.step(evaluateDaylightSample(site,candidate,frame,minAlt,isOccluded));
+    if(chosen!==null) return chosen;
   }
-  return null;
+  return selector.finish();
 }

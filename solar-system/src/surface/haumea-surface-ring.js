@@ -34,9 +34,12 @@ export function createHaumeaSurfaceRing({ site, scene, depthRange }) {
     uniforms,
     vertexShader: /* glsl */ `
       varying vec3 vLocalDir;
+      varying vec3 vViewDir;
       void main() {
         vLocalDir = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewDir = mvPos.xyz;
+        gl_Position = projectionMatrix * mvPos;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -48,6 +51,7 @@ export function createHaumeaSurfaceRing({ site, scene, depthRange }) {
       uniform vec2 uSkyDepthRange;
       uniform vec3 uHalfAxes;
       varying vec3 vLocalDir;
+      varying vec3 vViewDir;
 
       const float R_IN = ${HAUMEA_RING_INNER_KM.toFixed(1)};
       const float R_OUT = ${HAUMEA_RING_OUTER_KM.toFixed(1)};
@@ -127,7 +131,8 @@ export function createHaumeaSurfaceRing({ site, scene, depthRange }) {
         if (alpha < 0.002) discard;
 
         gl_FragColor = vec4(colour, alpha);
-        gl_FragDepth = 0.91 + 0.08 * clamp(log(max(uSkyDepthRange.x, t) / uSkyDepthRange.x) / uSkyDepthRange.y, 0.0, 1.0);
+        float viewZKm = t * max(-normalize(vViewDir).z, 1e-4);
+        gl_FragDepth = 0.91 + 0.08 * clamp(log(max(uSkyDepthRange.x, viewZKm) / uSkyDepthRange.x) / uSkyDepthRange.y, 0.0, 1.0);
         #include <colorspace_fragment>
       }
     `,

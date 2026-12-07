@@ -10,7 +10,7 @@ import { RING_PHASE_G, RING_SURGE_SCALE_RAD } from '../ring-optics.js';
 // 401-region PDS COUVIS optical-depth table, Chandrasekhar multiple-scattering slab
 // photometry, oblate Saturn shadow, and physical sky-depth ordering.
 
-const PROFILE_BINS = 2048;
+const PROFILE_BINS = 4096;
 const R_MIN_KM = 66900.0;
 const R_MAX_KM = 140400.0;
 const ENCKE_INNER_KM = 133421.0;
@@ -20,20 +20,33 @@ const KEELER_OUTER_KM = 136530.0;
 const F_RING_CENTER_KM = 140220.0;
 const F_RING_HALF_W_KM = 55.0;
 
+function sampleRegion(regions, rKm) {
+  for (let k = 0; k < regions.length; k++) {
+    const reg = regions[k];
+    if (rKm >= reg[1] && rKm <= reg[2]) {
+      return { tau: reg[3], albedo: reg[4], surge: reg[5], colour: reg[6] ?? 1.0, regionIdx: k };
+    }
+  }
+  return null;
+}
+
 function buildRingProfileTextures(system) {
   const dataA = new Uint8Array(PROFILE_BINS * 4); // [tau/3.5, albedo, surge, (colourRatio-0.5)/2.0]
   const dataB = new Uint8Array(PROFILE_BINS * 4); // [regionIdxLo, regionIdxHi, fRingFlag, 255]
   const regions = system.regions;
+  // Neighboring A-ring properties used inside the Encke/Keeler bins so LinearFilter never
+  // bleeds zero optical depth across the analytically anti-aliased gap walls.
+  const enckeWallSample = sampleRegion(regions, ENCKE_INNER_KM - 10) || { tau: 0.65, albedo: 0.55, surge: 0.4, colour: 1.0, regionIdx: 0 };
+  const keelerWallSample = sampleRegion(regions, KEELER_INNER_KM - 10) || enckeWallSample;
 
   for (let i = 0; i < PROFILE_BINS; i++) {
     const rKm = R_MIN_KM + ((i + 0.5) / PROFILE_BINS) * (R_MAX_KM - R_MIN_KM);
     let tau = 0, albedo = 0.5, surge = 0.35, colour = 1.0, regionIdx = 0, fFlag = 0;
 
     if (rKm >= ENCKE_INNER_KM && rKm <= ENCKE_OUTER_KM) {
-      // Clear Encke Gap surrounding Pan; keep ultra-faint dusty ringlet trace near center.
-      tau = 0;
+      ({ tau, albedo, surge, colour, regionIdx } = enckeWallSample);
     } else if (rKm >= KEELER_INNER_KM && rKm <= KEELER_OUTER_KM) {
-      tau = 0;
+      ({ tau, albedo, surge, colour, regionIdx } = keelerWallSample);
     } else if (Math.abs(rKm - F_RING_CENTER_KM) <= F_RING_HALF_W_KM) {
       const fNorm = 1.0 - Math.abs(rKm - F_RING_CENTER_KM) / F_RING_HALF_W_KM;
       tau = 0.14 * fNorm * fNorm;
@@ -43,17 +56,8 @@ function buildRingProfileTextures(system) {
       regionIdx = regions.length - 1;
       fFlag = 255;
     } else {
-      for (let k = 0; k < regions.length; k++) {
-        const reg = regions[k];
-        if (rKm >= reg[1] && rKm <= reg[2]) {
-          tau = reg[3];
-          albedo = reg[4];
-          surge = reg[5];
-          colour = reg[6] ?? 1.0;
-          regionIdx = k;
-          break;
-        }
-      }
+      const hit = sampleRegion(regions, rKm);
+      if (hit) ({ tau, albedo, surge, colour, regionIdx } = hit);
     }
 
     const idx = i * 4;
@@ -68,17 +72,20 @@ function buildRingProfileTextures(system) {
     dataB[idx + 3] = 255;
   }
 
-  const makeTex = data => {
+  const makeTex = (data, filter) => {
     const tex = new THREE.DataTexture(data, PROFILE_BINS, 1, THREE.RGBAFormat);
-    tex.minFilter = THREE.NearestFilter;
-    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = filter;
+    tex.magFilter = filter;
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.generateMipmaps = false;
     tex.needsUpdate = true;
     return tex;
   };
-  return { profileA: makeTex(dataA), profileB: makeTex(dataB) };
+  return {
+    profileA: makeTex(dataA, THREE.LinearFilter),
+    profileB: makeTex(dataB, THREE.NearestFilter),
+  };
 }
 
 export function createPanEnckeRings({ scene, depthRange }) {
@@ -108,9 +115,12 @@ export function createPanEnckeRings({ scene, depthRange }) {
     uniforms,
     vertexShader: /* glsl */ `
       varying vec3 vLocalDir;
+      varying vec3 vViewDir;
       void main() {
         vLocalDir = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewDir = mvPos.xyz;
+        gl_Position = projectionMatrix * mvPos;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -128,12 +138,15 @@ export function createPanEnckeRings({ scene, depthRange }) {
       uniform float uRingLight;
       uniform float uRingDisplayLevel;
       varying vec3 vLocalDir;
+      varying vec3 vViewDir;
       ${RING_PHOTOMETRY_GLSL}
 
       const float R_MIN = ${R_MIN_KM.toFixed(1)};
       const float R_MAX = ${R_MAX_KM.toFixed(1)};
       const float ENCKE_IN = ${ENCKE_INNER_KM.toFixed(1)};
       const float ENCKE_OUT = ${ENCKE_OUTER_KM.toFixed(1)};
+      const float KEELER_IN = ${KEELER_INNER_KM.toFixed(1)};
+      const float KEELER_OUT = ${KEELER_OUTER_KM.toFixed(1)};
       const vec3 SATURN_AXES = vec3(60268.0, 60268.0, 54364.0);
 
       float eHash(vec2 p) {
@@ -151,57 +164,67 @@ export function createPanEnckeRings({ scene, depthRange }) {
         );
       }
 
-      void main() {
-        vec3 rdSat = normalize(uLocalToSat * normalize(vLocalDir));
-        if (abs(rdSat.z) < 1e-6) discard;
+      // Evaluate ring colour (premultiplied by alpha) & hit distance along one ray in Saturn frame.
+      vec4 evalRingRay(vec3 rdSat, vec3 sunDir, float obsAz, float pxStepZ, out float hitT) {
+        hitT = 1e9;
+        if (abs(rdSat.z) < 1e-6) return vec4(0.0);
         float t = -uObsSatKm.z / rdSat.z;
-        if (t <= 1.0) discard;
+        if (t <= 1.0) return vec4(0.0);
 
         vec3 hit = uObsSatKm + t * rdSat;
         float rKm = length(hit.xy);
-        if (rKm < R_MIN || rKm > R_MAX) discard;
+        float drPx = max(t * pxStepZ / max(abs(rdSat.z), 1e-4), 1.0);
+        float outerFeather = max(2.0, min(drPx * 0.6, 220.0));
+        float spanMask = smoothstep(R_MIN - outerFeather, R_MIN + outerFeather, rKm)
+          * (1.0 - smoothstep(R_MAX - outerFeather, R_MAX + outerFeather, rKm));
+        if (spanMask < 0.002) return vec4(0.0);
 
-        // Subtle Cassini-observed Pan gravitational wake scallops along the immediate Encke Gap walls (~162 km away).
+        // Physical azimuthal arc length in km around Saturn (avoids raw-angle stretching near Pan).
         float az = atan(hit.y, hit.x);
-        float obsAz = atan(uObsSatKm.y, uObsSatKm.x);
         float dAz = atan(sin(az - obsAz), cos(az - obsAz));
+        float arcKm = dAz * rKm;
+
+        // Subtle Cassini-observed Pan gravitational wake scallops along the immediate Encke walls
+        // (physical wake wavelength lambda = 3*pi*deltaR ~ 1527 km at 162 km wall offset).
         float nearWall = smoothstep(4200.0, 180.0, t);
         float distToEncke = min(abs(rKm - ENCKE_IN), abs(rKm - ENCKE_OUT));
-        float wakeOffset = nearWall * 4.8 * sin(dAz * 180.0) * smoothstep(260.0, 0.0, distToEncke);
+        float wakeOffset = nearWall * 3.6 * sin(arcKm * 0.00411) * smoothstep(260.0, 0.0, distToEncke);
         float sampleR = rKm + wakeOffset;
 
-        // Smooth sub-pixel anti-aliasing at Encke & Keeler gap walls so close-range edges stay crisp, never jagged.
-        float drPerPx = max(1.2, t * 0.0016);
-        float enckeMask = smoothstep(0.0, drPerPx, max(ENCKE_IN - sampleR, sampleR - ENCKE_OUT));
-        float keelerMask = smoothstep(0.0, drPerPx, max(136505.0 - sampleR, sampleR - 136530.0));
-        float gapEdge = enckeMask * keelerMask;
-        if (gapEdge < 0.004) discard;
+        // Smooth sub-pixel anti-aliasing at Encke & Keeler gap walls.
+        float gapFeather = max(1.2, min(drPx * 0.65, 60.0));
+        float enckeMask = smoothstep(0.0, gapFeather, max(ENCKE_IN - sampleR, sampleR - ENCKE_OUT));
+        float keelerMask = smoothstep(0.0, gapFeather, max(KEELER_IN - sampleR, sampleR - KEELER_OUT));
+        float gapEdge = enckeMask * keelerMask * spanMask;
+        if (gapEdge < 0.004) return vec4(0.0);
 
         float u = clamp((sampleR - R_MIN) / (R_MAX - R_MIN), 0.0, 1.0);
         vec4 pA = texture2D(uProfileA, vec2(u, 0.5));
         vec4 pB = texture2D(uProfileB, vec2(u, 0.5));
         float tau = pA.r * 3.5;
-        if (tau < 0.0005) discard;
+        if (tau < 0.0005) return vec4(0.0);
 
         float albedo = pA.g;
         float surge = pA.b;
         float colourRatio = 0.5 + pA.a * 2.0;
         float region = floor(pB.r * 255.0 + pB.g * 255.0 * 256.0 + 0.5);
 
-        // Cassini-observed A-ring spiral density/bending waves & icy ringlet bands visible in the 162–12,000 km near field.
-        // Without near-field ringlet contrast, extreme grazing perspective stretches ~2 km of A-ring into a flat ribbon.
-        float midField = smoothstep(18000.0, 220.0, t);
+        // Nyquist footprint-filtered near-field density waves & isotropic km-scale ice grain:
+        // each frequency attenuates smoothly to 0 before aliasing (zero moire, zero radial wedges).
+        float midField = smoothstep(14000.0, 220.0, t);
+        float w1 = smoothstep(2.2, 0.6, drPx * 0.042);
+        float w2 = smoothstep(2.2, 0.6, drPx * 0.118);
+        float w3 = smoothstep(2.2, 0.6, drPx * 0.295);
         float densityWaves = 1.0
-          + midField * (0.28 * sin(sampleR * 0.042)
-                      + 0.22 * cos(sampleR * 0.118 + 0.9)
-                      + 0.16 * sin(sampleR * 0.295 - 0.5)
-                      + 0.10 * cos(sampleR * 0.640 + dAz * 24.0));
-        float microGrain = 1.0 + nearWall * 0.26 * (eNoise(vec2(sampleR * 0.22, dAz * 2200.0)) - 0.5);
-        float ringletMod = clamp(densityWaves * microGrain, 0.42, 1.55);
+          + midField * (0.24 * w1 * sin(sampleR * 0.042)
+                      + 0.18 * w2 * cos(sampleR * 0.118 + 0.9)
+                      + 0.12 * w3 * sin(sampleR * 0.295 - 0.5));
+        float grainFade = nearWall * smoothstep(3.5, 1.0, drPx);
+        float microGrain = 1.0 + grainFade * 0.16 * (eNoise(vec2(sampleR * 0.18, arcKm * 0.18)) - 0.5);
+        float ringletMod = clamp(densityWaves * microGrain, 0.52, 1.42);
         tau *= ringletMod;
 
         // Exact oblate Saturn shadow test on the ring plane.
-        vec3 sunDir = normalize(uSunSat);
         vec3 pS = hit / SATURN_AXES;
         vec3 dS = sunDir / SATURN_AXES;
         float aQ = dot(dS, dS);
@@ -213,7 +236,7 @@ export function createPanEnckeRings({ scene, depthRange }) {
           if (disc > 0.0) litFactor = 1.0 - smoothstep(0.0, 0.008, disc / max(aQ, 1e-5));
         }
 
-        // Shared Chandrasekhar slab photometry (reflected vs transmitted depending on sun & viewer side of plane).
+        // Shared Chandrasekhar slab photometry (reflected vs transmitted depending on sun & viewer side).
         vec3 viewDir = normalize(-rdSat);
         float mu = max(abs(viewDir.z), 0.02);
         float mu0 = max(abs(sunDir.z), 0.02);
@@ -225,20 +248,55 @@ export function createPanEnckeRings({ scene, depthRange }) {
         iOverF = max(iOverF, 0.0) * ringOppositionSurge(cosAlpha, surge);
 
         vec3 tint = ringParticleColour(colourRatio);
-        // Subtle radial color/brightness modulation across near-field density-wave crests & translucent troughs.
-        float crestBoost = mix(1.0, 0.72 + 0.48 * clamp(ringletMod, 0.45, 1.45), midField * 0.85);
-        // Gentle close-range sunlit ice-particle sparkle along the 162 km Encke wall cliff.
-        float sparkle = nearWall * pow(clamp(eHash(vec2(floor(sampleR * 1.4), floor(dAz * 9000.0))), 0.0, 1.0), 14.0) * 0.42;
-        vec3 litCol = tint * ((iOverF * uRingLight * uRingDisplayLevel * crestBoost + sparkle) * litFactor + 0.014 * albedo * (1.0 - litFactor));
-        // Keep translucent density-wave troughs slightly permeable (~0.58-0.93) so Saturn's cloud bands softly show through!
-        float slabAlpha = 1.0 - exp(-tau / max(mu * 1.35, 0.04));
-        float alpha = clamp(slabAlpha * mix(1.0, 0.68 + 0.27 * clamp(ringletMod, 0.45, 1.35), midField) * gapEdge, 0.0, 0.94);
-        // Delicate sunlit rim glow where sunlight skims the immediate 162 km Encke wall ice edge.
-        float wallEdge = exp(-pow(distToEncke / 24.0, 2.0)) * nearWall * litFactor;
-        litCol += vec3(1.0, 0.97, 0.90) * wallEdge * 0.18;
+        float crestBoost = mix(1.0, 0.78 + 0.38 * clamp(ringletMod, 0.52, 1.42), midField * 0.75);
+        vec3 litCol = tint * ((iOverF * uRingLight * uRingDisplayLevel * crestBoost) * litFactor + 0.014 * albedo * (1.0 - litFactor));
 
-        gl_FragColor = vec4(litCol, alpha);
-        gl_FragDepth = 0.91 + 0.08 * clamp(log(max(uSkyDepthRange.x, t) / uSkyDepthRange.x) / uSkyDepthRange.y, 0.0, 1.0);
+        // Delicate sunlit rim sheen where sunlight skims the immediate 162 km Encke wall ice edge.
+        float wallEdge = exp(-pow(distToEncke / 20.0, 2.0)) * nearWall * litFactor;
+        litCol += vec3(1.0, 0.97, 0.90) * wallEdge * 0.14;
+
+        float slabAlpha = 1.0 - exp(-tau / max(mu * 1.35, 0.04));
+        float alpha = clamp(slabAlpha * mix(1.0, 0.76 + 0.20 * clamp(ringletMod, 0.52, 1.38), midField) * gapEdge, 0.0, 0.96);
+        hitT = t;
+        return vec4(litCol * alpha, alpha);
+      }
+
+      void main() {
+        vec3 rdCenter = normalize(uLocalToSat * normalize(vLocalDir));
+        vec3 dRdDx = dFdx(rdCenter);
+        vec3 dRdDy = dFdy(rdCenter);
+        vec2 gradZ = vec2(dRdDx.z, dRdDy.z);
+        float pxStepZ = max(length(gradZ), 1e-5);
+
+        // Early out: the entire pixel lies on the non-intersecting hemisphere of the ring plane.
+        float zSign = uObsSatKm.z >= 0.0 ? -1.0 : 1.0;
+        if (rdCenter.z * zSign + 0.65 * pxStepZ <= 1e-6) discard;
+
+        vec2 gradDir = gradZ / pxStepZ;
+        vec3 stepVec = dRdDx * gradDir.x + dRdDy * gradDir.y;
+        vec3 sunDir = normalize(uSunSat);
+        float obsAz = atan(uObsSatKm.y, uObsSatKm.x);
+
+        // 4-tap vertical supersampling across the pixel's ring-plane footprint eliminates both
+        // far-horizon speckling and pixel dropout along the narrow Encke Gap tangent vanishing point.
+        vec4 accum = vec4(0.0);
+        float minT = 1e9;
+        for (int i = 0; i < 4; i++) {
+          float offset = (float(i) - 1.5) * 0.25;
+          vec3 rdSample = normalize(rdCenter + stepVec * offset);
+          float hitT;
+          vec4 s = evalRingRay(rdSample, sunDir, obsAz, pxStepZ * 0.5, hitT);
+          accum += s;
+          if (s.a > 0.001) minT = min(minT, hitT);
+        }
+
+        float alpha = accum.a * 0.25;
+        if (alpha < 0.002) discard;
+        vec3 colour = accum.rgb / max(accum.a, 1e-4);
+
+        gl_FragColor = vec4(colour, alpha);
+        float viewZKm = minT * max(-normalize(vViewDir).z, 1e-4);
+        gl_FragDepth = 0.91 + 0.08 * clamp(log(max(uSkyDepthRange.x, viewZKm) / uSkyDepthRange.x) / uSkyDepthRange.y, 0.0, 1.0);
         #include <colorspace_fragment>
       }
     `,
@@ -251,7 +309,7 @@ export function createPanEnckeRings({ scene, depthRange }) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(520, 64, 36), material);
   mesh.name = 'sky-pan-encke-rings';
   mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
+  mesh.renderOrder = 3;
   scene.add(mesh);
 
   return {

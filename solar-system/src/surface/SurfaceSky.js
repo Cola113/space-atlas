@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { bindPhysicalSun } from '../physical-lighting.js';
 import { surfaceFrame, surfaceSunDirection, angularDiameter, horizonAngles } from './geometry.js';
 import { physicalData } from '../physical-scale.js';
-import { AU_KM } from '../physics/definitions.js';
+import { AU_KM, physicalDefinitions } from '../physics/definitions.js';
 import { physicalState } from '../physics/state.js';
 import { brightStars } from '../sky-data/bright-stars.js';
 import { equatorialDirection, starAppearance } from '../sky-coordinates.js';
@@ -327,7 +327,10 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       });
       globe.add(limb.mesh);
     }
-    objects.set(name,{globe,radiusKm,sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather});scene.add(globe);return globe;
+    const scaleRadiusKm = bodyModels[id]?.shape
+      ? (physicalDefinitions.bodies[id]?.radius?.semiAxesKm?.[0] || radiusKm)
+      : radiusKm;
+    objects.set(name,{id,globe,radiusKm,scaleRadiusKm,textureRequested:Boolean(map),sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather});scene.add(globe);return globe;
   }
   // A neighbour is only worth a texture once it is more than a dot: the same key the
   // overview starts from is used, loaded here because this view owns its own sky.
@@ -354,20 +357,23 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   // at grazing incidence, which is exactly how the rings look from inside the ring plane.
   // For embedded ring moons (Pan inside the Encke Gap), an analytical ray-plane renderer
   // shares the exact 401-region photometry without near-plane clipping 162 km from the wall.
-  let ring=null, panEnckeRings=null, haumeaRing=null;
+  let ring=null, ringOuterKm=0, panEnckeRings=null, haumeaRing=null;
   if(site.parent==='Saturn' && site.id==='pan'){
     panEnckeRings=createPanEnckeRings({scene,depthRange});
     signal?.addEventListener('abort',()=>panEnckeRings.dispose(),{once:true});
   } else if(site.parent==='Saturn'){
     const system=ringSystemFor('saturn');
+    ringOuterKm=system.regions.reduce((hi,[, ,outerKm])=>Math.max(hi,outerKm),0);
     const scatteringRows=Object.values(shippedScatteringTable().systems).reduce((total,entry)=>total+2*entry.regions.length,0);
     const material=createRingSurfaceMaterial({
       scattering:createRingScatteringTexture().texture, rowBase:SCATTERING_ROW_BASE.saturn??0,
-      rows:scatteringRows, phaseG:system.phaseG, lightIntensity:2.2,
+      rows:scatteringRows, phaseG:system.phaseG, lightIntensity:2.2, bodyId:'saturn',
     });
     bindSkyDepth(material,objects.get(site.parent).physicalScale,depthRange);
     ring=new THREE.Mesh(createRingSystemGeometry(system),material);
-    ring.rotation.x=-Math.PI/2;globe.add(ring);
+    ring.rotation.x=-Math.PI/2;
+    ring.renderOrder=3;
+    globe.add(ring);
   }
   if(site.id==='haumea'){
     haumeaRing=createHaumeaSurfaceRing({site,scene,depthRange});
@@ -400,17 +406,24 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   for(const name of ['Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune'])
     if(name!==site.parent&&frame.targets[name]){
       const neighbour=addGlobe(name.toLowerCase(),name,frame.targets[name].radiusKm,null);
-      if(resolvable(frame.targets[name]))loadNeighbourTexture(neighbour,name.toLowerCase());
+      if(resolvable(frame.targets[name])){
+        objects.get(name).textureRequested=true;
+        loadNeighbourTexture(neighbour,name.toLowerCase());
+      }
     }
   for(const [name,target] of Object.entries(frame.targets)) {
     const physicalBody=frame.physical.bodies.get(target.id);
     if(!objects.has(name)&&[site.id,site.parent.toLowerCase()].includes(physicalBody.parent)){
       const neighbour=addGlobe(target.id,name,target.radiusKm,null);
-      if(resolvable(target))loadNeighbourTexture(neighbour,target.id);
+      if(resolvable(target)){
+        objects.get(name).textureRequested=true;
+        loadNeighbourTexture(neighbour,target.id);
+      }
     }
   }
   if(site.parent!=='Sun'){
     const sunGlobe=addGlobe('sun','Sun',physicalData.sun.radiusKm,null,true,true);
+    objects.get('Sun').textureRequested=true;
     loadNeighbourTexture(sunGlobe,'sun');
   }
   // Earth's night side is lit by its own cities in the overview; without the same term the
@@ -566,19 +579,28 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     const active2077 = isSongbird2077Active(frame.date);
     const l1 = active2077 && crystalPalaceSky ? computeEarthMoonL1(frame, { halo: true }) : null;
     const depthTargets = [...objects.keys()].map(name=>frame.targets[name]).filter(Boolean);
+    if (ring && ringOuterKm > 0 && frame.targets[site.parent]) {
+      const parentTarget = frame.targets[site.parent];
+      depthTargets.push({ distanceKm: parentTarget.distanceKm, radiusKm: Math.min(parentTarget.distanceKm * 0.99, ringOuterKm) });
+    }
     if (l1) depthTargets.push({ distanceKm: l1.distanceKm, radiusKm: 150 });
     if (panEnckeRings) depthTargets.push({ distanceKm: 162, radiusKm: 0 });
     if (haumeaRing) depthTargets.push({ distanceKm: 1600, radiusKm: 0 });
     depthRange.value.fromArray(skyDepthParameters(depthTargets));
-    for(const [name,{globe,radiusKm,sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather}] of objects){
+    for(const [name,entry] of objects){
+      const {id,globe,scaleRadiusKm,sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather}=entry;
       const target=frame.targets[name];
       if(!target){globe.visible=false;continue;}
       globe.visible=true;
+      if(!entry.textureRequested && name!==site.parent && resolvable(target)){
+        entry.textureRequested=true;
+        loadNeighbourTexture(globe,id);
+      }
       sunlight.copy(surfaceSunDirection(frame,target));
       const distance=surfaceSkyDistance(target.distanceKm);
       physicalScale.value=target.distanceKm/distance;
       globe.position.copy(target.direction).multiplyScalar(distance);
-      globe.scale.setScalar(distance*radiusKm/target.distanceKm);
+      globe.scale.setScalar(distance*scaleRadiusKm/target.distanceKm);
       if(target.orientation){
         const basis=target.orientation;
         globe.setRotationFromMatrix(new THREE.Matrix4().makeBasis(frame.local(basis.prime),frame.local(basis.north),frame.local(basis.east).negate()));
@@ -666,7 +688,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       // vertex positions are built that way, so the shading cannot disagree with geometry.
       ring.updateWorldMatrix(true,false);
       ring.material.uniforms.uRingCamera.value.copy(ring.worldToLocal(camera.position.clone()));
-      ring.material.uniforms.uRingSun.value.copy(frame.targets.Sun.direction)
+      ring.material.uniforms.uRingSun.value.copy(objects.get(site.parent).sunlight)
         .applyMatrix3(new THREE.Matrix3().setFromMatrix4(ring.matrixWorld).invert()).normalize();
     }
     if(panEnckeRings) panEnckeRings.update(frame);

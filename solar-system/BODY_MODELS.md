@@ -446,8 +446,7 @@ Chandrasekhar 粒子层光度学：反射/透射两支、Henyey-Greenstein 相�
 不透明度取 `1 - exp(-τ/μ)`，因此掠射时环变得更不透明而不是变黑。显示系数同样取
 `RING_DISPLAY_LEVEL`，光照强度与落点天空的平行光一致，使环与旁边的行星尺度可比。
 
-未被移植的是行星在环上的投影：落点视角几乎在环平面内，日下点阴影落在行星背后的环段上，
-被行星自身遮住，因此这里不做投影。这一点写在 `ring-photometry.js` 的注释里。
+2026-12-07 修正：`createRingSurfaceMaterial` 补齐 `#include <project_vertex>` 与 `#include <logdepthbuf_fragment>` 钩子，使 `bindSkyDepth` 的物理深度真正生效（避免土卫七、土卫八、土卫二、土卫一等落点下前景环被土星球体错误遮挡）；并补齐与总览同口径的土星扁球本体在环上的投影 `ringPlanetTransmission`，以及按赤道半轴缩放扁球主星使土星本体与环系尺度一致。
 
 ### 落点天空中土星本体上的环影
 
@@ -456,7 +455,7 @@ Chandrasekhar 粒子层光度学：反射/透射两支、Henyey-Greenstein 相�
 - **光照衰减**：通过顶点 varying 传递表面点在土星本体局部坐标系的位置 `vActivityPosition`（以赤道半径为单位）与视空间到局部空间的旋转逆变换 `vActivityViewToLocal`，将物理太阳平行光方向还原至土星局部系；射线与环平面求交并采样 `uRingOpticalDepth`（16384 点半精度纹理），经 9 点太阳视圆面带状积分计算 `ringTransmission`，衰减直射光入射强度。
 - **半球与朝向校验**：以 1971-08-01 UTC 土卫二（落点纬度 -75°S）为例，太阳位于土星南纬 -24.16°（南半球），阳光自南向北穿过环面，投影必然落在土星**北半球**（$p.y > 0$）。由于观察者位于土卫二南纬 -75°，天顶朝南、地平朝北，望向土星时画面上方（屏幕 -Y 方向）指向土星南极（$p.y < 0$），画面下方（屏幕 +Y 方向）指向土星北极（$p.y > 0$），土星赤道横贯屏幕第 350 行。因此，实测位于屏幕第 384–424 行的环影暗带（$p.y \in [+0.15, +0.35]$）**严格落在土星北半球**，与暗极冠（北极极夜区）同侧，几何方向 100% 物理真实。
 - **来源链接**：NASA Cassini ISS / UVIS 恒星掩星光深度剖面（与总览视图一致，参见 `solar-system/src/ring-optical-depth.js` 与 `solar-system/src/dynamics.js`）。
-- **已知限制**：行星投在环上的投影仍未移植（因落点视角处于环平面内，背日阴影区被行星遮挡）；环影只在土星本体生效。
+- **已知限制**：本体环影只在土星生效；行星在环上的投影已于 2026-12-07 同步补齐至 `createRingSurfaceMaterial`（`ringPlanetTransmission`）。
 
 ### 亚像素环的覆盖（抗锯齿）
 

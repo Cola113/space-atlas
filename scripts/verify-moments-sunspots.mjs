@@ -92,7 +92,7 @@ try {
     await page.locator('#moments-button').click();
     await page.waitForFunction(() => document.getElementById('moments-dialog')?.open === true);
     await checkControlBox(page, '#close-moments', name);
-    await checkControlBox(page, '#find-next-jupiter-transit', name);
+    await checkControlBox(page, '#random-moment-button', name);
     await checkControlBox(page, '[data-moment-id="io-shadow-transit"]', name);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${name} dialog horizontal overflow`);
     await page.screenshot({ path: fileURLToPath(new URL(`${name}-moments-dialog.png`, out)), animations: 'disabled' });
@@ -239,20 +239,25 @@ try {
       assert.ok(brightGlintPixels >= 8, `expected bright Titan specular sea glint pixels, got ${brightGlintPixels}`);
       await page.screenshot({ path: fileURLToPath(new URL('desktop-titan-glint.png', out)), animations: 'disabled' });
 
-      // Live Jupiter shadow transit finder from time-settings entry
+      // Random curated moment jump from time-settings entry
       await page.locator('#time-settings summary').click();
       await checkControlBox(page, '#time-moments-button', 'desktop-time');
       await page.locator('#time-moments-button').click();
-      const beforeLiveDate = (await snap(page)).date;
-      await page.locator('#find-next-jupiter-transit').click();
+      await page.locator('#random-moment-button').click();
+      await page.waitForFunction(() => document.getElementById('moments-dialog')?.open === false, null, { timeout: 10000 });
       await page.waitForFunction(
-        (prev) => {
+        () => {
           const s = window.solarAtlas.snapshot();
-          return s.selected === 'jupiter' && !s.flight && s.date > prev && s.moonTransits?.jupiter?.some((m) => m.active);
+          const surfaceReady = document.querySelector('.surface-view')?.dataset.ready === 'true';
+          return surfaceReady || (s.selected && !s.flight && !document.querySelector('.surface-view'));
         },
-        beforeLiveDate,
-        { timeout: 30000 },
+        null,
+        { timeout: 60000 },
       );
+      if (await page.locator('.surface-view').count()) {
+        await page.locator('.surface-exit').click();
+        await page.waitForFunction(() => !document.querySelector('.surface-view'), null, { timeout: 15000 });
+      }
 
       // Surface moment: Phobos Stickney
       await page.locator('#display-settings summary').click();

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { MathUtils, MeshLambertMaterial, Texture } from 'three';
+import { MathUtils, MeshLambertMaterial, SpriteMaterial, Texture, Vector2 } from 'three';
 import { skyGlobeGeometry } from '../src/surface/SurfaceSky.js';
+import { bindSkyDepth } from '../src/surface/sky-depth.js';
 import { bodyModels } from '../src/body-models.js';
 import { baseTextureKey, bodyTexturePath } from '../src/body-textures.js';
 import { createRingSystemGeometry, ringSystemFor } from '../src/ring-systems.js';
@@ -80,6 +81,21 @@ test('the landing ring is the measured system shaded from the slab tables', () =
   assert.ok(!/vNormal|normalMatrix/.test(material.fragmentShader), 'the ring must not be shaded as a surface');
   assert.equal(material.uniforms.uRingLight.value, 2.2, 'the ring is lit with the same intensity as the globes');
   assert.ok(Math.abs(material.uniforms.uRingDisplayLevel.value - 0.85) < 1e-9);
+  assert.ok(material.vertexShader.includes('#include <project_vertex>'), 'ring shader must expose project_vertex for bindSkyDepth');
+  assert.ok(material.fragmentShader.includes('#include <logdepthbuf_fragment>'), 'ring shader must expose logdepthbuf_fragment for bindSkyDepth');
+  assert.ok(material.fragmentShader.includes('ringPlanetTransmission'), 'landing ring shader must compute planet shadow');
+
+  bindSkyDepth(material, { value: 1 }, { value: new Vector2(1, 10) });
+  const ringShader = { uniforms: {}, vertexShader: material.vertexShader, fragmentShader: material.fragmentShader };
+  material.onBeforeCompile(ringShader, {});
+  assert.ok(ringShader.vertexShader.includes('vSkyViewDepth = -mvPosition.z;'), 'bindSkyDepth must inject view depth into ring vertex shader');
+  assert.ok(ringShader.fragmentShader.includes('gl_FragDepth = .91 + .08'), 'bindSkyDepth must inject physical depth into ring fragment shader');
+
+  const spriteMat = new SpriteMaterial();
+  bindSkyDepth(spriteMat, { value: 1 }, { value: new Vector2(1, 10) });
+  const spriteShader = { uniforms: {}, vertexShader: '#include <logdepthbuf_vertex>', fragmentShader: '#include <logdepthbuf_fragment>' };
+  spriteMat.onBeforeCompile(spriteShader, {});
+  assert.ok(spriteShader.vertexShader.includes('vSkyViewDepth = -mvPosition.z;'), 'bindSkyDepth must support SpriteMaterial via logdepthbuf_vertex');
 });
 
 test('the sky places bodies by angle, so the drawn size is the physical one', () => {

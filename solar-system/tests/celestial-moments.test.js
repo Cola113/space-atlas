@@ -13,6 +13,7 @@ import {
   MOMENT_GROUPS,
   CELESTIAL_MOMENTS,
   momentById,
+  pickRandomMoment,
   computeMomentCameraOffset,
   findNextJupiterShadowTransit,
 } from '../src/celestial-moments.js';
@@ -255,6 +256,19 @@ test('surface moments verify real Phobos daylight/Mars sky and Miranda 2085 summ
     }
   } finally {
     provider.dispose();
+  }
+});
+
+test('pickRandomMoment chooses valid entries across all/filtered tabs and avoids consecutive repeats', () => {
+  const first = pickRandomMoment({ group: 'all', random: () => 0 });
+  assert.equal(first, CELESTIAL_MOMENTS[0]);
+  const last = pickRandomMoment({ group: 'all', random: () => 0.999999 });
+  assert.equal(last, CELESTIAL_MOMENTS[CELESTIAL_MOMENTS.length - 1]);
+  const nonRepeat = pickRandomMoment({ group: 'all', excludeId: first.id, random: () => 0 });
+  assert.ok(nonRepeat && nonRepeat.id !== first.id);
+  for (const g of MOMENT_GROUPS) {
+    const picked = pickRandomMoment({ group: g.id, random: () => 0.5 });
+    assert.ok(picked && picked.group === g.id, `expected group ${g.id}, got ${picked?.group}`);
   }
 });
 

@@ -677,6 +677,20 @@ export function momentById(id) {
   return CELESTIAL_MOMENTS.find((entry) => entry.id === id) || null;
 }
 
+export function pickRandomMoment({ group = 'all', excludeId = null, random = Math.random } = {}) {
+  const inGroup = group && group !== 'all'
+    ? CELESTIAL_MOMENTS.filter((entry) => entry.group === group)
+    : CELESTIAL_MOMENTS;
+  const source = inGroup.length ? inGroup : CELESTIAL_MOMENTS;
+  if (!source.length) return null;
+  const candidates = excludeId && source.length > 1
+    ? source.filter((entry) => entry.id !== excludeId)
+    : source;
+  const r = Number(random());
+  const index = Math.min(candidates.length - 1, Math.max(0, Math.floor((Number.isFinite(r) ? r : 0) * candidates.length)));
+  return candidates[index] || null;
+}
+
 /**
  * Compute an optimal world-space camera offset vector for an orbital moment,
  * derived directly from the live physical frame and body world transform.

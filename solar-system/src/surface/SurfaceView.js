@@ -552,14 +552,26 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   listen(root,'pointerdown',event=>{
     if (!$('.surface-aim-list').hidden && !event.target.closest('.surface-aim-list,.surface-aim')) setAimPanel(false,false);
   });
+  function terrainOccludes(azimuth, altitude) {
+    if (!groundMask) return false;
+    const u=THREE.MathUtils.euclideanModulo((azimuth-site.panoramaCenter)/360+.5,1);
+    const col=Math.floor(u*512);
+    // Require ~1.5° clearance above the panorama skyline so the solar disc sits visibly above ridges.
+    for (const offset of [0, -1.5]) {
+      const v=THREE.MathUtils.clamp(.5-(altitude+offset)/180,0,.999);
+      if (groundMask[(Math.floor(v*256)*512+col)*4+3]>128) return true;
+    }
+    return false;
+  }
   listen($('.surface-daylight'),'click',async()=>{
     const button=$('.surface-daylight');button.disabled=true;
     const wasPlaying=clock.playing;clock.playing=false;clock.suspend();
     try {
-      const time=await nextDaylightAsync(site,clock.time,provider,{signal:events.signal});
+      const time=await nextDaylightAsync(site,clock.time,provider,{signal:events.signal,isOccluded:terrainOccludes});
       if(disposed)return;
       if(time===null){notice('未来两个当地太阳日内，太阳仍未升到适合观景的高度。');return;}
-      clock.setTime(time);lastSkyUpdate=-Infinity;resetExposure=true;exposureElapsed=0;
+      if(!clock.setTime(time)){notice('寻找日照所需的星历未加载，请再次点击日照重试。');return;}
+      lastSkyUpdate=-Infinity;resetExposure=true;exposureElapsed=0;
     } catch(error) {
       if(disposed)return;
       notice(error instanceof MissingEphemerisError?'寻找日照所需的星历未加载，请再次点击日照重试。':'暂时无法查找下一次日照。');
