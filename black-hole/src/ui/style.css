@@ -175,6 +175,7 @@ input[type=number] { width: 120px; font-family: var(--nasa-font-mono); font-vari
 kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-text, #f5f7fa); padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: rgba(255, 255, 255, 0.05); }
 .settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .settings-actions button { border: 1px solid var(--border); flex: 1; }
+#share-button { width: 100%; justify-content: flex-start; border: 1px solid var(--border); }
 .science-panel p { font-size: 12px; color: var(--nasa-text-soft, #aeb7c4); line-height: 2; margin: 0 0 18px; }
 .science-panel .science-lead { font-size: 21px; line-height: 1.65; color: var(--nasa-text, #f5f7fa); font-weight: 400; margin-bottom: 22px; }
 .science-panel strong { font-weight: 600; color: var(--nasa-text, #f5f7fa); }

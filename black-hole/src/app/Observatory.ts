@@ -1,4 +1,4 @@
-import { CameraRig, type ViewName } from '../camera/CameraRig';
+import { CameraRig, presetPose, type ViewName } from '../camera/CameraRig';
 import { CaptureController, type CaptureOptions } from '../capture/Capture';
 import { RenderPipeline } from '../rendering/Pipeline';
 import { PROFILES, QualityController, type QualityMode } from '../quality/Quality';
@@ -9,6 +9,7 @@ import { ObservatoryUI } from '../ui/Interface';
 import { mountNavigation } from '../../../platform/navigation';
 import { readSession, rememberScene } from '../../../platform/session';
 import { mountSceneLoader, type LoaderController } from '../../../platform/loader';
+import { copyObservationLink, observationURL, readObservationShare } from '../../../platform/share-state';
 import type { CameraPose } from '../camera/CameraRig';
 
 export class Observatory {
@@ -57,6 +58,7 @@ export class Observatory {
       quality: mode => this.quality.setMode(mode),
       appearance: (key,value) => { this.appearance[key] = value; },
       capture: specified => this.download(specified),
+      share: () => void this.shareObservation(),
       probeEnabled: enabled => { this.probe.enabled = enabled; this.syncProbe(); },
       probeRun: () => {
         if (this.probe.phase !== 'running' || !this.clock.paused) this.probe.toggle();
@@ -73,7 +75,22 @@ export class Observatory {
     if (this.disposed) return;
     this.loader.setProgress(0.9, '准备吸积盘与背景星野');
     this.ready = true;
-    this.restoreObservation();
+    const shared = readObservationShare(location.search, 'black-hole');
+    if (!shared) this.restoreObservation();
+    else if (shared.state?.kind === 'black-hole') {
+      const state = shared.state;
+      this.clock.setTime(state.time);
+      this.clock.paused = !state.playing;
+      this.clock.speed = state.speed;
+      if (state.camera) {
+        const { zoom, ...pose } = state.camera;
+        this.camera.applyPose({ ...pose, radius: zoom * presetPose('overview', this.camera.camera.aspect).radius });
+        this.camera.view = 'free';
+      }
+      if (state.cruise) this.camera.toggleCruise();
+      this.probe.reset(state.probe);
+      if (state.probeEnabled) this.ui.togglePanel('probe', false);
+    }
     document.documentElement.dataset.sceneReady = 'true';
     this.detachSession = rememberScene('black-hole', () => ({ ...this.getState(), portrait: innerWidth < innerHeight }));
     window.addEventListener('pagehide', () => this.dispose(), { once: true });
@@ -85,6 +102,7 @@ export class Observatory {
     this.syncUI();
     this.render();
     this.loader.finish();
+    if (shared?.warning) this.ui.notice(shared.warning);
     if (!document.hidden) this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -165,6 +183,17 @@ export class Observatory {
   }
 
   private syncProbe() { this.ui.syncProbe(this.probe, this.clock.paused, this.clock.speed); }
+
+  private async shareObservation() {
+    const { radius, ...pose } = this.camera.pose();
+    const link = observationURL(location.origin, {
+      kind: 'black-hole', time: this.clock.time, playing: !this.clock.paused, speed: this.clock.speed,
+      camera: { ...pose, zoom: radius / presetPose('overview', this.camera.camera.aspect).radius },
+      cruise: this.camera.cruising, probe: this.probe.preset, probeEnabled: this.probe.enabled,
+    });
+    this.ui.closePanel();
+    if (await copyObservationLink(link)) this.ui.notice('已复制观测链接 · 包含镜头、时间与探针预设。');
+  }
 
   private togglePause() { this.clock.paused=!this.clock.paused; this.clock.resetDelta(); this.syncUI(); }
 

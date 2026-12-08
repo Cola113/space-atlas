@@ -23,6 +23,7 @@ import { createSolarProminences } from '../solar-prominences.js';
 import { MissingEphemerisError } from '../physics/ephemeris.js';
 import { ObservationGate } from '../physics/observation-gate.js';
 import { heroEmblemMarkup, surfaceFactForSite } from '../../../platform/loader.ts';
+import { copyObservationLink, observationURL } from '../../../platform/share-state.ts';
 
 const rad = THREE.MathUtils.degToRad;
 const deg = THREE.MathUtils.radToDeg;
@@ -31,7 +32,7 @@ const bodyNames = new Map(bodies.map(body => [body.id, body.name]));
 
 // Camera position is fixed. A brief lens/attitude change settles the arrival;
 // after landing, only the look direction changes. Time and rate carry across views.
-export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,initialRate,initialDirection=1,initialPlaying=true,onDirectionChange,onPlayingChange,onRateChange,onTimeChange,provider=physicalState,showSolarActivity=true}) {
+export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,initialRate,initialDirection=1,initialPlaying=true,initialLook,shareWarning,onDirectionChange,onPlayingChange,onRateChange,onTimeChange,provider=physicalState,showSolarActivity=true}) {
   const site = resolveLandingSite(siteId);
   if (!site) throw new Error('这个天体还没有开放着陆点。');
   const parsedDate = initialDate instanceof Date ? initialDate.getTime()
@@ -42,6 +43,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   clock.playing=initialPlaying;
   clock.setDirection(initialDirection);
   const journey = new SurfaceJourney(matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (initialLook) journey.skip();
   const root = document.createElement('dialog');
   root.className = 'surface-view';
   root.dataset.phase = journey.phase;
@@ -87,6 +89,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         <button type="button" class="surface-daylight" aria-label="前往下一次日照" title="前往下一次日照"><i data-lucide="sunrise"></i><span>寻找日照</span></button>
         <button type="button" class="surface-reset" aria-label="恢复着陆视角" title="恢复着陆视角"><i data-lucide="rotate-ccw"></i><span>重置朝向</span></button>
         <button type="button" class="surface-photo" aria-label="留张照片" title="留张照片"><i data-lucide="camera"></i><span>留张照片</span></button>
+        <button type="button" class="surface-share">复制观测链接</button>
         <button type="button" class="surface-pause" aria-pressed="false">暂停时间</button></div>
       <div class="surface-time-row"><button type="button" class="surface-time-toggle" aria-expanded="false" aria-controls="surface-clock-panel">地表流速 · ${formatSimulationRate(clock.rate)}</button><time class="surface-time-readout"></time></div>
       </footer>
@@ -151,7 +154,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     return site.initialPitch + (site.id === 'europa' && innerWidth < 600 ? 8 : 0);
   };
   let resetPitch = initialPitch();
-  let heading = site.initialHeading, pitch = resetPitch, motion = null;
+  let heading = initialLook?.heading ?? site.initialHeading, pitch = initialLook?.pitch ?? resetPitch, motion = null;
   const viewPointers = new Map();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#020305');
@@ -251,6 +254,12 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     $('.surface-optics').textContent=`${displayMagnification()}× · 纵向视场 ${telescopeFieldOfView(magnification).toFixed(1)}°`;
     root.dataset.magnification=String(magnification);lastSkyUpdate=-Infinity;invalidate();
   }
+  listen($('.surface-share'), 'click', async () => {
+    const link = observationURL(location.origin, { kind: 'surface', site: site.siteId, date: clock.time,
+      playing: clock.playing, speed: clock.rate, direction: clock.direction, dynamics: showSolarActivity,
+      heading, pitch, zoom: magnification });
+    if (await copyObservationLink(link) && !disposed) notice('已复制观测链接 · 落点、朝向、倍率与时间');
+  });
   listen($('.surface-rate'),'input',event=>{
     clock.tick(performance.now(),journey.phase==='landed'&&!document.hidden);
     clock.setRate(simulationRates[Number(event.target.value)]);
@@ -443,7 +452,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       root.dataset.ready=String(interactive);
       for(const selector of ['.surface-footer','.surface-details','.surface-clock-panel'])$(selector).inert=!interactive;
       $('.surface-info-button').disabled=!interactive;
-      if(interactive){motion=null;$('.surface-exit').focus();}
+      if(interactive){motion=null;$('.surface-exit').focus();if(shareWarning)notice(shareWarning);}
     }
     $('.surface-canvas').hidden=!sample.surface;
     $('.surface-transition-cover').style.opacity=sample.cover;
@@ -820,11 +829,12 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       $('.surface-message').textContent=error.message || '观景暂时无法打开，请返回轨道重试。';
     }
   }
+  if (initialLook?.zoom) setMagnification(initialLook.zoom);
   updateReadout();invalidate();
   load();
   return { dispose, getTime:()=>clock.time, snapshot:()=>{
     const easterTargets = sky?.getEasterEggTargets?.() || { active: isSongbird2077Active(clock.time), crystalPalace: null, tychoEcho: null };
-    return {siteId:site.siteId,body:site.id,date:clock.time,playing:clock.playing,rate:clock.rate,direction:clock.direction,magnification,fieldOfView:camera.getEffectiveFOV(),cameraZoom:camera.zoom,ephemeris:root.dataset.ephemeris,
+    return {siteId:site.siteId,body:site.id,date:clock.time,playing:clock.playing,rate:clock.rate,direction:clock.direction,heading,pitch,magnification,fieldOfView:camera.getEffectiveFOV(),cameraZoom:camera.zoom,ephemeris:root.dataset.ephemeris,
       observerKm:frame?.observerKm.toArray(),centerKm:frame?.centerKm.toArray(),
       targets:frame&&Object.fromEntries(Object.entries(frame.targets).map(([name,target])=>[name,{direction:target.direction.toArray(),distanceKm:target.distanceKm,angularDiameter:target.angularDiameter}])),
       easterEgg:{

@@ -1,11 +1,11 @@
-import { createIcons, Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Minus, Orbit, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X } from 'lucide';
+import { createIcons, Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Link2, Minus, Orbit, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X } from 'lucide';
 import type { Appearance } from '../simulation/model';
 import type { QualityMode } from '../quality/Quality';
 import type { ViewName } from '../camera/CameraRig';
 import type { ProbeFlight, ProbePreset } from '../simulation/Probe';
 import { ProbePanel, probeContent } from './ProbePanel';
 
-const icons = { Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Minus, Orbit, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X };
+const icons = { Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Link2, Minus, Orbit, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X };
 const icon = (name: string) => `<i data-lucide="${name}" aria-hidden="true"></i>`;
 const button = (id: string, glyph: string, label: string, extra = '') => `<button id="${id}" class="icon-button" aria-label="${label}" ${extra}>${icon(glyph)}<span>${label}</span></button>`;
 
@@ -18,6 +18,7 @@ export interface UIActions {
   quality: (quality: QualityMode) => void;
   appearance: (key: keyof Appearance, value: number) => void;
   capture: (specified: boolean) => void;
+  share: () => void;
   probeEnabled: (enabled: boolean) => void;
   probeRun: () => void;
   probeReset: (preset?: ProbePreset) => void;
@@ -71,6 +72,7 @@ export class ObservatoryUI {
       <aside id="settings-panel" class="side-panel" role="dialog" aria-labelledby="settings-title" hidden>
         <div class="panel-header"><div><span class="eyebrow">OBSERVATION CONTROLS</span><h1 id="settings-title">调节观测</h1></div>${button('close-settings','x','关闭观测设置')}</div>
         <div class="panel-content">
+          ${button('share-button','link-2','复制观测链接')}
           <div class="section-label">画面</div>
           <label class="slider-label" for="exposure">曝光 <output id="exposure-value">1.15</output></label><input id="exposure" data-appearance="exposure" type="range" min="0.4" max="2.4" step="0.05" value="1.15" />
           <label class="slider-label" for="bloom">辉光 <output id="bloom-value">0.28</output></label><input id="bloom" data-appearance="bloom" type="range" min="0" max="0.7" step="0.01" value="0.28" />
@@ -118,6 +120,7 @@ export class ObservatoryUI {
     on('close-probe', () => this.closePanel());
     on('probe-run', actions.probeRun);
     on('probe-reset', () => actions.probeReset());
+    on('share-button', actions.share);
     document.querySelector<HTMLSelectElement>('#probe-preset')!.addEventListener('change', event => {
       actions.probeReset((event.target as HTMLSelectElement).value as ProbePreset);
     }, { signal: this.events.signal });
@@ -183,9 +186,9 @@ export class ObservatoryUI {
     if (key === '-') this.actions.zoom(1.22);
   };
 
-  togglePanel(name: string) {
+  togglePanel(name: string, focus = true) {
     const open = this.activePanel !== name;
-    this.closePanel(false);
+    this.closePanel(false, open);
     if (open) {
       document.getElementById('notice')!.hidden = true;
       this.activePanel = name;
@@ -194,18 +197,18 @@ export class ObservatoryUI {
       document.querySelector<HTMLElement>('.zoom-control')!.hidden = true;
       document.getElementById(`${name}-button`)!.setAttribute('aria-expanded','true');
       if (name === 'probe') this.actions.probeEnabled(true);
-      panel.querySelector<HTMLElement>('button')?.focus();
+      if (focus) panel.querySelector<HTMLElement>('button')?.focus();
     }
   }
 
-  closePanel(focus = true) {
+  closePanel(focus = true, keepProbe = false) {
     if (!this.activePanel) return;
     const name = this.activePanel;
     document.getElementById(`${name}-panel`)!.hidden = true;
     const button = document.getElementById(`${name}-button`)!;
     button.setAttribute('aria-expanded', 'false');
     this.activePanel = null;
-    if (name === 'probe') this.actions.probeEnabled(false);
+    if (name === 'probe' && !keepProbe) this.actions.probeEnabled(false);
     document.querySelector<HTMLElement>('.zoom-control')!.hidden = false;
     if (focus && name === 'science') {
       this.togglePanel('settings');

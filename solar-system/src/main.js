@@ -4,6 +4,7 @@ import "./controls-layout.css";
 import "./photo-gallery.css";
 import { mountNavigation } from "../../platform/navigation.ts";
 import { readSession, rememberScene } from "../../platform/session.ts";
+import { copyObservationLink, observationURL, readObservationShare } from "../../platform/share-state.ts";
 import { mountSceneLoader } from "../../platform/loader.ts";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -33,6 +34,7 @@ import {
   Layers,
   Sparkles,
   Shuffle,
+  Link2,
 } from "lucide";
 import { bodies, ORBIT_SPACING, SYSTEM_RADIUS } from "./data.js";
 import { createDynamics, activityProfiles } from "./dynamics.js";
@@ -40,6 +42,7 @@ import { createSolarCorona } from "./solar-corona.js";
 import { createLandmarks, landmarks } from "./landmarks.js";
 import { createPhotoGallery } from "./photo-gallery.js";
 import { landingSites, defaultSiteId, resolveLandingSite } from "./surface/geometry.js";
+import { MIN_MAGNIFICATION, MAX_MAGNIFICATION } from "./surface/lens.js";
 import {
   SONGBIRD_DEFAULT_TIMESTAMP,
   easterEggLandingSites,
@@ -126,6 +129,7 @@ const icons = {
   Layers,
   Sparkles,
   Shuffle,
+  Link2,
 };
 const $ = (id) => document.getElementById(id);
 const refreshIcons = () =>
@@ -320,6 +324,103 @@ function restoreObservation() {
   dynamics.setEnabled(state.dynamics);
   dynamics.setRate(state.activityRate);
   setSceneVisibility(); updatePlayButton(); updateObservationTools(); updateSimulationDate();
+}
+
+const sharePolicy = {
+  rates: simulationRates, defaultRate: defaultSimulationRate, dateLimit: 8e13,
+  zoomRange: [MIN_MAGNIFICATION, MAX_MAGNIFICATION],
+  validBody: id => bodies.some(body => body.id === id),
+  validLandmark: (body, id) => Boolean(landmarks[body]?.some(feature => feature.id === id)),
+  validSite: (id, date) => {
+    const site = resolveLandingSite(id);
+    return site?.siteId === id && (!site.easterEgg || isSongbird2077Active(date));
+  },
+};
+
+function shareFrameDistance(body) {
+  return (body ? currentFocusOffset(body) : overviewPosition()).length();
+}
+
+async function shareOrbit() {
+  const body = objects.get(state.selected);
+  if (body && !body.physicalAvailable) {
+    toast("星历准备完成后即可复制当前观测链接。");
+    return;
+  }
+  const center = body?.root.position || new THREE.Vector3();
+  const link = observationURL(location.origin, {
+    kind: "orbit", body: body?.id, landmark: landmarkView.active?.id,
+    mode: state.system ? "system" : state.close ? "close" : undefined,
+    date: state.date, playing: state.playing, speed: state.speed, direction: state.direction,
+    follow: landmarkFollow ?? state.followRotation, dynamics: state.dynamics, brief: !$("landmark-brief").hidden,
+    camera: {
+      offset: camera.position.clone().sub(controls.target).divideScalar(shareFrameDistance(body)).toArray(),
+      target: controls.target.clone().sub(center).toArray(),
+    },
+  }, defaultSimulationRate);
+  closeSettings();
+  if (await copyObservationLink(link)) toast("已复制观测链接 · 包含天体、地标、镜头和模拟时间。");
+}
+
+async function restoreSharedObservation(shared) {
+  const settings = shared.state;
+  let warning = shared.warning;
+  if (!settings) return { warning };
+  const site = settings.kind === "surface" ? resolveLandingSite(settings.site) : null;
+  const body = objects.get(site?.id || settings.body);
+  if (body) {
+    const family = familyOf(body);
+    const required = family ? systemMembers(family.id).map(member => member.id) : [body.id];
+    try { await physicalState.ensure(new Date(settings.date), required, { prefetch: false }); }
+    catch { return { warning: "链接所需星历暂未加载，已打开默认观测。" }; }
+    if (disposed) return {};
+  }
+  state.date = settings.date;
+  state.playing = site ? false : settings.playing;
+  state.speed = settings.speed;
+  state.direction = settings.direction;
+  state.dynamics = settings.dynamics;
+  state.followRotation = Boolean(settings.follow);
+  dynamics.setEnabled(state.dynamics);
+  $("activity-toggle").classList.toggle("active", state.dynamics);
+  $("activity-toggle").setAttribute("aria-pressed", String(state.dynamics));
+  updateDisplaySettings();
+  updatePositions();
+  if (body) {
+    if (settings.mode === "system" && systemMembers(body.id).length > 1) selectSystem(body.id);
+    else {
+      selectBody(body.id);
+      if (settings.mode === "close" && !settings.landmark) toggleClose();
+      if (settings.mode === "system") warning ||= "链接中的天体系统不可用，已打开天体近景。";
+    }
+    if (settings.landmark) {
+      dynamics.updateLighting(state, camera.position);
+      dynamics.update({ date: state.date, dt: 0, moving: false, selected: body.id, isMobile: mobile,
+        pixelScale: height * renderer.getPixelRatio(), sunInView: state.dynamics && body.id === "sun" });
+      await selectLandmark(settings.landmark);
+      if (!landmarkView.active) warning ||= "链接中的地标当前不可见，已打开天体观测。";
+      else if (!settings.brief) closeLandmarkBrief(false);
+    }
+  }
+  if (settings.camera || site) {
+    const center = body?.root.position || new THREE.Vector3();
+    const target = settings.camera ? new THREE.Vector3().fromArray(settings.camera.target)
+      : new THREE.Vector3();
+    const offset = settings.camera ? new THREE.Vector3().fromArray(settings.camera.offset).multiplyScalar(shareFrameDistance(body))
+      : currentFocusOffset(body);
+    flight = null;
+    pendingArrival = null;
+    controls.target.copy(center).add(target);
+    applyDistanceLimits();
+    offset.setLength(THREE.MathUtils.clamp(offset.length(), controls.minDistance, controls.maxDistance));
+    camera.position.copy(controls.target).add(offset);
+    viewOffset.copy(desiredOffset());
+    applyViewOffset();
+    controls.update();
+  }
+  updatePlayButton();
+  updateSimulationDate();
+  return { landing: site ? { site, settings } : null, warning };
 }
 
 function disposeScene() {
@@ -2890,7 +2991,7 @@ function selectLandmark(id) {
   $("landmark-brief").hidden = false;
   document.querySelector('.landmark-brief-body').scrollTop = 0;
   $("app").classList.add("has-landmark-brief");
-  void photoGallery?.showBrief(body.id, feature.id);
+  const photosReady = photoGallery?.showBrief(body.id, feature.id);
   $("caption-title").textContent = feature.name;
   $("caption-detail").textContent = feature.location;
   $("focus-caption").hidden = false;
@@ -2906,9 +3007,10 @@ function selectLandmark(id) {
   flight.focusPoint = Boolean(feature.focusPoint);
   prioritizeObservation(body);
   loadHighTexture(body);
+  return photosReady;
 }
 
-async function landOnSurface(bodyId = state.selected, siteId = null) {
+async function landOnSurface(bodyId = state.selected, siteId = null, shared = null) {
   if (!state.ready || landingBusy || surfaceView || !landableBodyIds.includes(bodyId)) return;
   const id = bodyId;
   if (id !== state.selected) return;
@@ -2959,6 +3061,8 @@ async function landOnSurface(bodyId = state.selected, siteId = null) {
       initialDirection: state.direction,
       onDirectionChange: direction => { state.direction=direction; updateTimeRateUi(); },
       initialPlaying: state.playing,
+      initialLook: shared,
+      shareWarning: shared?.warning,
       onPlayingChange: playing => { state.playing=playing; updatePlayButton(); },
       onRateChange: rate => {
         state.speed = rate;
@@ -2998,6 +3102,7 @@ async function landOnSurface(bodyId = state.selected, siteId = null) {
 }
 
 function bindEvents() {
+  $("share-orbit").addEventListener("click", () => void shareOrbit());
   photoGallery = createPhotoGallery({
     onBriefChange: requestOrbitFrame,
     onModalChange() {
@@ -4160,7 +4265,9 @@ async function init() {
     bindCanvas();
     state.ready = true;
     state.date = epochDate.getTime();
-    restoreObservation();
+    const share = readObservationShare(location.search, "solar-system", sharePolicy);
+    const shared = share ? await restoreSharedObservation(share) : null;
+    if (!share) restoreObservation();
     updateTimeRateUi();
     rememberScene("solar-system", saveObservation);
     window.addEventListener("pagehide", disposeScene);
@@ -4364,6 +4471,15 @@ async function init() {
         }),
       }),
     };
+    if (shared?.landing) {
+      const { site, settings } = shared.landing;
+      requestAnimationFrame(() => {
+        if (disposed) return;
+        state.playing = settings.playing;
+        updatePlayButton();
+        void landOnSurface(site.id, site.siteId, { ...settings, warning: shared.warning });
+      });
+    } else if (shared?.warning) toast(shared.warning);
   } catch (error) {
     console.error(error);
     fatal(
