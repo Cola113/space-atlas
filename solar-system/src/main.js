@@ -1,6 +1,7 @@
 import "../../platform/tokens.css";
 import "./style.css";
 import "./controls-layout.css";
+import "./photo-gallery.css";
 import { mountNavigation } from "../../platform/navigation.ts";
 import { readSession, rememberScene } from "../../platform/session.ts";
 import { mountSceneLoader } from "../../platform/loader.ts";
@@ -37,6 +38,7 @@ import { bodies, ORBIT_SPACING, SYSTEM_RADIUS } from "./data.js";
 import { createDynamics, activityProfiles } from "./dynamics.js";
 import { createSolarCorona } from "./solar-corona.js";
 import { createLandmarks, landmarks } from "./landmarks.js";
+import { createPhotoGallery } from "./photo-gallery.js";
 import { landingSites, defaultSiteId, resolveLandingSite } from "./surface/geometry.js";
 import {
   SONGBIRD_DEFAULT_TIMESTAMP,
@@ -239,6 +241,7 @@ let disposed = false;
 let surfaceView = null;
 let landingBusy = false;
 let landmarkFollow = null;
+let photoGallery;
 let landmarkTrackingDirection = null;
 let landmarkTrackingExtent = 1;
 let manualCatalogZone = null;
@@ -2016,7 +2019,7 @@ function arrivalOffset(body) {
 }
 
 function infoDialogOpen() {
-  return $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
+  return photoGallery?.isOpen || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
 }
 function closeSettings() {
   for (const id of ['display-settings','observation-settings','time-settings']) {
@@ -2254,6 +2257,7 @@ function selectBody(id) {
   $("planet-info").hidden = false;
   $("planet-info").scrollTop = 0;
   $("planet-info-content").scrollTop = 0;
+  photoGallery?.clearBody();
   $("focus-caption").hidden = false;
   $("planet-category").textContent = body.category;
   $("planet-title").textContent = body.name;
@@ -2818,6 +2822,7 @@ function tuneToSongbird2077({ selectMoonTycho = false } = {}) {
 
 function closeLandmarkBrief(restoreFocus = false) {
   $("landmark-brief").hidden = true;
+  photoGallery?.clearBrief();
   songbirdBrief?.clear();
   $("app").classList.remove("has-landmark-brief");
   if (restoreFocus) landmarkView?.focusActive();
@@ -2885,6 +2890,7 @@ function selectLandmark(id) {
   $("landmark-brief").hidden = false;
   document.querySelector('.landmark-brief-body').scrollTop = 0;
   $("app").classList.add("has-landmark-brief");
+  void photoGallery?.showBrief(body.id, feature.id);
   $("caption-title").textContent = feature.name;
   $("caption-detail").textContent = feature.location;
   $("focus-caption").hidden = false;
@@ -2992,6 +2998,20 @@ async function landOnSurface(bodyId = state.selected, siteId = null) {
 }
 
 function bindEvents() {
+  photoGallery = createPhotoGallery({
+    onBriefChange: requestOrbitFrame,
+    onModalChange() {
+      lastFrame = performance.now();
+      requestOrbitFrame();
+    },
+    onSceneJump(photo) {
+      if ($('body-details-dialog').open) $('body-details-dialog').close();
+      selectBody(photo.appBodyId);
+      if (photo.landmarkRef) selectLandmark(photo.landmarkRef.landmarkId);
+      const focus = $('landmark-brief').hidden ? $('body-details-button') : $('landmark-brief-close');
+      focus.focus({ preventScroll: true });
+    },
+  });
   const timeSettings=$('time-settings');
   $('time-settings-close').addEventListener('click',()=>{timeSettings.open=false;$('time-settings-toggle').focus();});
   $('time-direction').addEventListener('click',()=>{
@@ -3255,9 +3275,20 @@ function bindEvents() {
   });
   $('info-button').setAttribute('aria-label','关于图鉴与计算说明');
   $('info-button').addEventListener('click',()=>{updatePositions();closeSettings();$('credits-dialog').showModal();});
-  $('body-details-button').addEventListener('click',()=>{closeSettings();$('body-details-dialog').showModal();});
+  $('body-details-button').addEventListener('click', () => {
+    closeSettings();
+    $('body-details-dialog').showModal();
+    void photoGallery.showBody(state.selected);
+  });
+  $('settings-photo-gallery').addEventListener('click', () => {
+    closeSettings();
+    void photoGallery.open($('display-settings').querySelector('summary'));
+  });
   $('close-body-details').addEventListener('click',()=>$('body-details-dialog').close());
-  $('body-details-dialog').addEventListener('close',()=>{lastFrame=performance.now();$('body-details-button').focus();});
+  $('body-details-dialog').addEventListener('close', () => {
+    lastFrame = performance.now();
+    if (document.activeElement !== $('landmark-brief-close')) $('body-details-button').focus();
+  });
   $('credits-dialog').addEventListener('close',()=>{lastFrame=performance.now();$('display-settings').querySelector('summary').focus();});
   for(const id of ['display-settings','observation-settings','time-settings']) {
     const menu=$(id);
@@ -3283,7 +3314,7 @@ function bindEvents() {
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (surfaceView || landingBusy) return;
+    if (surfaceView || landingBusy || photoGallery?.isOpen) return;
     if(event.key==='Escape' && $('display-settings').open){event.preventDefault();$('display-settings').open=false;$('display-settings').querySelector('summary').focus();return;}
     if(event.key==='Escape' && $('time-settings').open){event.preventDefault();$('time-settings').open=false;$('time-settings-toggle').focus();return;}
     if(event.key==='Escape' && $('observation-settings').open){event.preventDefault();$('observation-settings').open=false;$('observation-settings').querySelector('summary').focus();return;}
@@ -3789,7 +3820,7 @@ function animate(now) {
     camera.position.sub(controls.target).multiplyScalar(landmarkFrame.extent / landmarkTrackingExtent).add(controls.target);
   landmarkTrackingDirection = landmarkFrame?.direction.clone() || null;
   landmarkTrackingExtent = landmarkFrame?.extent || 1;
-  if (!flight) controls.update(dt);
+  if (!flight && !photoGallery?.isOpen) controls.update(dt);
   for (const body of objects.values()) {
     if(!body.physicalAvailable)continue;
     const away = camera.position.clone().sub(body.root.position);

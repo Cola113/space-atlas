@@ -423,7 +423,7 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
             // landing pin (such as Tycho rim beside Tycho crater) flips cleanly instead
             // of getting swallowed by the active landmark label.
             marker.button.hidden = false;
-            const labelWidth = marker.label.scrollWidth || marker.label.textContent.length * 11 + 12;
+            const labelWidth = Math.ceil(marker.label.getBoundingClientRect().width) || marker.label.textContent.length * 11 + 12;
             const preferLeft = x + 11 + labelWidth > width - 16;
             const boxOverlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
             let chosen = null;

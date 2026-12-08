@@ -30,6 +30,7 @@
           <div id="landmark-brief-easter" class="landmark-brief-easter" hidden></div>
           <a id="landmark-brief-source" class="landmark-brief-source" target="_blank" rel="noreferrer">资料来源</a>
         </div>
+        <div id="landmark-photo-strip" class="landmark-photo-strip" hidden></div>
       </section>
       <header class="topbar">
         <div id="scene-navigation"></div>
@@ -101,6 +102,9 @@
             data-tip="资料来源"
           >
             <i data-lucide="info"></i><span>关于图鉴与计算说明</span>
+          </button>
+          <button class="icon-button" id="settings-photo-gallery" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">
+            <i data-lucide="gallery-horizontal-end"></i><span>真实影像图鉴</span>
           </button>
           <button
             class="icon-button"
@@ -194,6 +198,13 @@
               class="switch-track"
             ></span
           ></label>
+          <section id="body-photo-gallery" class="body-photo-gallery" aria-labelledby="body-photo-title" hidden>
+            <div class="body-photo-heading">
+              <h2 id="body-photo-title">真实观测影像</h2>
+              <button class="photo-control" id="body-all-photos" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">全部 189 张影像图鉴 →</button>
+            </div>
+            <div id="body-photo-subjects"></div>
+          </section>
         </div>
       </dialog>
 
@@ -372,7 +383,7 @@
             <span class="eyebrow">THE SOLAR COLLECTION</span>
             <h1 id="atlas-title">天体图鉴</h1>
           </div>
-          <div class="atlas-tools"><span id="atlas-count" role="status">正在加载天体</span><button id="atlas-reset" hidden>清除筛选</button></div>
+          <div class="atlas-tools"><span id="atlas-count" role="status">正在加载天体</span><button id="atlas-reset" hidden>清除筛选</button><button class="photo-control" id="atlas-photo-gallery" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">真实影像 · 189</button></div>
         </div>
         <div class="atlas-filters">
           <input
@@ -403,6 +414,64 @@
           <button id="atlas-easter-launch" type="button" class="atlas-easter-action">调频至 2077 · 前往第谷</button>
         </section>
       </section>
+
+      <dialog id="photo-gallery-dialog" class="photo-dialog photo-gallery-dialog" aria-labelledby="photo-gallery-title">
+        <header class="photo-dialog-header">
+          <div>
+            <h2 id="photo-gallery-title">真实影像图鉴</h2>
+            <p id="photo-gallery-count" class="photo-telemetry" role="status"></p>
+          </div>
+          <button id="close-photo-gallery" class="photo-control photo-icon" type="button" aria-label="关闭真实影像图鉴" autofocus>×</button>
+        </header>
+        <div class="photo-gallery-filters">
+          <input id="photo-gallery-search" type="search" aria-label="搜索影像" placeholder="搜索题材、任务或成像方式" autocomplete="off">
+          <div id="photo-gallery-groups" class="photo-gallery-groups" role="group" aria-label="影像分组"></div>
+        </div>
+        <div id="photo-gallery-results" class="photo-gallery-results">
+          <p id="photo-gallery-status" role="status" hidden></p>
+          <div id="photo-gallery-grid" class="photo-gallery-grid"></div>
+        </div>
+      </dialog>
+
+      <dialog id="photo-lightbox" class="photo-dialog photo-lightbox" aria-labelledby="lightbox-title">
+        <header class="photo-dialog-header">
+          <div class="lightbox-heading">
+            <h2 id="lightbox-title"></h2>
+            <p class="photo-telemetry" id="lightbox-subject"></p>
+          </div>
+          <button id="lightbox-info-toggle" class="photo-control" type="button" aria-controls="lightbox-info" aria-expanded="true">影像资料</button>
+          <button id="close-lightbox" class="photo-control photo-icon" type="button" aria-label="关闭影像" autofocus>×</button>
+        </header>
+        <div class="lightbox-tools" role="group" aria-label="影像缩放与显示">
+          <button id="lightbox-fit" class="photo-control" type="button">适应画面</button>
+          <button id="lightbox-native" class="photo-control" type="button" aria-label="1× 原始像素">1× 原始</button>
+          <button id="lightbox-zoom-out" class="photo-control photo-icon" type="button" aria-label="缩小">−</button>
+          <button id="lightbox-zoom-in" class="photo-control photo-icon" type="button" aria-label="放大">+</button>
+          <button id="lightbox-survey" class="photo-control" type="button" hidden>铺满短边巡览</button>
+          <button id="lightbox-brighten" class="photo-control" type="button" aria-pressed="false" hidden>提亮暗部</button>
+        </div>
+        <div class="lightbox-main">
+          <div class="lightbox-viewer">
+            <button id="lightbox-prev" class="photo-control photo-icon" type="button" aria-label="上一张">‹</button>
+            <div id="lightbox-stage" class="lightbox-stage">
+              <div id="lightbox-plane" class="lightbox-plane"></div>
+              <p id="lightbox-preview-note" class="lightbox-preview-note" hidden>提亮暗部 · 仅本地临时预览</p>
+              <p id="lightbox-load-status" class="lightbox-load-status" role="status" hidden></p>
+            </div>
+            <button id="lightbox-next" class="photo-control photo-icon" type="button" aria-label="下一张">›</button>
+          </div>
+          <section id="lightbox-info" class="lightbox-info" aria-label="影像资料" tabindex="0">
+            <div id="lightbox-badges" class="photo-badges"></div>
+            <p id="lightbox-caption"></p>
+            <dl id="lightbox-telemetry" class="photo-telemetry"></dl>
+            <p id="lightbox-credit"></p>
+            <p id="lightbox-rights" hidden></p>
+            <div id="lightbox-links" class="lightbox-links"></div>
+            <button id="lightbox-scene" class="photo-control photo-primary" type="button" hidden>在 3D 场景中查看</button>
+          </section>
+        </div>
+        <div id="lightbox-film" class="lightbox-film" role="group" aria-label="快速切换影像"></div>
+      </dialog>
 
       <dialog id="moments-dialog" aria-labelledby="moments-title">
         <div class="moments-heading">

@@ -1,16 +1,18 @@
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Quaternion, Vector3 } from 'three';
 import sharp from 'sharp';
+import { tsImport } from 'tsx/esm/api';
+import { launchBrowser } from './browser-launch.mjs';
 import { configureDeploymentAccess } from './deployment-access.mjs';
 import { aimAtLanding, landingEntry } from './landing-navigation.mjs';
 
 const base = process.env.ATLAS_URL || 'http://127.0.0.1:5191';
 const output = new URL('../test-results/catalog-landmarks/', import.meta.url);
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const { landableBodyIds } = await tsImport('../solar-system/src/surface/sites.js', import.meta.url);
+const browser = await launchBrowser();
 const report = [];
 let currentPage, currentName;
 const snapshot = page => page.evaluate(() => window.solarAtlas.snapshot());
@@ -42,7 +44,7 @@ async function capture(page, name) {
   const pixels = await sharp(image).resize(96, 64).removeAlpha().raw().toBuffer();
   assert.ok([...pixels].filter(value => value > 25).length > 100, name + ': blank canvas');
   const layout = await page.evaluate(() => {
-    const reserved = ['#planet-info', '#observation-tools', '.scene-toolbar', '.explorer-bottom']
+    const reserved = ['#planet-info', '#observation-tools', '.scene-toolbar', '.explorer-bottom', '#landmark-brief']
       .map(selector => document.querySelector(selector)).filter(el => !el.hidden).map(el => el.getBoundingClientRect());
     return { overflow: document.documentElement.scrollWidth > innerWidth,
       markers: [...document.querySelectorAll('[data-landmark]:not([hidden])')].map(button => {
@@ -60,6 +62,7 @@ async function capture(page, name) {
     const box = await brief.boundingBox(), vp = page.viewportSize();
     assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, name + ': brief outside viewport');
     assert.equal(await brief.evaluate(el => el.scrollWidth > el.clientWidth), false, name + ': brief text overflows');
+    await page.locator('#landmark-brief-close').click({ trial: true });
   }
   report.push({ name, layout });
 }
@@ -81,12 +84,11 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto(base + '/solar-system/'); await settle(page);
-    const badges = await page.evaluate(async () => {
-      const { landableBodyIds } = await import('/solar-system/src/surface/sites.js');
-      return { expected: landableBodyIds.slice().sort(), dock: [...document.querySelectorAll('.planet-choice:has(.landing-badge)')].map(el => el.dataset.body).sort(),
-        atlas: [...document.querySelectorAll('.atlas-item:has(.landing-badge)')].map(el => el.dataset.body).sort() };
-    });
-    assert.deepEqual(badges.dock, badges.expected); assert.deepEqual(badges.atlas, badges.expected);
+    const badges = await page.evaluate(() => ({
+      dock: [...document.querySelectorAll('.planet-choice:has(.landing-badge)')].map(el => el.dataset.body).sort(),
+      atlas: [...document.querySelectorAll('.atlas-item:has(.landing-badge)')].map(el => el.dataset.body).sort(),
+    }));
+    assert.deepEqual(badges.dock, [...landableBodyIds].sort()); assert.deepEqual(badges.atlas, [...landableBodyIds].sort());
     await page.locator('#atlas-tab').click();
     await page.locator('#atlas-system').selectOption('saturn');
     await capture(page, name + '-atlas');
@@ -97,6 +99,10 @@ try {
     assert.equal(await page.locator('#ring-shadow-legend').count(), 0);
     await selectFeature(page, 'ring-shadow');
     assert.equal((await snapshot(page)).landmarks.markers.find(m => m.id === 'ring-shadow').visible, true);
+    const strip = page.locator('#landmark-photo-strip');
+    await strip.locator('img').first().waitFor({ state: 'visible' });
+    assert.equal(await strip.locator('button').count(), 2);
+    assert.ok((await strip.locator('img').first().getAttribute('src')).includes('/landmarks/thumbs/'));
     await capture(page, name + '-ring-shadow');
     await page.locator('#landmark-brief-close').click();
     assert.equal(await page.locator('#landmark-brief').isVisible(), false);
