@@ -235,3 +235,49 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
   .panel-content { padding: 12px 16px; }
 }
 @media(prefers-reduced-motion: reduce) { *, *:before, *:after { animation: none !important; transition: none !important; } }
+
+#probe-panel {
+  --probe-blue: #90e0ff;
+  --probe-orange: #ffac85;
+  width: 350px;
+  height: max-content;
+  max-height: calc(100% - var(--panel-top) - var(--safe-top) - var(--dock-bottom) - var(--dock-height) - var(--safe-bottom) - 12px);
+}
+#probe-panel h1 { margin: 0; font-size: 16px; }
+#probe-panel .panel-content { padding: 12px 16px 14px; }
+.probe-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12px; }
+.probe-controls select { width: 100%; max-width: 100%; }
+.probe-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 8px; grid-column: 1 / -1; }
+.probe-actions :is(.icon-button,.speed-button) { border: 1px solid var(--border); padding-inline: 6px; }
+.probe-actions .speed-button { min-width: 44px; }
+.probe-status { display: flex; align-items: center; gap: 8px; color: var(--nasa-text); font-size: 12px; margin: 14px 0 8px; }
+.probe-status .live-dot { flex: none; }
+.probe-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--border); border: 1px solid var(--border); }
+.probe-readings div { min-width: 0; padding: 6px 8px; background: #10141d; }
+.probe-readings div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; }
+.probe-readings dt { font-size: 10px; color: var(--nasa-text-soft); }
+.probe-readings dd { font-family: var(--nasa-font-mono); font-size: 13px; font-variant-numeric: tabular-nums; margin: 3px 0 0; min-height: 16px; }
+.probe-units, .probe-note { margin: 8px 0 0; font-size: 11px; line-height: 1.55; color: var(--nasa-text-soft); }
+.probe-figure { margin: 14px 0 0; }
+.probe-figure figcaption { display: flex; gap: 12px; font-size: 11px; }
+.probe-figure figcaption span::before { content: ''; width: 12px; display: inline-block; border-top: 2px solid; vertical-align: 3px; margin-right: 6px; }
+.probe-figure figcaption .probe-dilation-key::before { border-top-style: dashed; }
+.probe-radius-key { color: var(--probe-blue); }
+.probe-dilation-key { color: var(--probe-orange); }
+.probe-chart { display: block; width: 100%; height: auto; overflow: visible; margin-top: 2px; }
+.probe-chart text { fill: var(--nasa-text-soft); font: 10px var(--nasa-font-mono); }
+.probe-axis, .probe-reference { stroke: #596475; fill: none; }
+.probe-reference { stroke-dasharray: 2 4; }
+.probe-chart polyline { stroke: currentColor; stroke-width: 1.8px; fill: none; }
+.probe-chart polyline.probe-dilation-key { stroke-dasharray: 3 2; }
+.probe-chart circle { fill: currentColor; }
+@media (orientation: portrait) and (max-width: 760px) {
+  #probe-panel { bottom: auto; width: 400px; max-height: min(31.5dvh, calc(100% - 192px - var(--safe-top) - var(--safe-bottom))); }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #probe-panel { width: clamp(254px, 40vw, 320px); }
+}
+@media (max-width: 440px) {
+  #probe-button { padding-inline: 8px; }
+  #probe-button svg { display: none; }
+}

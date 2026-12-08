@@ -2,6 +2,7 @@ import { PerspectiveCamera, Spherical, UnsignedByteType, Vector3, WebGLRenderTar
 import { presetPose, type CameraPose, type ViewName } from '../camera/CameraRig';
 import { RenderPipeline } from '../rendering/Pipeline';
 import type { Appearance } from '../simulation/model';
+import type { ProbeFlight } from '../simulation/Probe';
 import { PROFILES, type QualityName } from '../quality/Quality';
 
 export interface CaptureOptions {
@@ -16,7 +17,7 @@ export interface CaptureOptions {
 export class CaptureController {
   constructor(private readonly pipeline: RenderPipeline, private readonly appearance: Appearance, private readonly restore: () => void) {}
 
-  renderAt(options: CaptureOptions) {
+  renderAt(options: CaptureOptions, probe?: ProbeFlight) {
     const { time, width = 1920, height = 1080, preset = 'overview', quality = 'high' } = options;
     if (!Number.isFinite(time) || time < 0 || time > 1e12) throw new RangeError('Time outside supported range: 0–1e12 seconds.');
     if (![width, height].every(n => Number.isInteger(n) && n >= 64 && n <= 4096)) throw new RangeError('Capture dimensions must be integers between 64 and 4096.');
@@ -34,8 +35,8 @@ export class CaptureController {
       this.pipeline.resize(width, height, quality, 1);
       // Warm newly allocated HDR and postprocess attachments at this exact timestamp.
       // Read only the settled frame, independent of the preceding live viewport/quality.
-      this.pipeline.render(camera, time, this.appearance, destination);
-      this.pipeline.render(camera, time, this.appearance, destination);
+      this.pipeline.render(camera, time, this.appearance, destination, probe);
+      this.pipeline.render(camera, time, this.appearance, destination, probe);
       this.pipeline.renderer.readRenderTargetPixels(destination, 0, 0, width, height, pixels);
     } finally {
       destination.dispose();
@@ -61,8 +62,8 @@ export class CaptureController {
       dataUrl: canvas.toDataURL('image/png') };
   }
 
-  download(options: CaptureOptions) {
-    const result = this.renderAt(options);
+  download(options: CaptureOptions, probe?: ProbeFlight) {
+    const result = this.renderAt(options, probe);
     const a = document.createElement('a');
     a.href = result.dataUrl;
     a.download = `liminal-${options.time.toFixed(2)}s-${result.width}x${result.height}.png`;

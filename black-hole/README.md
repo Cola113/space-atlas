@@ -30,6 +30,7 @@ npm run preview
 | 倍速 | 0.25、0.5、1、2、4 倍演示时间 |
 | 相机按钮 | 保存当前无界面 PNG，最大长边 4096 像素 |
 | 设置 → 影像记录 | 指定时间，导出横屏或竖屏固定全景 |
+| 自由落体探针 | 打开遥测，释放、暂停或重置探针。关闭面板会隐藏信标、冻结轨迹 |
 | 空格 / C / R / 1–4 | 暂停、巡游、全景和预设视角 |
 
 默认关闭说明面板，无天体名称标牌或辅助线。桌面保留底部工具栏与角落状态，手机采用独立全景距离、紧凑工具栏、可滚动面板及安全区间距。展开侧面板时收起可能被挡住的缩放按钮，底部工具栏仍可操作。
@@ -57,6 +58,17 @@ GPU 对 `u″ = 1.5u² − u`（`u = Rₛ/r`）使用四阶 Runge–Kutta 积分
 - [NASA：Black Hole’s Warped World](https://www.nasa.gov/universe/nasa-visualization-shows-a-black-holes-warped-world/) — 盘面扭曲影像、多普勒增亮、阴影与视界的区别。
 - [Eric Bruneton (2020)：Real-time High-Quality Rendering of Non-Rotating Black Holes](https://arxiv.org/abs/2010.08735) — Schwarzschild 光线方程及薄盘相交关系，尤其原论文式 8。代码为本项目独立实现，未声称实现论文的完整渲染算法。
 - [Narayan, Johnson & Gammie (2019)：The Shadow of a Spherically Accreting Black Hole](https://arxiv.org/abs/1910.02957) — 阴影临界尺度 `√27 r_g`，其中 `r_g = Rₛ/2`。
+
+### 自由落体探针
+
+三种类时测地线和背景光线共用 Schwarzschild 半径单位。径向探针从 6.8 Rₛ 静止释放，亚临界螺旋探针同处释放，带向内初速度和 1.68 Rₛ c 的比角动量。对照为 3 Rₛ 的边缘稳定圆轨。探针遥测的时间单位为 Rₛ/c。倍速与临近视界的演示节奏只改变播放速度。
+
+RK4 按固有时积分径向位置、径向速度、方位及正则的入射 Eddington–Finkelstein 坐标，并重建远方 Schwarzschild 坐标时。视界到达事件在固有时中定位。外部遥测采用 1 + 10⁻⁷ Rₛ 的计算下限，抵达时面板直接报告坐标时、膨胀比与红移趋于发散。远方观者无法接收到探针穿越视界的信号。径向光子远场频移来自 `1+z = (E − dr/dτ)/(1 − Rₛ/r)`，包含径向和横向多普勒效应。亮度采用 `g⁴` 的比值示意，潮汐张力按 `(Rₛ/r)³` 归一化。
+
+信标和尾迹位于倾斜轨道平面，在同一 HDR 画布投影，以临界冲击参数遮挡穿过本影的背面直接视线。探针近似忽略光行时差、倾斜视线下的实际频移、高阶探针透镜像、吸积盘阻力及探针与盘面的辐射交互。标记大小、可见光颜色和对比度经展示映射。保存当前画面包含探针，指定时间渲染仍采样独立的黑洞背景。
+
+- [牛津大学广义相对论讲义](https://users.ox.ac.uk/~dpmp0062/files/GR_PGF.pdf#page=37) — 类时测地线、固有时和 Schwarzschild 坐标时。
+- [科罗拉多大学 JILA · Schwarzschild Geometry](https://jila.colorado.edu/~ajsh/courses/bh/schwp.html) — 视界附近的不同时间坐标与引力红移。
 
 ## 架构
 
@@ -121,3 +133,5 @@ npm run test:browser       # Playwright：功能、截图与持续运行
 常用文字入口保留返回、视角、巡游状态、暂停/恢复、倍速、保存与靠近/远离。全屏和科学说明在观测设置中；手机两行工具栏，短横屏单行文字，面板内部滚动。Escape在输入框内同样关闭当前面板；科学说明返回设置的原入口。截图显示生成状态、禁止重复提交并校验指定时刻，启动错误提供键盘重新加载。
 
 `scripts/verify-black-hole-controls.mjs` 覆盖四屏/DPR1—3、44px/8px、可访问名称、焦点、设置、两种导出、全屏与会话恢复；`scripts/verify-black-hole-recovery.mjs` 验证四屏首次WebGL失败后恢复画面。浏览器计算的可访问树不代表已运行第三方屏幕阅读器。
+
+`node scripts/verify-black-hole-probe.mjs` 检查四视口的信标和尾迹画布像素、开关对默认画面的影响、暂停与重置、圆轨及坠落阶段、遥测曲线、热区、间距及键盘焦点。解析解误差、守恒、视界发散和后台恢复由 `black-hole/tests/probe.test.ts` 检查。

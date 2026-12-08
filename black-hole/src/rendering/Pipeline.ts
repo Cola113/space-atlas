@@ -14,6 +14,8 @@ import bloomFragment from '../shaders/bloom.frag.glsl?raw';
 import outputFragment from '../shaders/output.frag.glsl?raw';
 import { type Appearance, timePhases } from '../simulation/model';
 import { detectCapabilities, PROFILES, type QualityName } from '../quality/Quality';
+import { ProbeOverlay } from './ProbeOverlay';
+import type { ProbeFlight } from '../simulation/Probe';
 
 export interface PickResult { structure: 'sky' | 'shadow' | 'disk' | 'lensed-disk'; radius: number; angle: number }
 
@@ -33,6 +35,7 @@ export class RenderPipeline {
   private readonly bloomB: WebGLRenderTarget;
   private readonly pickTarget: WebGLRenderTarget;
   private readonly pickBytes = new Uint8Array(4);
+  private readonly probeOverlay = new ProbeOverlay();
   private starTexture: Texture | null = null;
   width = 1;
   height = 1;
@@ -137,9 +140,10 @@ export class RenderPipeline {
     this.renderer.render(this.scene, this.screenCamera);
   }
 
-  render(camera: PerspectiveCamera, time: number, appearance: Appearance, destination: WebGLRenderTarget | null = null) {
+  render(camera: PerspectiveCamera, time: number, appearance: Appearance, destination: WebGLRenderTarget | null = null, probe?: ProbeFlight) {
     this.bind(camera, time, appearance);
     this.pass(this.hole, this.sceneTarget);
+    if (probe?.enabled) this.probeOverlay.render(this.renderer, camera, this.renderHeight, probe);
     const bloomEnabled = PROFILES[this.quality].bloom && appearance.bloom > 0;
     if (bloomEnabled) {
       this.bloom.uniforms.uSource.value = this.sceneTarget.texture;
@@ -185,12 +189,14 @@ export class RenderPipeline {
     this.starTexture?.dispose(); this.starTexture = null;
     this.geometry.dispose();
     this.hole.dispose(); this.bloom.dispose(); this.output.dispose();
+    this.probeOverlay.dispose();
     this.sceneTarget.dispose(); this.bloomA.dispose(); this.bloomB.dispose(); this.pickTarget.dispose();
   }
 
   dispose() {
     this.geometry.dispose();
     this.hole.dispose(); this.bloom.dispose(); this.output.dispose();
+    this.probeOverlay.dispose();
     this.sceneTarget.dispose(); this.bloomA.dispose(); this.bloomB.dispose(); this.pickTarget.dispose();
     this.starTexture?.dispose(); this.renderer.dispose();
   }

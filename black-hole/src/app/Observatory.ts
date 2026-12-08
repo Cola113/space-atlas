@@ -4,6 +4,7 @@ import { RenderPipeline } from '../rendering/Pipeline';
 import { PROFILES, QualityController, type QualityMode } from '../quality/Quality';
 import { SimulationClock } from '../simulation/Clock';
 import { DEFAULT_APPEARANCE } from '../simulation/model';
+import { ProbeFlight } from '../simulation/Probe';
 import { ObservatoryUI } from '../ui/Interface';
 import { mountNavigation } from '../../../platform/navigation';
 import { readSession, rememberScene } from '../../../platform/session';
@@ -14,6 +15,7 @@ export class Observatory {
   private readonly canvas = document.querySelector<HTMLCanvasElement>('#universe')!;
   private readonly events = new AbortController();
   private readonly clock = new SimulationClock();
+  private readonly probe = new ProbeFlight();
   private readonly appearance = { ...DEFAULT_APPEARANCE };
   private pipeline!: RenderPipeline;
   private camera!: CameraRig;
@@ -23,6 +25,7 @@ export class Observatory {
   private raf = 0;
   private previousFrame = 0;
   private previousUI = 0;
+  private previousProbeUI = 0;
   private ready = false;
   private disposed = false;
   private contextLost = false;
@@ -54,6 +57,13 @@ export class Observatory {
       quality: mode => this.quality.setMode(mode),
       appearance: (key,value) => { this.appearance[key] = value; },
       capture: specified => this.download(specified),
+      probeEnabled: enabled => { this.probe.enabled = enabled; this.syncProbe(); },
+      probeRun: () => {
+        if (this.probe.phase !== 'running' || !this.clock.paused) this.probe.toggle();
+        if (this.probe.phase === 'running' && this.clock.paused) this.togglePause();
+        this.syncProbe();
+      },
+      probeReset: preset => { this.probe.reset(preset); this.syncProbe(); },
     });
     this.detachNavigation = mountNavigation('black-hole');
     this.capture = new CaptureController(this.pipeline, this.appearance, () => this.render());
@@ -137,19 +147,29 @@ export class Observatory {
     if (this.disposed || this.contextLost || document.hidden) return;
     if (this.pendingResize) this.resize();
     const dt = this.clock.tick(now);
+    this.probe.tick(this.clock.paused ? 0 : dt * this.clock.speed);
     this.camera.update(dt,this.clock.paused);
     if (this.previousFrame) this.quality.sample(now-this.previousFrame,now);
     this.render();
     this.previousFrame = now;
     if (now-this.previousUI >= 500) { this.syncUI(); this.previousUI=now; }
+    if (this.probe.enabled && now - this.previousProbeUI >= 100) {
+      this.syncProbe();
+      this.previousProbeUI = now;
+    }
     this.raf=requestAnimationFrame(this.frame);
   };
 
-  private render() { if (this.ready && !this.contextLost) this.pipeline.render(this.camera.camera,this.clock.time,this.appearance); }
+  private render() {
+    if (this.ready && !this.contextLost) this.pipeline.render(this.camera.camera, this.clock.time, this.appearance, null, this.probe);
+  }
+
+  private syncProbe() { this.ui.syncProbe(this.probe, this.clock.paused, this.clock.speed); }
 
   private togglePause() { this.clock.paused=!this.clock.paused; this.clock.resetDelta(); this.syncUI(); }
 
   private syncUI() {
+    this.syncProbe();
     this.ui?.sync({ paused: this.clock.paused, cruise: this.camera.cruising, speed: this.clock.speed, view: this.camera.view,
       fps: this.quality.fps, quality: PROFILES[this.quality.current].label, qualityMode: this.quality.mode, distance: this.camera.camera.position.length(), time: this.clock.time });
   }
@@ -165,7 +185,7 @@ export class Observatory {
       // Let the busy state paint before synchronous GPU readback and encoding.
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       if (this.disposed) return;
-      this.capture.download(options);
+      this.capture.download(options, specified ? undefined : this.probe);
       this.clock.resetDelta(); this.quality.resetSampling();
       this.ui.notice('画面已保存为 PNG。');
     } catch(error) { this.ui.notice(error instanceof Error ? error.message : '画面导出失败。'); }
@@ -177,7 +197,8 @@ export class Observatory {
       cruise: this.camera.cruising, view: this.camera.view, transitioning: this.camera.transitioning, camera: this.camera.pose(),
       position: this.camera.camera.position.toArray(), target: this.camera.controls.target.toArray(),
       quality: this.quality.current, qualityMode: this.quality.mode, fps: this.quality.fps, frameMs: this.quality.frameMs,
-      qualityHistory: [...this.quality.history], appearance: { ...this.appearance }, ...this.pipeline.info() };
+      qualityHistory: [...this.quality.history], appearance: { ...this.appearance },
+      probe: { ...this.probe.current, enabled: this.probe.enabled, preset: this.probe.preset, phase: this.probe.phase }, ...this.pipeline.info() };
   }
 
   private restoreObservation() {

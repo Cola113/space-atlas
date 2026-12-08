@@ -2,6 +2,8 @@ import { createIcons, Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, Chevr
 import type { Appearance } from '../simulation/model';
 import type { QualityMode } from '../quality/Quality';
 import type { ViewName } from '../camera/CameraRig';
+import type { ProbeFlight, ProbePreset } from '../simulation/Probe';
+import { ProbePanel, probeContent } from './ProbePanel';
 
 const icons = { Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Minus, Orbit, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X };
 const icon = (name: string) => `<i data-lucide="${name}" aria-hidden="true"></i>`;
@@ -16,6 +18,9 @@ export interface UIActions {
   quality: (quality: QualityMode) => void;
   appearance: (key: keyof Appearance, value: number) => void;
   capture: (specified: boolean) => void;
+  probeEnabled: (enabled: boolean) => void;
+  probeRun: () => void;
+  probeReset: (preset?: ProbePreset) => void;
 }
 
 export interface UIState { paused: boolean; cruise: boolean; speed: number; view: string; fps: number; quality: string; qualityMode: QualityMode; distance: number; time: number }
@@ -27,12 +32,14 @@ export class ObservatoryUI {
   private noticeTimer = 0;
   private lastState = '';
   private readonly statusCache = new Map<string,string>();
+  private readonly probe: ProbePanel;
 
   constructor(private readonly actions: UIActions) {
     this.root.innerHTML = `
       <header class="topbar">
         <div id="scene-navigation"></div>
         <div class="top-actions">
+          ${button('probe-button','orbit','自由落体探针','aria-expanded="false" aria-controls="probe-panel"')}
           ${button('settings-button','sliders-horizontal','观测设置','aria-expanded="false" aria-controls="settings-panel"')}
         </div>
       </header>
@@ -57,6 +64,10 @@ export class ObservatoryUI {
         <button data-view="top"><span class="view-number">04</span><div>俯瞰<span>旋转中的盘面</span></div>${icon('compass')}</button>
         </div>
       </section>
+      <aside id="probe-panel" class="side-panel" role="dialog" aria-labelledby="probe-title" hidden>
+        <div class="panel-header"><h1 id="probe-title">自由落体探针</h1>${button('close-probe','x','关闭探针')}</div>
+        <div class="panel-content">${probeContent}</div>
+      </aside>
       <aside id="settings-panel" class="side-panel" role="dialog" aria-labelledby="settings-title" hidden>
         <div class="panel-header"><div><span class="eyebrow">OBSERVATION CONTROLS</span><h1 id="settings-title">调节观测</h1></div>${button('close-settings','x','关闭观测设置')}</div>
         <div class="panel-content">
@@ -98,21 +109,31 @@ export class ObservatoryUI {
         </div>
       </aside>`;
     createIcons({ icons, attrs: { 'stroke-width': 1.55 } });
+    this.probe = new ProbePanel(document.getElementById('probe-panel')!);
     const on = (id: string, callback: () => void) => document.getElementById(id)!.addEventListener('click', callback, { signal: this.events.signal });
     on('settings-button', () => this.togglePanel('settings'));
     on('science-button', () => this.togglePanel('science'));
     on('views-button', () => this.togglePanel('views'));
+    on('probe-button', () => this.togglePanel('probe'));
+    on('close-probe', () => this.closePanel());
+    on('probe-run', actions.probeRun);
+    on('probe-reset', () => actions.probeReset());
+    document.querySelector<HTMLSelectElement>('#probe-preset')!.addEventListener('change', event => {
+      actions.probeReset((event.target as HTMLSelectElement).value as ProbePreset);
+    }, { signal: this.events.signal });
     on('close-settings', () => this.closePanel()); on('close-science', () => this.closePanel()); on('close-views', () => this.closePanel());
     on('home-button', () => actions.view('overview'));
     on('cruise-button', actions.cruise); on('pause-button', actions.pause);
     on('zoom-in', () => actions.zoom(0.82)); on('zoom-out', () => actions.zoom(1.22));
     on('capture-button', () => actions.capture(false)); on('render-frame', () => actions.capture(true));
-    on('speed-button', () => {
+    const nextSpeed = () => {
       const button = document.getElementById('speed-button')!;
       const current = Number(button.dataset.speed);
       const speeds = [0.25,0.5,1,2,4];
       actions.speed(speeds[(speeds.indexOf(current)+1)%speeds.length]);
-    });
+    };
+    on('speed-button', nextSpeed);
+    on('probe-speed', nextSpeed);
     on('fullscreen-button', () => {
       const promise = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
       if (promise) promise.catch(() => this.notice('此浏览器不支持切换全屏。'));
@@ -171,7 +192,8 @@ export class ObservatoryUI {
       const panel = document.getElementById(`${name}-panel`)!;
       panel.hidden = false;
       document.querySelector<HTMLElement>('.zoom-control')!.hidden = true;
-      document.getElementById(`${name === 'science' ? 'science' : name === 'settings' ? 'settings' : 'views'}-button`)!.setAttribute('aria-expanded','true');
+      document.getElementById(`${name}-button`)!.setAttribute('aria-expanded','true');
+      if (name === 'probe') this.actions.probeEnabled(true);
       panel.querySelector<HTMLElement>('button')?.focus();
     }
   }
@@ -183,11 +205,16 @@ export class ObservatoryUI {
     const button = document.getElementById(`${name}-button`)!;
     button.setAttribute('aria-expanded', 'false');
     this.activePanel = null;
+    if (name === 'probe') this.actions.probeEnabled(false);
     document.querySelector<HTMLElement>('.zoom-control')!.hidden = false;
     if (focus && name === 'science') {
       this.togglePanel('settings');
       document.getElementById('science-button')!.focus();
     } else if (focus) button.focus();
+  }
+
+  syncProbe(probe: ProbeFlight, clockPaused: boolean, speed: number) {
+    if (this.activePanel === 'probe') this.probe.sync(probe, clockPaused, speed);
   }
 
   sync(state: UIState) {
