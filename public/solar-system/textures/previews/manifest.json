@@ -246,6 +246,16 @@
       "sha256": "bb8b90751663985f7f203a57829253dc4030483f601f20baead504e2c0a45e02"
     },
     {
+      "id": "mk2",
+      "source": "artistic/mk2-1024.webp",
+      "sourceSha256": "12a42ca913de41dd087759fb8af76cc4397f81c02e9f0aae3c3cd713367d7640",
+      "file": "thumbnails/mk2.webp",
+      "bytes": 200,
+      "width": 192,
+      "height": 96,
+      "sha256": "a79a5db67a0edd31dfd49f03e2ac58a49a59d7308efb84150e16afc21c2c9f84"
+    },
+    {
       "id": "haumea",
       "source": "artistic/haumea-1920.webp",
       "sourceSha256": "49694251157152b6a70f34b31f31768bd616ee1cfa5fc7271044ccc5c89661e0",

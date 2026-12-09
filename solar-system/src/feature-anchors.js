@@ -1,5 +1,10 @@
 import { Vector3 } from 'three';
 
+export const geographicUv = (latitude, longitude) => [
+  (((longitude + 180) % 360 + 360) % 360) / 360,
+  (latitude + 90) / 180,
+];
+
 export function uvDirection([u, v]) {
   const phi = u * Math.PI * 2, theta = (1 - v) * Math.PI;
   return new Vector3(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta));

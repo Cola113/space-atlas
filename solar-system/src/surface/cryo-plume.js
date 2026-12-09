@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // Placed behind the horizon dome (renderOrder 12 < dome 20) so foreground terrain ridges
 // naturally occlude vent bases with zero hard billboard edges.
 
-const PLUME_NOISE_GLSL = /* glsl */ `
+export const PLUME_NOISE_GLSL = /* glsl */ `
   float pHash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);

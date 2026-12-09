@@ -6,6 +6,7 @@ const rock = {
   high: null,
   closeName: "观测地表",
 };
+const mk2Designation = "S/2015 (136472) 1";
 
 const catalogSatellite = (body) => ({
   ...rock,
@@ -89,9 +90,20 @@ export const additionalBodies = [
     radius: 0.43,
     orbit: 78,
     description: "柯伊伯带中的红色冰质矮行星。稀薄的甲烷冰和漫长的椭圆轨道，让它成为外太阳系的冷暗世界。",
-    facts: [["physical:radius"], ["physical:orbit", "年"], ["区域", "柯伊伯带", ""], ["分类", "矮行星", ""]],
+    facts: [["physical:radius"], ["physical:orbit", "年"], ["区域", "柯伊伯带", ""], ["卫星", "MK2", ""]],
     feature: "甲烷冰与红色表面", featureText: "鸟神星的可见光颜色偏红，表面可能覆盖甲烷、乙烷和氮的挥发性冰。", caption: "鸟神星", detail: "遥感颜色 / 程序化补全", source: "dwarf-planets/makemake/facts/"
   },
+  catalogSatellite({
+    id: "mk2", name: "MK2", english: "MAKEMAKE MOON", designation: mk2Designation,
+    category: "鸟神星 / 天然卫星", parent: "makemake",
+    color: "#464444", texture: "mk2", baseTexture: "artistic/mk2-1024.webp", high: "artistic/mk2-4096.webp",
+    radius: 0.085, orbit: 2.65,
+    description: "哈勃于 2015 年拍到这颗暗淡卫星，2016 年公布发现。按低反照率估算，直径约 160–175 千米。",
+    facts: [["physical:radius"], ["physical:distance"], ["physical:orbit", "天"], ["临时编号", mk2Designation, ""]],
+    feature: "暗色卫星与初步轨道",
+    featureText: "2016 年研究给出圆轨半长轴约 21,000 千米以上。后续哈勃档案的初步圆轨拟合给出约 22,250 千米和 18.02 天。轨道相对视线近乎侧视，三维朝向与相对主星的顺逆行仍有歧义。场景使用从投影重建的示意轨道平面与相位。",
+    caption: "MK2", detail: "暗色球面示意 / 地表未测绘", source: "dwarf-planets/makemake/facts/",
+  }),
   {
     ...rock,
     id: "haumea",

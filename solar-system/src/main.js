@@ -1591,10 +1591,11 @@ function compactSceneBounds() {
 
 function desiredOffset() {
   const compact = compactSceneBounds();
+  const plumeMargin = landmarkView?.active?.id === 'europa-plumes' ? 18 : 0;
   if (compact) {
     return new THREE.Vector2(
       width / 2 - (compact.left + compact.right) / 2,
-      height / 2 - (compact.top + compact.bottom) / 2,
+      height / 2 - (compact.top + compact.bottom) / 2 + plumeMargin,
     );
   }
   if (state.selected) {
@@ -1604,7 +1605,7 @@ function desiredOffset() {
       : height - 232;
     return new THREE.Vector2(
       mobile ? 0 : -width * 0.115,
-      height / 2 - (top + bottom) / 2,
+      height / 2 - (top + bottom) / 2 + (mobile ? plumeMargin : 0),
     );
   }
   return new THREE.Vector2(
@@ -2567,6 +2568,16 @@ function triggerActivity() {
     updateActivityUi();
     return;
   }
+  if (body.id === 'ceres') {
+    selectLandmark('occator');
+    return;
+  }
+  if (body.id === 'europa') {
+    dynamics.trigger();
+    selectLandmark('europa-plumes');
+    updateActivityUi();
+    return;
+  }
   if (body.id === "sun") {
     dynamics.trigger();
     if (state.close) {
@@ -3057,6 +3068,7 @@ async function landOnSurface(bodyId = state.selected, siteId = null, shared = nu
     surfaceView = createSurfaceView(site.siteId, {
       initialDate: state.date,
       showSolarActivity: state.dynamics,
+      initialActivityRate: state.activityRate,
       initialRate: state.speed,
       initialDirection: state.direction,
       onDirectionChange: direction => { state.direction=direction; updateTimeRateUi(); },
@@ -3112,7 +3124,11 @@ function bindEvents() {
     onSceneJump(photo) {
       if ($('body-details-dialog').open) $('body-details-dialog').close();
       selectBody(photo.appBodyId);
-      if (photo.landmarkRef) selectLandmark(photo.landmarkRef.landmarkId);
+      if (photo.landmarkRef) {
+        selectLandmark(photo.landmarkRef.landmarkId);
+        if (photo.landmarkRef.landmarkId === 'europa-plumes' && !landmarkView.active)
+          toast("候选羽流在演示期间可定位。可从天体资料与活动启动演示。");
+      }
       const focus = $('landmark-brief').hidden ? $('body-details-button') : $('landmark-brief-close');
       focus.focus({ preventScroll: true });
     },

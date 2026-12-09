@@ -356,7 +356,8 @@ try {
     await page.locator('#lightbox-scene').click();
     await settle(page);
     assert.equal((await snapshot(page)).selected, 'ceres');
-    assert.equal((await snapshot(page)).landmarks.active, null);
+    assert.equal((await snapshot(page)).landmarks.active, 'occator');
+    assert.equal(await page.locator('#landmark-brief-title').textContent(), '奥卡托亮斑');
     assert.equal(await page.locator('#photo-lightbox').isVisible(), false);
     assert.equal(await gallery.isVisible(), false);
 

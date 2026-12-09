@@ -18,7 +18,7 @@ test('all adopted mean ellipses agree with independent CSPICE conics across peri
   // Ceres left this set on 2026-09-18 when its Horizons bundle was published: it now
   // supplies dated states like the Pluto system, so asserting a fixed ellipse for it
   // would be asserting the model the project deliberately replaced.
-  assert.equal(new Set(fixtures.map(f=>f.id)).size,27);
+  assert.deepEqual(new Set(fixtures.map(f=>f.id)),new Set(Object.keys(meanElements.bodies)));
   assert.ok(!fixtures.some(f=>f.id==='ceres'),'ceres is no longer a fixed mean ellipse');
   assert.ok(!fixtures.some(f=>f.id==='phobos'),'Phobos now uses MAR099 dated states');
   assert.ok(!fixtures.some(f=>f.id==='triton'),'Triton now uses NEP098 dated states');
@@ -26,7 +26,6 @@ test('all adopted mean ellipses agree with independent CSPICE conics across peri
   for (const id of ['mimas','hyperion','pan','amalthea','metis','proteus','vesta','haumea']) {
     assert.ok(!fixtures.some(f=>f.id===id),`${id} now uses dated JPL ephemerides`);
   }
-  assert.equal(Object.keys(meanElements.bodies).length,27,'mean-element registry matches the fixtures');
   let directionError=0,relativePositionError=0;
   for(const f of fixtures){
     const actual=atTdb(f.id,f.tdbSeconds),expected=new Vector3().fromArray(f.positionKm);

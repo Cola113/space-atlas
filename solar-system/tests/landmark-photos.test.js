@@ -180,6 +180,7 @@ test('all Chinese copy is populated and frame-specific, with source caveats pres
   assert.match(bySource.get('PIA18032').captionZh, /C\/2014 C3/);
   const occator = targets.find(target => target.key === 'ceres/occator');
   assert.equal(occator.titleZh, '奥卡托撞击坑');
+  assert.deepEqual(occator.landmarkRef, { bodyId: 'ceres', landmarkId: 'occator' });
   assert.ok(occator.photos.every(photo => photo.titleZh.includes('奥卡托')));
 });
 
@@ -242,6 +243,8 @@ test('queries share a lazy catalog and return complete, deduplicated photo lists
   const europaChaos = await getTargetByKey('jupiter/europa-chaos');
   assert.equal(europaChaos.appBodyId, 'europa');
   const europaPlumes = await getTargetByKey('jupiter/europa-plumes');
+  assert.deepEqual(europaPlumes.landmarkRef, { bodyId: 'europa', landmarkId: 'europa-plumes' });
+  assert.ok((await getPhotosForLandmark('europa', 'europa-plumes')).length > 0);
   assert.deepEqual(await getPhotosForBody('europa'), [...europaChaos.photos, ...europaPlumes.photos]);
   assert.deepEqual(await getGalleryTargets({ systemGroup: 'jupiter', bodyId: 'europa', inCatalog: true }),
     [europaChaos, europaPlumes]);

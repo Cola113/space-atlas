@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { createSolarProminences } from "./solar-prominences.js";
 import simplexSource from "glsl-noise/simplex/3d.glsl?raw";
 import { additionalBodies } from "./additional-bodies.js";
-import { solarEruptionAxis, volcanicAxis, icePlumeAxis, tritonPlumeAxis, plumeViewDirection, uvDirection } from './feature-anchors.js';
+import { solarEruptionAxis, volcanicAxis, icePlumeAxis, tritonPlumeAxis, plumeViewDirection, uvDirection, geographicUv } from './feature-anchors.js';
+import { OCCATOR, EUROPA_PLUME, candidatePlumeStage, createVolatileScatter, occatorHazeStrength } from './volatile-activity.js';
+import { physicalData } from './physical-scale.js';
 import { createOverviewRingOpticalDepth, RING_INNER, RING_OUTER, RING_SURGE_SCALE_RAD } from './ring-optics.js';
 import { EARTH_NIGHT_GLSL } from './earth-night.js';
 import { RING_PHOTOMETRY_GLSL, RING_DISPLAY_LEVEL } from './ring-photometry.js';
@@ -158,6 +160,14 @@ export const activityProfiles = {
     active: "火山喷发",
     duration: 17,
     interval: 38,
+  },
+  ceres: {
+    title: OCCATOR.title, text: OCCATOR.text, trigger: "观测奥卡托亮斑",
+    idle: "局部日照与雾霭示意", active: "奥卡托亮斑", illumination: true, duration: 12, interval: 42,
+  },
+  europa: {
+    title: EUROPA_PLUME.title, text: EUROPA_PLUME.text, trigger: "演示候选羽流",
+    idle: "候选羽流 · 尚未确认", active: "候选羽流演示中", automatic: false, duration: 18, interval: 42,
   },
   enceladus: {
     title: "南极裂缝与冰粒喷流",
@@ -1251,6 +1261,26 @@ export function createDynamics(objects, { defer = false } = {}) {
     if (record.body.id === "enceladus") createParticles(record, "ice");
     if (record.body.id === "triton") createParticles(record, "ice");
     if (record.body.id === "io") createParticles(record, "volcanic");
+    if (record.body.id === 'ceres' || record.body.id === 'europa') {
+      const jet = record.body.id === 'europa';
+      const body = record.body;
+      const { latitude, longitude } = jet ? EUROPA_PLUME : OCCATOR;
+      const up = uvDirection(geographicUv(latitude, longitude));
+      const point = shapeSurfacePoint(body, up.clone());
+      const normal = shapeSurfaceNormal(body, point.clone());
+      const anchor = new THREE.Group();
+      anchor.position.copy(point);
+      anchor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+      const volume = createVolatileScatter(jet ? 'jet' : 'mist');
+      anchor.add(volume.mesh);
+      body.mesh.add(anchor);
+      record.volatile = { ...volume, point, normal, up, strength: 0, altitudeSine: 0,
+        length: jet ? EUROPA_PLUME.heightKm * EUROPA_PLUME.displayHeightScale / physicalData.europa.radiusKm : 0 };
+      if (!jet) {
+        volume.mesh.position.y = 0.010;
+        volume.mesh.scale.set(0.081, 0.019, 0.068);
+      }
+    }
     if (record.body.id === "earth" && !record.earthAurora) {
       record.earthAurora = createEarthAurora({
         activityTime: record.uniforms.uActivityTime,
@@ -1418,6 +1448,24 @@ export function createDynamics(objects, { defer = false } = {}) {
       record.uniforms.uActivityDetail.value = active ? 1 : 0.12;
       record.uniforms.uActivityEvent.value = observed ? 0 : envelope;
       record.uniforms.uActivityProgress.value = inEvent ? progress : -1;
+      if (record.volatile) {
+        const volume = record.volatile;
+        const body = record.body;
+        const visible = active && body.physicalAvailable;
+        if (id === 'ceres') {
+          body.mesh.getWorldQuaternion(surfaceRotation);
+          const localSun = body.sunDirection.clone().applyQuaternion(surfaceRotation.invert());
+          volume.altitudeSine = volume.up.dot(localSun);
+          volume.strength = occatorHazeStrength(volume.altitudeSine, visible);
+        } else {
+          const stage = candidatePlumeStage(progress, visible);
+          const height = volume.length * stage.height;
+          volume.mesh.position.y = height * 0.47;
+          volume.mesh.scale.set(0.104 * stage.height, height * 0.56, 0.075 * stage.height);
+          volume.strength = stage.strength;
+        }
+        volume.update({ strength: volume.strength, time: record.time, sun: body.sunDirection });
+      }
       if (id === 'saturn' && record.weather) {
         record.weather.uSaturnTime.value = record.time;
         record.weather.uSaturnProgress.value = enabled && inEvent ? progress : -1;
@@ -1545,6 +1593,15 @@ export function createDynamics(objects, { defer = false } = {}) {
         };
       }
       if (!enabled || focus !== id || !record?.detailReady) return null;
+      if (kind === 'europa-plumes' && record.volatile) {
+        const life = (record.time - record.eventStart) / activityProfiles.europa.duration;
+        const { height } = candidatePlumeStage(life, Boolean(record.body.physicalAvailable));
+        if (!height || life > 0.96) return null;
+        const { point, normal, length } = record.volatile;
+        const direction = plumeViewDirection(normal).addScaledVector(normal, -0.30).normalize();
+        return { point: point.clone().addScaledVector(normal, length * height * 0.26),
+          viewDirection: direction, extent: 1 };
+      }
       const progress = record.uniforms.uActivityProgress.value;
       const strength = record.uniforms.uActivityEvent.value;
       let point;
@@ -1751,6 +1808,11 @@ export function createDynamics(objects, { defer = false } = {}) {
     setEnabled(value) {
       enabled = value;
       if (!enabled) {
+        const europa = records.get('europa');
+        if (europa?.volatile) {
+          europa.eventStart = -1000;
+          europa.volatile.mesh.visible = false;
+        }
         const sun = records.get('sun');
         if (sun) {
           sun.eventStart = -1000;
@@ -1831,6 +1893,8 @@ export function createDynamics(objects, { defer = false } = {}) {
           event: r.uniforms.uActivityEvent.value,
           eventProgress: r.uniforms.uActivityProgress.value,
           eventCount: r.eventCount,
+          ...(r.volatile ? { volatile: { visible: r.volatile.mesh.visible, strength: r.volatile.strength,
+            altitudeSine: r.volatile.altitudeSine, time: r.time } } : {}),
           ...(id === 'saturn' && r.weather ? { weather: { time: r.weather.uSaturnTime.value, progress: r.weather.uSaturnProgress.value,
             stormUv: r.weather.uSaturnStorm.value.toArray(),
             northPoleReady: r.weather.uSaturnNorthSpringReady.value > 0.5 && r.weather.uSaturnNorthSummerReady.value > 0.5,

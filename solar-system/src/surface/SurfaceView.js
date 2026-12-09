@@ -24,6 +24,7 @@ import { MissingEphemerisError } from '../physics/ephemeris.js';
 import { ObservationGate } from '../physics/observation-gate.js';
 import { heroEmblemMarkup, surfaceFactForSite } from '../../../platform/loader.ts';
 import { copyObservationLink, observationURL } from '../../../platform/share-state.ts';
+import { OCCATOR, createVolatileScatter, occatorHazeStrength } from '../volatile-activity.js';
 
 const rad = THREE.MathUtils.degToRad;
 const deg = THREE.MathUtils.radToDeg;
@@ -32,9 +33,14 @@ const bodyNames = new Map(bodies.map(body => [body.id, body.name]));
 
 // Camera position is fixed. A brief lens/attitude change settles the arrival;
 // after landing, only the look direction changes. Time and rate carry across views.
-export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,initialRate,initialDirection=1,initialPlaying=true,initialLook,shareWarning,onDirectionChange,onPlayingChange,onRateChange,onTimeChange,provider=physicalState,showSolarActivity=true}) {
+export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,initialRate,initialDirection=1,initialPlaying=true,initialLook,shareWarning,onDirectionChange,onPlayingChange,onRateChange,onTimeChange,provider=physicalState,showSolarActivity=true,initialActivityRate=1}) {
   const site = resolveLandingSite(siteId);
   if (!site) throw new Error('这个天体还没有开放着陆点。');
+  const isOccator = site.siteId === 'ceres';
+  let hazeEnabled = showSolarActivity;
+  let hazeRate = initialActivityRate;
+  let hazeTime = 0;
+  let hazeStrength = 0;
   const parsedDate = initialDate instanceof Date ? initialDate.getTime()
     : (typeof initialDate === 'number' ? initialDate : Date.parse(initialDate || site.date));
   const startTime = Number.isFinite(parsedDate) ? parsedDate : Date.parse(site.date);
@@ -62,10 +68,23 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     <div class="surface-target" hidden><span></span><small></small></div>
     <div class="surface-target surface-target-easter" hidden><span></span><small></small></div>
     <div class="surface-crosshair" aria-hidden="true"></div>
-    <section class="surface-details" id="surface-details" aria-label="观景说明" hidden>
-      <button class="surface-details-close" type="button" aria-label="关闭观景说明"><i data-lucide="x"></i></button>
-      <span class="surface-eyebrow">这个视野从哪里来</span><h2>${site.title}</h2>
+    <section class="surface-details${isOccator ? ' has-occator' : ''}" id="surface-details" aria-label="观景说明" hidden>
+      <div class="surface-details-header">
+        <button class="surface-details-close" type="button" aria-label="关闭观景说明"><i data-lucide="x"></i></button>
+        <span class="surface-eyebrow">这个视野从哪里来</span><h2>${site.title}</h2>
+      </div>
       ${site.siteId==='moon-tycho'?`<div class="surface-easter-card"><img src="${SONGBIRD_COPY.tycho2077.badge}" alt="${SONGBIRD_COPY.tycho2077.badgeAlt}" width="50" height="50" /><div><span class="surface-easter-eyebrow">${SONGBIRD_COPY.tycho2077.eyebrow}</span><p class="surface-easter-quote">${SONGBIRD_COPY.tycho2077.message}</p><button type="button" class="surface-easter-radio" aria-pressed="false">${SONGBIRD_COPY.tycho2077.radioLabelPlay}</button><small class="surface-easter-dormant" hidden>${SONGBIRD_COPY.surfaceDormantNotice}</small></div></div>`:''}
+      ${isOccator ? `<section class="surface-occator" aria-labelledby="surface-occator-title">
+        <h3 id="surface-occator-title">局部日照雾霭</h3>
+        <div class="surface-occator-controls">
+          <button type="button" class="surface-occator-toggle" aria-pressed="${hazeEnabled}">雾霭示意 · ${hazeEnabled ? '开' : '关'}</button>
+          <label class="surface-occator-rate-label">活动倍速
+            <select class="surface-occator-rate">${[0.5, 1, 2, 4].map(rate => `<option value="${rate}" ${rate === hazeRate ? 'selected' : ''}>${rate}×</option>`).join('')}</select>
+          </label>
+        </div>
+        <small class="surface-occator-state"></small>
+        <p>${OCCATOR.text}</p>
+      </section>` : ''}
       <p>${site.description}</p>
       <dl><div><dt>表面模拟时间</dt><dd class="surface-details-time"></dd></div>
       <div><dt>落点坐标</dt><dd>${Math.abs(site.latitude).toFixed(4)}° ${site.latitude<0?'S':'N'} / ${site.longitude.toFixed(4)}° E</dd></div>
@@ -159,6 +178,15 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#020305');
   const camera = new THREE.PerspectiveCamera(SURFACE_FOV_DEGREES,innerWidth/innerHeight,surfaceCameraRange.near,surfaceCameraRange.far);
+  const haze = isOccator ? createVolatileScatter('mist') : null;
+  if (haze) {
+    // Align with the visible bright salt crust in the authored panorama.
+    // These are staging units for the fixed viewpoint, not a field survey.
+    haze.mesh.position.set(-2.3, 2.32, 20);
+    haze.mesh.scale.set(6.4, 0.58, 5.4);
+    haze.mesh.renderOrder = 21;
+    scene.add(haze.mesh);
+  }
   camera.position.set(0,0,0);
   let magnification=MIN_MAGNIFICATION;
   const resizeObserver=new ResizeObserver(()=>{
@@ -168,6 +196,19 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   resizeObserver.observe($('.surface-footer'));resizeObserver.observe($('.surface-header'));
 
   const listen = (target, name, callback, options = {}) => target.addEventListener(name,callback,{...options,signal:events.signal});
+  if (haze) {
+    const button = $('.surface-occator-toggle');
+    listen(button, 'click', () => {
+      hazeEnabled = !hazeEnabled;
+      button.textContent = `雾霭示意 · ${hazeEnabled ? '开' : '关'}`;
+      button.setAttribute('aria-pressed', String(hazeEnabled));
+      invalidate();
+    });
+    listen($('.surface-occator-rate'), 'change', event => {
+      hazeRate = Number(event.target.value);
+      invalidate();
+    });
+  }
   const gate=new ObservationGate(provider,[site.id,site.parent.toLowerCase()],()=>{
     if(disposed)return;
     const status=$('.surface-ephemeris'), retry=$('.surface-ephemeris-retry');
@@ -256,7 +297,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   }
   listen($('.surface-share'), 'click', async () => {
     const link = observationURL(location.origin, { kind: 'surface', site: site.siteId, date: clock.time,
-      playing: clock.playing, speed: clock.rate, direction: clock.direction, dynamics: showSolarActivity,
+      playing: clock.playing, speed: clock.rate, direction: clock.direction, dynamics: isOccator ? hazeEnabled : showSolarActivity,
       heading, pitch, zoom: magnification });
     if (await copyObservationLink(link) && !disposed) notice('已复制观测链接 · 落点、朝向、倍率与时间');
   });
@@ -446,6 +487,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     if(journey.phase==='closed'){const finalTime=clock.time;dispose();onClosed(finalTime);return;}
     const sample=journey.sample(), interactive=journey.phase==='landed';
     if(interactive&&clock.playing)exposureElapsed+=dt/1000;
+    if (haze && interactive && clock.playing && !gate.blocked && hazeEnabled && !reducedMotion) hazeTime += dt / 1000 * hazeRate;
     clock.tick(now,interactive&&!gate.blocked);
     if(root.dataset.phase!==journey.phase){
       root.dataset.phase=journey.phase;dirty=true;
@@ -475,6 +517,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         syncSurfaceEasterState();
         updateEasterHud();
       }
+      updateOccator();
       sky.advanceExposure(exposureElapsed);exposureElapsed=0;
       sky.faceCamera(camera);updateReadout();renderer.render(scene,camera);
       lastDraw=now;dirty=false;
@@ -485,6 +528,15 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       }
     }
     if(motion||['approach','settling','departing','retreating'].includes(journey.phase)||(interactive&&clock.playing&&!gate.blocked))schedule();
+  }
+  function updateOccator() {
+    if (!haze || !frame) return;
+    const sun = frame.targets.Sun.direction;
+    hazeStrength = occatorHazeStrength(sun.y, hazeEnabled);
+    haze.update({ strength: hazeStrength * 0.60, time: hazeTime, sun });
+    const status = !hazeEnabled ? '雾霭示意已关闭' : hazeStrength > 0 ? '日照下显示薄霭示意' : '太阳低于地平线，薄霭已消退';
+    const readout = $('.surface-occator-state');
+    if (readout.textContent !== status) readout.textContent = status;
   }
   function schedule(){if(!raf&&!disposed&&!document.hidden)raf=requestAnimationFrame(render);}
   function invalidate(){dirty=true;schedule();}
@@ -801,7 +853,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       });
       listen($('.surface-photo'),'click',()=>{
         if(!loaded||journey.phase!=='landed')return;
-        updateCamera();frame=sky.update(clock.time,camera);renderer.render(scene,camera);
+        updateCamera();frame=sky.update(clock.time,camera);updateOccator();renderer.render(scene,camera);
         const photo=document.createElement('canvas');photo.width=canvas.width;photo.height=canvas.height;
         const context=photo.getContext('2d');context.drawImage(canvas,0,0);
         const scale=photo.width/innerWidth;
@@ -836,6 +888,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     const easterTargets = sky?.getEasterEggTargets?.() || { active: isSongbird2077Active(clock.time), crystalPalace: null, tychoEcho: null };
     return {siteId:site.siteId,body:site.id,date:clock.time,playing:clock.playing,rate:clock.rate,direction:clock.direction,heading,pitch,magnification,fieldOfView:camera.getEffectiveFOV(),cameraZoom:camera.zoom,ephemeris:root.dataset.ephemeris,
       observerKm:frame?.observerKm.toArray(),centerKm:frame?.centerKm.toArray(),
+      ...(haze ? { occator: { enabled: hazeEnabled, strength: hazeStrength, rate: hazeRate, time: hazeTime } } : {}),
       targets:frame&&Object.fromEntries(Object.entries(frame.targets).map(([name,target])=>[name,{direction:target.direction.toArray(),distanceKm:target.distanceKm,angularDiameter:target.angularDiameter}])),
       easterEgg:{
         songbird2077: Boolean(easterTargets.active),

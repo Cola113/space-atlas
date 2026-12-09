@@ -129,6 +129,16 @@
       "retrieved": "2026-09-14",
       "orbitId": "130"
     },
+    "mk2-discovery": {
+      "url": "https://arxiv.org/abs/1604.07461",
+      "reference": "Parker et al. (2016), ApJL 825 L9, HST/WFC3 discovery and nominal 4% albedo diameter",
+      "retrieved": "2026-12-09"
+    },
+    "mk2-orbit-preliminary": {
+      "url": "https://arxiv.org/html/2509.05880v1",
+      "reference": "Bamberger (2025), preliminary circular fit to archival HST astrometry, Table 1 and Section III",
+      "retrieved": "2026-12-09"
+    },
     "haumea-sbdb": {
       "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?des=136108&phys-par=1&full-prec=1",
       "sha256": "23677be5e831569d0f91e351d41ca0d17c0dcef6cb2b4ed1c60addee85ef1759",
@@ -772,6 +782,50 @@
           "assumed": true
         },
         "validity": "初始经线和未测极轴为示意；按独立周期求姿态，不能预测真实朝向。"
+      }
+    },
+    "mk2": {
+      "name": "鸟神星卫星 MK2",
+      "parent": "makemake",
+      "radius": {
+        "value": 87.5,
+        "unit": "km",
+        "type": "photometric-estimate",
+        "label": "光度估算半径",
+        "epoch": "2015-04-27",
+        "validity": "直径的光度估计取决于反照率，表面形状尚无分辨观测。",
+        "source": "mk2-discovery",
+        "estimated": true,
+        "note": "取 Parker 等 (2016) 依 4% 几何反照率估算的 175 km 直径的一半。NASA 新闻稿估计约 160 km。"
+      },
+      "orbit": {
+        "provider": "mean-kepler",
+        "center": "parent",
+        "validity": "初步圆轨拟合给出 22,250±780 km、18.023±0.017 d、相对视线倾角 83.7±1.0°。本图以发现时的 J2000 视线将天球投影换成立体示意，取一侧镜像，节点和相位经近似。相对主星的顺逆行仍有歧义，不作位置、交会或掩食预报。",
+        "a": { "value": 22250, "unit": "km" },
+        "e": 0,
+        "inclinationDegrees": 99,
+        "ascendingNodeDegrees": 15,
+        "argumentPeriapsisDegrees": 0,
+        "meanAnomalyDegrees": 109,
+        "periodDays": 18.023,
+        "periodType": "preliminary circular model period",
+        "epochTdbJd": 2457140.0744,
+        "referencePlane": "J2000-equatorial",
+        "source": "mk2-orbit-preliminary",
+        "reference": "Projected track orientation estimated from Table 1 x′/y′; one mirror of the circular orbit using 2015-04-27 line of sight and the published radius and inclination",
+        "periodSource": "mk2-orbit-preliminary",
+        "periodEpochTdbJd": 2457140.0744,
+        "periodValidity": "18.023±0.017 天为初步圆轨拟合周期，无完整摄动解或长期相位校准。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "periodDays": 18.023,
+        "source": "illustration",
+        "epochTdbJd": 2457140.0744,
+        "primeMeridianDegrees": 0,
+        "pole": { "orbitNormalOf": "mk2", "assumed": true },
+        "validity": "独立自转和极轴未测。画面采用示意的同步周期、轨道法向和初始经线。"
       }
     },
     "haumea": {

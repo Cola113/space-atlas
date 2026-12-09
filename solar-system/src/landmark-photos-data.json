@@ -2945,7 +2945,7 @@
     },
     {
       "key": "jupiter/europa-plumes",
-      "landmarkRef": null,
+      "landmarkRef": { "bodyId": "europa", "landmarkId": "europa-plumes" },
       "appBodyId": "europa",
       "inCatalog": true,
       "systemGroup": "jupiter",
@@ -5550,7 +5550,7 @@
     },
     {
       "key": "ceres/occator",
-      "landmarkRef": null,
+      "landmarkRef": { "bodyId": "ceres", "landmarkId": "occator" },
       "appBodyId": "ceres",
       "inCatalog": true,
       "systemGroup": "dwarf-and-small",

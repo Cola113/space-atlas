@@ -64,6 +64,6 @@ export function matchesCatalog(body, {query = '', type = 'all', system = 'all'} 
   if (type !== 'all' && bodyType(body) !== type) return false;
   if (system !== 'all' && body.id !== system && body.parent !== system) return false;
   const parent = byId.get(body.parent);
-  const text = normalize(`${body.id} ${body.name} ${body.english} ${body.category} ${parent?.name || ''} ${parent?.english || ''}`);
+  const text = normalize(`${body.id} ${body.name} ${body.english} ${body.designation || ''} ${body.category} ${parent?.name || ''} ${parent?.english || ''}`);
   return normalize(query).split(/\s+/).every(word => text.includes(word));
 }

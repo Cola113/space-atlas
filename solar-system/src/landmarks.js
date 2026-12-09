@@ -1,12 +1,8 @@
 import * as THREE from "three";
 import { createElement, MapPin } from 'lucide';
-import { uvDirection, ringShadowAnchor } from './feature-anchors.js';
+import { uvDirection, ringShadowAnchor, geographicUv as geographic } from './feature-anchors.js';
 import { shapeSurfacePoint, shapeSurfaceNormal } from './body-geometry.js';
-
-const geographic = (latitude, longitude) => [
-  THREE.MathUtils.euclideanModulo(longitude + 180, 360) / 360,
-  (latitude + 90) / 180,
-];
+import { OCCATOR, EUROPA_PLUME } from './volatile-activity.js';
 
 export const landmarks = {
   sun: [
@@ -168,6 +164,14 @@ export const landmarks = {
   ],
   io: [
     { id: 'volcanic-plume', name: '火山喷发', dynamic: 'volcanic-plume', zoom: 1.3, location: '模拟热点 / 火山喷发', text: '喷发物从当前演示热点拱起并散落。此位置不指代某座已命名火山，强度与时间均为示意。', source: 'https://science.nasa.gov/jupiter/moons/io/' },
+  ],
+  ceres: [
+    { id: 'occator', name: '奥卡托亮斑', uv: geographic(OCCATOR.latitude, OCCATOR.longitude),
+      location: '19.7°N / 239.6°E · 中央盐类亮斑', text: OCCATOR.text, source: OCCATOR.source },
+  ],
+  europa: [
+    { id: 'europa-plumes', name: EUROPA_PLUME.title, dynamic: 'europa-plumes', zoom: 1.58, trackDirection: true,
+      location: '南部高纬 / 喷口经度和可见光外观为示意', text: EUROPA_PLUME.text, source: EUROPA_PLUME.source },
   ],
   enceladus: [
     { id: 'south-pole', name: '南极虎纹区', uv: geographic(-90, 0), location: '南极 / 虎纹裂缝区域', text: '南极裂缝向外输送水蒸气和冰粒，标记指向南极区域而非单条裂缝的测量坐标。', source: 'https://science.nasa.gov/mission/cassini/science/enceladus/' },
