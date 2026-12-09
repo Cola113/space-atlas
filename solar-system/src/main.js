@@ -451,6 +451,7 @@ function disposeScene() {
   kuiperBelt?.dispose();
   moonTransitDiscs?.dispose();
   orbitMarkers?.dispose();
+  landmarkView?.dispose();
   songbirdRadio?.dispose();
   crystalPalaceOrbit?.dispose();
   const textures = new Set(highTextures.values());

@@ -3,6 +3,7 @@ import { createElement, MapPin } from 'lucide';
 import { uvDirection, ringShadowAnchor, geographicUv as geographic } from './feature-anchors.js';
 import { shapeSurfacePoint, shapeSurfaceNormal } from './body-geometry.js';
 import { OCCATOR, EUROPA_PLUME } from './volatile-activity.js';
+import { createLandmarkPreview } from './landmark-preview.js';
 
 export const landmarks = {
   sun: [
@@ -271,6 +272,7 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
 } = {}) {
   const container = document.getElementById("landmark-markers");
   const picker = document.getElementById("landmark-select");
+  const preview = createLandmarkPreview(container);
   let bodyId = null;
   let active = null;
   let markers = [];
@@ -281,6 +283,7 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
 
   return {
     setBody(id) {
+      preview.close();
       bodyId = id;
       active = null;
       const features = landmarks[id] || [];
@@ -289,7 +292,7 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
         ...features.map((feature) => new Option(feature.name, feature.id)),
       );
       picker.parentElement.hidden = features.length === 0;
-      container.replaceChildren();
+      container.replaceChildren(preview.element);
       landingMarkers = [];
       markers = features.map((feature) => {
         const button = document.createElement("button");
@@ -306,7 +309,9 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
         button.append(dot, label);
         button.addEventListener("click", () => onSelect(feature.id));
         container.append(button);
-        return { feature, button, label, option: picker.options[features.indexOf(feature) + 1], available: false, x: 0, y: 0, visible: false };
+        const marker = { feature, button, label, option: picker.options[features.indexOf(feature) + 1], available: false, x: 0, y: 0, visible: false };
+        preview.bind(marker, id);
+        return marker;
       });
       // A body may carry more than one site; each gets its own pin, and the
       // collision pass in update() keeps overlapping labels apart.
@@ -322,17 +327,19 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
         const label = document.createElement("span");
         label.className = "landmark-name";
         label.textContent = `降落 · ${site.title}`;
-        button.title = `${label.textContent} · ${Math.abs(site.latitude)}°${site.latitude < 0 ? 'S' : 'N'} / ${site.longitude}°E`;
+        button.setAttribute("aria-description", `${Math.abs(site.latitude)}°${site.latitude < 0 ? 'S' : 'N'} / ${site.longitude}°E`);
         button.append(pin, label);
         const marker = { site, button, label, x: 0, y: 0, visible: false, exposed: false, enabled: false, active: !site.easterEgg };
         button.addEventListener("click", () => {
           if (marker.active && marker.enabled && marker.visible && !button.disabled) onLanding(site.id, site.siteId);
         });
+        preview.bind(marker, id);
         container.append(button);
         return marker;
       });
     },
     select(id) {
+      preview.close();
       const feature = (landmarks[bodyId] || []).find((feature) => feature.id === id);
       active = feature && frameFor(feature) ? feature : null;
       picker.value = active?.id || "";
@@ -346,6 +353,7 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
       return active;
     },
     setLandingAvailable(enabled) {
+      if (!enabled) preview.closeLanding();
       for (const marker of landingMarkers) {
         marker.enabled = Boolean(enabled);
         marker.button.setAttribute("aria-disabled", String(!enabled));
@@ -353,6 +361,7 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
       }
     },
     setLandingBusy(busy) {
+      if (busy) preview.closeLanding();
       for (const marker of landingMarkers) marker.button.disabled = Boolean(busy);
     },
     focusLanding(siteId) {
@@ -473,6 +482,7 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
             }
             if (chosen) {
               marker.visible = true;
+              marker.bounds = chosen.full;
               marker.x = x;
               marker.y = y;
               marker.button.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
@@ -486,7 +496,9 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
         }
         marker.button.hidden = !marker.visible;
       }
+      preview.update({ width, height, reserved, occupied });
     },
+    dispose: preview.dispose,
     snapshot() {
       return {
         body: bodyId,

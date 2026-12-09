@@ -66,6 +66,71 @@ async function capture(page, name) {
   }
   report.push({ name, layout });
 }
+async function checkMarkerPreview(page, marker, name, { landing = false, checkDelay = false, checkRotation = false } = {}) {
+  const preview = page.locator('.landmark-preview');
+  const frames = preview.locator(':scope > :is(img, canvas)');
+  const label = marker.locator('.landmark-name');
+  await page.mouse.move(0, 0);
+  await label.hover();
+  if (checkDelay) {
+    await page.waitForTimeout(350);
+    assert.equal(await preview.isVisible(), false, 'a brief hover does not show a preview');
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(750);
+    assert.equal(await preview.isVisible(), false, 'leaving during the delay cancels the preview');
+    await label.hover();
+  }
+  await preview.waitFor({ state: 'visible' });
+  assert.equal(await frames.count(), 1);
+  assert.equal(await preview.textContent(), '');
+  if (landing) assert.equal(await marker.getAttribute('title'), null, 'landing has no native text tooltip');
+  const frameStyle = await frames.evaluate(frame => {
+    const imageStyle = getComputedStyle(frame);
+    const wrapperStyle = getComputedStyle(frame.parentElement);
+    const { width, height } = frame.getBoundingClientRect();
+    const ratio = (frame.naturalWidth || frame.width) / (frame.naturalHeight || frame.height);
+    return { rounded: parseFloat(imageStyle.borderRadius) > 0, proportional: Math.abs(width / height - ratio) < 0.03,
+      background: wrapperStyle.backgroundColor, shadow: wrapperStyle.boxShadow };
+  });
+  assert.deepEqual(frameStyle, { rounded: true, proportional: true, background: 'rgba(0, 0, 0, 0)', shadow: 'none' });
+  const layout = await preview.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const overlap = [...document.querySelectorAll('.topbar, #planet-info, #observation-tools, .scene-toolbar, .explorer-bottom, #landmark-brief, .landmark-name')]
+      .filter(other => other.checkVisibility()).some(other => {
+        const rect = other.getBoundingClientRect();
+        return box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top;
+      });
+    return { overlap, inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+      pointerEvents: getComputedStyle(element).pointerEvents };
+  });
+  assert.deepEqual(layout, { overlap: false, inside: true, pointerEvents: 'none' });
+  const first = await frames.elementHandle();
+  const motion = Boolean(process.env.ATLAS_MOTION);
+  if (motion) {
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.landmark-preview')).opacity === '1');
+  } else {
+    assert.equal(await preview.evaluate(element => getComputedStyle(element).animationName), 'none');
+  }
+  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, output)) });
+  if (checkRotation) {
+    if (motion) {
+      await page.waitForFunction(frame => !frame.isConnected, first, { timeout: 6000 });
+      assert.equal(await frames.count(), 1, 'each carousel step replaces the previous frame');
+      assert.equal(await frames.evaluate((current, previous) => {
+        const source = frame => frame.tagName === 'CANVAS' ? frame.toDataURL() : frame.src;
+        return source(current) !== source(previous);
+      }, first), true);
+    } else {
+      await page.waitForTimeout(3200);
+      assert.equal(await first.evaluate(frame => frame.isConnected), true, 'reduced motion keeps the first frame');
+    }
+  }
+  await first.dispose();
+  await page.mouse.move(0, 0);
+  await preview.waitFor({ state: 'hidden' });
+  assert.equal(await frames.count(), 0);
+  report.push({ name, layout });
+}
 function checkPolarAim(state, id, pole = 1) {
   const body = state.bodies.find(b => b.id === id);
   const north = new Vector3(0, pole, 0).applyQuaternion(new Quaternion().fromArray(body.orientation));
@@ -104,10 +169,19 @@ try {
     assert.equal(await strip.locator('button').count(), 2);
     assert.ok((await strip.locator('img').first().getAttribute('src')).includes('/landmarks/thumbs/'));
     await capture(page, name + '-ring-shadow');
+    const ringMarker = page.locator('[data-landmark="ring-shadow"]');
+    if (name === 'desktop' || name === 'short') {
+      await checkMarkerPreview(page, ringMarker, name + '-landmark-preview', { checkDelay: name === 'desktop', checkRotation: name === 'desktop' || Boolean(process.env.ATLAS_MOTION) });
+    }
     await page.locator('#landmark-brief-close').click();
     assert.equal(await page.locator('#landmark-brief').isVisible(), false);
     assert.equal((await snapshot(page)).landmarks.active, 'ring-shadow', 'closing information preserves feature tracking');
-    await page.locator('[data-landmark="ring-shadow"] .landmark-name').click(); await settle(page);
+    if (name === 'phone') {
+      await ringMarker.locator('.landmark-name').tap();
+      await page.waitForTimeout(1100);
+      assert.equal(await page.locator('.landmark-preview').isVisible(), false);
+    } else await ringMarker.locator('.landmark-name').click();
+    await settle(page);
     assert.equal(await page.locator('#landmark-brief').isVisible(), true);
     await selectFeature(page, 'hexagon');
     checkPolarAim(await snapshot(page), 'saturn');
@@ -160,6 +234,9 @@ try {
         assert.ok(icon.width <= 14 && icon.height <= 14);
         await landing.click({trial:true});
         await capture(page, `${name}-${id}-landing-point`);
+        if (id === 'moon' && (name === 'desktop' || name === 'short')) {
+          await checkMarkerPreview(page, landing, name + '-landing-preview', { landing: true, checkRotation: Boolean(process.env.ATLAS_MOTION) });
+        }
       }
       assert.equal(await landing.locator('svg').count(), 1);
     }
