@@ -4,6 +4,8 @@ import { RenderPipeline } from '../rendering/Pipeline';
 import { PROFILES, QualityController, type QualityMode } from '../quality/Quality';
 import { SimulationClock } from '../simulation/Clock';
 import { DEFAULT_APPEARANCE } from '../simulation/model';
+import { clampSpin, MASS_SOLAR, type MassScale } from '../simulation/kerr';
+import { ScienceOverlay } from '../rendering/ScienceOverlay';
 import { ProbeFlight } from '../simulation/Probe';
 import { ObservatoryUI } from '../ui/Interface';
 import { mountNavigation } from '../../../platform/navigation';
@@ -11,6 +13,7 @@ import { readSession, rememberScene } from '../../../platform/session';
 import { mountSceneLoader, type LoaderController } from '../../../platform/loader';
 import { copyObservationLink, observationURL, readObservationShare } from '../../../platform/share-state';
 import type { CameraPose } from '../camera/CameraRig';
+import { Quaternion, Vector3 } from 'three';
 
 export class Observatory {
   private readonly canvas = document.querySelector<HTMLCanvasElement>('#universe')!;
@@ -18,6 +21,9 @@ export class Observatory {
   private readonly clock = new SimulationClock();
   private readonly probe = new ProbeFlight();
   private readonly appearance = { ...DEFAULT_APPEARANCE };
+  private readonly science = new ScienceOverlay();
+  private mass: MassScale = 'geometric';
+  private guides = false;
   private pipeline!: RenderPipeline;
   private camera!: CameraRig;
   private quality!: QualityController;
@@ -32,41 +38,50 @@ export class Observatory {
   private contextLost = false;
   private capturing = false;
   private pendingResize = false;
+  private dirty = true;
+  private readonly paintedPosition = new Vector3();
+  private readonly paintedRotation = new Quaternion();
   private detachNavigation?: () => void;
   private detachSession?: () => void;
   private loader?: LoaderController;
   private readonly pointers = new Set<number>();
   private press: { x: number; y: number; time: number; multi: boolean } | null = null;
-  private readonly resizeObserver = new ResizeObserver(() => { this.pendingResize = true; });
+  private readonly resizeObserver = new ResizeObserver(() => { this.pendingResize = true; this.wake(); });
 
   async start() {
     this.loader = mountSceneLoader(document.getElementById('loading'), {
       theme: 'black-hole',
-      eyebrow: 'HORIZON // SCHWARZSCHILD METRIC',
+      eyebrow: 'HORIZON // KERR METRIC',
       title: '正在建立黑洞观测场',
       initialStatus: '编译光线追踪与引力透镜着色器',
       indeterminate: true,
     });
     this.pipeline = new RenderPipeline(this.canvas);
-    this.quality = new QualityController(this.pipeline.capabilities, () => { this.resize(); this.syncUI(); });
-    this.camera = new CameraRig(this.canvas, () => { if (this.ready) this.syncUI(); });
+    this.quality = new QualityController(this.pipeline.capabilities, () => { this.resize(); this.syncUI(); this.wake(); });
+    this.camera = new CameraRig(this.canvas, () => { if (this.ready) this.syncUI(); this.wake(); });
     this.clock.paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.ui = new ObservatoryUI({
       view: view => this.camera.goTo(view), pause: () => this.togglePause(), cruise: () => this.camera.toggleCruise(),
       zoom: factor => this.camera.zoom(factor),
       speed: speed => { this.clock.speed = speed; this.syncUI(); },
       quality: mode => this.quality.setMode(mode),
-      appearance: (key,value) => { this.appearance[key] = value; },
+      appearance: (key,value) => {
+        if (key === 'spin') this.setSpin(value);
+        else { this.appearance[key] = value; this.invalidate(); }
+      },
+      mass: value => { this.mass = value; this.syncUI(); },
+      guides: value => { this.guides = value; this.invalidate(); },
       capture: specified => this.download(specified),
       share: () => void this.shareObservation(),
-      probeEnabled: enabled => { this.probe.enabled = enabled; this.syncProbe(); },
+      probeEnabled: enabled => { this.probe.enabled = enabled; this.syncProbe(); this.invalidate(); },
       probeRun: () => {
         if (this.probe.phase !== 'running' || !this.clock.paused) this.probe.toggle();
         if (this.probe.phase === 'running' && this.clock.paused) this.togglePause();
         this.syncProbe();
       },
-      probeReset: preset => { this.probe.reset(preset); this.syncProbe(); },
+      probeReset: preset => { this.probe.reset(preset); this.syncProbe(); this.invalidate(); },
     });
+    this.science.mount();
     this.detachNavigation = mountNavigation('black-hole');
     this.capture = new CaptureController(this.pipeline, this.appearance, () => this.render());
     this.resize();
@@ -82,6 +97,8 @@ export class Observatory {
       this.clock.setTime(state.time);
       this.clock.paused = !state.playing;
       this.clock.speed = state.speed;
+      this.setSpin(state.spin ?? 0);
+      this.mass = state.mass ?? 'geometric';
       if (state.camera) {
         const { zoom, ...pose } = state.camera;
         this.camera.applyPose({ ...pose, radius: zoom * presetPose('overview', this.camera.camera.aspect).radius });
@@ -103,18 +120,18 @@ export class Observatory {
     this.render();
     this.loader.finish();
     if (shared?.warning) this.ui.notice(shared.warning);
-    if (!document.hidden) this.raf = requestAnimationFrame(this.frame);
+    this.wake();
   }
 
   private installEvents() {
     const signal = this.events.signal;
     document.addEventListener('visibilitychange', this.visibilityChanged, { signal });
-    document.addEventListener('freeze', () => { cancelAnimationFrame(this.raf); this.clock.setSuspended(true); }, { signal });
+    document.addEventListener('freeze', () => { cancelAnimationFrame(this.raf); this.raf = 0; this.clock.setSuspended(true); }, { signal });
     document.addEventListener('resume', this.visibilityChanged, { signal });
     window.addEventListener('pageshow', this.visibilityChanged, { signal });
     this.canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault(); this.contextLost = true;
-      cancelAnimationFrame(this.raf); this.clock.setSuspended(true);
+      cancelAnimationFrame(this.raf); this.raf = 0; this.clock.setSuspended(true);
       this.pipeline.invalidateLostResources();
       this.ui.notice('图形上下文已暂停，正在等待浏览器恢复。');
     }, { signal });
@@ -146,13 +163,23 @@ export class Observatory {
 
   private visibilityChanged = () => {
     cancelAnimationFrame(this.raf);
+    this.raf = 0;
     this.clock.setSuspended(document.hidden || this.contextLost);
     this.previousFrame = 0;
     this.quality.resetSampling();
-    if (!document.hidden && !this.contextLost && !this.disposed) this.raf = requestAnimationFrame(this.frame);
+    this.wake();
   };
 
+  private wake() {
+    if (this.ready && !this.raf && !this.disposed && !this.contextLost && !document.hidden) {
+      this.raf = requestAnimationFrame(this.frame);
+    }
+  }
+
+  private invalidate() { this.dirty = true; this.wake(); }
+
   private resize() {
+    this.dirty = true;
     this.pendingResize = false;
     this.previousFrame = 0;
     this.quality.resetSampling();
@@ -162,27 +189,46 @@ export class Observatory {
   }
 
   private frame = (now: number) => {
+    this.raf = 0;
     if (this.disposed || this.contextLost || document.hidden) return;
     if (this.pendingResize) this.resize();
     const dt = this.clock.tick(now);
     this.probe.tick(this.clock.paused ? 0 : dt * this.clock.speed);
     this.camera.update(dt,this.clock.paused);
-    if (this.previousFrame) this.quality.sample(now-this.previousFrame,now);
-    this.render();
+    if (this.previousFrame && !this.clock.paused) this.quality.sample(now-this.previousFrame,now);
+    const { position, quaternion } = this.camera.camera;
+    const cameraChanged = this.paintedPosition.distanceToSquared(position) > 1e-12 ||
+      1 - Math.abs(this.paintedRotation.dot(quaternion)) > 1e-12;
+    if (!this.clock.paused || this.dirty || cameraChanged) this.render();
     this.previousFrame = now;
     if (now-this.previousUI >= 500) { this.syncUI(); this.previousUI=now; }
     if (this.probe.enabled && now - this.previousProbeUI >= 100) {
       this.syncProbe();
       this.previousProbeUI = now;
     }
-    this.raf=requestAnimationFrame(this.frame);
+    if (!this.clock.paused || this.camera.transitioning) this.wake();
+    if (!this.raf) { this.previousFrame = 0; this.clock.resetDelta(); }
   };
 
   private render() {
-    if (this.ready && !this.contextLost) this.pipeline.render(this.camera.camera, this.clock.time, this.appearance, null, this.probe);
+    if (this.ready && !this.contextLost) {
+      this.dirty = false;
+      this.paintedPosition.copy(this.camera.camera.position);
+      this.paintedRotation.copy(this.camera.camera.quaternion);
+      this.pipeline.render(this.camera.camera, this.clock.time, this.appearance, null, this.probe);
+      this.science.update(this.camera.camera, this.probe.radii, this.appearance.spin, this.guides);
+    }
   }
 
-  private syncProbe() { this.ui.syncProbe(this.probe, this.clock.paused, this.clock.speed); }
+  private setSpin(value: number) {
+    const spin = clampSpin(value);
+    if (this.appearance.spin !== spin) this.probe.reset(this.probe.preset, spin);
+    this.appearance.spin = spin;
+    this.syncUI();
+    this.invalidate();
+  }
+
+  private syncProbe() { this.ui.syncProbe(this.probe, this.clock.paused, this.clock.speed, this.mass); }
 
   private async shareObservation() {
     const { radius, ...pose } = this.camera.pose();
@@ -190,17 +236,19 @@ export class Observatory {
       kind: 'black-hole', time: this.clock.time, playing: !this.clock.paused, speed: this.clock.speed,
       camera: { ...pose, zoom: radius / presetPose('overview', this.camera.camera.aspect).radius },
       cruise: this.camera.cruising, probe: this.probe.preset, probeEnabled: this.probe.enabled,
+      spin: this.appearance.spin, mass: this.mass,
     });
     this.ui.closePanel();
-    if (await copyObservationLink(link)) this.ui.notice('已复制观测链接 · 包含镜头、时间与探针预设。');
+    if (await copyObservationLink(link)) this.ui.notice('已复制观测链接 · 包含自旋、标尺、镜头与探针预设。');
   }
 
-  private togglePause() { this.clock.paused=!this.clock.paused; this.clock.resetDelta(); this.syncUI(); }
+  private togglePause() { this.clock.paused=!this.clock.paused; this.clock.resetDelta(); this.syncUI(); this.wake(); }
 
   private syncUI() {
     this.syncProbe();
     this.ui?.sync({ paused: this.clock.paused, cruise: this.camera.cruising, speed: this.clock.speed, view: this.camera.view,
-      fps: this.quality.fps, quality: PROFILES[this.quality.current].label, qualityMode: this.quality.mode, distance: this.camera.camera.position.length(), time: this.clock.time });
+      fps: this.quality.fps, quality: PROFILES[this.quality.current].label, qualityMode: this.quality.mode, distance: this.camera.camera.position.length(), time: this.clock.time,
+      spin: this.appearance.spin, mass: this.mass, guides: this.guides, radii: this.probe.radii });
   }
 
   private async download(specified: boolean) {
@@ -224,9 +272,10 @@ export class Observatory {
   private getState() {
     return { ready: this.ready, time: this.clock.time, paused: this.clock.paused, speed: this.clock.speed, suspended: this.clock.suspended,
       cruise: this.camera.cruising, view: this.camera.view, transitioning: this.camera.transitioning, camera: this.camera.pose(),
+      idle: this.clock.paused && !this.raf && !this.dirty && !this.pendingResize && !this.camera.transitioning,
       position: this.camera.camera.position.toArray(), target: this.camera.controls.target.toArray(),
       quality: this.quality.current, qualityMode: this.quality.mode, fps: this.quality.fps, frameMs: this.quality.frameMs,
-      qualityHistory: [...this.quality.history], appearance: { ...this.appearance },
+      qualityHistory: [...this.quality.history], appearance: { ...this.appearance }, mass: this.mass, guides: this.guides,
       probe: { ...this.probe.current, enabled: this.probe.enabled, preset: this.probe.preset, phase: this.probe.phase }, ...this.pipeline.info() };
   }
 
@@ -244,6 +293,9 @@ export class Observatory {
       document.querySelector<HTMLSelectElement>('#quality')!.value = saved.qualityMode;
     }
     const appearance = saved.appearance as Record<string, unknown> | undefined;
+    if (typeof appearance?.spin === 'number') this.setSpin(appearance.spin);
+    if (typeof saved.mass === 'string' && Object.hasOwn(MASS_SOLAR, saved.mass)) this.mass = saved.mass as MassScale;
+    this.guides = saved.guides === true;
     for (const key of ['exposure','bloom','diskIntensity','stars'] as const) {
       const input = document.getElementById(key) as HTMLInputElement;
       const value = appearance?.[key];
@@ -268,7 +320,8 @@ export class Observatory {
     window.observatory = {
       version: '1.0.0', getState: () => this.getState(),
       setTime: (time: number) => { this.clock.setTime(time); this.render(); },
-      setPaused: (paused: boolean) => { this.clock.paused=paused; this.clock.resetDelta(); this.syncUI(); },
+      setPaused: (paused: boolean) => { this.clock.paused=paused; this.clock.resetDelta(); this.syncUI(); this.wake(); },
+      setSpin: (spin: number) => this.setSpin(spin),
       setQuality: (mode: QualityMode) => this.quality.setMode(mode),
       setView: (view: ViewName, immediate = false) => this.camera.goTo(view,immediate),
       toggleCruise: () => this.camera.toggleCruise(),
@@ -317,6 +370,7 @@ declare global {
       getState: () => ReturnType<Observatory['getState']>;
       setTime: (time: number) => void;
       setPaused: (paused: boolean) => void;
+      setSpin: (spin: number) => void;
       setQuality: (mode: QualityMode) => void;
       setView: (view: ViewName, immediate?: boolean) => void;
       toggleCruise: () => void;

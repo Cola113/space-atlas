@@ -1,9 +1,10 @@
 import { PerspectiveCamera, Spherical, UnsignedByteType, Vector3, WebGLRenderTarget } from 'three';
-import { presetPose, type CameraPose, type ViewName } from '../camera/CameraRig';
+import { MAX_POLAR, MIN_RADIUS, presetPose, type CameraPose, type ViewName } from '../camera/CameraRig';
 import { RenderPipeline } from '../rendering/Pipeline';
 import type { Appearance } from '../simulation/model';
 import type { ProbeFlight } from '../simulation/Probe';
-import { PROFILES, type QualityName } from '../quality/Quality';
+import { isSoftwareRenderer, PROFILES, type QualityName } from '../quality/Quality';
+import { clampSpin } from '../simulation/kerr';
 
 export interface CaptureOptions {
   time: number;
@@ -12,6 +13,7 @@ export interface CaptureOptions {
   preset?: ViewName;
   camera?: CameraPose;
   quality?: QualityName;
+  spin?: number;
 }
 
 export class CaptureController {
@@ -24,19 +26,22 @@ export class CaptureController {
     if (!(quality in PROFILES)) throw new RangeError('Unknown quality profile.');
     const camera = new PerspectiveCamera(45, width / height, 0.1, 1000);
     const pose = options.camera ?? presetPose(preset, width / height);
-    if (![pose.radius,pose.polar,pose.azimuth,...pose.target].every(Number.isFinite) || pose.radius < 14.5 || pose.radius > 140 || Math.hypot(...pose.target) > 2.5) throw new RangeError('Capture camera is outside the observation boundary.');
-    camera.position.setFromSpherical(new Spherical(pose.radius, Math.max(0.08, Math.min(Math.PI / 2 - 0.045, pose.polar)), pose.azimuth)).add(new Vector3(...pose.target));
+    if (![pose.radius,pose.polar,pose.azimuth,...pose.target].every(Number.isFinite) || pose.radius < MIN_RADIUS || pose.radius > 140 || Math.hypot(...pose.target) > 2.5) throw new RangeError('Capture camera is outside the observation boundary.');
+    camera.position.setFromSpherical(new Spherical(pose.radius, Math.max(0.08, Math.min(MAX_POLAR, pose.polar)), pose.azimuth)).add(new Vector3(...pose.target));
+    if (camera.position.length() < MIN_RADIUS) camera.position.setLength(MIN_RADIUS);
     camera.lookAt(new Vector3(...pose.target));
     camera.updateMatrixWorld();
     const destination = new WebGLRenderTarget(width, height, { type: UnsignedByteType, depthBuffer: false, stencilBuffer: false });
     const pixels = new Uint8Array(width * height * 4);
     const old = { width: this.pipeline.width, height: this.pipeline.height, quality: this.pipeline.quality, pixelRatio: this.pipeline.renderer.getPixelRatio(), maxRenderPixels: this.pipeline.maxRenderPixels };
     try {
-      this.pipeline.resize(width, height, quality, 1);
+      const software = isSoftwareRenderer(this.pipeline.capabilities.gpu);
+      this.pipeline.resize(width, height, quality, 1, software ? 320000 : this.pipeline.capabilities.mobile ? 960000 : 8_000_000);
+      const appearance = { ...this.appearance, spin: clampSpin(options.spin ?? this.appearance.spin) };
       // Warm newly allocated HDR and postprocess attachments at this exact timestamp.
       // Read only the settled frame, independent of the preceding live viewport/quality.
-      this.pipeline.render(camera, time, this.appearance, destination, probe);
-      this.pipeline.render(camera, time, this.appearance, destination, probe);
+      this.pipeline.render(camera, time, appearance, destination, probe);
+      this.pipeline.render(camera, time, appearance, destination, probe);
       this.pipeline.renderer.readRenderTargetPixels(destination, 0, 0, width, height, pixels);
     } finally {
       destination.dispose();
@@ -57,7 +62,7 @@ export class CaptureController {
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
     canvas.getContext('2d')!.putImageData(imageData, 0, 0);
-    return { time, width, height, quality, camera: pose, hash: (hash >>> 0).toString(16).padStart(8,'0'),
+    return { time, width, height, quality, spin: clampSpin(options.spin ?? this.appearance.spin), camera: pose, hash: (hash >>> 0).toString(16).padStart(8,'0'),
       nonBlackFraction: nonBlack / (width * height), mean: total / (width * height * 3), clippedFraction: clipped / (width * height),
       dataUrl: canvas.toDataURL('image/png') };
   }

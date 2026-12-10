@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#05070b"><title>星际图鉴 · 猎户座星云</title><link rel="icon" href="data:,"></head>
 <body><main id="app">
-<canvas id="universe" aria-label="猎户座星云自动巡游画面"></canvas>
+<canvas id="universe" tabindex="0" aria-label="猎户座星云场景，可拖动和缩放"></canvas>
 <div id="interface">
 <header class="topbar"><div id="scene-navigation"></div><div class="top-actions">
 <button id="settings-button" class="icon-button text-button" aria-label="观测设置" aria-controls="settings-panel" aria-expanded="false"><i data-lucide="sliders-horizontal"></i><span>设置</span></button>
@@ -14,25 +14,48 @@
 <button id="cruise-button" class="icon-button text-button" aria-label="暂停巡游"><i data-lucide="pause"></i><span>暂停巡游</span></button>
 <button id="capture-button" class="icon-button text-button" aria-label="保存画面"><i data-lucide="camera"></i><span>截图</span></button>
 <button id="quality-button" class="icon-button text-button" aria-controls="settings-panel" aria-expanded="false">画质 · 自动 · 节能</button>
+<button id="bands-button" class="icon-button text-button" aria-controls="bands-panel" aria-expanded="false">波段</button>
+<button id="landmarks-button" class="icon-button text-button" aria-controls="landmarks-panel" aria-expanded="false">导览</button>
 </nav>
+<div id="orion-pins" aria-label="场景地标"></div>
+<div id="orion-scale" aria-label="观测平面参考标尺"><span></span><output></output></div>
+<div id="band-divider" aria-hidden="true" hidden></div>
 <footer class="readout"><span>M42 / 三维结构示意</span><span id="live-status">自动巡游中</span></footer>
 <p class="image-credit"><a href="https://esahubble.org/images/heic0601a/" target="_blank" rel="noreferrer">NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team</a></p>
-<aside id="settings-panel" class="panel" aria-labelledby="settings-title" hidden>
+<aside id="settings-panel" class="panel" role="dialog" aria-labelledby="settings-title" hidden>
 <div class="panel-header"><h2 id="settings-title">观测设置</h2><button class="icon-button close-panel" aria-label="关闭设置"><i data-lucide="x"></i></button></div>
 <label class="range-label" for="exposure">曝光 <output id="exposure-value">1.25</output></label><input id="exposure" type="range" min=".5" max="2.2" step=".05" value="1.25">
 <label class="range-label" for="stars">星光 <output id="stars-value">0.70</output></label><input id="stars" type="range" min="0" max="1.5" step=".05" value=".7">
 <label class="select-row" for="quality">画质<select id="quality"><option value="auto">自动适配</option><option value="high">精细</option><option value="low">节能</option><option value="smooth">流畅</option><option value="minimal">极简</option></select></label>
 <div class="metrics"><span id="quality-value">精细</span><span><b id="fps-value">0</b> FPS</span></div>
+<button id="share-button" class="icon-button text-button">复制观测链接</button>
 <button id="fullscreen-button" class="icon-button text-button" aria-label="全屏"><i data-lucide="expand"></i><span>全屏</span></button>
 </aside>
-<aside id="science-panel" class="panel science-panel" aria-labelledby="science-title" hidden>
+<aside id="bands-panel" class="panel" role="dialog" aria-labelledby="bands-title" hidden>
+<div class="panel-header"><h2 id="bands-title">观测波段</h2><button class="icon-button close-panel" aria-label="关闭波段"><i data-lucide="x"></i></button></div>
+<label class="select-row" for="band-mode">观测模式<select id="band-mode"><option value="0">可见光 · 哈勃</option><option value="0.5">双波段混合</option><option value="1">近红外 · VISTA</option></select></label>
+<label class="range-label" for="infrared">近红外权重 <output id="infrared-value">0%</output></label>
+<input id="infrared" type="range" min="0" max="1" step=".01" value="0">
+<button id="band-split" class="icon-button text-button" aria-pressed="false">左右对照</button>
+</aside>
+<aside id="landmarks-panel" class="panel" role="dialog" aria-labelledby="landmarks-title" hidden>
+<div class="panel-header"><h2 id="landmarks-title">天文地标</h2><button class="icon-button close-panel" aria-label="关闭导览"><i data-lucide="x"></i></button></div>
+<button id="show-pins" class="icon-button text-button" aria-pressed="true">场景图钉</button>
+<div id="landmark-options"></div>
+</aside>
+<aside id="landmark-brief" class="panel" role="dialog" aria-labelledby="landmark-title" hidden>
+<div class="panel-header"><h2 id="landmark-title"></h2><button id="close-brief" class="icon-button" aria-label="关闭地标简介"><i data-lucide="x"></i></button></div>
+<p id="landmark-detail"></p><p id="landmark-band"></p><a id="landmark-source" target="_blank" rel="noreferrer"></a>
+</aside>
+<aside id="science-panel" class="panel science-panel" role="dialog" aria-labelledby="science-title" hidden>
 <div class="panel-header"><h2 id="science-title">猎户座星云</h2><button class="icon-button close-panel" aria-label="关闭资料"><i data-lucide="x"></i></button></div>
-<img src="/orion-nebula/observation.webp" alt="哈勃望远镜拍摄的猎户座星云原始合成影像" width="2048" height="2048" loading="lazy">
+<img id="science-optical" src="/orion-nebula/observation.webp" alt="哈勃望远镜拍摄的猎户座星云原始合成影像" width="2048" height="2048" loading="lazy">
+<img id="science-infrared" src="/orion-nebula/infrared-observation.webp" alt="ESO VISTA 近红外合成影像，已经配准到哈勃画幅" width="2048" height="2048" loading="lazy" hidden>
 <div class="facts"><span>天体编号<strong>M42 / NGC 1976</strong></span><span>类型<strong>恒星形成区</strong></span></div>
 <p>年轻恒星的辐射照亮周围气体，暗色尘埃遮挡部分星光。明亮核心中的梯形星群正在塑造云内空腔。</p>
-<p>以上为哈勃及地面观测的合成影像。正面云气的轮廓、暗带与颜色参考这幅影像。云壁深度、外围延伸、内部、背面与恒星距离为展示示意，不是测量得到的完整三维地图。</p>
-<p>年轻恒星周围的气体呈现明暗相间的云壁，尘埃会遮暗后方星光。影像采集于 2004–2005 年，场景不代表实时观测。</p>
-<p><a href="https://esahubble.org/images/heic0601a/" target="_blank" rel="noreferrer">影像来源与完整署名</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
+<p>可见光使用哈勃与地面观测合成图。近红外使用 VISTA 的 Z、J、Ks 观测，中心波长分别约 0.88、1.25、2.15 μm。两幅发布图通过跨视场恒星配准。</p>
+<p>云壁、前景尘埃层与恒星距离为三维示意重建。红外中浮现的星点属于光学对应较弱的候选源，须经星表交叉确认才能判断成员身份和消光成因。</p>
+<div class="science-credits"></div>
 </aside>
 </div>
 <div id="notice" role="status" hidden></div><div id="loading" class="atlas-loader" role="status">正在建立星云观测场</div><div id="fatal" role="alert" hidden></div>

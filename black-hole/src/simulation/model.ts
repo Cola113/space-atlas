@@ -3,7 +3,7 @@ export const MODEL = Object.freeze({
   photonSphere: 1.5,
   criticalImpact: Math.sqrt(27) / 2,
   diskInner: 3,
-  diskOuter: 9,
+  diskOuter: 16,
   maxPhi: 4 * Math.PI,
 });
 
@@ -12,6 +12,7 @@ export interface Appearance {
   bloom: number;
   diskIntensity: number;
   stars: number;
+  spin: number;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -19,6 +20,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   bloom: 0.28,
   diskIntensity: 1,
   stars: 1,
+  spin: 0,
 };
 
 export const mod = (value: number, period: number) => ((value % period) + period) % period;

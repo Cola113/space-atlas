@@ -1,6 +1,6 @@
 import {
-  BufferGeometry, Float32BufferAttribute, GLSL3, HalfFloatType, LinearFilter,
-  Matrix3, Mesh, NoBlending, NoColorSpace, NoToneMapping, OrthographicCamera,
+  BufferGeometry, DataTexture, Float32BufferAttribute, FloatType, GLSL3, HalfFloatType, NearestFilter, RedFormat, RGBAFormat,
+  Matrix3, Mesh, NoBlending, NoToneMapping, OrthographicCamera,
   PerspectiveCamera, RepeatWrapping, Scene, ShaderMaterial, SRGBColorSpace,
   Texture, TextureLoader, UnsignedByteType, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
@@ -10,8 +10,10 @@ import noise from '../shaders/noise.glsl?raw';
 import disk from '../shaders/disk.glsl?raw';
 import stars from '../shaders/stars.glsl?raw';
 import geodesic from '../shaders/geodesic.glsl?raw';
-import bloomFragment from '../shaders/bloom.frag.glsl?raw';
-import outputFragment from '../shaders/output.frag.glsl?raw';
+import { BloomPyramid, hdrTarget } from '../../../platform/bloom';
+import { clampSpin, kerrRadii } from '../simulation/kerr';
+import { diskProfile, DISK_SAMPLES } from '../simulation/disk-profile';
+import { blackbodyColors, TEMPERATURE_SAMPLES } from '../simulation/blackbody';
 import { type Appearance, timePhases } from '../simulation/model';
 import { detectCapabilities, PROFILES, type QualityName } from '../quality/Quality';
 import { ProbeOverlay } from './ProbeOverlay';
@@ -28,11 +30,11 @@ export class RenderPipeline {
   private readonly geometry = new BufferGeometry();
   private readonly mesh: Mesh;
   private readonly hole: ShaderMaterial;
-  private readonly bloom: ShaderMaterial;
-  private readonly output: ShaderMaterial;
+  private readonly bloom: BloomPyramid;
   private readonly sceneTarget: WebGLRenderTarget;
-  private readonly bloomA: WebGLRenderTarget;
-  private readonly bloomB: WebGLRenderTarget;
+  private readonly thermal = new DataTexture(new Float32Array(DISK_SAMPLES), DISK_SAMPLES, 1, RedFormat, FloatType);
+  private readonly blackbody = new DataTexture(blackbodyColors(), TEMPERATURE_SAMPLES, 1, RGBAFormat, FloatType);
+  private boundSpin = -1;
   private readonly pickTarget: WebGLRenderTarget;
   private readonly pickBytes = new Uint8Array(4);
   private readonly probeOverlay = new ProbeOverlay();
@@ -57,30 +59,32 @@ export class RenderPipeline {
       this.shaderErrors.push(error);
       console.error('Black hole shader compilation:', error);
     };
-    const targetOptions = { type: this.capabilities.floatBuffer ? HalfFloatType : UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, stencilBuffer: false };
-    this.sceneTarget = new WebGLRenderTarget(1, 1, targetOptions);
-    this.bloomA = new WebGLRenderTarget(1, 1, targetOptions);
-    this.bloomB = new WebGLRenderTarget(1, 1, targetOptions);
-    this.pickTarget = new WebGLRenderTarget(1, 1, { ...targetOptions, type: UnsignedByteType });
-    for (const target of [this.sceneTarget, this.bloomA, this.bloomB, this.pickTarget]) target.texture.colorSpace = NoColorSpace;
+    const targetType = this.capabilities.floatBuffer ? HalfFloatType : UnsignedByteType;
+    this.sceneTarget = hdrTarget(targetType);
+    this.pickTarget = hdrTarget(UnsignedByteType);
+    this.bloom = new BloomPyramid(targetType);
+    for (const lookup of [this.thermal, this.blackbody]) {
+      lookup.minFilter = lookup.magFilter = NearestFilter;
+      lookup.needsUpdate = true;
+    }
     this.geometry.setAttribute('position', new Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0], 3));
     this.geometry.setAttribute('uv', new Float32BufferAttribute([0,0, 2,0, 0,2], 2));
     const options = { vertexShader: vertex, glslVersion: GLSL3, depthTest: false, depthWrite: false, blending: NoBlending, toneMapped: false };
     this.hole = new ShaderMaterial({ ...options,
+      defines: { KERR_RAY: 0, RING_AA: 0 },
       fragmentShader: fragment.replace('/*__NOISE__*/', noise).replace('/*__DISK__*/', disk).replace('/*__STARS__*/', stars).replace('/*__GEODESIC__*/', geodesic),
       uniforms: {
         uEye: { value: new Vector3() }, uCameraBasis: { value: new Matrix3() },
         uAspect: { value: 1 }, uTanHalfFov: { value: Math.tan(Math.PI / 8) },
         uSteps: { value: 320 }, uStepSize: { value: 0.03 }, uPick: { value: 0 }, uPickNdc: { value: new Vector2() },
+        uThermalFlux: { value: this.thermal }, uBlackbody: { value: this.blackbody },
+        uSpin: { value: 0 }, uIsco: { value: 3 }, uRadii: { value: new Vector3(1, 1.5, 1.5) },
+        uDiskFill: { value: 0 },
+        uProbeCount: { value: 0 }, uProbe: { value: this.probeOverlay.buffer },
+        uPixelNdc: { value: new Vector2() },
         uFlow: { value: 0 }, uPulse: { value: 0 }, uDiskIntensity: { value: 1 },
         uStars: { value: null }, uStarIntensity: { value: 1 }, uStarLod: { value: 0 },
       },
-    });
-    this.bloom = new ShaderMaterial({ ...options, fragmentShader: bloomFragment,
-      uniforms: { uSource: { value: null }, uDirection: { value: new Vector2() }, uThreshold: { value: 0.7 } },
-    });
-    this.output = new ShaderMaterial({ ...options, fragmentShader: outputFragment,
-      uniforms: { uScene: { value: this.sceneTarget.texture }, uBloom: { value: this.bloomB.texture }, uTexel: { value: new Vector2() }, uBloomAmount: { value: 0.25 }, uExposure: { value: 1.15 } },
     });
     this.mesh = new Mesh(this.geometry, this.hole);
     this.mesh.frustumCulled = false;
@@ -89,12 +93,12 @@ export class RenderPipeline {
 
   async initialize() {
     this.starTexture?.dispose();
-    this.starTexture = await new TextureLoader().loadAsync('/shared/starfield.png');
+    this.starTexture = await new TextureLoader().loadAsync('/black-hole/galactic-sky.webp');
     this.starTexture.colorSpace = SRGBColorSpace;
     this.starTexture.wrapS = RepeatWrapping;
     this.starTexture.anisotropy = 1;
     this.hole.uniforms.uStars.value = this.starTexture;
-    for (const material of [this.hole, this.bloom, this.output]) {
+    for (const material of [this.hole, this.bloom.filter, this.bloom.output]) {
       this.mesh.material = material;
       await this.renderer.compileAsync(this.scene, this.screenCamera);
     }
@@ -113,12 +117,16 @@ export class RenderPipeline {
     this.renderWidth = Math.max(1, Math.floor(width * renderScale));
     this.renderHeight = Math.max(1, Math.floor(height * renderScale));
     this.sceneTarget.setSize(this.renderWidth, this.renderHeight);
-    this.bloomA.setSize(Math.max(1, this.renderWidth >> 2), Math.max(1, this.renderHeight >> 2));
-    this.bloomB.setSize(this.bloomA.width, this.bloomA.height);
-    this.output.uniforms.uTexel.value.set(1 / this.renderWidth, 1 / this.renderHeight);
+    this.bloom.resize(this.renderWidth, this.renderHeight);
+    this.hole.uniforms.uPixelNdc.value.set(2 / this.renderWidth, 2 / this.renderHeight);
+    const antialias = quality !== 'low' ? 1 : 0;
+    if (antialias !== this.hole.defines.RING_AA) {
+      this.hole.defines.RING_AA = antialias;
+      this.hole.needsUpdate = true;
+    }
     this.hole.uniforms.uSteps.value = profile.steps;
     this.hole.uniforms.uStepSize.value = profile.stepSize;
-    this.hole.uniforms.uStarLod.value = Math.log2(4096 / Math.PI * Math.tan(Math.PI / 8) / this.renderHeight);
+    this.hole.uniforms.uStarLod.value = Math.log2(6144 / Math.PI * Math.tan(Math.PI / 8) / this.renderHeight);
   }
 
   private bind(camera: PerspectiveCamera, time: number, appearance: Appearance) {
@@ -130,6 +138,25 @@ export class RenderPipeline {
     const phases = timePhases(time);
     u.uFlow.value = phases.flow;
     u.uPulse.value = phases.pulse;
+    const spin = clampSpin(appearance.spin);
+    if (spin !== this.boundSpin) {
+      this.boundSpin = spin;
+      const variant = spin > 0 ? 1 : 0;
+      if (variant !== this.hole.defines.KERR_RAY) {
+        this.hole.defines.KERR_RAY = variant;
+        this.hole.needsUpdate = true;
+      }
+      const radii = kerrRadii(spin);
+      u.uSpin.value = spin;
+      u.uIsco.value = radii.isco;
+      u.uRadii.value.set(radii.horizon, radii.prograde, radii.retrograde);
+      const profile = diskProfile(spin);
+      (this.thermal.image.data as Float32Array).set(profile);
+      // Display-only gain uses the normalized mid-disk flux as a reference.
+      const middle = Math.round(Math.sqrt((8 - radii.isco) / (16 - radii.isco)) * (DISK_SAMPLES - 1));
+      u.uDiskFill.value = Math.min(48, 10 * (.027 / profile[middle]) ** .8);
+      this.thermal.needsUpdate = true;
+    }
     u.uDiskIntensity.value = appearance.diskIntensity;
     u.uStarIntensity.value = appearance.stars;
   }
@@ -142,22 +169,10 @@ export class RenderPipeline {
 
   render(camera: PerspectiveCamera, time: number, appearance: Appearance, destination: WebGLRenderTarget | null = null, probe?: ProbeFlight) {
     this.bind(camera, time, appearance);
+    this.hole.uniforms.uProbeCount.value = this.probeOverlay.update(probe);
     this.pass(this.hole, this.sceneTarget);
-    if (probe?.enabled) this.probeOverlay.render(this.renderer, camera, this.renderHeight, probe);
-    const bloomEnabled = PROFILES[this.quality].bloom && appearance.bloom > 0;
-    if (bloomEnabled) {
-      this.bloom.uniforms.uSource.value = this.sceneTarget.texture;
-      this.bloom.uniforms.uThreshold.value = 0.75;
-      this.bloom.uniforms.uDirection.value.set(2 / this.renderWidth, 0);
-      this.pass(this.bloom, this.bloomA);
-      this.bloom.uniforms.uSource.value = this.bloomA.texture;
-      this.bloom.uniforms.uThreshold.value = -1;
-      this.bloom.uniforms.uDirection.value.set(0, 1.5 / this.bloomA.height);
-      this.pass(this.bloom, this.bloomB);
-    }
-    this.output.uniforms.uBloomAmount.value = bloomEnabled ? appearance.bloom : 0;
-    this.output.uniforms.uExposure.value = appearance.exposure;
-    this.pass(this.output, destination);
+    const amount = PROFILES[this.quality].bloom ? appearance.bloom : 0;
+    this.bloom.render(this.sceneTarget, appearance.exposure, amount, .55, this.pass.bind(this), destination);
     this.renderer.setRenderTarget(null);
     this.frames++;
   }
@@ -172,7 +187,7 @@ export class RenderPipeline {
     } finally { this.hole.uniforms.uPick.value = 0; this.renderer.setRenderTarget(null); }
     return {
       structure: (['sky', 'shadow', 'disk', 'lensed-disk'] as const)[this.pickBytes[0]] ?? 'sky',
-      radius: this.pickBytes[1] / 255 * 12,
+      radius: this.pickBytes[1] / 255 * 16,
       angle: (this.pickBytes[2] / 255 - 0.5) * Math.PI * 2,
     };
   }
@@ -188,16 +203,16 @@ export class RenderPipeline {
     // Three.js recreates the reusable targets, geometry and materials on the next render.
     this.starTexture?.dispose(); this.starTexture = null;
     this.geometry.dispose();
-    this.hole.dispose(); this.bloom.dispose(); this.output.dispose();
-    this.probeOverlay.dispose();
-    this.sceneTarget.dispose(); this.bloomA.dispose(); this.bloomB.dispose(); this.pickTarget.dispose();
+    this.hole.dispose(); this.bloom.dispose();
+    this.thermal.dispose(); this.blackbody.dispose();
+    this.sceneTarget.dispose(); this.pickTarget.dispose();
   }
 
   dispose() {
     this.geometry.dispose();
-    this.hole.dispose(); this.bloom.dispose(); this.output.dispose();
-    this.probeOverlay.dispose();
-    this.sceneTarget.dispose(); this.bloomA.dispose(); this.bloomB.dispose(); this.pickTarget.dispose();
+    this.hole.dispose(); this.bloom.dispose();
+    this.thermal.dispose(); this.blackbody.dispose();
+    this.sceneTarget.dispose(); this.pickTarget.dispose();
     this.starTexture?.dispose(); this.renderer.dispose();
   }
 }

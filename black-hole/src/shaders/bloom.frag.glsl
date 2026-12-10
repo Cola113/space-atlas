@@ -1,18 +1,22 @@
 uniform sampler2D uSource;
-uniform vec2 uDirection;
+uniform sampler2D uCoarser;
+uniform vec2 uTexel;
 uniform float uThreshold;
+uniform bool uUpsample;
 in vec2 vUv;
 out vec4 outColor;
-vec3 sampleBright(vec2 uv) {
-  vec3 c = texture(uSource, uv).rgb;
-  float brightness = max(max(c.r,c.g),c.b);
-  return c * (uThreshold < 0.0 ? 1.0 : max(0.0, brightness - uThreshold) / max(brightness, 0.0001));
-}
 void main() {
-  vec3 c = sampleBright(vUv) * 0.227027;
-  c += sampleBright(vUv + uDirection * 1.384615) * 0.316216;
-  c += sampleBright(vUv - uDirection * 1.384615) * 0.316216;
-  c += sampleBright(vUv + uDirection * 3.230769) * 0.070270;
-  c += sampleBright(vUv - uDirection * 3.230769) * 0.070270;
-  outColor = vec4(c, 1.0);
+  vec2 h=uTexel*.5;
+  vec3 a=texture(uSource,vUv+vec2(-h.x,-h.y)).rgb;
+  vec3 b=texture(uSource,vUv+vec2(-h.x,h.y)).rgb;
+  vec3 c=texture(uSource,vUv+vec2(h.x,-h.y)).rgb;
+  vec3 d=texture(uSource,vUv+h).rgb;
+  vec3 result=(a+b+c+d+4.*texture(uSource,vUv).rgb)/8.;
+  if (uThreshold>0.) {
+    float brightness=max(max(result.r,result.g),result.b);
+    float excess=max(0.,brightness-uThreshold);
+    result*=excess/max(.08,brightness);
+  }
+  if(uUpsample) result=result*.58+texture(uCoarser,vUv).rgb*.42;
+  outColor=vec4(result,1.);
 }

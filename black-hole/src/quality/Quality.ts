@@ -49,7 +49,12 @@ export class QualityController {
     return isSoftwareRenderer(this.capabilities.gpu) ? 'low' : this.capabilities.mobile ? 'medium' : 'high';
   }
 
-  get renderPixelLimit() { return this.mode === 'auto' && isSoftwareRenderer(this.capabilities.gpu) ? 160000 : Infinity; }
+  get renderPixelLimit() {
+    if (isSoftwareRenderer(this.capabilities.gpu)) {
+      return this.mode === 'auto' ? 160000 : { low: 160000, medium: 220000, high: 320000, ultra: 420000 }[this.current];
+    }
+    return this.capabilities.mobile ? 800000 : 4500000;
+  }
 
   setMode(mode: QualityMode) {
     this.mode = mode;

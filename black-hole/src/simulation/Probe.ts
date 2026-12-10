@@ -1,9 +1,10 @@
 import { MODEL } from './model';
+import { circularEquatorial, clampSpin, kerrRadii } from './kerr';
 
 export const PROBE_PRESETS = {
-  radial: { label: '径向自由落体', radius: 6.8, radialVelocity: 0, angularMomentum: 0, angle: 0.48 },
-  spiral: { label: '亚临界螺旋坠落', radius: 6.8, radialVelocity: -0.18, angularMomentum: 1.68, angle: 0.48 },
-  isco: { label: 'ISCO 边缘稳定圆轨', radius: MODEL.diskInner, radialVelocity: 0, angularMomentum: Math.sqrt(3), angle: 0.48 },
+  radial: { label: '径向自由落体', radius: 6.8, radialVelocity: 0, angularMomentum: 0, angle: 1.79 },
+  spiral: { label: '亚临界螺旋坠落', radius: 6.8, radialVelocity: -0.18, angularMomentum: 1.68, angle: 1.79 },
+  isco: { label: 'ISCO 边缘稳定圆轨', radius: MODEL.diskInner, radialVelocity: 0, angularMomentum: Math.sqrt(3), angle: 1.79 },
 } as const;
 
 export type ProbePreset = keyof typeof PROBE_PRESETS;
@@ -34,6 +35,36 @@ function rk4(state: Orbit, h: number, energy: number, angularMomentum: number): 
   return state.map((value, i) => value + h / 6 * (a[i] + 2 * b[i] + 2 * c[i] + d[i])) as Orbit;
 }
 
+// Ingoing equatorial Kerr, with BL r and regular (v, phi-tilde). The
+// rationalized expression (P+r² dr/dτ)/Δ = B/(P-r² dr/dτ) cancels the
+// horizon pole on the infalling branch. Internal r and proper time use M.
+function kerrRate([r, velocity]: Orbit, e: number, l: number, a: number): Orbit {
+  const delta = r * r - 2 * r + a * a;
+  const p = e * (r * r + a * a) - a * l;
+  const b = r * r + (l - a * e) ** 2;
+  const radialPotential = p * p - delta * b;
+  const acceleration = (4 * r * e * p - 2 * (r - 1) * b - 2 * r * delta - 4 * radialPotential / r) / (2 * r ** 4);
+  const inward = b / (p - r * r * velocity);
+  return [velocity, acceleration, (l - a * e + a * inward) / (r * r),
+    (a * (l - a * e) + (r * r + a * a) * inward) / (r * r)];
+}
+
+function kerrStep(state: Orbit, h: number, e: number, l: number, a: number): Orbit {
+  const shift = (k: Orbit, dt: number) => state.map((value, i) => value + dt * k[i]) as Orbit;
+  const k1 = kerrRate(state, e, l, a);
+  const k2 = kerrRate(shift(k1, h / 2), e, l, a);
+  const k3 = kerrRate(shift(k2, h / 2), e, l, a);
+  const k4 = kerrRate(shift(k3, h), e, l, a);
+  return state.map((value, i) => value + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])) as Orbit;
+}
+
+function kerrTransforms(r: number, a: number) {
+  const root = Math.sqrt(1 - a * a);
+  const past = Math.log(r - 1 - root), inner = Math.log(r - 1 + root);
+  return { tortoise: r + ((1 + root) * past - (1 - root) * inner) / root,
+    twist: a * (past - inner) / (2 * root) };
+}
+
 export interface ProbeReading {
   tau: number;
   time: number;
@@ -52,33 +83,55 @@ export class TimelikeGeodesic {
   readonly angularMomentum: number;
   private orbit: Orbit;
   private tau = 0;
+  readonly spin: number;
+  readonly radii;
 
-  constructor(readonly preset: ProbePreset) {
+  constructor(readonly preset: ProbePreset, spin = 0) {
     const { radius, radialVelocity, angularMomentum, angle } = PROBE_PRESETS[preset];
+    this.spin = clampSpin(spin);
+    this.radii = kerrRadii(this.spin);
+    if (this.spin > 0) {
+      const r = 2 * (preset === 'isco' ? this.radii.isco : radius);
+      const a = this.spin, delta = r * r - 2 * r + a * a;
+      const circular = circularEquatorial(r, a);
+      const l = preset === 'isco' ? circular.momentum : angularMomentum * 2;
+      // Solve R(E,L,r) = r⁴ (dr/dτ)² for the positive-energy root.
+      const rA = r * r + a * a;
+      const qa = rA * rA - delta * a * a;
+      const qb = a * l * (delta - rA);
+      const qc = a * a * l * l - delta * (r * r + l * l) - r ** 4 * radialVelocity ** 2;
+      this.energy = preset === 'isco' ? circular.energy : (-qb + Math.sqrt(qb * qb - qa * qc)) / qa;
+      this.angularMomentum = l / 2;
+      const { tortoise, twist } = kerrTransforms(r, a);
+      this.orbit = [r, radialVelocity, angle + twist, tortoise];
+      return;
+    }
     this.angularMomentum = angularMomentum;
     this.energy = Math.sqrt(radialVelocity ** 2 + (1 - 1 / radius) * (1 + (angularMomentum / radius) ** 2));
     this.orbit = [radius, radialVelocity, angle, tortoiseRadius(radius)];
   }
 
-  get arrived() { return this.orbit[0] === MODEL.horizon; }
+  private get horizon() { return this.spin === 0 ? MODEL.horizon : this.radii.horizon * 2; }
+  get arrived() { return this.orbit[0] === this.horizon; }
 
   advance(delta: number) {
     if (!(delta > 0) || !Number.isFinite(delta)) return;
-    const step = (h: number) => rk4(this.orbit, h, this.energy, this.angularMomentum);
+    const step = (h: number) => this.spin === 0 ? rk4(this.orbit, h, this.energy, this.angularMomentum) :
+      kerrStep(this.orbit, h * 2, this.energy, this.angularMomentum * 2, this.spin);
     while (delta > 1e-13 && !this.arrived) {
       const h = Math.min(STEP, delta);
       const next = step(h);
-      if (next[0] <= MODEL.horizon) {
+      if (next[0] <= this.horizon) {
         // Locate the finite proper-time crossing without evaluating singular t or g there.
         let low = 0;
         let high = h;
         for (let i = 0; i < 32; i++) {
           const mid = (low + high) / 2;
-          if (step(mid)[0] > MODEL.horizon) low = mid;
+          if (step(mid)[0] > this.horizon) low = mid;
           else high = mid;
         }
         this.orbit = step(high);
-        this.orbit[0] = MODEL.horizon;
+        this.orbit[0] = this.horizon;
         this.tau += high;
         return;
       }
@@ -89,6 +142,7 @@ export class TimelikeGeodesic {
   }
 
   read(): ProbeReading {
+    if (this.spin > 0) return this.readKerr();
     const [radius, radialVelocity, angle, v] = this.orbit;
     const r = Math.max(radius, EXTERIOR_LIMIT);
     const f = (r - MODEL.horizon) / r;
@@ -107,6 +161,26 @@ export class TimelikeGeodesic {
       redshift, brightness: redshift ** -4, tide: radius ** -3, zone,
     };
   }
+
+  private readKerr(): ProbeReading {
+    const [rM, velocity, phi, v] = this.orbit;
+    const r = Math.max(rM, this.horizon + 2e-7), a = this.spin;
+    const l = this.angularMomentum * 2, delta = r * r - 2 * r + a * a;
+    const p = this.energy * (r * r + a * a) - a * l;
+    const { tortoise, twist } = kerrTransforms(r, a);
+    const dilation = (a * (l - a * this.energy) + (r * r + a * a) * p / delta) / (r * r);
+    // Outward equatorial Lz=0 photon, normalized to unit energy at infinity.
+    const kRadial = Math.sqrt((r * r + a * a) ** 2 - delta * a * a) / (r * r);
+    const redshift = dilation - kRadial * r * r / delta * velocity;
+    const radius = rM / 2;
+    const zone = this.preset === 'isco' ? 'circular' : this.arrived ? 'horizon' :
+      radius < this.radii.horizon + .075 ? 'freeze' : radius < this.radii.prograde ? 'photon' :
+        radius < this.radii.isco ? 'isco' : 'outer';
+    // Radial stretching eigenvalue in the equatorial comoving principal frame.
+    const tide = (1 + 1.5 * ((l - a * this.energy) / r) ** 2) / radius ** 3;
+    return { tau: this.tau, time: Math.max(0, (v - tortoise) / 2), radius, radialVelocity: velocity,
+      angle: phi - twist, dilation, redshift, brightness: redshift ** -4, tide, zone };
+  }
 }
 
 export class ProbeFlight {
@@ -121,9 +195,11 @@ export class ProbeFlight {
   get preset() { return this.orbit.preset; }
   get current() { return this.reading; }
   get samples(): readonly ProbeReading[] { return this.trail; }
+  get spin() { return this.orbit.spin; }
+  get radii() { return this.orbit.radii; }
 
-  reset(preset = this.preset) {
-    this.orbit = new TimelikeGeodesic(preset);
+  reset(preset = this.preset, spin = this.spin) {
+    this.orbit = new TimelikeGeodesic(preset, spin);
     this.reading = this.orbit.read();
     this.trail = [this.reading];
     this.lastSample = 0;
@@ -144,7 +220,7 @@ export class ProbeFlight {
     // Integrator τ and t retain their physical meaning throughout.
     while (simulationDelta > 1e-12 && !this.orbit.arrived) {
       const dt = Math.min(simulationDelta, 0.0125);
-      const pace = Math.min(1, Math.max(0.004, (this.current.radius - MODEL.horizon) * 0.65));
+      const pace = Math.min(1, Math.max(0.004, (this.current.radius - this.radii.horizon) * 0.65));
       this.orbit.advance(dt * 4 * pace);
       this.reading = this.orbit.read();
       if (this.reading.tau - this.lastSample >= 0.11 || this.orbit.arrived) {

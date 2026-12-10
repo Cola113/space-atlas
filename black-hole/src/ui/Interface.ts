@@ -1,4 +1,5 @@
 import { createIcons, Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Link2, Minus, Orbit, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X } from 'lucide';
+import { AU_KM, massUnits, SPIN_PRESETS, type MassScale, type kerrRadii } from '../simulation/kerr';
 import type { Appearance } from '../simulation/model';
 import type { QualityMode } from '../quality/Quality';
 import type { ViewName } from '../camera/CameraRig';
@@ -19,12 +20,14 @@ export interface UIActions {
   appearance: (key: keyof Appearance, value: number) => void;
   capture: (specified: boolean) => void;
   share: () => void;
+  mass: (scale: MassScale) => void;
+  guides: (enabled: boolean) => void;
   probeEnabled: (enabled: boolean) => void;
   probeRun: () => void;
   probeReset: (preset?: ProbePreset) => void;
 }
 
-export interface UIState { paused: boolean; cruise: boolean; speed: number; view: string; fps: number; quality: string; qualityMode: QualityMode; distance: number; time: number }
+export interface UIState { paused: boolean; cruise: boolean; speed: number; view: string; fps: number; quality: string; qualityMode: QualityMode; distance: number; time: number; spin: number; mass: MassScale; guides: boolean; radii: ReturnType<typeof kerrRadii> }
 
 export class ObservatoryUI {
   private readonly root = document.querySelector<HTMLDivElement>('#interface')!;
@@ -55,7 +58,7 @@ export class ObservatoryUI {
         ${button('capture-button','camera','保存画面')}
       </nav>
       <div class="zoom-control" role="group" aria-label="缩放控制">${button('zoom-in','plus','靠近')}${button('zoom-out','minus','远离')}</div>
-      <footer class="readout"><div><span class="readout-title">SCHWARZSCHILD</span><span class="readout-sub">无自旋 · 单一黑洞</span></div><div class="live-status"><span class="live-dot"></span><span id="live-text">观测进行中</span></div></footer>
+      <footer class="readout"><div><span id="metric-name" class="readout-title">SCHWARZSCHILD</span><span id="spin-readout" class="readout-sub">a* = 0</span></div><div class="live-status"><span class="live-dot"></span><span id="live-text">观测进行中</span></div></footer>
       <section id="views-panel" class="views-popover" role="dialog" aria-labelledby="views-title" hidden>
         <div class="panel-header"><h1 id="views-title">观察视角</h1>${button('close-views','x','关闭视角')}</div>
         <div class="view-options">
@@ -73,6 +76,13 @@ export class ObservatoryUI {
         <div class="panel-header"><div><span class="eyebrow">OBSERVATION CONTROLS</span><h1 id="settings-title">调节观测</h1></div>${button('close-settings','x','关闭观测设置')}</div>
         <div class="panel-content">
           ${button('share-button','link-2','复制观测链接')}
+          <div class="section-label">时空与标尺</div>
+          <label class="select-row" for="spin-preset">自旋预设<select id="spin-preset">${SPIN_PRESETS.map(([a, label]) => `<option value="${a}">${label} · ${a}</option>`).join('')}<option value="custom" disabled>自定义</option></select></label>
+          <label class="slider-label" for="spin">无量纲自旋 a* <output id="spin-value">0.000</output></label>
+          <input id="spin" type="range" min="0" max="0.998" step="0.001" value="0" />
+          <label class="select-row" for="mass-scale">质量标尺<select id="mass-scale"><option value="geometric">无量纲</option><option value="stellar">恒星级 · 10 M☉</option><option value="sgr">人马座 A* · 430 万 M☉</option><option value="m87">M87* · 65 亿 M☉</option></select></label>
+          <p id="mass-readout" class="field-note mass-readout"></p>
+          <button id="science-guides" class="icon-button" type="button" aria-pressed="false">科学参考标尺</button>
           <div class="section-label">画面</div>
           <label class="slider-label" for="exposure">曝光 <output id="exposure-value">1.15</output></label><input id="exposure" data-appearance="exposure" type="range" min="0.4" max="2.4" step="0.05" value="1.15" />
           <label class="slider-label" for="bloom">辉光 <output id="bloom-value">0.28</output></label><input id="bloom" data-appearance="bloom" type="range" min="0" max="0.7" step="0.01" value="0.28" />
@@ -100,13 +110,11 @@ export class ObservatoryUI {
         <div class="panel-header"><div><span class="eyebrow">BEYOND THE VISIBLE</span><h1 id="science-title">看见不可见</h1></div>${button('close-science','x','关闭科学说明')}</div>
         <div class="panel-content">
           <p class="science-lead">你看见的黑暗，<br>比事件视界更大。</p>
-          <p>这是一座无自旋、无电荷的 <strong>Schwarzschild 黑洞</strong>。它弯曲来自吸积盘与远方星空的光线，盘面背后的光因此出现在黑洞上方与下方。</p>
-          <div class="science-values"><div><b>1</b><span>事件视界 / Rₛ</span></div><div><b>1.5</b><span>光子球 / Rₛ</span></div><div><b>2.598</b><span>远场阴影临界半径 / Rₛ</span></div></div>
-          <h2>阴影 ≠ 事件视界</h2><p>Rₛ = 2GM/c²。事件视界是光无法逃离的边界；阴影是捕获与光线偏折造成的暗区。2.598 Rₛ 是远处观测者的临界冲击参数，不是一个实体表面的半径。发光薄盘也会覆盖部分暗区。</p>
-          <h2>同一条光线，多个盘面影像</h2><p>着色器对零测地线方程 u″ = 1.5u² − u（u = Rₛ/r）进行四阶 Runge–Kutta 积分。盘面从 3 Rₛ 的最内稳定圆轨道延伸至 9 Rₛ。接近光子球的光可绕行，形成逐渐变窄的高阶影像；屏幕分辨率只保留其中有限部分。</p>
-          <h2>亮度为何不对称</h2><p>盘面沿圆轨道运动，接近观察者的一侧因多普勒增亮更亮。这里同时近似计算引力红移与 g³ 比强度权重；金白至橙红的颜色映射经过艺术调色，并非真实可见光观测。</p>
-          <h2>这份模拟的边界</h2><p>使用理想薄盘和程序化湍流，不是磁流体求解。盘面不透明度、辉光与流动速度为展示调整。未计算自旋、喷流、光行时差、完整辐射转移与观察者运动的相对论像差。背景是固定种子的合成星空，星点以有限角尺寸纹理采样，临界曲线附近可能拉长或闪烁。</p>
-          <p>模型以 Rₛ 归一化，因此不提供会误导的质量或自旋滑块；计时单位是演示秒，不对应某个实测黑洞的物理时间。</p>
+          <p>自旋为零时是 Schwarzschild 度规，自旋非零时是 Kerr 度规。高自旋预设用来演示旋转造成的不对称与参考系拖拽。</p>
+          <div class="science-values"><div><b id="science-horizon">1</b><span>事件视界 / Rₛ</span></div><div><b id="science-prograde">1.5</b><span>顺行光子轨道 / Rₛ</span></div><div><b id="science-isco">3</b><span>顺行 ISCO / Rₛ</span></div></div>
+          <h2>阴影与观察者</h2><p>Rₛ = 2GM/c²。光线在观察者局部正交标架中发出，Kerr 采用零角动量观察者 ZAMO。该观察者相对于远方坐标随局部时空旋转。细临界轮廓是真空捕获边界，发光盘可覆盖部分阴影。</p>
+          <h2>吸积盘与光子环</h2><p>四阶 Runge–Kutta 沿弯曲光线寻找盘面交点。圆轨道频移来自光子与局部四速度的内积，亮度按 g⁴ 变换。零扭矩温度曲线采用 Page–Thorne 辐射通量，色度由 Planck 光谱经 CIE 近似计算。</p>
+          <h2>显示与物理标尺</h2><p>有限厚度采用局部半透层近似。温度归一化、丝状流、亮度和合成银河编码用于展示。探针未计盘面阻力和光行时差，高阶信标取有限交点。质量预设只换算单位，画面为理想度规模拟。</p>
           <div class="source-links"><span class="section-label">科学参考</span><a href="https://www.nasa.gov/universe/nasa-visualization-shows-a-black-holes-warped-world/" target="_blank" rel="noopener noreferrer">NASA · 黑洞的扭曲世界 ↗</a><a href="https://arxiv.org/abs/2010.08735" target="_blank" rel="noopener noreferrer">Bruneton (2020) · 非旋转黑洞实时渲染 ↗</a><a href="https://arxiv.org/abs/1910.02957" target="_blank" rel="noopener noreferrer">Narayan 等 (2019) · 黑洞阴影 ↗</a></div>
         </div>
       </aside>`;
@@ -121,6 +129,18 @@ export class ObservatoryUI {
     on('probe-run', actions.probeRun);
     on('probe-reset', () => actions.probeReset());
     on('share-button', actions.share);
+    const spin = document.querySelector<HTMLInputElement>('#spin')!;
+    spin.addEventListener('input', () => actions.appearance('spin', spin.valueAsNumber), { signal: this.events.signal });
+    const preset = document.querySelector<HTMLSelectElement>('#spin-preset')!;
+    preset.addEventListener('change', () => actions.appearance('spin', Number(preset.value)), { signal: this.events.signal });
+    const scale = document.querySelector<HTMLSelectElement>('#mass-scale')!;
+    scale.addEventListener('change', () => actions.mass(scale.value as MassScale), { signal: this.events.signal });
+    on('science-guides', () => {
+      const button = document.getElementById('science-guides')!;
+      const enabled = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(enabled));
+      actions.guides(enabled);
+    });
     document.querySelector<HTMLSelectElement>('#probe-preset')!.addEventListener('change', event => {
       actions.probeReset((event.target as HTMLSelectElement).value as ProbePreset);
     }, { signal: this.events.signal });
@@ -216,11 +236,30 @@ export class ObservatoryUI {
     } else if (focus) button.focus();
   }
 
-  syncProbe(probe: ProbeFlight, clockPaused: boolean, speed: number) {
-    if (this.activePanel === 'probe') this.probe.sync(probe, clockPaused, speed);
+  syncProbe(probe: ProbeFlight, clockPaused: boolean, speed: number, mass: MassScale) {
+    if (this.activePanel === 'probe') this.probe.sync(probe, clockPaused, speed, mass);
   }
 
   sync(state: UIState) {
+    const spin = state.spin.toFixed(3);
+    this.setText('spin-value', spin);
+    this.setText('metric-name', state.spin ? 'KERR' : 'SCHWARZSCHILD');
+    this.setText('spin-readout', `a* = ${spin}`);
+    this.setText('science-horizon', state.radii.horizon.toFixed(3));
+    this.setText('science-prograde', state.radii.prograde.toFixed(3));
+    this.setText('science-isco', state.radii.isco.toFixed(3));
+    const unit = massUnits(state.mass);
+    const radius = (factor: number) => {
+      const km = unit.km * factor;
+      return km >= AU_KM / 10 ? `${(km / AU_KM).toPrecision(4)} AU` : `${km.toPrecision(4)} km`;
+    };
+    this.setText('mass-readout', state.mass === 'geometric' ?
+      `视界 ${state.radii.horizon.toFixed(3)} Rₛ · ISCO ${state.radii.isco.toFixed(3)} Rₛ` :
+      `Rₛ ${radius(1)} · 视界 ${radius(state.radii.horizon)} · ISCO ${radius(state.radii.isco)}`);
+    document.querySelector<HTMLInputElement>('#spin')!.value = String(state.spin);
+    document.querySelector<HTMLSelectElement>('#spin-preset')!.value = SPIN_PRESETS.some(([a]) => a === state.spin) ? String(state.spin) : 'custom';
+    document.querySelector<HTMLSelectElement>('#mass-scale')!.value = state.mass;
+    document.getElementById('science-guides')!.setAttribute('aria-pressed', String(state.guides));
     const signature = `${state.paused}/${state.cruise}/${state.speed}/${state.view}`;
     if (signature !== this.lastState) {
       this.lastState = signature;

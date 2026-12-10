@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SimulationClock } from '../src/simulation/Clock.ts';
 import { MODEL, timePhases } from '../src/simulation/model.ts';
-import { presetPose } from '../src/camera/CameraRig.ts';
+import { MAX_POLAR, MIN_RADIUS, presetPose } from '../src/camera/CameraRig.ts';
 import { QualityController } from '../src/quality/Quality.ts';
 
 test('Schwarzschild critical orbit and ISCO are expressed in consistent rs units', () => {
@@ -37,13 +37,13 @@ test('large timestamps are reduced on CPU, while nearby timestamps still move', 
   assert.throws(()=>clock.setTime(1e13),RangeError);
 });
 
-test('all authored camera poses remain outside the outer disk with portrait framing', () => {
+test('authored camera poses remain outside the near-observation boundary with portrait framing', () => {
   for(const aspect of [16/9,1,9/16,390/844]) {
     for(const view of ['overview','edge','disk','top'] as const) {
       const pose=presetPose(view,aspect);
-      assert.ok(pose.radius-Math.hypot(...pose.target)>MODEL.diskOuter+2);
-      assert.ok(pose.polar>=0.08&&pose.polar<=Math.PI/2-0.045);
-      assert.ok(pose.radius>=14.5&&pose.radius<=140);
+      assert.ok(pose.radius-Math.hypot(...pose.target)>MIN_RADIUS);
+      assert.ok(pose.polar>=0.08&&pose.polar<=MAX_POLAR);
+      assert.ok(pose.radius>=MIN_RADIUS&&pose.radius<=140);
     }
   }
 });
@@ -54,7 +54,7 @@ test('software auto mode starts with bounded work while manual quality stays exp
   assert.equal(quality.renderPixelLimit, 160000);
   quality.setMode('high');
   assert.equal(quality.current, 'high');
-  assert.equal(quality.renderPixelLimit, Infinity);
+  assert.equal(quality.renderPixelLimit, 320000);
   quality.setMode('auto');
   assert.equal(quality.current, 'low');
 });

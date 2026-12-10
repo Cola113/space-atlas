@@ -1,7 +1,8 @@
 import { sceneById } from './scenes.js';
+import { MASS_SOLAR, MAX_SPIN, type MassScale } from '../black-hole/src/simulation/kerr';
 
 export type Triplet = [number, number, number];
-type ShareScene = 'solar-system' | 'black-hole';
+type ShareScene = 'solar-system' | 'black-hole' | 'orion-nebula';
 type SolarClock = { date: number; playing: boolean; speed: number; direction: 1 | -1 };
 
 export type OrbitShare = SolarClock & {
@@ -33,9 +34,25 @@ export type BlackHoleShare = {
   camera?: { zoom: number; polar: number; azimuth: number; target: Triplet };
   probe: 'radial' | 'spiral' | 'isco';
   probeEnabled: boolean;
+  spin?: number;
+  mass?: MassScale;
 };
 
-export type ShareState = OrbitShare | SurfaceShare | BlackHoleShare;
+export type OrionShare = {
+  kind: 'orion-nebula';
+  time: number;
+  playing: boolean;
+  camera?: { yaw: number; pitch: number; zoom: number; u: number; v: number };
+  landmark?: string;
+  infrared: number;
+  exposure: number;
+  stars: number;
+  split?: boolean;
+};
+
+export const ORION_LANDMARK_IDS = ['trapezium', 'bar', 'dark-bay', 'm43', 'proplyds', 'overview'] as const;
+export const ORION_VIEW_CONE = 28 * Math.PI / 180;
+export type ShareState = OrbitShare | SurfaceShare | BlackHoleShare | OrionShare;
 export type SharePolicy = {
   rates: readonly number[];
   defaultRate: number;
@@ -50,7 +67,7 @@ export type ReadShare = { state: ShareState | null; warning?: string } | null;
 const VERSION = '1';
 const BLACK_HOLE_DEFAULT_POSE = [1, 1.31, 0.32, 0, 0, 0] as const;
 const BLACK_HOLE_RATES = [0.25, 0.5, 1, 2, 4];
-const KEYS = ['v', 't', 'p', 's', 'd', 'body', 'landmark', 'site', 'm', 'f', 'a', 'b', 'cam', 'h', 'u', 'z', 'c', 'probe', 'on'];
+const KEYS = ['v', 't', 'p', 's', 'd', 'body', 'landmark', 'site', 'm', 'f', 'a', 'b', 'cam', 'h', 'u', 'z', 'c', 'probe', 'on', 'spin', 'mass', 'ir', 'exp', 'sky', 'split'];
 const ZERO: Triplet = [0, 0, 0];
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const DECIMAL = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
@@ -62,7 +79,7 @@ const short = (value: number) => String(Number(value.toFixed(6)));
 const join = (values: readonly number[]) => values.map(short).join('~');
 
 export function observationURL(origin: string, state: ShareState, defaultSolarRate = 1000): string {
-  const scene = state.kind === 'black-hole' ? 'black-hole' : 'solar-system';
+  const scene = state.kind === 'black-hole' || state.kind === 'orion-nebula' ? state.kind : 'solar-system';
   const url = new URL(sceneById(scene)!.path, origin);
   const params = url.searchParams;
   params.set('v', VERSION);
@@ -76,9 +93,23 @@ export function observationURL(origin: string, state: ShareState, defaultSolarRa
     set('c', Number(state.cruise), 0);
     set('probe', state.probe, 'radial');
     set('on', Number(state.probeEnabled), 0);
+    if (state.spin !== undefined) set('spin', short(state.spin), '0');
+    set('mass', state.mass, 'geometric');
     if (state.camera) {
       const c = state.camera;
       set('cam', join([c.zoom, c.polar, azimuth(c.azimuth), ...c.target]), join(BLACK_HOLE_DEFAULT_POSE));
+    }
+  } else if (state.kind === 'orion-nebula') {
+    set('t', short(state.time), '0');
+    set('p', Number(state.playing), 1);
+    set('landmark', state.landmark);
+    set('ir', short(state.infrared), '0');
+    set('exp', short(state.exposure), '1.25');
+    set('sky', short(state.stars), '0.7');
+    set('split', Number(state.split === true), 0);
+    if (state.camera) {
+      const c = state.camera;
+      set('cam', join([c.yaw, c.pitch, c.zoom, c.u, c.v]));
     }
   } else {
     // Signed Unix milliseconds preserve the UTC instant, including pre-1970 dates.
@@ -166,11 +197,29 @@ export function readObservationShare(search: string, scene: ShareScene, policy?:
       kind: 'black-hole', time: numeric('t', value => bounded(value, 0, 1e12)) ?? 0,
       playing: bit('p', true), speed: rate(BLACK_HOLE_RATES, 1), cruise: bit('c', false),
       camera: {
-        zoom: bounded(raw[0], 0.29, 5.19), polar: bounded(raw[1], 0.08, Math.PI / 2 - 0.045),
+        zoom: bounded(raw[0], 0.14, 5.19), polar: bounded(raw[1], 0.08, Math.PI - 0.08),
         azimuth: azimuth(raw[2]), target: [raw[3] * factor, raw[4] * factor, raw[5] * factor],
       },
       probe: (token('probe', value => ['radial', 'spiral', 'isco'].includes(value)) ?? 'radial') as BlackHoleShare['probe'],
       probeEnabled: bit('on', false),
+      spin: numeric('spin', value => bounded(value, 0, MAX_SPIN)) ?? 0,
+      mass: (token('mass', value => Object.hasOwn(MASS_SOLAR, value)) ?? 'geometric') as MassScale,
+    });
+  }
+
+  if (scene === 'orion-nebula') {
+    const raw = vector([5]);
+    const magnitude = raw ? Math.hypot(raw[0], raw[1]) : 0;
+    const factor = magnitude > ORION_VIEW_CONE ? bounded(magnitude, 0, ORION_VIEW_CONE) / magnitude : 1;
+    return result({
+      kind: 'orion-nebula', time: numeric('t', value => bounded(value, 0, 96)) ?? 0,
+      playing: bit('p', true), landmark: token('landmark', value => ORION_LANDMARK_IDS.some(id => id === value)),
+      infrared: numeric('ir', value => bounded(value, 0, 1)) ?? 0,
+      exposure: numeric('exp', value => bounded(value, .5, 2.2)) ?? 1.25,
+      stars: numeric('sky', value => bounded(value, 0, 1.5)) ?? .7,
+      split: bit('split', false),
+      camera: raw ? { yaw: raw[0] * factor, pitch: raw[1] * factor,
+        zoom: bounded(raw[2], 1, 3.5), u: bounded(raw[3], .12, .88), v: bounded(raw[4], .12, .88) } : undefined,
     });
   }
 

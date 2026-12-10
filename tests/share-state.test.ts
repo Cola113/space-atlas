@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { observationURL, readObservationShare, type BlackHoleShare, type OrbitShare, type SharePolicy, type SurfaceShare } from '../platform/share-state.ts';
+import { observationURL, readObservationShare, ORION_VIEW_CONE, type OrionShare, type BlackHoleShare, type OrbitShare, type SharePolicy, type SurfaceShare } from '../platform/share-state.ts';
 
 const origin = 'https://atlas.example';
 const date = Date.UTC(1969, 6, 20, 20, 17, 40, 125);
@@ -34,7 +34,30 @@ test('surface and black-hole links preserve angular poses and scene-specific clo
   assert.equal(state?.kind, 'black-hole');
   if (state?.kind !== 'black-hole') return;
   assert.ok(Math.abs(state.camera!.azimuth - 0.55) < 1e-12);
-  assert.deepEqual({ ...state, camera: { ...state.camera, azimuth: 0.55 } }, black);
+  assert.deepEqual({ ...state, camera: { ...state.camera, azimuth: 0.55 } }, { ...black, spin: 0, mass: 'geometric' });
+});
+
+test('Kerr and Orion links retain spin, physical scale, waveband and the selected landmark', () => {
+  const black: BlackHoleShare = { kind: 'black-hole', time: 32, playing: false, speed: 4, cruise: false,
+    probe: 'isco', probeEnabled: true, spin: .998, mass: 'sgr', camera: { zoom: .28, polar: 2.55, azimuth: 0, target: [0, 0, 0] } };
+  assert.deepEqual(readBlackHole(observationURL(origin, black)), { state: black, warning: undefined });
+  const orion: OrionShare = { kind:'orion-nebula', time:26.5, playing:false, camera:{yaw:.17,pitch:-.23,zoom:2.5,u:.33,v:.625},
+    landmark:'dark-bay',infrared:.64,exposure:1.35,stars:.93,split:true };
+  const read = (url: string) => readObservationShare(new URL(url, origin).search, 'orion-nebula');
+  assert.deepEqual(read(observationURL(origin, orion)), {state:orion, warning:undefined});
+  const repaired = read('?v=1&cam=1~2~10~1~0&landmark=unknown&ir=1e100&exp=9');
+  assert.ok(repaired?.warning);
+  if (repaired?.state?.kind !== 'orion-nebula') assert.fail('Missing Orion state');
+  const c = repaired.state.camera!;
+  assert.ok(Math.abs(Math.hypot(c.yaw,c.pitch)-ORION_VIEW_CONE)<1e-12);
+  assert.equal(c.zoom,3.5);
+  assert.equal(repaired.state.landmark,undefined);
+  assert.equal(repaired.state.infrared,0);
+  assert.equal(repaired.state.exposure,2.2);
+  const bad = readBlackHole('?v=1&spin=.2&spin=.4&mass=constructor');
+  assert.ok(bad?.warning);
+  assert.equal((bad.state as BlackHoleShare).spin,0);
+  assert.equal((bad.state as BlackHoleShare).mass,'geometric');
 });
 
 test('links omit stable defaults and preserve required dates and site identifiers', () => {

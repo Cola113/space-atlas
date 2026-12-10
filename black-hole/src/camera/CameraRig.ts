@@ -5,6 +5,8 @@ export type ViewName = 'overview' | 'edge' | 'disk' | 'top';
 export interface CameraPose { radius: number; polar: number; azimuth: number; target: [number, number, number] }
 interface Flight { from: CameraPose; to: CameraPose; elapsed: number; duration: number }
 
+export const MIN_RADIUS = 7;
+export const MAX_POLAR = Math.PI - .08;
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const spherical = new Spherical();
 const offset = new Vector3();
@@ -41,11 +43,12 @@ export class CameraRig {
     this.controls.dampingFactor = 0.09;
     this.controls.rotateSpeed = 0.48;
     this.controls.zoomSpeed = 0.7;
-    this.controls.minDistance = 14.5;
+    this.controls.minDistance = MIN_RADIUS;
     this.controls.maxDistance = 140;
     this.controls.minPolarAngle = 0.08;
-    this.controls.maxPolarAngle = Math.PI / 2 - 0.045;
+    this.controls.maxPolarAngle = MAX_POLAR;
     this.controls.addEventListener('start', this.takeOver);
+    this.controls.addEventListener('change', this.onChange);
     this.applyPose(presetPose('overview', this.camera.aspect));
     // Wheel input owns a smooth distance target; touch pinch remains in OrbitControls.
     canvas.addEventListener('wheel', this.wheel, { capture: true, passive: false, signal: this.events.signal });
@@ -81,8 +84,9 @@ export class CameraRig {
 
   applyPose(pose: CameraPose) {
     this.controls.target.fromArray(pose.target);
-    spherical.set(MathUtils.clamp(pose.radius, 14.5, 140), MathUtils.clamp(pose.polar, 0.08, Math.PI / 2 - 0.045), pose.azimuth);
+    spherical.set(MathUtils.clamp(pose.radius, MIN_RADIUS, 140), MathUtils.clamp(pose.polar, 0.08, MAX_POLAR), pose.azimuth);
     this.camera.position.setFromSpherical(spherical).add(this.controls.target);
+    this.enforceRadius();
     this.camera.lookAt(this.controls.target);
     this.camera.updateMatrixWorld();
   }
@@ -104,6 +108,7 @@ export class CameraRig {
     const to = presetPose(view, this.camera.aspect);
     const from = this.pose();
     to.azimuth = from.azimuth + MathUtils.euclideanModulo(to.azimuth - from.azimuth + Math.PI, Math.PI * 2) - Math.PI;
+    immediate ||= matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.flight = immediate ? null : { from, to, elapsed: 0, duration: 2.4 };
     if (immediate) this.applyPose(to);
     this.view = view;
@@ -121,7 +126,13 @@ export class CameraRig {
 
   zoom(factor: number) {
     this.stopFlight();
-    this.zoomDestination = MathUtils.clamp((this.zoomDestination ?? this.pose().radius) * factor, 14.5, 140);
+    const pose = this.pose();
+    const radius = MathUtils.clamp((this.zoomDestination ?? pose.radius) * factor, MIN_RADIUS, 140);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.zoomDestination = null;
+      this.applyPose({ ...pose, radius });
+      this.onChange();
+    } else this.zoomDestination = radius;
   }
 
   toggleCruise() {
@@ -159,8 +170,8 @@ export class CameraRig {
       const p = this.cruisePhase;
       const ramp = 1 - Math.exp(-p * 0.6);
       const base = this.cruiseBase;
-      spherical.set(MathUtils.clamp(base.radius * (1 + Math.sin(p * 0.07) * 0.10 * ramp),14.5,140),
-        MathUtils.clamp(base.polar + Math.sin(p * 0.11) * 0.17 * ramp, 0.08, 1.49),
+      spherical.set(MathUtils.clamp(base.radius * (1 + Math.sin(p * 0.07) * 0.10 * ramp),MIN_RADIUS,140),
+        MathUtils.clamp(base.polar + Math.sin(p * 0.11) * 0.17 * ramp, 0.08, MAX_POLAR),
         base.azimuth + (p - (1 - Math.exp(-p * 0.6)) / 0.6) * 0.035);
       this.camera.position.setFromSpherical(spherical).add(this.controls.target);
       this.camera.lookAt(this.controls.target);
@@ -171,7 +182,16 @@ export class CameraRig {
       this.camera.position.copy(this.controls.target).add(offset);
       if (Math.abs(next - this.zoomDestination) < 0.0001) this.zoomDestination = null;
     } else this.controls.update(dt);
+    this.enforceRadius();
     this.camera.updateMatrixWorld();
+  }
+
+  private enforceRadius() {
+    if (this.camera.position.lengthSq() >= MIN_RADIUS ** 2) return;
+    const unit = offset.copy(this.camera.position).sub(this.controls.target).normalize();
+    const projection = unit.dot(this.controls.target);
+    const distance = Math.sqrt(MIN_RADIUS ** 2 - this.controls.target.lengthSq() + projection ** 2) - projection;
+    this.camera.position.copy(this.controls.target).addScaledVector(unit, distance + .00001);
   }
 
   resize(width: number, height: number) {
@@ -182,5 +202,5 @@ export class CameraRig {
   }
 
   get transitioning() { return this.flight !== null || this.zoomDestination !== null; }
-  dispose() { this.events.abort(); this.controls.removeEventListener('start', this.takeOver); this.controls.dispose(); }
+  dispose() { this.events.abort(); this.controls.removeEventListener('start', this.takeOver); this.controls.removeEventListener('change', this.onChange); this.controls.dispose(); }
 }

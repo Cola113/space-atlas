@@ -121,7 +121,7 @@ try {
     assert.equal(await page.evaluate(() => window.solarAtlas.snapshot().selected), 'saturn');
     await switchScene(page, 'orion-nebula');
     const nebulaRestored = await page.evaluate(() => window.orionAtlas.snapshot());
-    assert.equal(nebulaRestored.mode, 'cruise');
+    assert.equal(nebulaRestored.mode, nebula.mode);
     assert.equal(nebulaRestored.cruiseTime, nebula.cruiseTime);
     assert.equal(nebulaRestored.cruise, false);
     for (const key of ['position','target']) nebula.pose[key].forEach((value,index) => {

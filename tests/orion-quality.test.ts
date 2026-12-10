@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AutoQuality } from '../orion-nebula/src/Quality.ts';
+import { AutoQuality, initialQuality } from '../orion-nebula/src/Quality.ts';
+
+test('automatic starting profiles distinguish desktop hardware, phones and software', () => {
+  assert.equal(initialQuality(false,false),'high');
+  assert.equal(initialQuality(false,true),'smooth');
+  assert.equal(initialQuality(true,false),'low');
+  assert.equal(initialQuality(true,true),'low');
+  const hardware=new AutoQuality('high');
+  hardware.setMode('low',0);
+  hardware.setMode('auto',0);
+  assert.equal(hardware.current,'high');
+});
 
 function device() {
   const control = new AutoQuality();

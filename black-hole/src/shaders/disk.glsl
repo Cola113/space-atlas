@@ -1,41 +1,64 @@
 uniform float uFlow;
 uniform float uPulse;
 uniform float uDiskIntensity;
+uniform float uSpin;
+uniform float uIsco;
+uniform vec3 uRadii;
+uniform sampler2D uThermalFlux;
+uniform sampler2D uBlackbody;
 
-float flowTexture(float r, float angle, float age) {
-  float omega = 1.9 * pow(3.0 / r, 1.5);
-  float theta = angle - omega * age;
-  vec3 q = vec3(cos(theta) * 5.4, sin(theta) * 5.4, r * 4.4);
-  float turbulent = fbm(q);
-  float lanes = sin(r * 23.0 + turbulent * 8.0 + 0.8 * sin(theta * 4.0));
-  float fine = noise3(vec3(cos(theta) * 24.0, sin(theta) * 24.0, r * 17.0));
-  float knots = pow(max(0.0, noise3(q * vec3(1.4, 1.4, 0.3)) - 0.38) * 1.85, 3.0);
-  float wisps = noise3(vec3(cos(theta) * 9.0, sin(theta) * 9.0, r * 22.0 + turbulent * 2.0));
-  return (0.14 + 1.3 * turbulent * turbulent) * (0.88 + 0.12 * lanes) * (0.68 + 0.64 * wisps) * (0.80 + 0.40 * fine) + knots * 1.9;
+vec3 lookup(sampler2D table, float x) {
+  int last=textureSize(table,0).x-1;
+  float t=clamp(x,0.,1.)*float(last);
+  int index=int(t);
+  return mix(texelFetch(table,ivec2(index,0),0).rgb,
+    texelFetch(table,ivec2(min(last,index+1),0),0).rgb,fract(t));
 }
 
-vec4 diskEmission(vec3 point, vec3 photonBackwards, float observerRadius) {
-  float r = length(point.xz);
-  float edge = smoothstep(3.0, 3.25, r) * (1.0 - smoothstep(7.2, 9.0, r));
-  float angle = atan(point.z, point.x);
-  float a = uFlow, b = mod(uFlow + 24.0, 48.0);
-  float blend = 0.5 - 0.5 * cos(a * 6.28318530718 / 48.0);
-  float textureValue = mix(flowTexture(r, angle, b - 24.0), flowTexture(r, angle, a - 24.0), blend);
-  textureValue *= 0.96 + 0.04 * sin(uPulse + angle * 3.0 + r);
+float shearStrands(float r, float phi, float age) {
+  float rotation = 16. / (pow(2. * r, 1.5) + uSpin);
+  float angle = phi - rotation * age;
+  float spiral = angle + 2.8 * log(r);
+  vec3 q = vec3(cos(spiral), sin(spiral), log(r) * 2.6);
+  float warp = noise3(q * 2.8 + vec3(1.2, .6, 0.)) - .5;
+  float ripple = noise3(q * 7.) * 2.1;
+  float strands = pow(.5 + .5 * cos(10. * (spiral + .39 * warp) + ripple), 6.);
+  float wisps = pow(.5 + .5 * sin(19. * spiral - log(r) * 5. + ripple * 1.7 + 5. * warp), 4.);
+  float patches = noise3(vec3(cos(angle), sin(angle), r * .12) * 3.);
+  return .37 + .75 * patches + strands * (.17 + .58 * patches) + .22 * wisps;
+}
 
-  vec3 orbitDirection = normalize(vec3(-point.z, 0.0, point.x));
-  float beta = sqrt(1.0 / (2.0 * (r - 1.0)));
-  float gamma = inversesqrt(1.0 - beta * beta);
-  float doppler = 1.0 / (gamma * (1.0 - beta * dot(orbitDirection, -photonBackwards)));
-  float gravitational = sqrt((1.0 - 1.0 / r) / (1.0 - 1.0 / observerRadius));
-  float g = clamp(doppler * gravitational, 0.35, 2.0);
-  float temperature = pow(3.0 / r, 0.75) * g;
-  vec3 warm = vec3(1.0, 0.22, 0.055);
-  vec3 gold = vec3(1.0, 0.63, 0.25);
-  vec3 hot = vec3(0.80, 0.89, 1.0);
-  vec3 color = mix(warm, gold, smoothstep(0.22, 0.75, temperature));
-  color = mix(color, hot, smoothstep(0.65, 1.35, temperature) * 0.92);
-  float radial = pow(3.0 / r, 2.4);
-  float intensity = 3.4 * radial * textureValue * pow(g, 3.0) * edge * uDiskIntensity;
-  return vec4(color * intensity, edge * 0.96);
+vec4 diskEmission(float r, float phi, float cosNormal, float energy, float momentum) {
+  if (r < uIsco || r >= 16.) return vec4(0.);
+  float edge = smoothstep(uIsco, uIsco + .13, r) * (1. - smoothstep(14., 16., r));
+  float m = r * 2., r32 = pow(m, 1.5);
+  // E and Lz are photon constants in M=1. The camera normalization is
+  // -k.u_obs = 1. Circular equatorial emitters have u^phi = Omega_K u^t.
+  float omega = 1. / (r32 + uSpin);
+  float ut = (r32 + uSpin) / sqrt(max(.00001, r32 * (r32 - 3. * sqrt(m) + 2. * uSpin)));
+  float g = 1. / max(.1, energy * ut * (1. - omega * momentum));
+  float flux = lookup(uThermalFlux,sqrt((r - uIsco) / (16. - uIsco))).r;
+  float referenceTemperature = mix(8500., 7650., smoothstep(.05, .8, uSpin));
+  float observedTemperature = referenceTemperature * pow(max(flux, 0.), .25) * g;
+  vec3 chroma = lookup(uBlackbody,(observedTemperature - 1000.) / 29000.);
+  float a = uFlow, b = mod(uFlow + 24., 48.);
+  float blend = .5 - .5 * cos(a * 6.2831853 / 48.);
+  // Staggered lifetimes and a smooth blend make both phase resets continuous.
+  float filaments = mix(shearStrands(r, phi, b-24.), shearStrands(r, phi, a-24.), blend);
+  filaments *= .96 + .04 * sin(uPulse + 3. * phi + r);
+  // Integrate a flared slab's optical depth along the local chord. Thin-disk
+  // temperature and shift are evaluated at the midplane; this is a transfer approximation.
+  float H = r * mix(.035, .056, smoothstep(uIsco, 16., r));
+  float path = min(4. * H, 2. * H / max(.10, abs(cosNormal)));
+  if (abs(cosNormal) < .21) {
+    // A local quadrature in the flared layer lowers the contrast of filaments
+    // seen along a long chord. Emission temperature uses the midplane solution.
+    float dr = min(.6 * H, r - uIsco);
+    float da = .52 * H / r;
+    float left = mix(shearStrands(r - dr, phi - da, b-24.), shearStrands(r - dr, phi - da, a-24.), blend);
+    float right = mix(shearStrands(r + dr, phi + da, b-24.), shearStrands(r + dr, phi + da, a-24.), blend);
+    filaments = .55 * filaments + .225 * (left + right);
+  }
+  float alpha = 1. - exp(-edge * (.52 + .18 * filaments) * path / H);
+  return vec4(chroma * flux * pow(g, 4.) * filaments * alpha * 1.13 * uDiskIntensity, alpha);
 }

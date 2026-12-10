@@ -280,3 +280,32 @@
 晨昏带宽度、城市阈值与亮度各只有一份定义，总览的 `attachEarthSurface` 与落点天空的
 `patchEarthNightMaterial` 都从这里取；落点天空每帧把太阳方向写进地球的局部坐标。
 月球落点在 8× 下可同时看到昼面与暗面上的城市灯光。总览行为不变。
+
+## 黑洞与猎户座星云联合升级（2026-12-09）
+
+黑洞观测站共用 Kerr 半径和阴影解析量与 GPU 追踪参数。保留零自旋优化分支，新增可调整自旋、顺行 ISCO、类时探针、质量换算、画面参考标尺及暂停停绘。光线按有限步数追踪，盘层和信标仍使用局部近似。[黑洞实现](black-hole/README.md)
+
+猎户座星云的 Hubble 与 VISTA 发布图以 72 颗跨视场恒星拟合，2048² 网格上锚点 RMS 为 1.3698 px。验收读取实际四幅 2K WebP，并从清单中的仿射矩阵与锚点坐标复算残差。两份工作区原始 JPEG 的 SHA-256 均与发布清单一致。星点增量为图像提取候选，三维结构和照明为示意。[发布素材及复跑](public/orion-nebula/README.md)
+
+两场景扩展 v1 观测链接并沿用平台主题和导航。星云的图钉、星点、照明源与着色器使用同一个参考投影。四屏暗湾局部对比中，97.2%–98.0% 的像素至少一个 RGB 通道差值达到 20/255。仅禁用红外候选星发光后，同一取景的可见光像素保持一致，近红外局部有 251–1545 个像素至少一个通道差值达到 8/255。专项也覆盖 6 个地标、混合截图署名和 1.5 秒空闲帧增量为 0，报告在 `test-results/orion-cruise/verification.json`。RTX 2080 Ti 实机的首发画质、降档、20 秒试升、失败回退和 60 秒冷却记录在 `test-results/orion-quality/`。
+
+黑洞四视口控件、确定性导出、探针和 WebGL 恢复检查记录在 `test-results/black-hole-controls/` 与 `test-results/black-hole-probe/report.json`。SwiftShader 桌面使用横向切片估计真空阴影面积质心，a* = 0 时的归一化横坐标为 0.5000，a* = 0.94 时为 0.4724。零自旋和 a* = 0.0001 的四轴半径最大差为约 0.00024 个视口单位。静止暂停 1.5 秒的帧增量为 0。原生 D3D 的拖动与滚轮测试到达了半径 7.0 Rₛ、极角 2.10 rad 的南半球，截图和状态在 `test-results/black-hole-controls/actual-south.*`。
+
+a* = 0.94 的远侧静止探针对照在直接投影处无穿透像素差，弯折后的像仍可见。与仅绕过前景盘吸收的对照相比，远侧信标的屏幕色差信号减弱约 25.3%，前侧改变小于 0.1%。该比值描述当前色调映射后的画面。浏览器记录的零角动量坠落算例中，四段顺行转速随半径减小而增大。
+
+四视口全站导航恢复及轨道、地表、Kerr 和星云分享回归记录在 `test-results/integration.json` 与 `test-results/share-links/report.json`。星云图钉的四屏键盘激活和 Escape 焦点恢复记录在 `test-results/orion-cruise/pin-keyboard.json`。生产构建成功，本地 249 项单测通过。进一步校核科学近似的事项见 [TODO](TODO.md)。
+
+2026-12-10 复查时修复了暗湾简介遮挡波段面板，以及紧凑横屏焦点环被滚动区裁切。打开工具栏面板会暂时隐藏简介，按 Escape 关闭面板后恢复原地标简介与入口焦点。四视口模拟安全区验证了波段选择、红外滑块与分屏按钮的完整焦点环和点击区域，以及双波段署名链接至少 44 × 44 CSS px 的热区与间距。复查数据和截图保存在 `test-results/orion-cruise/`。
+
+2026-12-10 从 `scripts/build-orion-assets.mjs` 用两份本地原始 JPEG 复跑双源配准。七个素材和生成清单与发布版逐文件字节一致。两张原图的哈希、两份 CC BY 4.0 署名和两套波段信息均已核对。配准为 72 个锚点，RMS 1.3698 px。本次生产构建、249 项单测和 8 个浏览器专项全部通过。[复跑入口及资料来源](public/orion-nebula/README.md)
+
+### 黑洞与猎户座视觉返工（2026-12-10）
+
+- Kerr 角向追踪改用球面方向向量，并单独积分径向拖拽方位。近极轴路径连续穿过，修复上下子午线的竖缝。黑洞桌面专项对当前画面及指定时间导出分别检查上下两段子午线的亮度连续性，同时保留零自旋与近零自旋的阴影对照。[数学与实现说明](black-hole/README.md)
+- 在物理辐亮度累积之后，以 8 Rₛ 的归一化通量控制高自旋暗部增益，并压缩高光。原 Page–Thorne 通量、黑体色度和 g⁴ 权重在光线计算中继续使用。桌面和导出图中的 a* = 0.94 与 0.998 都可辨认中远盘，迎面侧更亮。捕获边界与临界盘像的亮度突变使用 3×3 局部超采样。在 a* = 0.94、t = 24 s、505 × 316 内部节能档固定机位对照中，D 形右缘 50 行轮廓的横向二阶差均值由 0.320 降至 0.250 个输出像素。节能档放大查看仍会显出有限光线分辨率。本地测量记录为 `test-results/black-hole-controls/edge-coverage.json`。
+- 史瓦西盘面降低规律细纹的对比并加入局部相位扰动，调整显示参考温度。探针尾迹按轨迹相邻点之间的胶囊距离形成连续光轨，继续使用原有透镜和前景遮挡路径。本地探针报告为 `test-results/black-hole-probe/report.json`。
+- 星云分隔线按实际工具栏高度与地标简介边界截断，工具栏面板打开时隐藏。回归在四视口测得线尾离底栏至少 10 px。可见光、近红外及分屏截图逐个采样底角状态、署名、眉标与标尺文字后的背景，测得最小对比度约 10.95:1。低内部画质的微弱程序背景星使用亚像素中心和柔和的径向衰减。本地星云报告为 `test-results/orion-cruise/verification.json`。
+
+重新生成并逐图检查了六张指定截图。文件保存在本地 `test-results/`，分别为 `share-links/desktop-black-share.png`、`black-hole-controls/desktop-kerr.png`、`black-hole-controls/desktop-specified.png`、`black-hole-probe/desktop-kerr-dragging.png`、`orion-cruise/phone-split-safe.png` 和 `orion-cruise/desktop-optical.png`。
+
+两档高自旋的桌面导出图中，上下子午线与相邻像素相对亮度差的第 90 百分位均低于 1.5%。生产构建、249 项单测、黑洞控件与探针、星云交互与画质、分享链接和全站联动六项浏览器专项均通过。本地验收汇总为 `work/visual-aa-acceptance/report.json`。

@@ -1,5 +1,12 @@
-import { createIcons, createElement, Camera, Expand, Info, Pause, Play, SlidersHorizontal, X } from 'lucide';
+import { createIcons, createElement, Camera, Expand, Info, MapPin, Pause, Play, SlidersHorizontal, X } from 'lucide';
 import { cruiseCaptions } from './Camera';
+import { Vector3, type PerspectiveCamera } from 'three';
+import { LANDMARKS, type LandmarkId } from './Landmarks';
+import { REFERENCE_WIDTH, referencePosition } from './Field';
+
+const vistaCredit = 'ESO/J. Emerson/VISTA. Acknowledgment: Cambridge Astronomical Survey Unit';
+const creditLicense = 'CC BY 4.0';
+const byId = <T extends HTMLElement = HTMLElement>(id:string) => document.getElementById(id) as T;
 import { QUALITY_PRESETS, type Quality, type ManualQuality } from './Quality';
 
 export class NebulaUI{
@@ -7,7 +14,50 @@ export class NebulaUI{
  private active:string|null=null;
  private noticeTimer=0;
  private playing:boolean|null=null;
- constructor(private actions:UIActions){createIcons({icons:{Camera,Expand,Info,Pause,Play,SlidersHorizontal,X}});this.bind();}
+ private selected?:LandmarkId;
+ private pinsVisible=true;
+ private briefOpener?:HTMLElement;
+ private lastBand='';
+ private readonly optical=byId('interface').querySelector<HTMLAnchorElement>('.image-credit a')!;
+ private readonly infrared=document.createElement('a');
+ private readonly pins=new Map<LandmarkId,HTMLButtonElement>();
+ private readonly dividerLayout=new ResizeObserver(()=>{
+  const host=byId('interface');
+  const dock=host.querySelector('.dock')!.getBoundingClientRect();
+  const brief=byId('landmark-brief').getBoundingClientRect();
+  const bounds=host.getBoundingClientRect();
+  const middle=bounds.left+bounds.width*.5;
+  host.style.setProperty('--dock-height',dock.height+'px');
+  host.style.setProperty('--brief-clearance',(brief.height+8)+'px');
+  host.classList.toggle('brief-crosses-divider',brief.left<middle&&brief.right>middle);
+ });
+ constructor(private actions:UIActions){
+  this.optical.dataset.bandCredit='optical';
+  this.optical.append(' · '+creditLicense);
+  this.infrared.dataset.bandCredit='infrared';
+  this.infrared.href='https://www.eso.org/public/images/eso1006a/';
+  this.infrared.target='_blank';this.infrared.rel='noreferrer';
+  this.infrared.textContent=vistaCredit+' · '+creditLicense;
+  this.infrared.hidden=true;
+  this.optical.after(this.infrared);
+  this.dividerLayout.observe(byId('interface'));
+  this.dividerLayout.observe(byId('interface').querySelector('.dock')!);
+  this.dividerLayout.observe(byId('landmark-brief'));
+  document.querySelector('.science-credits')!.append(this.optical.cloneNode(true),this.infrared.cloneNode(true));
+  for(const target of LANDMARKS){
+   const option=document.createElement('button');
+   option.className='icon-button text-button';
+   option.textContent=target.name;option.dataset.landmark=target.id;
+   byId('landmark-options').append(option);
+   const pin=document.createElement('button');
+   pin.className='orion-pin icon-button';pin.dataset.pin=target.id;
+   pin.setAttribute('aria-label',target.name);
+   pin.innerHTML='<i data-lucide="map-pin" aria-hidden="true"></i><span></span>';
+   pin.querySelector('span')!.textContent=target.name;pin.hidden=true;
+   byId('orion-pins').append(pin);
+   this.pins.set(target.id,pin);
+  }
+  createIcons({icons:{Camera,Expand,Info,MapPin,Pause,Play,SlidersHorizontal,X}});this.bind();}
  private bind(){
   const signal=this.events.signal;
   const click=(id:string,fn:()=>void)=>document.getElementById(id)!.addEventListener('click',fn,{signal});
@@ -16,6 +66,27 @@ export class NebulaUI{
   click('settings-button',()=>this.togglePanel('settings'));
   click('quality-button',()=>this.togglePanel('settings','quality-button'));
   click('science-button',()=>this.togglePanel('science'));
+  click('bands-button',()=>this.togglePanel('bands'));
+  click('landmarks-button',()=>this.togglePanel('landmarks'));
+  click('share-button',()=>{this.closePanel();this.actions.share();});
+  click('close-brief',()=>this.closeBrief());
+  click('band-split',()=>this.actions.toggleSplit());
+  click('show-pins',()=>{
+   this.pinsVisible=!this.pinsVisible;byId('show-pins').setAttribute('aria-pressed',String(this.pinsVisible));
+   this.actions.refresh();
+  });
+  byId<HTMLSelectElement>('band-mode').addEventListener('change',event=>{
+   this.actions.band(Number((event.target as HTMLSelectElement).value));
+  },{signal});
+  byId<HTMLInputElement>('infrared').addEventListener('input',event=>{
+   this.actions.band((event.target as HTMLInputElement).valueAsNumber);
+  },{signal});
+  for(const button of document.querySelectorAll<HTMLButtonElement>('[data-landmark],[data-pin]')){
+   button.addEventListener('click',()=>{
+    const id=(button.dataset.landmark??button.dataset.pin) as LandmarkId;
+    this.closePanel(false);this.actions.landmark(id,button.dataset.pin?button:byId('landmarks-button'));
+   },{signal});
+  }
   click('fullscreen-button',()=>{void(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>this.notice('当前浏览器不支持全屏'));});
   document.addEventListener('fullscreenchange',()=>{
    const button=document.getElementById('fullscreen-button')!,label=document.fullscreenElement?'退出全屏':'全屏';
@@ -23,21 +94,45 @@ export class NebulaUI{
    button.querySelector('span')!.textContent=label;
   },{signal});
   for(const button of document.querySelectorAll('.close-panel'))button.addEventListener('click',()=>this.closePanel(),{signal});
+  byId('interface').addEventListener('focusin',event=>{
+   const target=event.target as HTMLElement;
+   if(target.matches(':focus-visible')&&target.closest('.panel')&&!target.closest('.panel-header')){
+    target.scrollIntoView({block:'nearest',inline:'nearest'});
+   }
+  },{signal});
   document.querySelector<HTMLSelectElement>('#quality')!.addEventListener('change',e=>this.actions.quality((e.target as HTMLSelectElement).value as Quality),{signal});
   for(const id of ['exposure','stars'] as const)document.getElementById(id)!.addEventListener('input',e=>{
    const value=Number((e.target as HTMLInputElement).value);
    document.getElementById(id+'-value')!.textContent=value.toFixed(2);this.actions[id](value);
   },{signal});
   document.addEventListener('keydown',e=>{
-   if(e.key==='Escape'&&this.active){e.preventDefault();this.closePanel();return;}
+   if(e.key==='Escape'){
+    if(this.active){e.preventDefault();this.closePanel();return;}
+    if(!byId('landmark-brief').hidden){e.preventDefault();this.closeBrief();return;}
+   }
+   if(e.key==='Tab'&&this.active){
+    const focusable=Array.from(byId(this.active+'-panel').querySelectorAll<HTMLElement>('button,a,input,select'))
+     .filter(node=>!node.closest('[hidden]'));
+    const first=focusable[0],last=focusable.at(-1);
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+    if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+    return;
+   }
    if((e.target as HTMLElement).closest('input,select,textarea,button,a')||e.ctrlKey||e.metaKey||e.altKey)return;
-   if(e.code==='Space'){e.preventDefault();this.actions.cruise();}
+   if(e.code==='Space'||e.key.toLowerCase()==='c'){e.preventDefault();this.actions.cruise();}
+   if(e.key.toLowerCase()==='i')this.actions.switchBand();
+   if(e.key.toLowerCase()==='r')this.actions.landmark('overview');
+   if(e.key==='+'||e.key==='=')this.actions.zoom(1.19);
+   if(e.key==='-')this.actions.zoom(1/1.19);
+   const index=Number(e.key)-1;
+   if(e.key.length===1&&LANDMARKS[index])this.actions.landmark(LANDMARKS[index].id);
   },{signal});
   document.addEventListener('pointerdown',e=>{
-   if(this.active&&!(e.target as HTMLElement).closest('.panel,#settings-button,#science-button,#quality-button'))this.closePanel(false);
+   if(this.active&&!(e.target as HTMLElement).closest('.panel,[aria-controls$="-panel"]'))this.closePanel(false);
   },{signal});
  }
  private opener='';
+ private projectedCamera?:PerspectiveCamera;
  private togglePanel(name:string,opener=name+'-button'){
   const open=this.active!==name;this.closePanel(false);
   if(open){
@@ -45,6 +140,7 @@ export class NebulaUI{
    this.opener=opener;
    document.getElementById(name+'-button')!.setAttribute('aria-expanded','true');
    if(name==='settings')document.getElementById('quality-button')!.setAttribute('aria-expanded','true');
+   this.actions.refresh();
    if(opener==='quality-button')document.getElementById('quality')!.focus();
    else document.getElementById(name+'-panel')!.querySelector<HTMLButtonElement>('button')!.focus();
   }
@@ -55,6 +151,7 @@ export class NebulaUI{
   document.getElementById(name+'-button')!.setAttribute('aria-expanded','false');
   if(name==='settings')document.getElementById('quality-button')!.setAttribute('aria-expanded','false');
   if(focus)document.getElementById(this.opener)!.focus();
+  this.actions.refresh();
  }
  sync(playing:boolean,shot:number,mode:Quality,quality:ManualQuality,fps:number){
   if(this.playing!==playing){
@@ -66,18 +163,99 @@ export class NebulaUI{
    button.setAttribute('aria-pressed',String(playing));
   }
   const caption=cruiseCaptions[shot];
-  document.getElementById('live-status')!.textContent=playing?'自动巡游中':'巡游已暂停';
-  document.getElementById('view-index')!.textContent=caption[0];
-  document.getElementById('view-description')!.textContent=caption[1];
+  document.getElementById('live-status')!.textContent=playing?'自动巡游中':this.selected?'地标跟随':'巡游已暂停';
+  document.getElementById('view-index')!.textContent=playing?caption[0]:'M42 / M43';
+  document.getElementById('view-description')!.textContent=playing?caption[1]:LANDMARKS.find(item=>item.id===this.selected)?.name??'自由观测';
   const label=(mode==='auto'?'自动 · ':'')+QUALITY_PRESETS[quality].label;
   document.getElementById('quality-value')!.textContent=label;
   document.getElementById('quality-button')!.textContent='画质 · '+label;
   document.getElementById('fps-value')!.textContent=playing?(fps?fps.toFixed(0):'测量中'):'已暂停';
  }
+ creditLines(band:number,split:boolean){
+  return [
+   split||band<1?this.optical.textContent:null,
+   split||band>0?this.infrared.textContent:null,
+  ].filter((value):value is string=>Boolean(value));
+ }
+ updateBand(band:number,split:boolean){
+  const signature=`${band}/${split}`;
+  if(signature===this.lastBand)return;
+  this.lastBand=signature;
+  byId<HTMLInputElement>('infrared').value=String(band);
+  byId('infrared-value').textContent=Math.round(band*100)+'%';
+  byId<HTMLSelectElement>('band-mode').value=String(band===0||band===1?band:.5);
+  byId('band-split').setAttribute('aria-pressed',String(split));
+  byId('band-divider').hidden=!split;
+  byId('science-optical').hidden=band===1&&!split;
+  byId('science-infrared').hidden=band===0&&!split;
+  document.querySelectorAll<HTMLElement>('[data-band-credit="optical"]').forEach(el=>{el.hidden=band===1&&!split;});
+  document.querySelectorAll<HTMLElement>('[data-band-credit="infrared"]').forEach(el=>{el.hidden=band===0&&!split;});
+  byId('bands-button').textContent=split?'波段对照':band===0?'可见光':band===1?'近红外':'双波段';
+  byId('bands-button').setAttribute('aria-label','观测波段 · '+byId('bands-button').textContent);
+  byId('interface').classList.toggle('dual-credit',split||(band>0&&band<1));
+ }
+ showBrief(id:LandmarkId,opener?:HTMLElement,focus=false){
+  const location=LANDMARKS.find(item=>item.id===id)!;
+  this.selected=id;
+  this.briefOpener=opener;
+  byId('landmark-title').textContent=location.name;
+  byId('landmark-detail').textContent=location.detail;
+  byId('landmark-band').textContent=location.band;
+  const source=byId<HTMLAnchorElement>('landmark-source');
+  source.href=location.source;source.textContent=location.reference;
+  byId('landmark-brief').hidden=false;
+  if(focus)byId('close-brief').focus({preventScroll:true});
+ }
+ closeBrief(focus=true,clear=false){
+  if(byId('landmark-brief').hidden&&!clear)return;
+  byId('landmark-brief').hidden=true;
+  if(clear)this.selected=undefined;
+  if(focus){
+   const opener=this.briefOpener;
+   // A pin can be hidden under its own brief. Lay it out again before choosing
+   // where focus returns, once the brief's rectangle is gone.
+   if(opener?.dataset.pin&&this.projectedCamera)this.project(this.projectedCamera);
+   (opener?.getClientRects().length?opener:byId('landmarks-button')).focus();
+  }
+  this.actions.refresh();
+ }
+ project(camera:PerspectiveCamera){
+  this.projectedCamera=camera;
+  const width=innerWidth,height=innerHeight;
+  const taken=Array.from(document.querySelectorAll<HTMLElement>('.topbar,.dock,.panel,.scene-title,.view-caption,.image-credit,#orion-scale'))
+   .filter(el=>!el.hidden&&el.getClientRects().length).map(el=>el.getBoundingClientRect());
+  if(!this.pinsVisible||this.active){
+   for(const pin of this.pins.values())pin.hidden=true;
+  }else{
+   const sorted=LANDMARKS.slice().sort((a,b)=>Number(b.id===this.selected)-Number(a.id===this.selected));
+   for(const item of sorted){
+    const pin=this.pins.get(item.id)!;
+    const xyz=new Vector3(...referencePosition(...item.position)).project(camera);
+    const x=(.5+.5*xyz.x)*width,y=(.5-.5*xyz.y)*height;
+    if(x<20||x>width-20||y<22||y>height-22||xyz.z>1){pin.hidden=true;continue;}
+    pin.hidden=false;pin.style.left=x+'px';pin.style.top=y+'px';
+    const bounds=pin.getBoundingClientRect();
+    if(bounds.left<8||bounds.right>width-8||taken.some(rect=>
+     bounds.left<rect.right+8&&bounds.right+8>rect.left&&bounds.top<rect.bottom+8&&bounds.bottom+8>rect.top)){
+     pin.hidden=true;continue;
+    }
+    taken.push(bounds);pin.setAttribute('aria-pressed',String(item.id===this.selected));
+   }
+  }
+  const fov=camera.fov*Math.PI/180,depth=camera.position.z;
+  const pixelsPerImage=REFERENCE_WIDTH*height/(2*Math.tan(fov/2)*Math.max(1,depth));
+  const arc=Math.min(10,Math.max(1,Math.floor(104*30.03/Math.max(1,pixelsPerImage))));
+  byId('orion-scale').querySelector('span')!.style.width=Math.max(24,pixelsPerImage*arc/30.03)+'px';
+  byId('orion-scale').querySelector('output')!.textContent=`${arc}′ · 约 ${(arc/30.03*11.8).toFixed(1)} 光年`;
+ }
  notice(message:string){
   const host=document.getElementById('notice')!;host.textContent=message;host.hidden=false;
   clearTimeout(this.noticeTimer);this.noticeTimer=window.setTimeout(()=>{host.hidden=true;},3500);
  }
- dispose(){this.events.abort();clearTimeout(this.noticeTimer);}
+ dispose(){this.dividerLayout.disconnect();this.events.abort();clearTimeout(this.noticeTimer);}
 }
-export interface UIActions{cruise:()=>void;capture:()=>void;quality:(value:Quality)=>void;exposure:(value:number)=>void;stars:(value:number)=>void}
+export interface UIActions{
+ cruise:()=>void;capture:()=>void;quality:(value:Quality)=>void;exposure:(value:number)=>void;stars:(value:number)=>void;
+ band:(value:number)=>void;switchBand:()=>void;toggleSplit:()=>void;landmark:(id:LandmarkId,opener?:HTMLElement)=>void;
+ zoom:(factor:number)=>void;refresh:()=>void;share:()=>void;
+}

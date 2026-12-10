@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { launchBrowser } from './browser-launch.mjs';
 
 const url = new URL('/black-hole/', process.env.ATLAS_URL || 'http://127.0.0.1:3000');
@@ -8,7 +9,9 @@ const out = 'test-results/black-hole-probe';
 const viewports = [
   ['desktop', 1440, 900], ['phone', 390, 844], ['short', 800, 450], ['compact', 640, 360],
 ];
-const browser = await launchBrowser();
+const browser = await launchBrowser(process.env.ATLAS_SOFTWARE_RENDERER ? {
+  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],
+} : {});
 const report = [];
 await mkdir(out, { recursive: true });
 
@@ -27,6 +30,82 @@ function pixelDiff(base, next, threshold = 8) {
     if (dg > dr + 9 && db > dr + 9) cyan++;
   }
   return { changed, cyan };
+}
+
+function measureBeacon(off,on,projected) {
+  const a=PNG.sync.read(off),b=PNG.sync.read(on);
+  let contrast=0,directPixels=0;
+  for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++){
+    const i=(y*a.width+x)*4;
+    const red=b.data[i]-a.data[i],green=b.data[i+1]-a.data[i+1],blue=b.data[i+2]-a.data[i+2];
+    contrast+=Math.max(0,green-red)+Math.max(0,blue-red);
+    if(Math.hypot(x-projected.x*a.width,y-projected.y*a.height)<=10&&Math.max(red,green,blue)>8)directPixels++;
+  }
+  return {contrast,directPixels};
+}
+
+async function verifyOcclusion() {
+  const width=800,height=450,cases=[];
+  for(const side of ['front','back'])for(const control of [false,true]){
+    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+    try {
+      if(control)await page.addInitScript(()=>{
+        const shaderSource=WebGL2RenderingContext.prototype.shaderSource;
+        WebGL2RenderingContext.prototype.shaderSource=function(shader,source){
+          // Bypass preceding disk intersections for probe light only. Leave
+          // local opacity, ray paths, disk/sky light and capture unchanged.
+          const marker='hit.probeLight += hit.transmittance * (1. - disk.a * .53) * glow;';
+          if(source.includes(marker)){
+            window.probeForegroundControl=true;
+            source=source.replace(marker,'hit.probeLight += (1. - disk.a * .53) * glow;');
+          }
+          return shaderSource.call(this,shader,source);
+        };
+      });
+      const azimuth=Math.PI/2-1.79+(side==='back'?Math.PI:0);
+      const view=new URL(url);
+      view.search=new URLSearchParams({v:'1',p:'0',t:'24',spin:'.94',cam:[.96,1.31,azimuth,0,0,0].join('~')}).toString();
+      await page.goto(view.href);
+      await page.waitForFunction(()=>window.observatory?.getState().ready&&document.querySelector('#loading').hidden);
+      await page.evaluate(()=>window.observatory.setQuality('low'));
+      await page.waitForFunction(()=>window.observatory.getState().idle);
+      const state=await page.evaluate(()=>window.observatory.getState());
+      assert.deepEqual(state.shaderErrors,[]);
+      assert.equal(await page.evaluate(()=>Boolean(window.probeForegroundControl)),control);
+      const camera=new PerspectiveCamera(45,width/height,.1,1000);
+      camera.position.fromArray(state.position);
+      camera.lookAt(...state.camera.target);
+      camera.updateMatrixWorld();
+      const {radius,angle}=state.probe;
+      const p=new Vector3(radius*Math.cos(angle),0,radius*Math.sin(angle)).project(camera);
+      const projected={x:(p.x+1)/2,y:(1-p.y)/2};
+      const direct=await page.evaluate(({x,y})=>window.observatory.pickVacuum(x,y).structure,projected);
+      const sample=async()=>{
+        const hidden=await page.addStyleTag({content:'#interface,#notice{visibility:hidden!important}'});
+        try{return await page.locator('#universe').screenshot();}
+        finally{await hidden.evaluate(style=>style.remove());}
+      };
+      const off=await sample();
+      await page.locator('#probe-button').click();
+      await page.waitForFunction(()=>window.observatory.getState().idle);
+      const on=await sample();
+      const measured=measureBeacon(off,on,projected);
+      if(side==='back'){
+        assert.equal(direct,'shadow');
+        assert.equal(measured.directPixels,0,'Direct far-side beacon leaked into the vacuum shadow');
+        await writeFile(`${out}/desktop-kerr-far-side${control?'-control':''}.png`,on);
+      }
+      cases.push({side,control,projected,direct,...measured});
+    } finally {
+      await page.close();
+    }
+  }
+  const [front,frontControl,back,backControl]=cases;
+  assert.ok(front.contrast>2000&&back.contrast>2000,'The lensed probe must remain visible in both views');
+  const frontChange=1-front.contrast/frontControl.contrast;
+  const backChange=1-back.contrast/backControl.contrast;
+  assert.ok(Math.abs(frontChange)<.05&&backChange>.10,JSON.stringify({frontChange,backChange}));
+  return {spin:.94,cases,frontChange,backChange};
 }
 
 try {
@@ -143,7 +222,7 @@ try {
       await page.waitForFunction(() => window.observatory.getState().probe.phase === 'arrived', null, { timeout: 120_000 });
       await page.evaluate(() => window.observatory.setPaused(true));
       const end = (await read()).probe;
-      const zones = await page.evaluate(() => Array.from(window.probeZones));
+      const zones = await page.evaluate(() => Array.from(new Set([...window.probeZones,window.observatory.getState().probe.zone])));
       assert.deepEqual(zones, ['outer', 'isco', 'photon', 'freeze', 'horizon']);
       assert.ok(end.radius === 1 && end.time > moving.time && end.redshift > 1e7);
       await page.waitForFunction(() => document.querySelector('#probe-zone').textContent.includes('已抵达视界'));
@@ -152,15 +231,35 @@ try {
       assert.ok((await page.locator('#probe-radius-line').getAttribute('points')).split(' ').length > 10);
       await screenshot('curves');
       await page.locator('.probe-note').scrollIntoViewIfNeeded();
-      assert.match(await page.locator('.probe-note').innerText(), /史瓦西真空度规.*忽略盘面阻力.*可见性增强/);
+      assert.match(await page.locator('.probe-note').innerText(), /真空类时测地线.*光行时差.*弯曲光线/);
       await page.locator('#close-probe').click();
       await page.evaluate(() => window.observatory.setTime(24));
       const offAgain = await canvasOnly();
       // A handful of near-critical GPU samples can round differently after redraw.
       const offResidual = pixelDiff(off, offAgain, 8).changed;
       assert.ok(offResidual <= 4, `${name} disabled overlay changes ${offResidual} default pixels`);
+      let kerr;
+      if(name==='desktop'){
+        await page.evaluate(()=>window.observatory.setSpin(.94));
+        await page.locator('#probe-button').click();
+        await page.locator('#probe-preset').selectOption('radial');
+        const initial=(await read()).probe;
+        await page.locator('#probe-run').click();
+        const samples=[initial];
+        for(const radius of [6.6,4,2,1.15]){
+          await page.waitForFunction(value=>window.observatory.getState().probe.radius<value,radius,{timeout:90000});
+          samples.push((await read()).probe);
+        }
+        await page.evaluate(()=>window.observatory.setPaused(true));
+        const rotating=(await read()).probe;
+        const curve=samples.map(({radius,angle,tau})=>({radius,angle,tau}));
+        const angularRates=curve.slice(1).map((sample,i)=>(sample.angle-curve[i].angle)/(sample.tau-curve[i].tau));
+        assert.ok(angularRates.every((speed,i)=>speed>0&&(!i||speed>angularRates[i-1])));
+        kerr={spin:.94,initialAngle:initial.angle,angle:rotating.angle,properTime:rotating.tau,curve,angularRates};
+        await screenshot('kerr-dragging');
+      }
       assert.deepEqual(errors, []);
-      report.push({ name, width, height, delta, trail, offResidual, zones, iscoRadius: isco.radius, end, layout });
+      report.push({ name, width, height, delta, trail, offResidual, zones, iscoRadius: isco.radius, end, layout, kerr });
       await writeFile(`${out}/report.json`, JSON.stringify(report, null, 2));
       console.log(name, 'probe passed', delta, trail);
     } catch (error) {
@@ -170,6 +269,12 @@ try {
     } finally {
       await context.close();
     }
+  }
+  const desktop=report.find(item=>item.name==='desktop');
+  if(desktop){
+    desktop.occlusion=await verifyOcclusion();
+    console.log('Kerr foreground transfer',JSON.stringify(desktop.occlusion));
+    await writeFile(`${out}/report.json`,JSON.stringify(report,null,2));
   }
 } finally {
   await browser.close();

@@ -2,14 +2,16 @@ export const QUALITY_LEVELS = ['minimal', 'smooth', 'low', 'high'] as const;
 export type ManualQuality = typeof QUALITY_LEVELS[number];
 export type Quality = 'auto' | ManualQuality;
 export const QUALITY_PRESETS = {
-  high: { label: '精细', pixels: 1250000, ratio: 1.10, volumeSteps: 176, starSteps: 48, noiseLayers: 3, backgroundStars: 8000, selfShadow: true },
-  low: { label: '节能', pixels: 480000, ratio: .85, volumeSteps: 96, starSteps: 48, noiseLayers: 3, backgroundStars: 8000, selfShadow: true },
-  smooth: { label: '流畅', pixels: 240000, ratio: .65, volumeSteps: 48, starSteps: 16, noiseLayers: 2, backgroundStars: 3000, selfShadow: true },
-  minimal: { label: '极简', pixels: 100000, ratio: .50, volumeSteps: 24, starSteps: 8, noiseLayers: 1, backgroundStars: 1000, selfShadow: false },
+  high: { label: '精细', pixels: 2200000, ratio: 1.5, volumeSteps: 128, starSteps: 48, noiseLayers: 3, backgroundStars: 8000, shadowSteps: 4 },
+  low: { label: '节能', pixels: 480000, ratio: .85, volumeSteps: 72, starSteps: 24, noiseLayers: 2, backgroundStars: 6000, shadowSteps: 3 },
+  smooth: { label: '流畅', pixels: 240000, ratio: .65, volumeSteps: 48, starSteps: 16, noiseLayers: 1, backgroundStars: 3000, shadowSteps: 1 },
+  minimal: { label: '极简', pixels: 100000, ratio: .50, volumeSteps: 32, starSteps: 8, noiseLayers: 1, backgroundStars: 1000, shadowSteps: 0 },
 } as const;
 export function isQuality(value: unknown): value is Quality {
   return value === 'auto' || QUALITY_LEVELS.includes(value as ManualQuality);
 }
+export const initialQuality = (software: boolean, mobile: boolean): ManualQuality =>
+  software ? 'low' : mobile ? 'smooth' : 'high';
 
 /** Aggregate complete one-second windows; no decisions from one isolated frame.
  * GPU work is represented by RAF elapsed time. Initialization, resizes and
@@ -17,7 +19,7 @@ export function isQuality(value: unknown): value is Quality {
  */
 export class AutoQuality {
   mode: Quality = 'auto';
-  current: ManualQuality = 'low';
+  current: ManualQuality;
   fps = 0;
   windows = 0;
   changes = 0;
@@ -28,10 +30,11 @@ export class AutoQuality {
   private excludedUntil = 0;
   private upgradeAfter = 0;
   private trial: { previous: ManualQuality; seconds: number } | null = null;
+  constructor(readonly initial: ManualQuality = 'low') { this.current = initial; }
 
   setMode(mode: Quality, now: number) {
     this.mode = mode;
-    this.current = mode === 'auto' ? 'low' : mode;
+    this.current = mode === 'auto' ? this.initial : mode;
     this.trial = null;
     this.upgradeAfter = 0;
     this.fps = 0;

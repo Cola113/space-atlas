@@ -282,3 +282,14 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
   #probe-button { padding-inline: 8px; }
   #probe-button svg { display: none; }
 }
+.science-overlay { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.science-overlay svg { width:100%; height:100%; display:block; }
+.science-overlay path { fill:none; stroke:currentColor; stroke-width:1.15; vector-effect:non-scaling-stroke; }
+.guide-horizon { color:var(--nasa-text-soft); stroke-dasharray:2 4; }
+.guide-isco { color:var(--nasa-text); stroke-dasharray:5 4; }
+.guide-shadow { color:var(--nasa-signal, #FC3D21); }
+.guide-legend { position:absolute; top:calc(var(--safe-top) + 76px); left:calc(var(--safe-left) + var(--gutter)); display:flex; flex-wrap:wrap; gap:8px; max-width:calc(100% - 32px); color:var(--nasa-text-soft); font:10px var(--nasa-font-mono); text-shadow:0 1px 4px #000; }
+.guide-legend span { background:var(--nasa-surface-solid); padding:5px; border-radius:4px; }
+.mass-readout { font-family:var(--nasa-font-mono); font-variant-numeric:tabular-nums; }
+#science-guides { border:1px solid var(--border); }
+#science-guides[aria-pressed=true] { color:var(--nasa-text); background:var(--nasa-surface-solid); }

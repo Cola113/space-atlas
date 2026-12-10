@@ -1,49 +1,72 @@
 uniform mat4 uCameraMatrix;
 uniform vec3 uEye;
+uniform vec3 uCluster;
 uniform float uAspect;
 uniform float uFov;
-uniform float uExposure;
+uniform float uImageFootprint;
 uniform int uSteps;
-uniform bool uSelfShadow;
+uniform int uShadowSteps;
 varying vec2 vUv;
 // FIELD_FUNCTIONS
+
 void main(){
  vec2 ndc=vUv*2.-1.;
  vec3 ray=normalize(mat3(uCameraMatrix)*vec3(ndc.x*uAspect*uFov,ndc.y*uFov,-1.));
  vec2 range=intersectCloud(uEye,ray);
- vec3 rgb=vec3(.00006,.00009,.00016);float trans=1.;
+ float band=bandAt(vUv.x);
+ vec3 rgb=vec3(.00016,.00021,.00034);float trans=1.;
+ vec2 uvMoment=vec2(0.);
+ float emitted=0.;
  if(range.y>range.x){
   float stepSize=(range.y-range.x)/float(uSteps);
-  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float projection=max(.22,abs(ray.z));
+  float obliquity=length(ray.xy);
   for(int i=0;i<192;i++){
-   if(i>=uSteps||trans<.007)break;
-   vec3 p=uEye+ray*(range.x+(float(i)+jitter)*stepSize);
-   float distanceToWall=wallDistance(p);
-   vec4 cell=field(p);float ext=extinction(cell);
-   float alpha=1.-exp(-ext*stepSize);
-   // A soft emitting stratum preserves the observation without a solid textured surface.
+   if(i>=uSteps||trans<.006)break;
+   float distance=range.x+(float(i)+.5)*stepSize;
+   vec3 p=uEye+ray*distance;
+   vec4 cell=field(p);
+   if(cell.r+cell.g<.0007)continue;
    vec2 uv=referenceUv(p);
-   // Broaden the thin emission layer to the sampling footprint while retaining
-   // its integrated energy. Low tiers would otherwise miss the wall between
-   // samples and turn the observation into a diagonal speckle pattern.
-   float profileWidth=max(1.3,stepSize*stepSize*.35);
-   float detailProfile=exp(-distanceToWall*distanceToWall/profileWidth)*sqrt(1.3/profileWidth)*imageMask(uv);
-   float facing=smoothstep(.18,.7,abs(dot(ray,wallNormal(p))));
-   float nearDetail=smoothstep(3.,20.,length(p-uEye));
-   float projection=smoothstep(.55,.94,dot(ray,normalize(p-vec3(0.,0.,44.))));
-   float detailLod=mix(5.,0.,facing)+mix(3.,0.,nearDetail)+(1.-projection)*5.;
-   vec3 observed=textureLod(uDetail,uv,detailLod).rgb;
-   float grain=uNoiseLayers>1?texture(uNoise,p*.09).b:.5;
-   rgb+=trans*observed*detailProfile*stepSize*.32*(.35+facing*.65)*nearDetail*(.3+projection*.7)*(.65+grain*.7);
-   vec3 lightDirection=normalize(vec3(-1.7,1.6,-4.)-p);
-   float shadow=1.;
-   if(uSelfShadow)shadow=exp(-baseField(p+lightDirection*1.2).r*2.);
-   float illumination=.1+1.5/(1.+dot(p-vec3(-1.7,1.6,-4.),p-vec3(-1.7,1.6,-4.))*.03);
-   vec3 color=cloudColor(cell,p)*cell.r*mix(1.15,.14*illumination,cell.b)/max(ext,.0001)*(.18+.82*shadow);
-   rgb+=trans*alpha*color;trans*=1.-alpha;
+   float ext=extinction(cell,band);
+   float alpha=1.-exp(-ext*stepSize);
+   // Footprint in guide texels, including how far a step travels across the
+   // front projection. The dominant image term uses near-pixel native detail.
+   float projectedStep=length(p.xy/(REFERENCE_EYE_DISTANCE-p.z)-ray.xy/max(.22,-ray.z));
+   float footprint=max(distance*uImageFootprint,projectedStep*stepSize*7.);
+   float lod=clamp(log2(max(1.,footprint))+.85*obliquity/projection,0.,3.5);
+   vec3 observed=cloudColor(p,lod,band);
+   vec3 toLight=uCluster-p;
+   float lightDistance=length(toLight);
+   vec3 lightDirection=toLight/max(.001,lightDistance);
+   float depth=0.;
+   for(int j=0;j<4;j++){
+    if(j>=uShadowSteps)break;
+    float h=lightDistance/float(uShadowSteps);
+    depth+=extinction(baseField(p+lightDirection*(float(j)+.5)*h),band)*h;
+   }
+   float shadow=exp(-depth);
+   // Henyey–Greenstein, with cos(scatter angle) = ray · toLight.
+   float g=.47,cosine=dot(ray,lightDirection);
+   float phase=(1.-g*g)/pow(max(.12,1.+g*g-2.*g*cosine),1.5);
+   float light=shadow*phase/(1.+.018*lightDistance*lightDistance);
+   float emission=cell.r*mix(.94,.34,band)*(1.+.38*light+.27*cell.b+.24*cell.a)*imageMask(uv);
+   float contribution=trans*alpha*emission/max(ext,.0001);
+   rgb+=contribution*observed;
+   uvMoment+=contribution*uv;
+   emitted+=contribution;
+   trans*=1.-alpha;
   }
  }
- rgb=1.-exp(-rgb*uExposure*2.5);
+ // Preserve small filaments in the integrated image footprint instead of
+ // increasing the density or brightness of the entire reconstructed stratum.
+ if(emitted>.006){
+  vec2 uv=uvMoment/emitted;
+  vec3 fine=band<.001?textureLod(uDetail,uv,.4).rgb:band>.999?textureLod(uInfrared,uv,.4).rgb:
+   mix(textureLod(uDetail,uv,.4).rgb,textureLod(uInfrared,uv,.4).rgb,band);
+  vec3 soft=band<.001?textureLod(uDetail,uv,3.6).rgb:band>.999?textureLod(uInfrared,uv,3.6).rgb:
+   mix(textureLod(uDetail,uv,3.6).rgb,textureLod(uInfrared,uv,3.6).rgb,band);
+  rgb*=mix(vec3(1.),clamp((fine+.025)/(soft+.025),.4,1.65),.58*smoothstep(.006,.15,emitted));
+ }
  gl_FragColor=vec4(rgb,1.);
- #include <colorspace_fragment>
 }

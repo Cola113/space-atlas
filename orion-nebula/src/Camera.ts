@@ -1,4 +1,5 @@
-import { CatmullRomCurve3, PerspectiveCamera, Vector3 } from 'three';
+import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import { ORION_VIEW_CONE, type OrionShare } from '../../platform/share-state';
 
 export interface Pose { position:number[];target:number[] }
 export const CRUISE_DURATION=96;
@@ -34,25 +35,113 @@ export const cruiseCaptions=[
  ['05 / 外围云带','星光与云气的延伸'],
  ['06 / 全景回望','回望恒星诞生的云海'],
 ] as const;
+export type FreeView = NonNullable<OrionShare['camera']>;
+export const wideView: FreeView = {yaw:0,pitch:0,zoom:1,u:.5,v:.5};
+export function constrainView(view:FreeView):FreeView{
+ const norm=Math.hypot(view.yaw,view.pitch),factor=norm>ORION_VIEW_CONE?ORION_VIEW_CONE/norm:1;
+ return {yaw:view.yaw*factor,pitch:view.pitch*factor,zoom:MathUtils.clamp(view.zoom,1,3.5),
+  u:MathUtils.clamp(view.u,.12,.88),v:MathUtils.clamp(view.v,.12,.88)};
+}
+
 export class NebulaCamera{
  readonly camera=new PerspectiveCamera(48,innerWidth/innerHeight,.03,600);
  private elapsed=0;
  private playing=true;
- private speed=matchMedia('(prefers-reduced-motion: reduce)').matches?.4:1;
- constructor(){this.apply();}
+ private reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ private free?:FreeView;
+ private goal?:FreeView;
+ private transition?:{pose:Pose;fov:number;elapsed:number};
+ private target=new Vector3();
+ constructor(){this.apply(sampleCruisePose(0,this.camera.aspect),48);}
  get cruising(){return this.playing;}
  get time(){return this.elapsed;}
  get shot(){return Math.floor(this.elapsed/CRUISE_DURATION*positions.length);}
- pose():Pose{return {position:this.camera.position.toArray(),target:targetCurve.getPoint(this.elapsed/CRUISE_DURATION).toArray()};}
- toggleCruise(){this.playing=!this.playing;}
- restore(seconds:number,playing:boolean){this.elapsed=cruiseTime(seconds);this.playing=playing;this.apply();}
- resize(width:number,height:number){this.camera.aspect=width/height;this.camera.updateProjectionMatrix();this.apply();}
- update(dt:number){
-  if(this.playing)this.elapsed=cruiseTime(this.elapsed+Math.max(0,Math.min(.05,dt))*this.speed);
-  this.apply();
+ get view(){return this.free?{...this.free}:undefined;}
+ get moving(){return this.playing||Boolean(this.transition||this.goal);}
+ pose():Pose{return {position:this.camera.position.toArray(),target:this.target.toArray()};}
+ private startTransition(){
+  if(!this.reduced)this.transition={pose:this.pose(),fov:this.camera.fov,elapsed:0};
  }
- private apply(){
-  const pose=sampleCruisePose(this.elapsed,this.camera.aspect);
-  this.camera.position.fromArray(pose.position);this.camera.lookAt(new Vector3().fromArray(pose.target));this.camera.updateMatrixWorld();
+ toggleCruise(){
+  this.playing=!this.playing;
+  if(this.playing&&this.free){
+   this.startTransition();
+   this.free=this.goal=undefined;
+  }
+ }
+ restore(seconds:number,playing:boolean,view?:FreeView){
+  this.elapsed=cruiseTime(seconds);this.playing=playing;
+  this.free=view&&!playing?constrainView(view):undefined;
+  this.goal=this.transition=undefined;
+  this.update(0);
+ }
+ resize(width:number,height:number){
+  this.camera.aspect=width/height;
+  this.camera.updateProjectionMatrix();
+  this.update(0);
+ }
+ private takeOver(){
+  this.playing=false;
+  if(this.free)return;
+  this.startTransition();
+  const d=this.camera.position.clone().sub(this.target);
+  const baseline=44*Math.max(1,.85/Math.max(.2,this.camera.aspect));
+  this.free=constrainView({yaw:Math.atan2(d.x,d.z),pitch:Math.atan2(d.y,Math.hypot(d.x,d.z)),
+   zoom:baseline/d.length(),u:.5+this.target.x/32,v:.5+this.target.y/32});
+ }
+ drag(dx:number,dy:number){
+  this.takeOver();
+  const view=this.goal??this.free!;
+  this.setGoal({...view,yaw:view.yaw-dx*.0036,pitch:view.pitch+dy*.0036});
+ }
+ zoom(factor:number){
+  this.takeOver();
+  const view=this.goal??this.free!;
+  this.setGoal({...view,zoom:view.zoom*factor});
+ }
+ focus(view:FreeView){
+  this.takeOver();
+  this.setGoal(view);
+ }
+ private setGoal(view:FreeView){
+  this.goal=constrainView(view);
+  if(this.reduced){this.free=this.goal;this.goal=undefined;this.update(0);}
+ }
+ update(dt:number){
+  if(this.playing)this.elapsed=cruiseTime(this.elapsed+Math.max(0,Math.min(.07,dt))*(this.reduced?.4:1));
+  if(this.goal&&this.free){
+   const next={...this.free}, blend=1-Math.exp(-dt*9);
+   let remaining=0;
+   for(const key of Object.keys(next) as (keyof FreeView)[]){
+    next[key]=MathUtils.lerp(next[key],this.goal[key],blend);
+    remaining=Math.max(remaining,Math.abs(this.goal[key]-next[key]));
+   }
+   this.free=remaining>.00025?next:this.goal;
+   if(remaining<=.00025)this.goal=undefined;
+  }
+  if(!this.free){
+   this.apply(sampleCruisePose(this.elapsed,this.camera.aspect),48,dt);
+   return;
+  }
+  const {yaw,pitch,zoom,u,v}=this.free;
+  const depth=44*Math.max(1,.85/Math.max(.2,this.camera.aspect));
+  const at=new Vector3((u-.5)*32,(v-.5)*32,0);
+  const eye=new Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+   .multiplyScalar(depth).add(at);
+  const fov=MathUtils.radToDeg(2*Math.atan(Math.tan(MathUtils.degToRad(24))/zoom));
+  this.apply({position:eye.toArray(),target:at.toArray()},fov,dt);
+ }
+ private apply(pose:Pose,fov:number,dt=0){
+  this.camera.position.fromArray(pose.position);this.target.fromArray(pose.target);
+  if(this.transition){
+   this.transition.elapsed+=dt;
+   const t=Math.min(1,this.transition.elapsed/.52),mix=t*t*(3-2*t);
+   this.camera.position.lerp(new Vector3().fromArray(this.transition.pose.position),1-mix);
+   this.target.lerp(new Vector3().fromArray(this.transition.pose.target),1-mix);
+   fov=MathUtils.lerp(this.transition.fov,fov,mix);
+   if(t===1)this.transition=undefined;
+  }
+  this.camera.fov=fov;this.camera.updateProjectionMatrix();
+  this.camera.lookAt(this.target);this.camera.updateMatrixWorld();
  }
 }
