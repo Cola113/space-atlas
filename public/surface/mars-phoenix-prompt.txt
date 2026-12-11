@@ -1,13 +1,10 @@
-# Upgraded 2026-12-11 (gemini-nano-banana-3 via RouteK Gemini Native, 5440x3060 -> 4096x2048)
+# Upgraded 2026-12-11 v2 (gemini-nano-banana-3 via RouteK Gemini Native, real spacecraft photo reference only (zero GPT ref), 5440x3060 -> 4096x2048)
 
-Purpose: Upgrade our 360 x 180 equirectangular Martian arctic panorama (NASA Phoenix landing site, Vastitas Borealis) to razor-sharp true 4K optical lander photography.
-Input image 1 (mars-phoenix-ref.jpg): Exact composition, ultra-flat arctic horizon (~5 deg), and polygonal periglacial ground pattern anchor (meter-scale low-centered/high-centered frost-heave polygons separated by shallow dark-soil troughs with subtle patches of bright pale water-ice frost and scattered flat pebbles).
-Input image 2 (mars-4k.webp): Real NASA Curiosity Martian soil, mineral pebble color, and razor-sharp Mastcam optical grain reference ONLY. Do NOT copy Gediz Vallis hills, cliffs, or boulders.
-Upgrade required: Replace all GPT painterly smoothing with razor-sharp Mastcam/SSI optical Martian surface photography — crisp dusty ochre-brown/pale-tan arctic soil grains, sharply defined polygonal contraction cracks, fine pebbly clasts, delicate thin frost rime inside shaded polygon troughs, and an almost perfectly flat distant arctic horizon. Strictly NO lander deck, NO solar panels, NO mast, NO trenches, NO clouds, NO sky haze.
-Projection & compositing requirements:
-- Full 360 x 180 degree equirectangular spherical panorama viewed from inside a sphere at 1.65 m eye height (NOT a perspective crop, NOT a fisheye, NOT an external globe map).
-- Everything above the exact terrain skyline MUST be uniform pure solid black RGB(0,0,0) empty compositing space for our independent astronomical sky renderer. ZERO stars, ZERO Sun, ZERO planets, ZERO moons, ZERO clouds, ZERO atmospheric haze, ZERO colored horizon glow, ZERO rim halo above the ground silhouette.
-- Ground covers the entire lower hemisphere smoothly down to the bottom nadir edge (no tripod, no hole, no pinched seam). Left and right edges match seamlessly in horizon elevation, rock texture, and lighting.
-- Ultra-sharp optical photographic spacecraft/field-camera micro-detail across every single rock, pebble, dust grain, ice fracture, and distant ridge. COMPLETELY eliminate any soft painterly brush strokes, oil-paint smudging, waxy smoothing, or AI blurriness from the reference image.
-- Soft readable neutral daylight illumination with natural local micro-shadows (no crushed black ground, no overexposed highlights, no baked sunset colors, no lens flare).
-- Forbidden: NO spacecraft, NO landers, NO rovers, NO astronauts, NO flags, NO text, NO borders, NO watermarks (unless explicitly specified above).
+Subject: Full 360-degree equirectangular ground-level panoramic photograph standing on the Vastitas Borealis Arctic plains of Mars at the NASA Phoenix landing site (68.22°N, 234.25°E).
+Reference Images (100% REAL NASA Mars photography):
+- Input 1 (REAL NASA Phoenix PIA13804 Arctic permafrost photo): Match its authentic Martian polygonal patterned ground — gently domed 2–4 meter wide polygonal soil mounds separated by shallow frost-dusted contraction troughs, sparsely scattered with small angular reddish-brown basalt pebbles. NO lander hardware, NO solar panels, NO trenches!
+- Input 2 (REAL NASA Curiosity Mastcam photo): Match its raw, ultra-sharp optical Martian rock crispness, gritty rust-ochre mineral grain, and natural daylight white balance.
+Composition & Realism: Brand-new, ultra-sharp 4K raw Mastcam-Z documentary 360-degree panorama from 1.65 m eye height across an extraordinarily flat, endless Arctic Martian plain stretching to a dead-flat, crisp horizon around 47–49% from top. Sharp polygonal soil mounds, subtle pale dusty frost traces inside shallow polygon troughs, gritty rust-ochre silt, and crisp millimeter-to-centimeter angular pebbles continue continuously down to the bottom nadir.
+Lighting: Crisp low-angle Martian polar daylight casting clean directional shadows across the polygon mounds and pebbles.
+Sky Rule (CRITICAL): The ENTIRE sky above the flat horizon (upper ~47–49%) MUST be 100% PURE SOLID FLAT JET-BLACK (#000000) so the real-time WebGL Martian sky renders cleanly — ZERO salmon/butterscotch sky, ZERO haze gradient, ZERO Sun, ZERO clouds baked in!
+Forbidden: ZERO lander/rover parts, ZERO painterly softness, ZERO blur, ZERO text.

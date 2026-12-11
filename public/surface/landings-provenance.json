@@ -6,7 +6,7 @@
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -20,22 +20,22 @@
           3060
         ]
       },
-      "sourceSha256": "f66e4c73ea34f203deec81e53c27edff916386ba47013b9bb8fa9aa3d59ea336",
+      "sourceSha256": "d7af3d3113e5e101de852d2abf90dd001a5ff7e91e28deedc5d4417159462fad",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "io.webp",
-      "sha256": "54bd610ad09aebe8f2a2199d79c1d437df0f7990ad204940f2d92de1ee6377aa",
-      "bytes": 1510506,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +5.7 deg, max +14.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "a676dfa813b08002b0a8b8fc8a4f8a09a8ded1b9cb4126b63de99dbc18b3d587",
+      "bytes": 2354546,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +10.9 deg, max +14.1 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "titan",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)",
       "sourceDimensions": [
         5440,
         3060
@@ -49,22 +49,28 @@
           3060
         ]
       },
-      "sourceSha256": "158d5ed70452ffe602b096da1c9d5a5e6d6a9f29609477db79e635e628c84e1e",
+      "sourceSha256": "962351a249d8e74ba54390e9885269688f4de2ddf43f12a646b0fb9b29b29366",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "titan.webp",
-      "sha256": "68fdd47b7c084f434647b31600b6435a45cea23bf6d74d943c8efd346aa409e9",
-      "bytes": 1323772,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +9.2 deg, max +12.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "16d60e4756d45558102cd24e097ed8cc31200201525815a45a74c85a1414ed44",
+      "bytes": 1820576,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +5.8 deg, max +11.0 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false).",
+      "sourceReferences": [
+        {
+          "credit": "ESA/NASA Huygens PIA07232 Titan surface",
+          "referenceSha256": "b844b94bbb43e4ff8852699d1e183e511235a3ca82487528588fb00be1b12c16"
+        }
+      ]
     },
     {
       "id": "enceladus",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -78,22 +84,22 @@
           3060
         ]
       },
-      "sourceSha256": "77ca286fe65dd80ea74e222718feacbd64323e03a88b0d7ff3e3480fe7c50efc",
+      "sourceSha256": "866e5eee8c0a36e9adf54129014033787ff5bc1a0a1f57f4c0a5bd988293bba6",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "enceladus.webp",
-      "sha256": "e897b0cb206140034dd702ca9ffaa8ffb7b08d363a58aca8db3d12a9f1b29a68",
-      "bytes": 1207554,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +7.2 deg, max +11.1 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "183574f2930ddc8b6071e9c72000d76a1b92098ee6a0b0fe69bec633afbe3db2",
+      "bytes": 1435532,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +7.8 deg, max +10.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "pluto",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -107,22 +113,22 @@
           3060
         ]
       },
-      "sourceSha256": "1068698edf88b2d7b45334d8a8fa690e82b85c0a90aa8d4587469275ba8e0f2d",
+      "sourceSha256": "b77d1eecd7db23da4c01aca3f10858a5bb47f0b2332c953a22dffbdfe461cf0a",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "pluto.webp",
-      "sha256": "49b5ce1402e2d5fb93b9f3e714f5f98d891dd2f13220c6d85b848852f5134000",
-      "bytes": 1233844,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +7.4 deg, max +12.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "3f6a6f33add9bc3eb322a453535d609937addb1195ebce95a17fc2d33da31ca3",
+      "bytes": 1660464,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +2.8 deg, max +12.0 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "miranda",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -136,22 +142,22 @@
           3060
         ]
       },
-      "sourceSha256": "e58aa87dd7e6c9312b30850926ba0f2f88cd477774b495e6e48b8c8361641ef0",
+      "sourceSha256": "101f04a517d6855918ed560cd4c8815bba80622a84f1532a502b043fa98f00f7",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "miranda.webp",
-      "sha256": "11e00a3ceeccdc2a3389926d59d31f4c0766d053d379b74da1f8c56f8c50ce6b",
-      "bytes": 1671766,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +27.8 deg, max +52.7 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "a2d84d43420238e6b81cdda86d2d6021e031f98d0ae5972188c34a038eaf7317",
+      "bytes": 2245248,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +19.9 deg, max +43.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "mercury",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -165,15 +171,15 @@
           3060
         ]
       },
-      "sourceSha256": "c498712d0b9137d57cee122ce023d2c43d3e6b4194e8687ea3e02d60f71781b2",
+      "sourceSha256": "6585e060ee483bfd11a5d908cb824e19adc01afb11c6a585da27141944f454c9",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "mercury.webp",
-      "sha256": "57de5ccdafa8200bcc026cf70c9fccc59fba341fd837bc89163cce1a71afde26",
-      "bytes": 1628518,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +18.8 deg, max +21.1 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "812acb47e13f3b357268d42f8823b9ccc40105d0baec5a246e7882e4681361c6",
+      "bytes": 2000348,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +11.9 deg, max +13.4 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "mars",
@@ -221,7 +227,7 @@
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)",
       "sourceDimensions": [
         5440,
         3060
@@ -235,22 +241,28 @@
           3060
         ]
       },
-      "sourceSha256": "061d9d6867268d61b95ea96417f2360d721b9307e1ae460c219c0f76180732be",
+      "sourceSha256": "51ed27079c317399d564d58a16caae556c621ea9099b67d15ed8e9c7f3889298",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "moon-farside.webp",
-      "sha256": "b3aace3677d883dfe4719f62ad419b65b52e428fb84b212fd892424d7e83b3c6",
-      "bytes": 1469178,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +7.2 deg, max +9.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "27d46385a90effab6b16bf1d72805cf9d1ce5cf898481f504e89ce3bbd5b3c2b",
+      "bytes": 1787694,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +4.7 deg, max +9.1 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false).",
+      "sourceReferences": [
+        {
+          "credit": "NASA Apollo 15 JSC2007e045379 lunar regolith",
+          "referenceSha256": "a02656ec44b12d688997b4f415f47bff1a5deefc2a284cfa6a7abf058f065d0c"
+        }
+      ]
     },
     {
       "id": "pluto-charonface",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -264,22 +276,22 @@
           3060
         ]
       },
-      "sourceSha256": "566f0035f5ab9e090e055dfa4a50e3357fcc4327f3ffc1bad21d9401da762511",
+      "sourceSha256": "881328ac2d0ab9e3758f6bd28e57a5c1f75c2f9a6cbeafacbfa846e1a2651b30",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "pluto-charonface.webp",
-      "sha256": "b284368864e40c31556f19db5715733e5bd2719baf0c920f75d9c0778186b510",
-      "bytes": 1561414,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +6.7 deg, max +9.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "279b7b72df50cfe62410183d23c78f9faed8c08d130ed583dd914e1afcc3c7f3",
+      "bytes": 2040808,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +4.6 deg, max +9.0 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "mercury-pole",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -293,22 +305,22 @@
           3060
         ]
       },
-      "sourceSha256": "a68f9a37df1120fe59882e57fc9d8ea820732199481e8375556d070987f291a0",
+      "sourceSha256": "fd3d70274413612a3d81c70a8bfce7a217f6af1c81f699bfa3cbfd7387b96952",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "mercury-pole.webp",
-      "sha256": "f7bdbf1dba2598fd84110f8bd04d7db4c134d6258d9ab3aea49b7aff46369281",
-      "bytes": 1331824,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med -1.4 deg, max +1.3 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "6213102609f40a4badd91bba60926feb9de718fafc9996797164a7c717724a7a",
+      "bytes": 1820740,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +0.4 deg, max +1.1 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "io-subjovian",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -322,22 +334,22 @@
           3060
         ]
       },
-      "sourceSha256": "ccf6a9f1ea0f1e8bbcc1fb2a70ca87e79bf4695e282196bb2763901f97a0388c",
+      "sourceSha256": "c57e14eb6f62a3180dce53931fcead01d8aa1c89813334bf4d9a4a91a00136c2",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "io-subjovian.webp",
-      "sha256": "ca7dff56ce06b0141edf077ca04d23a6829169e7a90efa8b0314ba8bdd33492f",
-      "bytes": 1670268,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +13.4 deg, max +17.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "b3f20b0e7489f30d0c39dd6d96b9fcf8ee8263ffd0c2b68b1743c63be340b109",
+      "bytes": 2251720,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +12.6 deg, max +15.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "europa-subjovian",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -351,22 +363,22 @@
           3060
         ]
       },
-      "sourceSha256": "99107d23f4e979de1b488766c203ebe9e59d41f4e98e9aa9854bc8687fc0ce05",
+      "sourceSha256": "d27259c5879747fb431562edcaa9bea13640e2a337774a4135cc3b38f0be473f",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "europa-subjovian.webp",
-      "sha256": "e52ed449988390d827821705a6caf7ba5409fa003f3da04a6b07611e52202385",
-      "bytes": 1110814,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +6.9 deg, max +7.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "6b52e1011e876a89f735acc3f6f241ad5752a6bd71b3cd0c2e452c2bd2c937de",
+      "bytes": 1681926,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +4.6 deg, max +6.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "mars-phoenix",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)",
       "sourceDimensions": [
         5440,
         3060
@@ -380,22 +392,32 @@
           3060
         ]
       },
-      "sourceSha256": "8fc60291377052b9ea7f4f5771edd83f70529810edd3b96595634ce5690af0ca",
+      "sourceSha256": "528f895061bd5e959e4a05bb8ba2ee8029b9ff16b7d1e8247dea51d5455e2d0f",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "mars-phoenix.webp",
-      "sha256": "e71037a2103adebd1e2c16dc84d0193bafb37f0a61a830c04a1f8b73b0392f2b",
-      "bytes": 1678986,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +5.0 deg, max +6.0 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "4f9236454beb271926ccbb1f169c85f23c89c614b3d58482387d600bb9455e95",
+      "bytes": 1856896,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +4.6 deg, max +5.0 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false).",
+      "sourceReferences": [
+        {
+          "credit": "NASA/JPL Phoenix PIA13804 permafrost",
+          "referenceSha256": "f4f9bf68420c87a7eba43f99616d03bbd3d32b9f678ab0123617e97b9d1f1f23"
+        },
+        {
+          "credit": "NASA/JPL Curiosity PIA26410 soil color",
+          "referenceSha256": "4d3738f1770763d0eed382b75d3aba7497b277fa6c588429c37f32d3fc6c645b"
+        }
+      ]
     },
     {
       "id": "charon",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -409,22 +431,22 @@
           3060
         ]
       },
-      "sourceSha256": "d6451000254b354c8549e6865b7c12be034f4a8fc6083b5fa608b75c679fbe82",
+      "sourceSha256": "4c72c228340451cdc64eecef025e2798f6809f8f526b5973283afbdb27e13fc2",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "charon.webp",
-      "sha256": "821c80f5b8d5495f22a799e54eb805d7af4e9019d96c443a9b60064328220291",
-      "bytes": 1398112,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +17.3 deg, max +24.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "6d2ceb6747c67bf4d206cbc52e4f683b225492c11ea6245c7e9c4d69eac03e94",
+      "bytes": 2033802,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +7.6 deg, max +21.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "venus",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)",
       "sourceDimensions": [
         5440,
         3060
@@ -438,22 +460,28 @@
           3060
         ]
       },
-      "sourceSha256": "6b7d8ad7c611cce1237519099c748d39e7f566eb335c06662f8b286d4cb55908",
+      "sourceSha256": "68caa74301c1a4cbefae0156df8a94d3e413b0c28ebd14e9d77ea11ab206ae8a",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "venus.webp",
-      "sha256": "6ad9b75dbcb3906c6dabba57f7249984975a190332805bdf59192b97accab04e",
-      "bytes": 1643836,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +19.4 deg, max +20.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "9e008574f2cedde68f7f4d5e42ace54ae7f5bfa0729a04bf68ae35393ecb3f10",
+      "bytes": 1668382,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +11.0 deg, max +15.6 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false).",
+      "sourceReferences": [
+        {
+          "credit": "USSR/NASA Venera 13 lander panorama V13_vg261_262",
+          "referenceSha256": "fd9be06bf3460276da9aaf75798c01c18f6ed0756ceee89c4b540257d7ffa674"
+        }
+      ]
     },
     {
       "id": "ceres",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)",
       "sourceDimensions": [
         5440,
         3060
@@ -467,22 +495,28 @@
           3060
         ]
       },
-      "sourceSha256": "f33bc83de8d54a89e0e88cdd1c269fa1575fe653419ddc7832c7245999ea3867",
+      "sourceSha256": "ef1f9d80ce431ea723395e72ae4976836db865ca1eae51617787bb73a26db407",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "ceres.webp",
-      "sha256": "56e16b901c9f62be3f79200e5d7e05c8708efff7c60575e5cf10720b24c0b20d",
-      "bytes": 1210994,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +8.7 deg, max +10.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "ec897e7f73757f0eeeed735d22acf45e3c3d91509df9035f701c68fc5de38759",
+      "bytes": 1690854,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +7.6 deg, max +9.9 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false).",
+      "sourceReferences": [
+        {
+          "credit": "NASA/JPL Dawn PIA21924 Cerealia Facula",
+          "referenceSha256": "f9f149f2f784d63d2f0ed27429e98e367bb4d2a770db6217dc3be2ceac942f18"
+        }
+      ]
     },
     {
       "id": "earth",
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -496,15 +530,15 @@
           3060
         ]
       },
-      "sourceSha256": "10493f0b97a35e7245f05dd24d9dcb2089ada3aafbc4a9c00b94ea54bf86da95",
+      "sourceSha256": "272097545c3cdc058ddac0e7b011666e8d1a8ecfb22df1ce0557ab33ef4c4db4",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "earth.webp",
-      "sha256": "38e61555d7f5a2ab21fb3f53fa9891c8124ff5d114531e399ba4c4ffe7f22d58",
-      "bytes": 1426764,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med -10.7 deg, max -2.7 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "da083cc3941c1659f3f0888f507147e80abde8b5838106cd0af378921c15f013",
+      "bytes": 1593686,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med -12.4 deg, max -2.7 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     },
     {
       "id": "phobos-60e",
@@ -582,7 +616,7 @@
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)",
       "sourceDimensions": [
         5440,
         3060
@@ -596,15 +630,21 @@
           3060
         ]
       },
-      "sourceSha256": "c64d8cba62e5c47003e28840cfcc31edb5a677a3835d938ce5706b7acc2b73f0",
+      "sourceSha256": "1186ee6c3bb36301858b8d8c540db5cee9e988d6734427b9b0caf8b86f8a81f3",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "moon-tycho.webp",
-      "sha256": "99452c62381c31a24984c2f659c44d237a3da11e6970eeae750c8f3b638263f9",
-      "bytes": 1265574,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +15.6 deg, max +18.7 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "48527eb8544a4f00accfe19de5dc25d78ff4cefea6dd3f99cc6a692afc0b9424",
+      "bytes": 1758360,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (real NASA/ESA/USSR spacecraft photo reference 4K reconstruction (zero GPT reference, no source pixels locked)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +8.0 deg, max +14.9 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false).",
+      "sourceReferences": [
+        {
+          "credit": "NASA Apollo 15 JSC2007e045379 lunar regolith",
+          "referenceSha256": "a02656ec44b12d688997b4f415f47bff1a5deefc2a284cfa6a7abf058f065d0c"
+        }
+      ]
     },
     {
       "id": "triton",
@@ -1407,7 +1447,7 @@
       "model": "gemini-nano-banana-3",
       "provider": "RouteK Gemini native relay",
       "generatedOn": "2026-12-11",
-      "mode": "composition-reference 4K photographic re-render (AI artistic reconstruction, no source pixels locked)",
+      "mode": "pure text-to-image 4K artistic reconstruction (zero GPT reference)",
       "sourceDimensions": [
         5440,
         3060
@@ -1421,15 +1461,15 @@
           3060
         ]
       },
-      "sourceSha256": "8b65aef375e1924d5fd01c5de08fbda7f2fc3079f865f9fa6202e2d6fc260ef4",
+      "sourceSha256": "5510f263b02386c5ff9dfe73bbbb376e8d5670c5eef4f958cb6f6c934cee8f20",
       "deliveredDimensions": [
         4096,
         2048
       ],
       "file": "europa.webp",
-      "sha256": "f66c3e74890bbe1dc15ed38bf34b93dff1fffc8761d8e5c58719cc9a50c71960",
-      "bytes": 1166192,
-      "processing": "Complete 5440x3060 4K 16:9 Nano Banana 3 panorama DP minimum-cost wavy-seam wrapped, per-column 4-row solid vacuum skyline traced (sky alt med +1.9 deg, max +5.1 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+      "sha256": "aac93441614f8ec819884c961bb48e3f344ddbe51206d26f56d3e241a6b0e712",
+      "bytes": 1700582,
+      "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +3.4 deg, max +4.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
     }
   ],
   "updatedOn": "2026-12-11"

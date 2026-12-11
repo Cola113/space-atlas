@@ -599,24 +599,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1166192,
-      "sourceSha256": "f66c3e74890bbe1dc15ed38bf34b93dff1fffc8761d8e5c58719cc9a50c71960",
+      "sourceBytes": 1700582,
+      "sourceSha256": "aac93441614f8ec819884c961bb48e3f344ddbe51206d26f56d3e241a6b0e712",
       "output": "surface/optimized/europa-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 281040,
-      "sha256": "61e415eadee77e8cf50337cf27d595c1d85d7d5fee43eff9379dc361ebebdec9",
+      "bytes": 317546,
+      "sha256": "55750753beec7220499262c6fb192a92dbca43da199b9c5dc8c9114a2400b333",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 37.96114852527622,
-      "sourceSeam": 2.763888888888889,
-      "seam": 3.860763888888889,
+      "psnr": 37.47251480010206,
+      "sourceSeam": 3.475347222222222,
+      "seam": 4.050694444444445,
       "alphaIdentical": true
     },
     {
@@ -651,24 +651,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1678986,
-      "sourceSha256": "e71037a2103adebd1e2c16dc84d0193bafb37f0a61a830c04a1f8b73b0392f2b",
+      "sourceBytes": 1856896,
+      "sourceSha256": "4f9236454beb271926ccbb1f169c85f23c89c614b3d58482387d600bb9455e95",
       "output": "surface/optimized/mars-phoenix-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 304636,
-      "sha256": "3e105ad270af9c79e401ac20d247d55ea283df0fd874cffee6c56fb0bdfdf842",
+      "bytes": 309000,
+      "sha256": "278cb2e15a2fbebb6819ef17903284ab74c389aa04a320a0445268182247aa87",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 36.70823389036917,
-      "sourceSeam": 2.542361111111111,
-      "seam": 3.363541666666667,
+      "psnr": 36.65429120287019,
+      "sourceSeam": 2.620833333333333,
+      "seam": 3.046875,
       "alphaIdentical": true
     },
     {
@@ -703,24 +703,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1510506,
-      "sourceSha256": "54bd610ad09aebe8f2a2199d79c1d437df0f7990ad204940f2d92de1ee6377aa",
+      "sourceBytes": 2354546,
+      "sourceSha256": "a676dfa813b08002b0a8b8fc8a4f8a09a8ded1b9cb4126b63de99dbc18b3d587",
       "output": "surface/optimized/io-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 313326,
-      "sha256": "fd843704a28c93ac561aaf4af5f03de068eeff88681c85f4e10ec103eec2e11c",
+      "bytes": 415638,
+      "sha256": "8cf11b11dcd7afc3e5389c7838cb05131debb6b69013a7a2e3213fbe1938d92f",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 36.26640941685023,
-      "sourceSeam": 2.610763888888889,
-      "seam": 3.3336805555555555,
+      "psnr": 35.712914660816935,
+      "sourceSeam": 4.785416666666666,
+      "seam": 5.413888888888889,
       "alphaIdentical": true
     },
     {
@@ -729,24 +729,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1670268,
-      "sourceSha256": "ca7dff56ce06b0141edf077ca04d23a6829169e7a90efa8b0314ba8bdd33492f",
+      "sourceBytes": 2251720,
+      "sourceSha256": "b3f20b0e7489f30d0c39dd6d96b9fcf8ee8263ffd0c2b68b1743c63be340b109",
       "output": "surface/optimized/io-subjovian-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 354368,
-      "sha256": "f0b995ffb00c09f62d85eeb967c30d2239ecbbfbb76928678e6e81c84c914c7c",
+      "bytes": 406676,
+      "sha256": "9a31c5dda17b90c68a94ea665883f8ef4eccf8cdff37255dd39dfdaa25620d09",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 36.40172406408307,
-      "sourceSeam": 4.143402777777778,
-      "seam": 4.690625,
+      "psnr": 36.18883364787594,
+      "sourceSeam": 3.953125,
+      "seam": 4.708333333333333,
       "alphaIdentical": true
     },
     {
@@ -755,24 +755,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1323772,
-      "sourceSha256": "68fdd47b7c084f434647b31600b6435a45cea23bf6d74d943c8efd346aa409e9",
+      "sourceBytes": 1820576,
+      "sourceSha256": "16d60e4756d45558102cd24e097ed8cc31200201525815a45a74c85a1414ed44",
       "output": "surface/optimized/titan-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 243756,
-      "sha256": "34571613ca8de3c178d0049b4aae7795379dd7457e65128b1e86cb235f920b47",
+      "bytes": 309858,
+      "sha256": "61ee486b91629ca7d583af5ed17b00cea5fa62872ac48f94fa6f94d12111fc26",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 36.71846349776088,
-      "sourceSeam": 1.9225694444444446,
-      "seam": 2.928472222222222,
+      "psnr": 35.86430959023265,
+      "sourceSeam": 2.9604166666666667,
+      "seam": 3.8065972222222224,
       "alphaIdentical": true
     },
     {
@@ -781,24 +781,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1207554,
-      "sourceSha256": "e897b0cb206140034dd702ca9ffaa8ffb7b08d363a58aca8db3d12a9f1b29a68",
+      "sourceBytes": 1435532,
+      "sourceSha256": "183574f2930ddc8b6071e9c72000d76a1b92098ee6a0b0fe69bec633afbe3db2",
       "output": "surface/optimized/enceladus-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 286902,
-      "sha256": "3de7876447e18193efdff68530cd9cd0921a36fa843734fabf51c09c295d6a0d",
+      "bytes": 269534,
+      "sha256": "ad25494c1888fcd1611fe3f964c53c7eb455f9f7186a6c462869199f0292b48d",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.01617118130129,
-      "sourceSeam": 2.6638888888888888,
-      "seam": 3.2694444444444444,
+      "psnr": 38.44542315437956,
+      "sourceSeam": 2.153125,
+      "seam": 3.604513888888889,
       "alphaIdentical": true
     },
     {
@@ -807,24 +807,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1233844,
-      "sourceSha256": "49b5ce1402e2d5fb93b9f3e714f5f98d891dd2f13220c6d85b848852f5134000",
+      "sourceBytes": 1660464,
+      "sourceSha256": "3f6a6f33add9bc3eb322a453535d609937addb1195ebce95a17fc2d33da31ca3",
       "output": "surface/optimized/pluto-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 270674,
-      "sha256": "7010d635b10f93ba04127300e9e7380f8b1dc4a9d4869db1e191f76dc4a23d7f",
+      "bytes": 287216,
+      "sha256": "d4307e791dc3c21f4a4a08c641c60c23d5b7d085d07a0cf51a4de7c0a58d11d3",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.763857429583844,
-      "sourceSeam": 3.5819444444444444,
-      "seam": 4.378472222222222,
+      "psnr": 38.238400404282864,
+      "sourceSeam": 4.180902777777778,
+      "seam": 5.107638888888889,
       "alphaIdentical": true
     },
     {
@@ -833,24 +833,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1561414,
-      "sourceSha256": "b284368864e40c31556f19db5715733e5bd2719baf0c920f75d9c0778186b510",
+      "sourceBytes": 2040808,
+      "sourceSha256": "279b7b72df50cfe62410183d23c78f9faed8c08d130ed583dd914e1afcc3c7f3",
       "output": "surface/optimized/pluto-charonface-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 314100,
-      "sha256": "3407ce76536760db15e0fef54642811f8f027e4d45dfeed3651c13fe92f0204b",
+      "bytes": 382218,
+      "sha256": "ee0a9fd3f8fea0cc00c11136abab9a55591469e7830caeb19114dfd34f20d4e3",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.30860976534895,
-      "sourceSeam": 2.826388888888889,
-      "seam": 3.5899305555555556,
+      "psnr": 36.60167597839735,
+      "sourceSeam": 3.9159722222222224,
+      "seam": 4.420833333333333,
       "alphaIdentical": true
     },
     {
@@ -859,24 +859,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1671766,
-      "sourceSha256": "11e00a3ceeccdc2a3389926d59d31f4c0766d053d379b74da1f8c56f8c50ce6b",
+      "sourceBytes": 2245248,
+      "sourceSha256": "a2d84d43420238e6b81cdda86d2d6021e031f98d0ae5972188c34a038eaf7317",
       "output": "surface/optimized/miranda-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 370632,
-      "sha256": "b900ba672979c456c20d2c890218243dc48df71d54b389f1e2adf9060148775c",
+      "bytes": 416490,
+      "sha256": "ab2f51dc82d8e1c762b9bc12efcd50c2c804bb0676744d5cb9dc08b0d238541c",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.76006847089965,
-      "sourceSeam": 2.5368055555555555,
-      "seam": 3.688888888888889,
+      "psnr": 37.93158351145519,
+      "sourceSeam": 3.935416666666667,
+      "seam": 4.4222222222222225,
       "alphaIdentical": true
     },
     {
@@ -885,24 +885,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1628518,
-      "sourceSha256": "57de5ccdafa8200bcc026cf70c9fccc59fba341fd837bc89163cce1a71afde26",
+      "sourceBytes": 2000348,
+      "sourceSha256": "812acb47e13f3b357268d42f8823b9ccc40105d0baec5a246e7882e4681361c6",
       "output": "surface/optimized/mercury-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 349838,
-      "sha256": "d911b7f6dc49e7edd1db6cbde2874d424a6b4695a30536b114950495fc4f70c2",
+      "bytes": 360736,
+      "sha256": "07f9a95ea494ddf7db0d0a62939d7ec004fb350c4ece747757bf64e120e40f77",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.00548379841413,
-      "sourceSeam": 3.646875,
-      "seam": 4.520138888888889,
+      "psnr": 38.16260254983458,
+      "sourceSeam": 3.376736111111111,
+      "seam": 3.9479166666666665,
       "alphaIdentical": true
     },
     {
@@ -911,24 +911,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1331824,
-      "sourceSha256": "f7bdbf1dba2598fd84110f8bd04d7db4c134d6258d9ab3aea49b7aff46369281",
+      "sourceBytes": 1820740,
+      "sourceSha256": "6213102609f40a4badd91bba60926feb9de718fafc9996797164a7c717724a7a",
       "output": "surface/optimized/mercury-pole-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 289402,
-      "sha256": "4fd4adc213f98d8ef88ac14516d86a6b175eae1423b7f10193bbed32c53eb6b5",
+      "bytes": 340658,
+      "sha256": "b5b0d54519cdc213a4a871281c070a4947e5eecc30259be8e714650d9b4acf1a",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 37.773860290027415,
-      "sourceSeam": 3.2149305555555556,
-      "seam": 3.8878472222222222,
+      "psnr": 38.476506225692596,
+      "sourceSeam": 3.0600694444444443,
+      "seam": 3.4472222222222224,
       "alphaIdentical": true
     },
     {
@@ -937,24 +937,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1469178,
-      "sourceSha256": "b3aace3677d883dfe4719f62ad419b65b52e428fb84b212fd892424d7e83b3c6",
+      "sourceBytes": 1787694,
+      "sourceSha256": "27d46385a90effab6b16bf1d72805cf9d1ce5cf898481f504e89ce3bbd5b3c2b",
       "output": "surface/optimized/moon-farside-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 311056,
-      "sha256": "f6b6107308a112dcce6ec8e5d5c883e35387197105b5c4cd000e42112af0826e",
+      "bytes": 306136,
+      "sha256": "58f1d6a1bb6dc0902a40fa31251f335b5aacc143152bbc337b1ef9b7932798b9",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.722047004843404,
-      "sourceSeam": 2.8364583333333333,
-      "seam": 3.4677083333333334,
+      "psnr": 38.848934906385395,
+      "sourceSeam": 2.745138888888889,
+      "seam": 3.3979166666666667,
       "alphaIdentical": true
     },
     {
@@ -963,24 +963,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1110814,
-      "sourceSha256": "e52ed449988390d827821705a6caf7ba5409fa003f3da04a6b07611e52202385",
+      "sourceBytes": 1681926,
+      "sourceSha256": "6b52e1011e876a89f735acc3f6f241ad5752a6bd71b3cd0c2e452c2bd2c937de",
       "output": "surface/optimized/europa-subjovian-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 275288,
-      "sha256": "c9a4c6849ccdbce909df659276cc046a856f96bd821fe0cf94422a61e07d469d",
+      "bytes": 309022,
+      "sha256": "901e09006e8a2bdc6a5175a6e4d97d74a0084ae9269cb4581907025ac855a12b",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.798832609709926,
-      "sourceSeam": 2.154166666666667,
-      "seam": 2.9451388888888888,
+      "psnr": 37.97036759078893,
+      "sourceSeam": 3.3201388888888888,
+      "seam": 3.7680555555555557,
       "alphaIdentical": true
     },
     {
@@ -989,24 +989,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1398112,
-      "sourceSha256": "821c80f5b8d5495f22a799e54eb805d7af4e9019d96c443a9b60064328220291",
+      "sourceBytes": 2033802,
+      "sourceSha256": "6d2ceb6747c67bf4d206cbc52e4f683b225492c11ea6245c7e9c4d69eac03e94",
       "output": "surface/optimized/charon-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 312534,
-      "sha256": "3a6d2850af3596c979f0126bc865bfd0f4abf9b23a5ad8376162d14068fe379f",
+      "bytes": 364366,
+      "sha256": "3f64d299f62429cdd3c43eb7bbf3f2ced46ea1a33c422392a808a95cd936734c",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 39.14022564780077,
-      "sourceSeam": 2.9125,
-      "seam": 3.6805555555555554,
+      "psnr": 38.3250267644774,
+      "sourceSeam": 3.8895833333333334,
+      "seam": 4.836458333333334,
       "alphaIdentical": true
     },
     {
@@ -1015,24 +1015,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1643836,
-      "sourceSha256": "6ad9b75dbcb3906c6dabba57f7249984975a190332805bdf59192b97accab04e",
+      "sourceBytes": 1668382,
+      "sourceSha256": "9e008574f2cedde68f7f4d5e42ace54ae7f5bfa0729a04bf68ae35393ecb3f10",
       "output": "surface/optimized/venus-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 335838,
-      "sha256": "6c108706252a35d7cead0b651f13d37612b68e089de1e75197cc8f6171368e0c",
+      "bytes": 273094,
+      "sha256": "dd50ae9a19b2039514bf14318df31bcaf990cde3c007e99bc411403adc7d8d4c",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 35.52662092626989,
-      "sourceSeam": 2.3534722222222224,
-      "seam": 3.4916666666666667,
+      "psnr": 36.793264348254425,
+      "sourceSeam": 2.3222222222222224,
+      "seam": 3.021875,
       "alphaIdentical": true
     },
     {
@@ -1041,24 +1041,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1210994,
-      "sourceSha256": "56e16b901c9f62be3f79200e5d7e05c8708efff7c60575e5cf10720b24c0b20d",
+      "sourceBytes": 1690854,
+      "sourceSha256": "ec897e7f73757f0eeeed735d22acf45e3c3d91509df9035f701c68fc5de38759",
       "output": "surface/optimized/ceres-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 239110,
-      "sha256": "cc4a25b3347333e2973918e693deaf9de2b9fd19834c1cd5f1541d6a076acd1c",
+      "bytes": 289632,
+      "sha256": "3b3af9343b377e32de66e8c6d6cd4543913ef673c6ed2e49de9b5d78d0c222e5",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 38.98243418792755,
-      "sourceSeam": 2.473263888888889,
-      "seam": 3.04375,
+      "psnr": 38.61308333346107,
+      "sourceSeam": 2.020486111111111,
+      "seam": 2.7663194444444446,
       "alphaIdentical": true
     },
     {
@@ -1067,24 +1067,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1426764,
-      "sourceSha256": "38e61555d7f5a2ab21fb3f53fa9891c8124ff5d114531e399ba4c4ffe7f22d58",
+      "sourceBytes": 1593686,
+      "sourceSha256": "da083cc3941c1659f3f0888f507147e80abde8b5838106cd0af378921c15f013",
       "output": "surface/optimized/earth-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 282742,
-      "sha256": "724c39cf29ab455eb8989e27343236b7ebfd8d0a276c948fe5ec1d3b312089fc",
+      "bytes": 268164,
+      "sha256": "b1e6a5f62ae432230c6011bcd432f601eaba966007ee921785fe30ec6ad2f95e",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 36.77216227240989,
-      "sourceSeam": 2.7868055555555555,
-      "seam": 3.20625,
+      "psnr": 36.15732017581845,
+      "sourceSeam": 2.865972222222222,
+      "seam": 3.6993055555555556,
       "alphaIdentical": true
     },
     {
@@ -1639,24 +1639,24 @@
         4096,
         2048
       ],
-      "sourceBytes": 1265574,
-      "sourceSha256": "99452c62381c31a24984c2f659c44d237a3da11e6970eeae750c8f3b638263f9",
+      "sourceBytes": 1758360,
+      "sourceSha256": "48527eb8544a4f00accfe19de5dc25d78ff4cefea6dd3f99cc6a692afc0b9424",
       "output": "surface/optimized/moon-tycho-preview.webp",
       "size": [
         1920,
         960
       ],
-      "bytes": 298716,
-      "sha256": "b03259942a25bd6854c8e0fd0ef914fcd647a46274b3b5b1b5efbc8a992df346",
+      "bytes": 320876,
+      "sha256": "4b332ab2522be6f54af1ae9957b20ed9118b56a07098c667e022c147f231a292",
       "options": {
         "quality": 88,
         "effort": 5,
         "lossless": false,
         "alphaQuality": 100
       },
-      "psnr": 39.11035104879115,
-      "sourceSeam": 3.3131944444444446,
-      "seam": 3.909375,
+      "psnr": 38.86801421623529,
+      "sourceSeam": 3.440625,
+      "seam": 4.725347222222222,
       "alphaIdentical": true
     }
   ]

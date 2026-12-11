@@ -746,7 +746,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
           vec4 c=textureGrad(panorama,uv,dx,dy);if(c.a<.03)discard;
           float hot=lava*step(c.g*3.,c.r)*step(c.b*2.,c.g)*step(.12,c.r)*(1.-step(.18,c.g));
           vec3 emission=hot*c.rgb*(.7+.2*sin(mod(activityTime,86400.)*.0007+uv.x*31.));
-          float inPuck=1.-smoothstep(.010,.022,length(vec2(fract(uv.x)-.7143,uv.y-.1692)));
+          float inPuck=1.-smoothstep(.010,.024,length(vec2(fract(uv.x)-.7087,uv.y-.1670)));
           float cyanLed=tychoBeacon*inPuck*step(c.r*1.28,c.b)*step(c.r*1.08,c.g)*step(.32,c.b);
           float beaconPulse=mix(.65+.28*sin(mod(activityTime,86400.)*.0015),.82,reducedMotion);
           emission+=cyanLed*vec3(.38,.88,1.)*beaconPulse;
