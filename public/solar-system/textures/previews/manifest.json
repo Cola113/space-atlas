@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "method": "Resize existing published assets with sharp; no new observed or generated detail",
+  "version": 2,
+  "method": "3D WebGL transparent-background RGBA portraits rendered via Three.js from exact catalog geometry (plateMesh, radialShape, ellipsoids, rings) and published textures; first-screen previews resized with sharp",
   "firstScreen": [
     {
       "id": "sun",
@@ -128,613 +128,614 @@
     {
       "id": "sun",
       "source": "2k_sun.jpg",
-      "sourceSha256": "abba1d85d8dc8ea91cd84ca4c3ce5469db0639118627e646b442beca9a41c5b8",
+      "renderMode": "3d-globe",
       "file": "thumbnails/sun.webp",
-      "bytes": 1416,
-      "width": 192,
-      "height": 96,
-      "sha256": "5ebc13d9082c9efa24d0ceb9967957dbc184c84694aa2586f30a199f7b116009"
+      "bytes": 4738,
+      "width": 160,
+      "height": 160,
+      "sha256": "2e7675e2052e0a9e395af05b5abbf6ca2dd4906d6a1c24cd6cf46d6efac9af71"
     },
     {
       "id": "mercury",
       "source": "2k_mercury.jpg",
-      "sourceSha256": "5a5c80607f643496bac9a631e71957def35ed788895f18b678ac849c2b38e48a",
+      "renderMode": "3d-globe",
       "file": "thumbnails/mercury.webp",
-      "bytes": 1632,
-      "width": 192,
-      "height": 96,
-      "sha256": "b27c8b7bd742200093870ac1de51c7e8ee48d961c8428096d3a79f8bd667d349"
+      "bytes": 3994,
+      "width": 160,
+      "height": 160,
+      "sha256": "d5f0170cb46f475c8c26f14e9405975d692be680f9b6376947e728b4c0d2512b"
     },
     {
       "id": "venus",
       "source": "2k_venus_atmosphere.jpg",
-      "sourceSha256": "225012ad4911730605c4e189ca2a3bf674fce50cc48aab4102b936b47d6991ac",
+      "renderMode": "3d-globe",
       "file": "thumbnails/venus.webp",
-      "bytes": 874,
-      "width": 192,
-      "height": 96,
-      "sha256": "eac2b31e813bc6408bd2e8bea9333513d2129a95cfa1ec716dbe355266a71172"
+      "bytes": 3664,
+      "width": 160,
+      "height": 160,
+      "sha256": "0039d286ae9217cedba641456098bc6b5edbb4676b925fab5a75571f6948c915"
     },
     {
       "id": "earth",
       "source": "2k_earth_daymap.jpg",
-      "sourceSha256": "767ee1dc6eb3802699bfccf6f264880f8acd0b80de3191cd24984fe279b07b7c",
+      "renderMode": "3d-globe",
       "file": "thumbnails/earth.webp",
-      "bytes": 2346,
-      "width": 192,
-      "height": 96,
-      "sha256": "a86e1831c66c065020b69340b10bf1dea98461849f7470a9c6561d97ffb8c47e"
+      "bytes": 4572,
+      "width": 160,
+      "height": 160,
+      "sha256": "2b8e4d59835370160027e82b530aada077a4fe3b0ab02c9615903c784062d7b8"
     },
     {
       "id": "mars",
       "source": "2k_mars.jpg",
-      "sourceSha256": "2d187f3e77a98eaa8cea5f4cc722f633c122ef170b9e94ace6b5fb6cbc3f8e01",
+      "renderMode": "3d-globe",
       "file": "thumbnails/mars.webp",
-      "bytes": 2072,
-      "width": 192,
-      "height": 96,
-      "sha256": "95d6efb015f65f1fbdcd4425ca4225326ae5c9834e61e5a66e6c4715324498ce"
+      "bytes": 3814,
+      "width": 160,
+      "height": 160,
+      "sha256": "c7663a4c3d5155c58b0b0d5a5f7a9ba1ec96bcf202b3f9d16283b3dc9a613441"
     },
     {
       "id": "jupiter",
       "source": "2k_jupiter.jpg",
-      "sourceSha256": "c357e9709e2e22bf30484ef970a4a55fd9d9b6f5d37eb88819d058a5f74f4fd2",
+      "renderMode": "3d-globe",
       "file": "thumbnails/jupiter.webp",
-      "bytes": 1182,
-      "width": 192,
-      "height": 96,
-      "sha256": "dd043950f5e87a1c5aa77a466f25b7ba1fa39d0a25601cb469e7c0a49dcde57d"
+      "bytes": 3874,
+      "width": 160,
+      "height": 160,
+      "sha256": "375c49220cd147b4ba8c62926546dbce3913b3fbe4b98d19c040b03407f63e67"
     },
     {
       "id": "saturn",
       "source": "2k_saturn.jpg",
-      "sourceSha256": "54a900ca9bf7ab62e70f862852759abdf342e6d6436a95a2fe9ebdb6bcd3bbac",
+      "renderMode": "3d-globe",
       "file": "thumbnails/saturn.webp",
-      "bytes": 484,
-      "width": 192,
-      "height": 96,
-      "sha256": "1d19592945b24d64f08936f5cd56adb0a490960502c0c4aeacb89eff5af3ada3"
+      "bytes": 4826,
+      "width": 160,
+      "height": 160,
+      "sha256": "93d9bb2a614c1809a93a4a57f885e71a6f02affe3d5673e8e87561047c671b64"
     },
     {
       "id": "uranus",
       "source": "2k_uranus.jpg",
-      "sourceSha256": "d15239d46f82d3ea13d2b260b5b29b2a382f42f2916dae0694d0387b1204a09d",
+      "renderMode": "3d-globe",
       "file": "thumbnails/uranus.webp",
-      "bytes": 196,
-      "width": 192,
-      "height": 96,
-      "sha256": "cde539821abcaf834c0b12fef156bdbcd8dae1cf442a94fa8560d2e0d78a3277"
+      "bytes": 3956,
+      "width": 160,
+      "height": 160,
+      "sha256": "355406e169f3c4ea9c8473b0c4e8f6f3105c1690025091b6e42c280e39338d4e"
     },
     {
       "id": "neptune",
       "source": "2k_neptune.jpg",
-      "sourceSha256": "cb42ea82709741d28b0af44d8b283cbc6dbd0c521a7f0e1e1e010ade00977df6",
+      "renderMode": "3d-globe",
       "file": "thumbnails/neptune.webp",
-      "bytes": 360,
-      "width": 192,
-      "height": 96,
-      "sha256": "99139705afc14c503d036343c40495e293c4befc184ea33a1bafb5f42ae4fa39"
+      "bytes": 2950,
+      "width": 160,
+      "height": 160,
+      "sha256": "19c123855d1be2c0ba83bffd591b9c9afc7b4737489b046a2678bb4d92660efb"
     },
     {
       "id": "bennu",
       "source": "bennu-grey.webp",
-      "sourceSha256": "2c3483adb464754b1095fd12e1872f86bce9112694fe9cc6d4eeae2507d38b7d",
+      "renderMode": "3d-plateMesh",
       "file": "thumbnails/bennu.webp",
-      "bytes": 48,
-      "width": 8,
-      "height": 4,
-      "sha256": "f3f2aee1c38c0926e8a823d75974411a1c195a5ba308adf0e47e7b2cdd2a333f"
+      "bytes": 3250,
+      "width": 160,
+      "height": 160,
+      "sha256": "ead2660c48ff8fe07cd6bf753e41edd1fe4336a5db14fac76c1e6c8299d2fe48"
     },
     {
       "id": "comet-67p",
       "source": "comet-67p-grey.webp",
-      "sourceSha256": "b6cbbe336f6029604ffd4efa5d4f0d65eaace354b3ad78c14470adafe4095716",
+      "renderMode": "3d-plateMesh",
       "file": "thumbnails/comet-67p.webp",
-      "bytes": 48,
-      "width": 8,
-      "height": 4,
-      "sha256": "8409ba49bffaaebe10352b8b4d16d02a9bd37c235bb27b66fbef7e57c4e5ef14"
+      "bytes": 3848,
+      "width": 160,
+      "height": 160,
+      "sha256": "f32ae6d062c3257f2d2c1d6541deb88f4cebae625787a31e09882f4e21d83dc5"
     },
     {
       "id": "pluto",
       "source": "completed/pluto-2048.webp",
-      "sourceSha256": "11fd19b2a4de1135fef00863f52ca4eaa7a041be788bdb61f9233b4e7990b058",
+      "renderMode": "3d-globe",
       "file": "thumbnails/pluto.webp",
-      "bytes": 2440,
-      "width": 192,
-      "height": 96,
-      "sha256": "fe7d13289071a5605867b39d2171c2eac8b7a378741fbd8fb5739b5ae6dae073"
+      "bytes": 4856,
+      "width": 160,
+      "height": 160,
+      "sha256": "67d3588a465ef9b176e4cac75bb78bf16ee2ca8b9d38c316fa0067315bb2f61f"
     },
     {
       "id": "ceres",
       "source": "2k_ceres.jpg",
-      "sourceSha256": "047ff92bbdf674c094d1633099fdaedb37974155414aef23b402c149afb56ddd",
+      "renderMode": "3d-globe",
       "file": "thumbnails/ceres.webp",
-      "bytes": 2378,
-      "width": 192,
-      "height": 96,
-      "sha256": "5a0cc665db1fabfe9948e2f56907190b9557a99ccc9de6e04e602c015e5284a8"
+      "bytes": 3656,
+      "width": 160,
+      "height": 160,
+      "sha256": "b89bde2ab184f9941466a518ff9ecd0f8459f6b6064de58d926e26f20ef950a4"
     },
     {
       "id": "makemake",
       "source": "artistic/makemake-1920.webp",
-      "sourceSha256": "d26096d6f97cb9e3bb1754c4eb9088f158526f7f03ba2cd9f084d658f60d64da",
+      "renderMode": "3d-globe",
       "file": "thumbnails/makemake.webp",
-      "bytes": 2002,
-      "width": 192,
-      "height": 96,
-      "sha256": "bb8b90751663985f7f203a57829253dc4030483f601f20baead504e2c0a45e02"
+      "bytes": 4560,
+      "width": 160,
+      "height": 160,
+      "sha256": "370ab2863693b279563131ba9243f16ebdbbeeb5ae642cb7d96d109f6283a6cc"
     },
     {
       "id": "mk2",
       "source": "artistic/mk2-1024.webp",
-      "sourceSha256": "7ce8b33ce0f95507d847a63a3a7c1497c5eb4ed3ff6f7f75f2766272cd5b4d33",
+      "renderMode": "3d-globe",
       "file": "thumbnails/mk2.webp",
-      "bytes": 1512,
-      "width": 192,
-      "height": 96,
-      "sha256": "e087f707922b8a76529b22bea41b97ee9d8f58f9db148b4cb95982e2040cdd30"
+      "bytes": 4166,
+      "width": 160,
+      "height": 160,
+      "sha256": "3b26f711b6681f7f963f8c0389feb980b235c474e916fb11c90e4d422d50a6a8"
     },
     {
       "id": "haumea",
       "source": "artistic/haumea-1920.webp",
-      "sourceSha256": "49694251157152b6a70f34b31f31768bd616ee1cfa5fc7271044ccc5c89661e0",
+      "renderMode": "3d-globe",
       "file": "thumbnails/haumea.webp",
-      "bytes": 2320,
-      "width": 192,
-      "height": 96,
-      "sha256": "8c9743be4ae3dce00c2309e868c61ce05bed4f89895b45da0734acdc34dc3b39"
+      "bytes": 4602,
+      "width": 160,
+      "height": 160,
+      "sha256": "e026c2ead0999064ef402d51af46c5cdf41cc3198aede5538e7ed4effc0cf7a2"
     },
     {
       "id": "eris",
       "source": "artistic/eris-1920.webp",
-      "sourceSha256": "5621264b8c23fc141cf01f68ae8c4f6618b3e22b1d1e3a57867a21335827b8e7",
+      "renderMode": "3d-globe",
       "file": "thumbnails/eris.webp",
-      "bytes": 1156,
-      "width": 192,
-      "height": 96,
-      "sha256": "4e5d6dc2ccd064a0f5d24418ffe00e55ac0075080e8063e43ac6e59e4dfa832a"
+      "bytes": 3546,
+      "width": 160,
+      "height": 160,
+      "sha256": "b20e7f0de43759132983a44b7403ff6cf49c57a0b8138af7cf2fae0e537de50f"
     },
     {
       "id": "vesta",
       "source": "2k_vesta.jpg",
-      "sourceSha256": "3346b6c68d96ba88de7256dc7da957bf4259ddee22eebe9d7b60c39e36d93273",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/vesta.webp",
-      "bytes": 3244,
-      "width": 192,
-      "height": 96,
-      "sha256": "5e8b83f142265bb490117c637b120691fe84c863e1c9875de08ed66661e9e1a1"
+      "bytes": 4222,
+      "width": 160,
+      "height": 160,
+      "sha256": "b8439f3b872afde332a71b2d6f2fab77d2e1617f58f82a04ccc0ba1b8f2bbf29"
     },
     {
       "id": "moon",
       "source": "2k_moon.jpg",
-      "sourceSha256": "81478475112cad419af7ca7588fd6770b909a98dcf2247f0b782aa2fc43f6637",
+      "renderMode": "3d-globe",
       "file": "thumbnails/moon.webp",
-      "bytes": 2236,
-      "width": 192,
-      "height": 96,
-      "sha256": "411452d7780fedfd10f74d1dddcb498e11dcdfd6f351756aced5db837eeb4276"
+      "bytes": 4090,
+      "width": 160,
+      "height": 160,
+      "sha256": "21a42eb02a9c769986d79a8fc0dc9468f838eccda0d0a3fa301a2d1c7c178dab"
     },
     {
       "id": "phobos",
       "source": "2k_phobos.jpg",
-      "sourceSha256": "7276fa7f6c9a6acd6bf92b33a31c2700b0fd9e3cc0b7492d5b4f6c46604e31e9",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/phobos.webp",
-      "bytes": 2998,
-      "width": 192,
-      "height": 96,
-      "sha256": "4dd277a66c66fcfc5daebf26940e68c6b06b0e369f503cbfd24c2e756a608e3f"
+      "bytes": 4478,
+      "width": 160,
+      "height": 160,
+      "sha256": "c8f77d747103b2f6bc6f22bccadae220b9a5f2ac2584efd42cb0eaf22162134a"
     },
     {
       "id": "io",
       "source": "2k_io.jpg",
-      "sourceSha256": "843cbe2e15e6a7598189205c427bb21e2a0fdc5ae310b8f02975329cb065b878",
+      "renderMode": "3d-globe",
       "file": "thumbnails/io.webp",
-      "bytes": 2840,
-      "width": 192,
-      "height": 96,
-      "sha256": "dee61b42792a04156b704ed97299bb920bb3263c0a7eb9b0d612866a3fce855c"
+      "bytes": 5052,
+      "width": 160,
+      "height": 160,
+      "sha256": "312030fffa942b81a2a001d7d96b997366874c7c83c35dade64218302bd1dcf5"
     },
     {
       "id": "europa",
       "source": "completed/europa-1920.webp",
-      "sourceSha256": "4055f432709e1c3892d6b47856d15c6359a84685926cbf0e5468a02be12be3bd",
+      "renderMode": "3d-globe",
       "file": "thumbnails/europa.webp",
-      "bytes": 2942,
-      "width": 192,
-      "height": 96,
-      "sha256": "19e90dfa1ac6c041c7be75d32d5033b44a0a3a1174f95b5c96d1857c6931cab0"
+      "bytes": 5394,
+      "width": 160,
+      "height": 160,
+      "sha256": "55bc5947bfd9d46760503c7e161ee499311f16ffae4eee5db9191ae71897a95d"
     },
     {
       "id": "ganymede",
       "source": "completed/ganymede-1920.webp",
-      "sourceSha256": "6c615eb8ac192b9e9f64f164b5b012869ee6bf10be845d88dac8b17dccb1e691",
+      "renderMode": "3d-globe",
       "file": "thumbnails/ganymede.webp",
-      "bytes": 3468,
-      "width": 192,
-      "height": 96,
-      "sha256": "df08987653eb91916a5083cb96f0598ac6e5d98fee0692c47513c3de1582c686"
+      "bytes": 5610,
+      "width": 160,
+      "height": 160,
+      "sha256": "98effc48e7e0d04db9d2799ddae89f9c214d900ae80273ee438b811f33cef156"
     },
     {
       "id": "callisto",
       "source": "repaired/callisto-2048.webp",
-      "sourceSha256": "01ede90d521917b8b4b095fccface8b723cf1485c9e53541c8aac38807952dc3",
+      "renderMode": "3d-globe",
       "file": "thumbnails/callisto.webp",
-      "bytes": 2394,
-      "width": 192,
-      "height": 96,
-      "sha256": "8956e44c4b3378c7bccf49b0f97168e6fc09ef2c8876ef65523849c08ad3fae0"
+      "bytes": 3924,
+      "width": 160,
+      "height": 160,
+      "sha256": "57dd71aca960c0296dfaf6f91e1cab9eed2f7b97128d1f2bf8d20da43c82fec6"
     },
     {
       "id": "enceladus",
       "source": "2k_enceladus.jpg",
-      "sourceSha256": "05009d7c9fb9ec63d7e5ca341d0a82d55c14d213f488bb316e96640ce8005745",
+      "renderMode": "3d-globe",
       "file": "thumbnails/enceladus.webp",
-      "bytes": 1630,
-      "width": 192,
-      "height": 96,
-      "sha256": "4a346f9014b64ee8327a2cb756742c1a39ec49b9f337f68b6816073ad77f228f"
+      "bytes": 4280,
+      "width": 160,
+      "height": 160,
+      "sha256": "c66bf8196bbb3f571c6494292e9bc48e1fc79065f28cb61ac5c03f5d43090538"
     },
     {
       "id": "titan",
       "source": "completed/titan-2048.webp",
-      "sourceSha256": "07863ad67ebce763876cd04bd22ef2cb69a58cc7fba1beee35bbda3492fe324b",
+      "renderMode": "3d-globe",
       "file": "thumbnails/titan.webp",
-      "bytes": 376,
-      "width": 192,
-      "height": 96,
-      "sha256": "5bd559514d4291a898d649ba2d9a7d19db852175fca4b6ca542cdc2f47a041ea"
+      "bytes": 3400,
+      "width": 160,
+      "height": 160,
+      "sha256": "b7a99e5c38a51c746700c689c53867ddcd6270bf32da5ce7e94f2314c03e86f4"
     },
     {
       "id": "triton",
       "source": "repaired/triton-2048.webp",
-      "sourceSha256": "7a48e7229630ca221f165dec5343aae27ab3733387bc58387dcb09bdc6a32879",
+      "renderMode": "3d-globe",
       "file": "thumbnails/triton.webp",
-      "bytes": 1332,
-      "width": 192,
-      "height": 96,
-      "sha256": "aa9205cea792798e869820e0465f3b8c91fbe9f099b012dd3b69454332263e7c"
+      "bytes": 3758,
+      "width": 160,
+      "height": 160,
+      "sha256": "92f06db348741d910561bf4e60304d496f62a72131386e5792e28ff47d894b42"
     },
     {
       "id": "charon",
       "source": "repaired/charon-2048.webp",
-      "sourceSha256": "1654b1b3f5d52c4e971ec81e4135600c2b4a7b0d2214ffa45e02660b66af2ac1",
+      "renderMode": "3d-globe",
       "file": "thumbnails/charon.webp",
-      "bytes": 2214,
-      "width": 192,
-      "height": 96,
-      "sha256": "08fbce545eadfbfc2db1605df0c38146fd931aed15d5cc37a0be2f93e15768e3"
+      "bytes": 4280,
+      "width": 160,
+      "height": 160,
+      "sha256": "f61e7c047f46859d41214d523c738cc74d97d958bccb9e4353f6eb5ea8cd67d0"
     },
     {
       "id": "miranda",
       "source": "artistic/miranda-1920.webp",
-      "sourceSha256": "5fe83cbcbd236bcc71a0d4ace6d81a4fd07234ebbd4912bd4a277ce68efa43ae",
+      "renderMode": "3d-globe",
       "file": "thumbnails/miranda.webp",
-      "bytes": 1454,
-      "width": 192,
-      "height": 96,
-      "sha256": "b3852df524272dd5673167882058badb60c61f5698218ee58699749cda443998"
+      "bytes": 4290,
+      "width": 160,
+      "height": 160,
+      "sha256": "bfa2d5cf8a481d0be14a331bc2f03f9cb9f3f5d93296044d1424e86acd53d95e"
     },
     {
       "id": "deimos",
       "source": "artistic/deimos-1920.webp",
-      "sourceSha256": "9305a14d40f633318610fd1c70e25078eeac0731b4b86c5afc9fa62e1ab4cfeb",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/deimos.webp",
-      "bytes": 1200,
-      "width": 192,
-      "height": 96,
-      "sha256": "ebc57e0a62dcf3bf913254e204838d2c0d5f4462a16ae1bd8bd0868d11613e3b"
+      "bytes": 3772,
+      "width": 160,
+      "height": 160,
+      "sha256": "a4cdf0ae77baf5ead21b66562d387498725953e5e240c3cb57180cef6965932b"
     },
     {
       "id": "amalthea",
       "source": "artistic/amalthea-1920.webp",
-      "sourceSha256": "f3ff2ebb6b72c09bb3549754f04babb0739acfe080e33cd6ec9cf77a00ee44e6",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/amalthea.webp",
-      "bytes": 2260,
-      "width": 192,
-      "height": 96,
-      "sha256": "fc6bd80b7c2ab288c9800c24de8eb2d5a5e55432cf6298e0f63fcf85ee84e738"
+      "bytes": 4236,
+      "width": 160,
+      "height": 160,
+      "sha256": "288196792c4e71ce6d35ae24cfef5465bdd090ec8ef17485cd61acdcd76e0c26"
     },
     {
       "id": "thebe",
       "source": "artistic/thebe-1920.webp",
-      "sourceSha256": "80da865e305d2bea9dc515ae18bad8e3ff978f614def957ac5430f5f06f28bbb",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/thebe.webp",
-      "bytes": 1762,
-      "width": 192,
-      "height": 96,
-      "sha256": "074c73bd750c2b754b7f4135eea43233df20957ea0c5a2f4e25639e615819c01"
+      "bytes": 4098,
+      "width": 160,
+      "height": 160,
+      "sha256": "81409a1ed3ac3d852c6f5254fa961b401177b61f05a6d2d76025f49c0a6ddc67"
     },
     {
       "id": "adrastea",
       "source": "artistic/adrastea-1920.webp",
-      "sourceSha256": "ac8512125fdfacc5c1a1842353fc99099074821b3bd0cb129321261c92a2a2e7",
+      "renderMode": "3d-radialShape-constrained-statistical",
       "file": "thumbnails/adrastea.webp",
-      "bytes": 1962,
-      "width": 192,
-      "height": 96,
-      "sha256": "427c4c746bd40075b11501d95230341c0fd25c6c39f75d7b67181ff36a4f3287"
+      "bytes": 3678,
+      "width": 160,
+      "height": 160,
+      "sha256": "43e5ef2530934de65fd561dd10d76111c56dbf505fde88c8d5c74ea5f7bc1d9f"
     },
     {
       "id": "metis",
       "source": "artistic/metis-1920.webp",
-      "sourceSha256": "77607237c452db940b74a1bb5be9f417ef8e090bb646c3d50a4a7e7d510978c0",
+      "renderMode": "3d-radialShape-image-inferred",
       "file": "thumbnails/metis.webp",
-      "bytes": 1462,
-      "width": 192,
-      "height": 96,
-      "sha256": "689e55425204ed86d23d1e549c5b805dfa5a776f5b1e9e58e3373e56f39519b3"
+      "bytes": 3214,
+      "width": 160,
+      "height": 160,
+      "sha256": "d5e0a519902f948f3ef9f0a1f1d0924c5e728f4e71e0a2933d7466393cabae23"
     },
     {
       "id": "himalia",
       "source": "artistic/himalia-1920.webp",
-      "sourceSha256": "8bc545a71a746a52fa0df4155e15d0626a3999b5c6a580f9d147f1ba323c25e2",
+      "renderMode": "3d-radialShape-constrained-statistical",
       "file": "thumbnails/himalia.webp",
-      "bytes": 1510,
-      "width": 192,
-      "height": 96,
-      "sha256": "f2966697f30e78a621b37b53bfb8d07a4ad8a638f63f61f0a3264cb786b1538d"
+      "bytes": 3394,
+      "width": 160,
+      "height": 160,
+      "sha256": "cca89155ab7883a99324329f2f5e4d0981187ba9002b8c08d0d0d9b7ce835016"
     },
     {
       "id": "mimas",
       "source": "2k_mimas.jpg",
-      "sourceSha256": "69909da62c93828124bb3a42c3d39585df8997a0a9080c545dd624cd97c18266",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/mimas.webp",
-      "bytes": 4330,
-      "width": 192,
-      "height": 96,
-      "sha256": "682b2872531224c30fde56397aaaecb02559e5de1b4411f6128eb93a495beafc"
+      "bytes": 5504,
+      "width": 160,
+      "height": 160,
+      "sha256": "264083473b3f0dfd9d99a9c38cfe7ab93c8b4e094024968ad94a6c1224d29451"
     },
     {
       "id": "tethys",
       "source": "2k_tethys.jpg",
-      "sourceSha256": "28119660a73cb6ba5fc7c0ea9cf47a00eaeafd2ba4b9721dda409143dee3392f",
+      "renderMode": "3d-globe",
       "file": "thumbnails/tethys.webp",
-      "bytes": 2718,
-      "width": 192,
-      "height": 96,
-      "sha256": "8410551d8d2cca87f731761a5dd1f13b962e56088e9eec2deb7b6ad7cb9c80b4"
+      "bytes": 5286,
+      "width": 160,
+      "height": 160,
+      "sha256": "a3f63a762bbbd4a460bad67537e7b6bd22c9b41af2b2f05e31a5d12e8fcc9664"
     },
     {
       "id": "dione",
       "source": "2k_dione.jpg",
-      "sourceSha256": "0edb5589da893b5cb79c7bb5634daddda09909f04cec0c9578eca5bb41bfd885",
+      "renderMode": "3d-globe",
       "file": "thumbnails/dione.webp",
-      "bytes": 1946,
-      "width": 192,
-      "height": 96,
-      "sha256": "5741f93a454cb90e1b1cf84c8818766713e646c5ccae1e33a860658f001bfac1"
+      "bytes": 3914,
+      "width": 160,
+      "height": 160,
+      "sha256": "85e492e839695a52807566b305610688708849e0e735d8b106959e9793ec377a"
     },
     {
       "id": "rhea",
       "source": "2k_rhea.jpg",
-      "sourceSha256": "8b0072a49837b0d68cea606dd6669514c3be5f0d3ee96ac09f98e68a548342c8",
+      "renderMode": "3d-globe",
       "file": "thumbnails/rhea.webp",
-      "bytes": 2390,
-      "width": 192,
-      "height": 96,
-      "sha256": "8876cba8153a70ef44baa0670a5100f472d17ed30079e6dbc4b6135561a00a3e"
+      "bytes": 4922,
+      "width": 160,
+      "height": 160,
+      "sha256": "f4fa38dce2a732702257627320578e116be612040adf671459503b5893b324c0"
     },
     {
       "id": "iapetus",
       "source": "2k_iapetus.jpg",
-      "sourceSha256": "28072a84001a283f4f2aa1f351f7b1a0fa6653e113e92864ddf62f296fe4c0e2",
+      "renderMode": "3d-globe",
       "file": "thumbnails/iapetus.webp",
-      "bytes": 1950,
-      "width": 192,
-      "height": 96,
-      "sha256": "863e0405928e686fbde8700c0d4f5f06da0f2586af629dcf77e3e5410e553551"
+      "bytes": 4536,
+      "width": 160,
+      "height": 160,
+      "sha256": "445a817e63f43599290cd7a6780c42215357f3b6658873d0d8e8daa81edffa10"
     },
     {
       "id": "phoebe",
       "source": "artistic/phoebe-1920.webp",
-      "sourceSha256": "96fdd84ed6b27bc6c031b1036699fe426138ac61b5c6ceab49d072fb8220c9a9",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/phoebe.webp",
-      "bytes": 3118,
-      "width": 192,
-      "height": 96,
-      "sha256": "b3d036492addf4a023f93948305d02472854849898381c03cf3f12a9a695c076"
+      "bytes": 5020,
+      "width": 160,
+      "height": 160,
+      "sha256": "51081d02fb565b4f5e2f6dc190ba7ac3faca4c0c628f77950aca8d292da6dbfa"
     },
     {
       "id": "hyperion",
       "source": "artistic/hyperion-1920.webp",
-      "sourceSha256": "12a583d2f62ef6d3611ef49c37026f237842e94679a75a00d8b6d0898e3c104b",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/hyperion.webp",
-      "bytes": 4196,
-      "width": 192,
-      "height": 96,
-      "sha256": "a57bec7a918a93d83d4e505dae18f49c5bccbf29357170c4a2d167c93a090bd5"
+      "bytes": 5170,
+      "width": 160,
+      "height": 160,
+      "sha256": "566e3bd5e9867a01b45311c5bc6ffb8b8e9e17a33e15f50ea0616dfcbdac2c71"
     },
     {
       "id": "janus",
       "source": "artistic/janus-1920.webp",
-      "sourceSha256": "63565054179bd89c336c494a3aee93cfcbf2c0d675e59146c9c158245c759058",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/janus.webp",
-      "bytes": 1410,
-      "width": 192,
-      "height": 96,
-      "sha256": "8a039435382db288f6bfa2832f5239f123589d143ff5b550a742081b9ed4f37f"
+      "bytes": 3454,
+      "width": 160,
+      "height": 160,
+      "sha256": "6914db306c29a070f698eddb8b3653d788adeb55fe5f783abee12dffa8463171"
     },
     {
       "id": "epimetheus",
       "source": "artistic/epimetheus-1920.webp",
-      "sourceSha256": "04267451daec09a8c0fd13e89f9bc7c112b52121f0db963063d622552dbeed18",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/epimetheus.webp",
-      "bytes": 2274,
-      "width": 192,
-      "height": 96,
-      "sha256": "50f52181e16e40df94e05256024ffd4ce4bbd2c59cc22390ec9012c0fe3381cb"
+      "bytes": 4336,
+      "width": 160,
+      "height": 160,
+      "sha256": "ad1951d821958f2022b796ed1d9a954ad21f305c1a41d7394c6ed0eb8169d58e"
     },
     {
       "id": "prometheus",
       "source": "artistic/prometheus-1920.webp",
-      "sourceSha256": "e8b146d97f591c7e52af6a68a55df256511cb81623f3c7df5c17d69fcff1efd6",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/prometheus.webp",
-      "bytes": 2174,
-      "width": 192,
-      "height": 96,
-      "sha256": "13c8bf272dadd6ee3c235431aeedfa3fbf35fe75a65605a970393c578df06b9d"
+      "bytes": 3522,
+      "width": 160,
+      "height": 160,
+      "sha256": "9041d5f95509e9dd07b775ba256370a82057227c93f8c3c7ec107b2f743c6d79"
     },
     {
       "id": "pandora",
       "source": "artistic/pandora-1920.webp",
-      "sourceSha256": "291906b61eb646c4ca2bdafae61a19031898b5ebed2c84afa5223acb8eecf0de",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/pandora.webp",
-      "bytes": 1316,
-      "width": 192,
-      "height": 96,
-      "sha256": "3844c15639e61a545dd9df2abe83bb687fee356ed2096caa811ef2ebd27c3756"
+      "bytes": 3474,
+      "width": 160,
+      "height": 160,
+      "sha256": "810ecc667e6b2e23fe7b29af5f2b55d91386a58eef7fdb814d97687f8945ed39"
     },
     {
       "id": "atlas",
       "source": "artistic/atlas-1920.webp",
-      "sourceSha256": "93964b13b7b97aa90d95b46e8ca5bf215c7fb5f8408e186851b9f4ef1e5779d2",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/atlas.webp",
-      "bytes": 1134,
-      "width": 192,
-      "height": 96,
-      "sha256": "523d762cfc571cc47429762e8f9759684d91a361f30ebb9f391e2378654152a5"
+      "bytes": 2818,
+      "width": 160,
+      "height": 160,
+      "sha256": "02f1ea24c67d8b4848bbfe50868af2accf248b89deecf621e151b1ac832bbc87"
     },
     {
       "id": "pan",
       "source": "artistic/pan-1920.webp",
-      "sourceSha256": "cf7dcfbfd39b0aa8f2fa39c817c9daf54e0fc109250145fdbd269f3d94943062",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/pan.webp",
-      "bytes": 876,
-      "width": 192,
-      "height": 96,
-      "sha256": "d39f7e6ebaa351e7237d6f359215efb26f4fe667287706830311f269af63bb7d"
+      "bytes": 3218,
+      "width": 160,
+      "height": 160,
+      "sha256": "56434a62612ce48c5c7acfed51ea95469eeace6e3ca79b78596c8f27b5c4cfd7"
     },
     {
       "id": "ariel",
       "source": "artistic/ariel-1920.webp",
-      "sourceSha256": "dd127d409c0fb08ef0abf4af161fb77d8c183d0fea94db873836202701dc0b62",
+      "renderMode": "3d-globe",
       "file": "thumbnails/ariel.webp",
-      "bytes": 1764,
-      "width": 192,
-      "height": 96,
-      "sha256": "9f72f08062353352cab4c49e7bd5a7cbf4b8268f9eb995f581b974cb8a5b9d9a"
+      "bytes": 4346,
+      "width": 160,
+      "height": 160,
+      "sha256": "d2804c8d746363982e59601ec7bb51554c9864d92d872153defa351c2d56bcf0"
     },
     {
       "id": "umbriel",
       "source": "artistic/umbriel-1920.webp",
-      "sourceSha256": "cb8c41e40b76e1cfb517f5f9163194598bd593af91120fdfeaeaaf18f9c6bfce",
+      "renderMode": "3d-globe",
       "file": "thumbnails/umbriel.webp",
-      "bytes": 1946,
-      "width": 192,
-      "height": 96,
-      "sha256": "61c157c72f1277455626bf7e72be8f0f5cf455983c88f827cbab286664a2d719"
+      "bytes": 4854,
+      "width": 160,
+      "height": 160,
+      "sha256": "bf732d27406117c3401a9a9534dc6e3c3eb0c6280a00d7eab227e1cc496bd11d"
     },
     {
       "id": "titania",
       "source": "artistic/titania-1920.webp",
-      "sourceSha256": "f7c2507f19f0ca4bff39ffc6460fd62b1c1685d6c8b8caf50be3f5f5f2935652",
+      "renderMode": "3d-globe",
       "file": "thumbnails/titania.webp",
-      "bytes": 1362,
-      "width": 192,
-      "height": 96,
-      "sha256": "398391b210acef89c2419e60da774a6e0a8bd54e882f58c5d7fa946a3b3f6ed6"
+      "bytes": 3992,
+      "width": 160,
+      "height": 160,
+      "sha256": "fd8edf52288b460d4937e1e39c8ae4ff6a3a7167f066e23b7955b5b3cf0002bb"
     },
     {
       "id": "oberon",
       "source": "artistic/oberon-1920.webp",
-      "sourceSha256": "ac7c59fed36f85d281960db529afa89c24184b9f3445b48250c11fe7b70a92d7",
+      "renderMode": "3d-globe",
       "file": "thumbnails/oberon.webp",
-      "bytes": 1814,
-      "width": 192,
-      "height": 96,
-      "sha256": "f11021fd1917df3d86590899bbed81a453c06d5e1faa01eeb6edc3796f83dea2"
+      "bytes": 4362,
+      "width": 160,
+      "height": 160,
+      "sha256": "e1b4ed80077755cc21d6e074a5b798fff981733a7eb70dd61cfa7dc8339e44b2"
     },
     {
       "id": "nereid",
       "source": "artistic/nereid-1920.webp",
-      "sourceSha256": "6dbf62647c4b569e62c938bda8eaca61c10ba67f7c4c9187fc1b5de931d29d42",
+      "renderMode": "3d-radialShape-constrained-statistical",
       "file": "thumbnails/nereid.webp",
-      "bytes": 2300,
-      "width": 192,
-      "height": 96,
-      "sha256": "fc3ecde0e2d2703b19058c346e5fb2a38a6501c32b40fb1dc2937ca33d32e95d"
+      "bytes": 4166,
+      "width": 160,
+      "height": 160,
+      "sha256": "ad7a2c23c7d77d87b0a16decf08d10b23d013d6b20fa98e3f5d3d06d5ef516a5"
     },
     {
       "id": "proteus",
       "source": "artistic/proteus-1920.webp",
-      "sourceSha256": "975f0e6d048839d7b8836218ad9a67f222c893762e1e6328a1ef0b685fda529b",
+      "renderMode": "3d-radialShape-official-spacecraft",
       "file": "thumbnails/proteus.webp",
-      "bytes": 1966,
-      "width": 192,
-      "height": 96,
-      "sha256": "4eb46fc6c673fdccc3ed352163e90201c7d885c61d3fc3a835cd82b524e5f08b"
+      "bytes": 4312,
+      "width": 160,
+      "height": 160,
+      "sha256": "3105120bfbdf56fb78b16855764b1c63f2c76a751385f2be530294c31b80f2e7"
     },
     {
       "id": "styx",
       "source": "artistic/styx-1920.webp",
-      "sourceSha256": "a0d15f44f0472a1e0904903de8c9aadd7f67d2a269453bdb95034359f349cddd",
+      "renderMode": "3d-radialShape-constrained-statistical",
       "file": "thumbnails/styx.webp",
-      "bytes": 2350,
-      "width": 192,
-      "height": 96,
-      "sha256": "a544faef2d60eeaaf8a4dc2b59dbe3e0cbbbb53c1714228b70b7c6a66006e293"
+      "bytes": 3366,
+      "width": 160,
+      "height": 160,
+      "sha256": "65a53308fc4e9150d9b1499686ec7137fac513cd9aa7ad1c4ff9a3857b0a4079"
     },
     {
       "id": "nix",
       "source": "artistic/nix-1920.webp",
-      "sourceSha256": "e5a32ca5ae4bf526622ab14eced41cc31c85d56d82e92362616d3ed10e3d5154",
+      "renderMode": "3d-radialShape-image-inferred",
       "file": "thumbnails/nix.webp",
-      "bytes": 1288,
-      "width": 192,
-      "height": 96,
-      "sha256": "c4b722688ea2bf68b7df669794ee508112cee81ddb4b716fb2fac1ef49e361ed"
+      "bytes": 3668,
+      "width": 160,
+      "height": 160,
+      "sha256": "8576a6a190d709a02a22bdf35ac6cd5ce4547b97dabcd72fa20f3745553a25d0"
     },
     {
       "id": "kerberos",
       "source": "artistic/kerberos-1920.webp",
-      "sourceSha256": "94c60151cafe2c1e74c2458c7485f6fca0311e9544a04805c0972d47d02eb134",
+      "renderMode": "3d-radialShape-image-inferred",
       "file": "thumbnails/kerberos.webp",
-      "bytes": 1554,
-      "width": 192,
-      "height": 96,
-      "sha256": "d7589a356b825c4d7bdc90390bdfd9b15c06c281f61b9602500f75946788b183"
+      "bytes": 3510,
+      "width": 160,
+      "height": 160,
+      "sha256": "8614edc5e8f1ebf96d866cac129ad4fee684aa27109b763a00df0311ae5fdcb1"
     },
     {
       "id": "hydra",
       "source": "artistic/hydra-1920.webp",
-      "sourceSha256": "990be089c7f6280a95ce5615f41accc360b3123155b9b5484685346aa04f7dab",
+      "renderMode": "3d-radialShape-image-inferred",
       "file": "thumbnails/hydra.webp",
-      "bytes": 2236,
-      "width": 192,
-      "height": 96,
-      "sha256": "dd0ff306386e8639ca673d4d253bc94d9cf41224984f04aae063091f562315e8"
+      "bytes": 3852,
+      "width": 160,
+      "height": 160,
+      "sha256": "988061bd2e41c4c5e8bf56529e7fe37faa21d90e6fb720223114eb6e82c09ff9"
     },
     {
       "id": "hiiaka",
       "source": "artistic/haumea-1920.webp",
-      "sourceSha256": "49694251157152b6a70f34b31f31768bd616ee1cfa5fc7271044ccc5c89661e0",
+      "renderMode": "3d-globe",
       "file": "thumbnails/hiiaka.webp",
-      "bytes": 2320,
-      "width": 192,
-      "height": 96,
-      "sha256": "8c9743be4ae3dce00c2309e868c61ce05bed4f89895b45da0734acdc34dc3b39"
+      "bytes": 3452,
+      "width": 160,
+      "height": 160,
+      "sha256": "79be32fd8e1b01be0ed94b9a34c7aaa4af30c4f3d09763bbe3511c9aa9d30de9"
     },
     {
       "id": "namaka",
       "source": "artistic/haumea-1920.webp",
-      "sourceSha256": "49694251157152b6a70f34b31f31768bd616ee1cfa5fc7271044ccc5c89661e0",
+      "renderMode": "3d-globe",
       "file": "thumbnails/namaka.webp",
-      "bytes": 2320,
-      "width": 192,
-      "height": 96,
-      "sha256": "8c9743be4ae3dce00c2309e868c61ce05bed4f89895b45da0734acdc34dc3b39"
+      "bytes": 4070,
+      "width": 160,
+      "height": 160,
+      "sha256": "addf995ad20aba87ebf0b3f4c965d8e117d73419ee72457064ed64357b45525d"
     },
     {
       "id": "dysnomia",
       "source": "artistic/umbriel-1920.webp",
-      "sourceSha256": "cb8c41e40b76e1cfb517f5f9163194598bd593af91120fdfeaeaaf18f9c6bfce",
+      "renderMode": "3d-globe",
       "file": "thumbnails/dysnomia.webp",
-      "bytes": 1946,
-      "width": 192,
-      "height": 96,
-      "sha256": "61c157c72f1277455626bf7e72be8f0f5cf455983c88f827cbab286664a2d719"
+      "bytes": 4624,
+      "width": 160,
+      "height": 160,
+      "sha256": "7426cbf4a0c99e8eaed117dad03a6eb8c81650dc1d756270697b89ec6cd65831"
     }
   ],
-  "firstScreenBytes": 242212
+  "firstScreenBytes": 242212,
+  "thumbnailsTotalBytes": 251790
 }

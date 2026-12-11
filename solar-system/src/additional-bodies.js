@@ -560,18 +560,43 @@ export const additionalBodies = [
     feature: '卫星绕行与冰质地表示意', featureText: '尚无完整地表测绘，画面沿用冰质艺术地表来展示体积与光照。轨道与外形为示意。',
     caption: `${name}地表示意`, detail: '共享艺术地表 / 非实测地图', source: `dwarf-planets/${parent}/`,
   })),
-].map((body) => ({
-  ...body,
-  ...bodyModels[body.id],
-  facts: resolvePhysicalFacts(body),
-  group: body.parent ? "moons" : "others",
-  ...(artisticTextures.has(body.id) ? {
-    baseTexture: `artistic/${body.id}-1920.webp`,
-    high: `artistic/${body.id}-3840.webp`,
-    caption: `${body.name}地表`,
-    detail: "AI 艺术重绘 / 完整地表",
-    featureText: body.featureText.includes("低对比度程序化表面")
-      ? "该卫星缺少完整全球测绘，图中地貌为艺术构建，呈现冰质平原、裂隙与撞击结构。"
-      : body.featureText,
-  } : {}),
-})).map(body => ({...body, featureText: `${body.featureText}${body.spinNote ? ` ${body.spinNote}。` : physicalDefinitions.bodies[body.id]?.rotation?.provider === 'illustrative-tumbling' ? ' 自转采用观测周期附近的非规则翻滚示意，不用于姿态预测。' : ''}`}));
+].map((body) => {
+  const model = bodyModels[body.id] || {};
+  const tier = model.radialShape?.tier;
+  const isArtistic = artisticTextures.has(body.id);
+  const baseDetail = isArtistic ? "AI 艺术重绘 / 完整地表" : body.detail;
+  const detail = tier === "official-spacecraft"
+    ? (isArtistic ? "NASA 官方实测三维形状 / AI 艺术地表" : `${baseDetail} · NASA 实测三维地形`)
+    : tier === "image-inferred"
+    ? "探测实拍轮廓三维重建（示意） / AI 艺术地表"
+    : tier === "constrained-statistical"
+    ? "轴比与光变约束形态示意（非实测地形） / AI 艺术地表"
+    : baseDetail;
+  const shapeNoteMap = {
+    kerberos: "三维外形依据新视野号实拍（PIA20034）与论文三轴约束重建为双叶接触双星，未观测背面为光滑推断。",
+    hydra: "三维外形依据新视野号 LORRI 实拍轮廓与论文三轴尺寸重建为多叶扁平不规则体，未观测背面为光滑推断。",
+    nix: "三维外形依据新视野号 LORRI/MVIC 实拍轮廓与撞击盆地观测重建，未观测背面为光滑推断。",
+    metis: "三维外形依据伽利略号双视角实拍剪影与实测三轴尺寸重建，未观测半球为光滑推断。",
+    himalia: "三维外形结合卡西尼号实拍与 2018 年恒星掩星长短轴比并叠加低频统计棱面，属形态示意而非实测地形。",
+    nereid: "三维外形在开普勒 K2 光变与红外约束（a:c ≤ 1.3）内叠加低频钝角棱面，属形态示意而非实测地形。",
+    styx: "三维外形按新视野号实测三轴比例叠加克制的低频棱面起伏，属形态示意而非实测地形。",
+    adrastea: "三维外形按 PCK00011 实测三轴比例叠加克制的低频棱面起伏，属形态示意而非实测地形。",
+  };
+  let featureText = isArtistic && body.featureText.includes("低对比度程序化表面")
+    ? "该卫星缺少完整全球测绘，图中地貌为艺术构建，呈现冰质平原、裂隙与撞击结构。"
+    : body.featureText;
+  if (shapeNoteMap[body.id]) featureText = `${featureText} ${shapeNoteMap[body.id]}`;
+  return {
+    ...body,
+    ...bodyModels[body.id],
+    facts: resolvePhysicalFacts(body),
+    group: body.parent ? "moons" : "others",
+    ...(isArtistic ? {
+      baseTexture: `artistic/${body.id}-1920.webp`,
+      high: `artistic/${body.id}-3840.webp`,
+      caption: `${body.name}地表`,
+    } : {}),
+    detail,
+    featureText,
+  };
+}).map(body => ({...body, featureText: `${body.featureText}${body.spinNote ? ` ${body.spinNote}。` : physicalDefinitions.bodies[body.id]?.rotation?.provider === 'illustrative-tumbling' ? ' 自转采用观测周期附近的非规则翻滚示意，不用于姿态预测。' : ''}`}));

@@ -137,13 +137,17 @@ test('names, round major moons, equatorial ridges and the Haumea system are dist
   }
   for (const id of ['atlas','pan']) {
     const b = byId[id], g = createBodyGeometry(b,sphere), p = g.attributes.position;
-    let excess = 0;
+    assert.equal(b.radialShape?.tier, 'official-spacecraft', `${id}: expected official Cassini 30k radialShape`);
+    let maxEq = 0, maxPolar = 0;
     for (let i=0;i<p.count;i++) {
-      const y = p.getY(i)*(1+b.ridge.height)/b.shape[1];
-      if (Math.abs(y) < .15) excess = Math.max(excess, Math.hypot(p.getX(i)/b.shape[0],p.getZ(i)/b.shape[2])*(1+b.ridge.height)-Math.sqrt(1-y*y));
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const r = Math.hypot(x, y, z);
+      const absLat = Math.abs(y) / Math.max(r, 1e-6);
+      if (absLat < .15) maxEq = Math.max(maxEq, Math.hypot(x, z));
+      if (absLat > .90) maxPolar = Math.max(maxPolar, Math.abs(y));
     }
-    assert.ok(excess > .25, `${id}: missing ridge`);
-    assert.ok(g.boundingSphere.radius < 1.001, `${id}: escaped camera/collision bounds`);
+    assert.ok(maxEq / Math.max(maxPolar, 1e-6) > 1.75, `${id}: Cassini equatorial saucer prominence missing (${(maxEq/maxPolar).toFixed(2)})`);
+    assert.ok(g.boundingSphere.radius < 1.08, `${id}: escaped camera/collision bounds`);
   }
   assert.deepEqual(bodies.filter(b=>b.parent==='haumea').map(b=>b.id),['hiiaka','namaka']);
   const ring = createNarrowRing(byId.haumea);
@@ -251,15 +255,23 @@ test('every display silhouette is taken from a sourced set of semi-axes', () => 
   sphere.dispose();
 });
 
-test('irregular bodies with NASA PDS/NAIF 3D shape models carry provenance, seamless normals and surface anchors', () => {
+test('irregular and cratered bodies across all three shape tiers carry provenance, seamless normals and surface anchors', () => {
   const sphere = new THREE.SphereGeometry(1, 112, 80);
   const columns = 113;
   const irregularBodies = bodies.filter(b => b.radialShape);
-  assert.equal(irregularBodies.length, 12, 'expected 12 official NASA PDS/NAIF irregular 3D shape models');
+  assert.equal(irregularBodies.length, 23, 'expected 23 radialShape 3D models (15 official + 4 image-inferred + 4 constrained)');
+  const byTier = { 'official-spacecraft': [], 'image-inferred': [], 'constrained-statistical': [] };
   const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180 / Math.PI;
   for (const body of irregularBodies) {
     const rs = body.radialShape;
-    assert.ok(rs.url && rs.source && rs.retrieved && rs.sourceSha256, `${body.id}: radialShape missing provenance`);
+    assert.ok(rs.tier in byTier, `${body.id}: unknown radialShape tier "${rs.tier}"`);
+    byTier[rs.tier].push(body.id);
+    assert.ok(rs.url && rs.source && rs.retrieved && rs.methodNote && rs.tierLabel, `${body.id}: radialShape missing provenance`);
+    if (rs.tier === 'official-spacecraft') {
+      assert.ok(rs.sourceSha256, `${body.id}: official PDS/NAIF radialShape missing sourceSha256`);
+    } else if (rs.tier === 'image-inferred') {
+      assert.ok(Number.isFinite(rs.silhouetteIoU) && rs.silhouetteIoU >= 0.85, `${body.id}: image-inferred silhouetteIoU ${rs.silhouetteIoU} below 0.85`);
+    }
     const geometry = createBodyGeometry(body, sphere);
     const pts = geometry.attributes.position;
     let maxOriginRadius = 0;
@@ -270,8 +282,8 @@ test('irregular bodies with NASA PDS/NAIF 3D shape models carry provenance, seam
     assert.ok(geometry.boundingSphere.radius <= 1.08, `${body.id}: boundingSphere exceeds envelope`);
     geometry.computeBoundingBox();
     const size = geometry.boundingBox.getSize(new THREE.Vector3());
-    assert.ok(Math.abs(size.y / size.x - rs.polarToEqRatio) < 0.03, `${body.id}: 3D polar ratio drifted from PDS shape`);
-    assert.ok(Math.abs(size.z / size.x - rs.eqAspectRatio) < 0.03, `${body.id}: 3D equatorial ratio drifted from PDS shape`);
+    assert.ok(Math.abs(size.y / size.x - rs.polarToEqRatio) < 0.03, `${body.id}: 3D polar ratio drifted from radialShape`);
+    assert.ok(Math.abs(size.z / size.x - rs.eqAspectRatio) < 0.03, `${body.id}: 3D equatorial ratio drifted from radialShape`);
     const normals = geometry.attributes.normal;
     let worstSeam = 0;
     for (let row = 1; row < 80; row++) {
@@ -282,12 +294,14 @@ test('irregular bodies with NASA PDS/NAIF 3D shape models carry provenance, seam
       worstSeam = Math.max(worstSeam, angle(a, b));
     }
     assert.ok(worstSeam < 0.05, `${body.id}: radialShape meridian seam normals disagree by ${worstSeam.toFixed(3)} deg`);
-    // Surface anchor sits strictly within the PDS min/max radius envelope.
     const probe = shapeSurfacePoint(body, uvDirection([0.364, 0.494]));
     const minNorm = rs.minRadiusKm / rs.maxRadiusKm;
-    assert.ok(probe.length() >= minNorm - 0.01 && probe.length() <= 1.001, `${body.id}: surface point out of PDS radius range`);
+    assert.ok(probe.length() >= minNorm - 0.01 && probe.length() <= 1.001, `${body.id}: surface point out of radialShape range`);
     geometry.dispose();
   }
+  assert.equal(byTier['official-spacecraft'].length, 15, 'expected 15 official NASA PDS4/NAIF radialShape models');
+  assert.deepEqual(byTier['image-inferred'].sort(), ['hydra', 'kerberos', 'metis', 'nix']);
+  assert.deepEqual(byTier['constrained-statistical'].sort(), ['adrastea', 'himalia', 'nereid', 'styx']);
   sphere.dispose();
 });
 
@@ -305,9 +319,9 @@ test('every static landmark sits on the measured ellipsoid, not on a unit sphere
     const body = { ...data, root, mesh };
     // The 1.017 lift keeps a marker just above the surface; on a flattened globe it
     // has to be measured against the flattened radius, not the equatorial one.
-    const surfaceRadius = uv => Math.hypot(
-      ...uvDirection(uv).toArray().map((value, axis) => value * data.shape[axis]),
-    );
+    const surfaceRadius = uv => data.radialShape
+      ? shapeSurfacePoint(data, uvDirection(uv)).length()
+      : Math.hypot(...uvDirection(uv).toArray().map((value, axis) => value * data.shape[axis]));
     for (const feature of staticFeatures) {
       const frame = landmarkFrame(feature, body);
       assert.ok(frame, `${id}/${feature.id}: landmark frame missing`);
@@ -323,7 +337,7 @@ test('every static landmark sits on the measured ellipsoid, not on a unit sphere
       const poleRadius = pole.point.clone().sub(root.position).length() / data.radius;
       const equatorRadius = equator.point.clone().sub(root.position).length() / data.radius;
       assert.ok(poleRadius < equatorRadius - 1e-4, `${id}: flattening did not reach the marker`);
-      assert.ok(Math.abs(equatorRadius - 1.017) < 1e-6, `${id}: equatorial marker lost the equatorial radius`);
+      assert.ok(Math.abs(equatorRadius - surfaceRadius([.5, .5]) * 1.017) < 1e-6, `${id}: equatorial marker lost the equatorial radius`);
     }
     mesh.geometry = sphere;
   }

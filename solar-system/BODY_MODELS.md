@@ -106,26 +106,53 @@ NASA 与文献都把它称为粗略估计。Hyperion（确定性翻滚示意）�
 阋卫一只有热辐射等效半径；妊卫二没有任何形状测量，其显示比例 `[1, .82, .9]` 在 `body-models.js`
 里标记为 `shapeEstimated: true`，是唯一的推定轮廓。
 
-### 不规则天体的 NASA PDS / NAIF 实测三维形状（2026-12-11）
+### 不规则与多坑天体的三级三维形状体系（2026-12-11）
 
-对已有官方航天器三维形状模型的 12 颗不规则卫星与小行星，总览与着陆天空不再只按平滑三轴椭球渲染，而是加载由 `scripts/build-irregular-shapes.py` 从官方 NASA PDS4 / NAIF 档案生成的球面径向高程网格 `src/physics/irregular-shapes.json`（东经正、等距圆柱 `96×49` `uint16` 径向场，按各天体最大半径归一化以保持包围球 `≤ 1.0`）：
+总览与着陆天空的 23 颗不规则/巨坑卫星与小行星（另加 `expedition-shapes.json` 中本努与 67P 两套官方三角网格，共 25 颗）加载由 `scripts/build-irregular-shapes.py` 与 `scripts/reconstruct-inferred-shapes.py` 生成的统一球面径向高程场 `src/physics/irregular-shapes.json`（东经正、等距圆柱 `128×65` `uint16` 径向场，按各天体最大半径归一化使包围球 `≤ 1.0`），并按来源严格分为三档标注，不将推断形态伪装为官方实测网格：
+
+#### 第一档：NASA PDS4 / NAIF 官方航天器实测三维网格（15 颗，`tier: "official-spacecraft"`）
 
 | 天体 | 官方三维形状模型来源 | 拟合 RMS | 说明 |
 | --- | --- | --- | --- |
-| 火卫一（Phobos） | [NASA PDS4 SBN Gaskell ICQ-128 (`phobos_ver128q.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/gaskell.phobos.shape-model/data/phobos_ver128q.tab) | 0.21% | 还原斯蒂克尼巨坑与不规则土豆外形，东经 0° 对齐 `4k_phobos.jpg` |
-| 土卫九（Phoebe） | [NASA PDS4 Cassini ISS 128 (`phoebe_128_o.obj`)](https://sbnarchive.psi.edu/pds4/cassini/satellite-phoebe.cassini.shape-models-maps_V1_0/data/phoebe_128_o.obj) | 0.20% | 还原卡西尼号实测巨坑与崎岖轮廓 |
-| 灶神星（Vesta） | [NASA NAIF Dawn SPC ICQ-128 DSK (`dawn_vesta_grv_icq0128_v1.bds`)](https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/dsk/dawn_vesta_grv_icq0128_v1.bds) | 0.27% | 还原南极雷亚西尔维亚巨型盆地凹陷与赤道隆起（`IAU_VESTA` 坐标） |
+| 火卫一（Phobos） | [NASA PDS4 SBN Gaskell ICQ-128 (`phobos_ver128q.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/gaskell.phobos.shape-model/data/phobos_ver128q.tab) | 0.14% | 还原斯蒂克尼巨坑与不规则土豆外形，东经 0° 对齐 `4k_phobos.jpg` |
+| 土卫一（Mimas） | [NASA PDS4 Cassini ISS 128 (`mimas_128_o.obj`)](https://sbnarchive.psi.edu/pds4/cassini/satellite-mimas.cassini.shape-models-maps/data/mimas_128_o.obj) | 0.15% | 东经 +180° 像素级配准至 `4k_mimas.jpg`，还原赫歇尔巨坑凹陷与中央峰 |
+| 土卫九（Phoebe） | [NASA PDS4 Cassini ISS 128 (`phoebe_128_o.obj`)](https://sbnarchive.psi.edu/pds4/cassini/satellite-phoebe.cassini.shape-models-maps_V1_0/data/phoebe_128_o.obj) | 0.13% | 还原卡西尼号实测巨坑与崎岖轮廓 |
+| 灶神星（Vesta） | [NASA NAIF Dawn SPC ICQ-128 DSK (`dawn_vesta_grv_icq0128_v1.bds`)](https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/dsk/dawn_vesta_grv_icq0128_v1.bds) | 0.21% | 还原南极雷亚西尔维亚巨型盆地凹陷与赤道隆起（`IAU_VESTA` 坐标） |
+| 土卫十八（Pan） | [NASA PDS4 Cassini ISS Thomas 30k (`pan_30k_plt.tab`)](https://sbnarchive.psi.edu/pds4/cassini/saturn_satellite_shape_models_V1_0/data/pan_30k_plt.tab) | 0.24% | 替代原对称高斯参数脊，还原卡西尼号实测不对称“馄饨/飞碟”赤道裙边（0% 悬垂） |
+| 土卫十五（Atlas） | [NASA PDS4 Cassini ISS Thomas 30k (`atlas_30k_plt.tab`)](https://sbnarchive.psi.edu/pds4/cassini/saturn_satellite_shape_models_V1_0/data/atlas_30k_plt.tab) | 0.22% | 替代原对称高斯参数脊，还原卡西尼号实测不对称飞碟轮廓（0% 悬垂） |
+| 土卫七（Hyperion） | [NASA PDS4 Cassini ISS Thomas 30k (`hyperion_30k_plt.tab`)](https://sbnarchive.psi.edu/pds4/cassini/saturn_satellite_shape_models_V1_0/data/hyperion_30k_plt.tab) | 0.16% | 由原旅行者 5° 粗网格升级为卡西尼 3 万面实测，对齐主惯量轴，海绵状凹坑清晰 |
+| 土卫十（Janus） | [NASA PDS4 Cassini ISS Thomas 30k (`janus_30k_plt.tab`)](https://sbnarchive.psi.edu/pds4/cassini/saturn_satellite_shape_models_V1_0/data/janus_30k_plt.tab) | 0.13% | 由原旅行者 5° 升级为卡西尼 3 万面实测网格 |
+| 土卫十一（Epimetheus） | [NASA PDS4 Cassini ISS Thomas 30k (`epimetheus_30k_plt.tab`)](https://sbnarchive.psi.edu/pds4/cassini/saturn_satellite_shape_models_V1_0/data/epimetheus_30k_plt.tab) | 0.11% | 由原旅行者 5° 升级为卡西尼 3 万面实测网格 |
+| 土卫十六（Prometheus） | [NASA PDS4 Cassini ISS Thomas 30k (`prometheus_30k_plt.tab`)](https://sbnarchive.psi.edu/pds4/cassini/saturn_satellite_shape_models_V1_0/data/prometheus_30k_plt.tab) | 0.20% | 由原旅行者 5° 升级为卡西尼 3 万面实测网格，细长雪茄形牧羊卫星 |
+| 土卫十七（Pandora） | [NASA PDS4 Cassini ISS Thomas 30k (`pandora_30k_plt.tab`)](https://sbnarchive.psi.edu/pds4/cassini/saturn_satellite_shape_models_V1_0/data/pandora_30k_plt.tab) | 0.13% | 由原旅行者 5° 升级为卡西尼 3 万面实测网格 |
 | 火卫二（Deimos） | [NASA PDS4 Thomas Viking 5° 形状网格 (`m2deimos.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/ast-sat.thomas.shape-models_V1_0/data/m2deimos.tab) | 0.00% | 西经正转换为东经正 |
-| 土卫七（Hyperion） | [NASA PDS4 Thomas Voyager 5° 形状网格 (`s7hyperion.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/ast-sat.thomas.shape-models_V1_0/data/s7hyperion.tab) | 0.35% | 保留不规则海绵状外形，并对齐主惯量轴与实测三轴比例 |
-| 土卫十（Janus） | [NASA PDS4 Thomas Voyager 5° 形状网格 (`s10janus.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/ast-sat.thomas.shape-models_V1_0/data/s10janus.tab) | 0.00% | 西经正转换为东经正 |
-| 土卫十一（Epimetheus） | [NASA PDS4 Thomas Voyager 5° 形状网格 (`s11epimetheus.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/ast-sat.thomas.shape-models_V1_0/data/s11epimetheus.tab) | 0.00% | 西经正转换为东经正 |
 | 木卫五（Amalthea） | [NASA PDS4 Stooke Voyager 5° 形状网格 (`j5amalthea.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/j5amalthea.tab) | 0.00% | 细长尖角不规则轮廓，西经正转换为东经正 |
 | 木卫十四（Thebe） | [NASA PDS4 Stooke Galileo 5° 形状网格 (`j14thebe.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/j14thebe.tab) | 0.00% | 西经正转换为东经正 |
 | 海卫八（Proteus） | [NASA PDS4 Stooke Voyager 5° 形状网格 (`n8proteus.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/n8proteus.tab) | 0.00% | 多面体块状外形与法罗斯巨坑凹陷，西经正转换为东经正 |
-| 土卫十六（Prometheus） | [NASA PDS4 Stooke Voyager 5° 形状网格 (`s16prometheus.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/s16prometheus.tab) | 0.00% | 细长雪茄形牧羊卫星，西经正转换为东经正 |
-| 土卫十七（Pandora） | [NASA PDS4 Stooke Voyager 5° 形状网格 (`s17pandora.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/s17pandora.tab) | 0.00% | 西经正转换为东经正 |
 
-`body-geometry.js` 在球体网格顶点沿径向采样并做球面周期中心差分法线计算，保留无撕裂的 4K 等距圆柱 UV 与 `< 0.05°` 接缝法线连续性；`shapeSurfacePoint` 与 `shapeSurfaceNormal` 同步采样同一径向场，确保火卫一、灶神星等天体的降落图钉与地标紧贴真实三维地表并正确处理凹坑遮挡。`atlas` 与 `pan` 暂未在 SBN PDS4 存档中收录公开顶点网格，继续保留按卡西尼号实测标定的赤道飞碟脊模型；其余未测绘小卫星维持实测三轴椭球，不编造程序噪声外形。
+#### 第二档：基于 NASA 探测器实拍影像的形态重建（4 颗，`tier: "image-inferred"`）
+
+对 NASA 尚未发布公开三维顶点网格、但已有高辨识度飞掠实拍影像的 4 颗卫星，以论文三轴尺寸为包围盒硬约束，通过隐式曲面（SDF）与傅里叶边缘轮廓优化拟合真实观测剪影，并留存同角度实拍对照验收图；**未观测背面均为平滑外推，明确标注为示意重建**：
+
+| 天体 | 实拍影像与尺寸依据 | 同视角剪影 IoU | 形态与边界说明 |
+| --- | --- | --- | --- |
+| 冥卫四（Kerberos） | 新视野号 LORRI PIA20034 + Weaver 等 (2016) `[9.5, 5.0, 4.5] km` | 0.880（前缩视角） | 双叶接触双星（大瓣约 8 km + 小瓣约 5 km，0 悬垂），未观测背面光滑外推 |
+| 冥卫三（Hydra） | 新视野号 LORRI（`NH-PlutoMoons-Nix-Hydra-20150714`）+ Weaver 等 (2016) `[32.5, 22.5, 12.5] km` | 0.957 | 多叶扁平靴形轮廓 + 表观撞击盆地凹陷，未观测背面光滑外推 |
+| 冥卫二（Nix） | 新视野号 LORRI/MVIC（`NixMoon.png`）+ Weaver 等 (2016) `[25.0, 17.5, 16.5] km` | 0.957 | 弯曲豆形轮廓 + 尖端大型撞击坑凹陷，未观测背面光滑外推 |
+| 木卫十六（Metis） | 伽利略号 SSI 双视角（`Metis.jpg` / `Metis_moon.jpg`）+ PCK00011 `[30, 20, 17] km` | 0.960（双视角均值 0.970 / 0.950） | 侧视与斜端视联合轮廓拟合的不对称卵形土豆，未观测半球平滑插值 |
+
+#### 第三档：低清飞掠 / 掩星 / 光变约束的形态示意（4 颗，`tier: "constrained-statistical"`）
+
+以下 4 颗在探测器影像中仅占 3–9 像素，无法反演具体局部坑洼；采用已发表的实测三轴比、恒星掩星或光变曲线约束作为外包络，仅叠加克制的 3–5 阶低频球谐棱面起伏（约 ±4%–5.5%），**明确标注为非实测地形的形态示意**：
+
+| 天体 | 物理观测约束来源 | 采用轴比 | 边界说明 |
+| --- | --- | --- | --- |
+| 木卫六（Himalia） | 卡西尼号 PIA02881（Porco 等 2003，150×120 km）+ 2018 年 IOTA 多弦恒星掩星（205.6×141.3 km） | `1.00 : 0.80 : 0.70` | 脱离原 PCK 等球占位，仅表达实测拉长卵形与低频起伏，非实测地形 |
+| 海卫二（Nereid） | Kiss 等 (2016) 开普勒 K2 光变曲线 + 赫歇尔/斯皮策红外（`a:c ≤ 1.3:1`） | `1.00 : 0.91 : 0.83` | 严格落在 `a:c ≤ 1.3` 观测上界内的温和钝角多面体示意，非实测地形 |
+| 冥卫五（Styx） | Weaver 等 (2016) `[8.0, 4.5, 4.0] km` + 新视野号 LORRI | `1.00 : 0.56 : 0.50` | 严格锁定实测三轴比例 + 3–5 阶低频统计棱面，非实测地形 |
+| 木卫十五（Adrastea） | NAIF PCK00011 / Thomas 等 (1998) `[10, 8, 7] km` | `1.00 : 0.80 : 0.70` | 严格锁定实测三轴比例 + 3–5 阶低频统计棱面，非实测地形 |
+
+`body-geometry.js` 在球体网格顶点沿径向采样并做球面周期中心差分法线计算，保留无撕裂的 4K 等距圆柱 UV 与 `< 0.05°` 接缝法线连续性；`shapeSurfacePoint` 与 `shapeSurfaceNormal` 同步采样同一径向场，确保火卫一、土卫一、土卫十八、灶神星等天体的降落图钉与地标紧贴真实三维地表并正确处理凹坑遮挡。妊神星维持流体静力平衡三轴椭球，妊卫一/二、MK2、阋卫一维持既有椭球/球面摘要。
 
 ## 轨道、参考平面与时标
 

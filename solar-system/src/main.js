@@ -480,27 +480,6 @@ function landingBadge(body) {
 
 const thumbnailRetryTimers = new Set();
 
-function applyThumbnailPreview(id, url) {
-  const body = objects.get(id);
-  if (!body || disposed || firstScreenIds.has(id)) return;
-  if (body.lowMap || body.mesh.material.map || highTextures.has(id) || body.thumbPreviewLoading) return;
-  body.thumbPreviewLoading = true;
-  const image = new Image();
-  image.src = url;
-  void image.decode().then(() => {
-    body.thumbPreviewLoading = false;
-    if (disposed || body.lowMap || body.mesh.material.map || highTextures.has(id)) return;
-    const preview = configureTexture(new THREE.Texture(image), true, true);
-    body.thumbPreviewMap = preview;
-    body.mesh.material.map = preview;
-    body.mesh.material.color.set('#ffffff');
-    body.mesh.material.needsUpdate = true;
-    dynamics?.refreshTextures(body.id);
-    if (state.selected === body.id) updateResolution(body);
-    requestOrbitFrame();
-  }).catch(() => { body.thumbPreviewLoading = false; });
-}
-
 function startThumbnails() {
   const attempts = new WeakMap();
   thumbnailObserver = new IntersectionObserver(entries => {
@@ -512,9 +491,7 @@ function startThumbnails() {
       void textureResources.thumbnail(id).then(url => {
         if (disposed) return;
         element.style.setProperty('--texture', `url("${url}")`);
-        // Reuse the already-fetched 2 KB equirectangular thumbnail as an instant
-        // temporary 3D map for moons/dwarf planets until their 2K texture arrives.
-        applyThumbnailPreview(id, url);
+        element.classList.add('thumb-loaded');
       }).catch(() => {
         // Retry transiently failed thumbnails with bounded backoff instead of leaving grey circles.
         const count = (attempts.get(element) || 0) + 1;
