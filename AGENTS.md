@@ -32,4 +32,4 @@
 
 ## 发布与 CI 协作
 
-用户于 2026-12-01 指定：推送 `main` 上线时，只需跟进 `test-and-build` 与 `Deploy to Panstar` 完成，并核验线上域名 `/deploy-revision.txt` 切换生效后即可汇报收口；不再等待耗时较长的 `visual-gate` 分片，让其在 GitHub Actions 后台自行跑完。
+用户于 2026-12-11 指定：已从 GitHub Actions（`.github/workflows/checks.yml`）拆除无 GPU 软渲染的 `visual-gate` 分片；CI 仅保留 `test-and-build` 与 `Deploy to Panstar`。推送 `main` 上线时，跟进这两个作业完成并核验线上域名 `/deploy-revision.txt` 切换生效后收口；视觉与页面交互验收保留在本地有真实 GPU 的环境按需运行 `scripts/verify-*.mjs` / `npm run test:visual`。
