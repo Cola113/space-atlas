@@ -1,21 +1,24 @@
 export const EPHEMERIS_YEARS = Object.freeze({ first: 1900, last: 2100 });
 export const SYSTEM_EPHEMERIS_YEARS = Object.freeze({
   pan: Object.freeze({ first: 1950, last: 2049 }),
+  bennu: Object.freeze({ first: 2016, last: 2022 }),
 });
 export const EPHEMERIS_SYSTEMS = Object.freeze({
-  mimas: 'saturn', enceladus: 'saturn', titan: 'saturn', hyperion: 'saturn', iapetus: 'saturn',
+  mimas: 'saturn', enceladus: 'saturn', tethys: 'saturn', titan: 'saturn', hyperion: 'saturn', iapetus: 'saturn',
   pan: 'pan',
-  miranda: 'uranus',
+  umbriel: 'uranus', miranda: 'uranus',
   triton: 'neptune', proteus: 'proteus',
   pluto: 'pluto', charon: 'pluto',
   ceres: 'ceres', vesta: 'vesta', haumea: 'haumea',
-  phobos: 'phobos',
+  phobos: 'phobos', deimos: 'phobos',
   amalthea: 'jupiter', metis: 'jupiter',
+  bennu: 'bennu', 'comet-67p': 'comet-67p',
 });
 export const EPHEMERIS_SYSTEM_IDS = Object.freeze([...new Set(Object.values(EPHEMERIS_SYSTEMS))]);
 const SYSTEM_NAMES = Object.freeze({
   saturn:'土星', uranus:'天王星', neptune:'海王星', proteus:'海卫八', pluto:'冥王星',
-  ceres:'谷神星', vesta:'灶神星', haumea:'妊神星', phobos:'火卫一', jupiter:'木星内卫星', pan:'土卫十八',
+  ceres:'谷神星', vesta:'灶神星', haumea:'妊神星', phobos:'火星卫星', jupiter:'木星内卫星', pan:'土卫十八',
+  bennu:'本努', 'comet-67p':'67P 彗星',
 });
 
 export function ephemerisRangeFor(system) {

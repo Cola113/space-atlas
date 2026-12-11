@@ -30,6 +30,22 @@ export function shapeSurfaceNormal(body, point) {
 // scaling. Its Jacobian is still diagonal except for one row, and the inverse transpose
 // of that is the closed form worked out below, with m' = dm/dy.
 export function createBodyGeometry(body, sphere) {
+  if (body.plateMesh) {
+    const { positionsI16, indicesU16 } = body.plateMesh;
+    const coordinates = Uint8Array.from(atob(positionsI16), character => character.charCodeAt(0));
+    const faces = Uint8Array.from(atob(indicesU16), character => character.charCodeAt(0));
+    const positionView = new DataView(coordinates.buffer);
+    const indexView = new DataView(faces.buffer);
+    const positions = Float32Array.from({length:coordinates.length / 2}, (_, i) => positionView.getInt16(i * 2, true) / 32767);
+    const indices = Uint16Array.from({length:faces.length / 2}, (_, i) => indexView.getUint16(i * 2, true));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(positions.length / 3 * 2), 2));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
   if (!body.shape && !body.ridge) return sphere;
   const geometry = sphere.clone();
   const points = geometry.attributes.position;

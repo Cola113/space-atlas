@@ -1,4 +1,5 @@
 import { physicalDefinitions } from './physics/definitions.js';
+import expeditionShapes from './physics/expedition-shapes.json';
 
 // Display shapes and prose only. Motion definitions live in physics/body-definitions.json
 // and the astronomical providers; shape ratios never change physical radii.
@@ -27,6 +28,8 @@ const estimatedShapes = {
 export const bodyModels = {
   ...measuredShapes,
   ...estimatedShapes,
+  bennu: { plateMesh: expeditionShapes.bennu, spinNote: '任务 PCK；采样时期附近适用' },
+  'comet-67p': { plateMesh: expeditionShapes['comet-67p'], spinNote: 'Cheops 任务姿态；超出 2014 年 8—9 月以当时转速外推' },
   makemake: { spinNote: '自转约 22.8 小时（采用双峰解）' },
   haumea: { ...measuredShapes.haumea, rings: {inner: 1.94, outer: 2.08}, spinNote: '自转约 3.92 小时；极轴采用掩星环平面的优选解，经线零点未校准' },
   eris: { spinNote: '自转约 15.8 天，与阋卫一同步' },

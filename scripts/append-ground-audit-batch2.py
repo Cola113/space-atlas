@@ -23,6 +23,10 @@ CACHE = ROOT / 'data/science-audit'
 REF_PATH = ROOT / 'solar-system/tests/ground-audit-reference.json'
 
 TARGET_IDS = {'mimas', 'amalthea', 'metis', 'proteus', 'ganymede', 'haumea', 'hyperion', 'pan', 'vesta'}
+EXPEDITION_IDS = {'mercury-double-sunrise', 'pluto-ice-blades', 'callisto', 'tethys', 'umbriel', 'deimos',
+                  'titan-moray', 'moon-connecting-ridge', 'mars-candor', 'mars-three-forks', 'bennu', 'comet-67p'}
+if '--expedition' in sys.argv:
+    TARGET_IDS = EXPEDITION_IDS
 HORIZONS_COMMANDS = {
     'mimas': ('601', '(601)', '500@10'),
     'hyperion': ('607', '(607)', '500@10'),
@@ -39,7 +43,23 @@ HORIZONS_COMMANDS = {
     'neptune': ('899', '(899)', '500@10'),
     'vesta': ("'4;'", '4 Vesta', '500@10'),
     'haumea': ("'136108;'", '136108 Haumea', '500@10'),
+    'mercury': ('199', '(199)', '500@10'),
+    'pluto': ('999', '(999)', '500@10'),
+    'charon': ('901', '(901)', '500@999'),
+    'callisto': ('504', '(504)', '500@599'),
+    'tethys': ('603', '(603)', '500@699'),
+    'umbriel': ('702', '(702)', '500@799'),
+    'uranus': ('799', '(799)', '500@10'),
+    'deimos': ('402', '(402)', '500@499'),
+    'mars': ('499', '(499)', '500@10'),
+    'titan': ('606', '(606)', '500@699'),
+    'moon': ('301', '(301)', '500@399'),
+    'earth': ('399', '(399)', '500@10'),
+    'bennu': ("'101955;'", '101955 Bennu', '500@10'),
+    'comet-67p': ('90000702', 'Churyumov-Gerasimenko', '500@10'),
 }
+RELATIVE_PARENTS = {'pan': 'saturn', 'charon':'pluto', 'callisto':'jupiter', 'tethys':'saturn',
+                    'umbriel':'uranus', 'deimos':'mars', 'titan':'saturn', 'moon':'earth'}
 PCK_FRAMES = {
     'mimas': 'IAU_MIMAS',
     'amalthea': 'IAU_AMALTHEA',
@@ -48,6 +68,8 @@ PCK_FRAMES = {
     'ganymede': 'IAU_GANYMEDE',
     'pan': 'IAU_PAN',
     'vesta': 'IAU_VESTA',
+    **{name: 'IAU_' + name.upper() for name in ('mercury', 'pluto', 'callisto', 'tethys', 'umbriel',
+                                              'deimos', 'titan', 'moon', 'mars')},
 }
 
 inputs = [
@@ -67,6 +89,19 @@ for line in Path('pck00011.tpc').read_text(encoding='ascii').splitlines():
     elif active:
         lines.append(line)
 spice.lmpool(lines)
+if '--expedition' in sys.argv:
+    for name, url in {
+        'bennu_v17.tpc': 'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc',
+        'ROS_CG_ROT_1408_1409_V10.TPC': 'https://naif.jpl.nasa.gov/pub/naif/ROSETTA/kernels/pck/ROS_CG_ROT_1408_1409_V10.TPC',
+    }.items():
+        kernel = Path(name)
+        if not kernel.exists():
+            if '--download' not in sys.argv:
+                raise FileNotFoundError(f'{name}: rerun with --download')
+            response = requests.get(url, timeout=30)
+            response.raise_for_status()
+            kernel.write_bytes(response.content)
+        spice.furnsh(name)
 
 # Register NAIF small-body ID for Vesta if needed by CSPICE name lookup (2000004).
 # Collect required epochs per body name.
@@ -130,8 +165,8 @@ for name, epoch_set in sorted(needed_epochs.items()):
 def position(name, t):
     if name == 'sun':
         return np.zeros(3)
-    if name == 'pan':
-        return vectors['saturn'][t] + vectors['pan'][t]
+    if name in RELATIVE_PARENTS:
+        return vectors[RELATIVE_PARENTS[name]][t] + vectors[name][t]
     return vectors[name][t]
 
 
@@ -159,6 +194,8 @@ def solar_visibility(sun, parent):
 def body_rotation_j2000_to_fixed(item):
     t = item['tdbSeconds']
     bid = item['id']
+    if bid in ('bennu', 'comet-67p'):
+        return spice.tipbod('J2000', {'bennu':2101955,'comet-67p':1000012}[bid], t)
     if bid in PCK_FRAMES:
         if bid == 'vesta':
             return spice.tipbod('J2000', 2000004, t)
@@ -204,7 +241,10 @@ for item in inputs:
 ref = json.loads(REF_PATH.read_text(encoding='utf-8'))
 kept = [f for f in ref['fixtures'] if f['siteId'] not in TARGET_IDS]
 ref['fixtures'] = kept + new_fixtures
-ref.setdefault('horizons', {}).update(sources)
+if '--expedition' in sys.argv:
+    ref['expeditionHorizons'] = sources
+else:
+    ref.setdefault('horizons', {}).update(sources)
 REF_PATH.write_text(json.dumps(ref, indent=2) + '\n', encoding='utf-8')
 sites = sorted({f['siteId'] for f in ref['fixtures']})
 print(f'Updated ground-audit-reference.json: {len(ref["fixtures"])} fixtures across {len(sites)} landing sites')

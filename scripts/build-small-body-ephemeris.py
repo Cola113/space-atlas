@@ -88,6 +88,17 @@ SOURCES = {
         'step': '30 d',
         'note': 'Horizons SPK for 136108 Haumea (heliocentric 1900-2100; spin pole/phase remain illustrative).',
     },
+    'comet-67p': {
+        'command': "'90000702'",
+        'target': 1000012,
+        'center': 10,
+        'parent': 'sun',
+        'id': '1000012',
+        'start': '1899-11-20',
+        'stop': '2101-02-10',
+        'step': '30 d',
+        'note': 'Horizons 67P apparition solution (2013 epoch), selected for the Philae landing era; integrator extrapolation outside that era.',
+    },
 }
 
 

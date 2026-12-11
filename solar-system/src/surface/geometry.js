@@ -85,7 +85,7 @@ export function surfaceFrame(site, date = new Date(site.date), provider = physic
   // east-positive longitude on the common mean-radius sphere; eye height 1.65 m.
   const rotation = new Matrix3().set(east.x,east.y,east.z, up.x,up.y,up.z, -north.x,-north.y,-north.z);
   const centerKm = body.positionKm.clone();
-  const observerKm = centerKm.clone().addScaledVector(up,body.radiusKm + .00165);
+  const observerKm = centerKm.clone().addScaledVector(up,(site.observerRadiusKm ?? body.radiusKm) + .00165);
   const local = v => v.clone().applyMatrix3(rotation);
   const targets = {};
   for (const [id,target] of physical.bodies) {

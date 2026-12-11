@@ -714,6 +714,26 @@
       "width": 192,
       "height": 96,
       "sha256": "61c157c72f1277455626bf7e72be8f0f5cf455983c88f827cbab286664a2d719"
+    },
+    {
+      "id": "bennu",
+      "source": "bennu-grey.webp",
+      "sourceSha256": "2c3483adb464754b1095fd12e1872f86bce9112694fe9cc6d4eeae2507d38b7d",
+      "file": "thumbnails/bennu.webp",
+      "bytes": 48,
+      "width": 8,
+      "height": 4,
+      "sha256": "f3f2aee1c38c0926e8a823d75974411a1c195a5ba308adf0e47e7b2cdd2a333f"
+    },
+    {
+      "id": "comet-67p",
+      "source": "comet-67p-grey.webp",
+      "sourceSha256": "b6cbbe336f6029604ffd4efa5d4f0d65eaace354b3ad78c14470adafe4095716",
+      "file": "thumbnails/comet-67p.webp",
+      "bytes": 48,
+      "width": 8,
+      "height": 4,
+      "sha256": "8409ba49bffaaebe10352b8b4d16d02a9bd37c235bb27b66fbef7e57c4e5ef14"
     }
   ],
   "firstScreenBytes": 242212

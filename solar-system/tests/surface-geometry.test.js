@@ -26,7 +26,8 @@ test('surface frames preserve angles and form a right-handed orthonormal basis',
     assert.ok(Math.abs(f.rotation.determinant()-1)<1e-12);
     for (const axis of axes) assert.ok(Math.abs(axis.length()-1)<1e-12);
     assert.ok(Math.abs(axes[0].dot(axes[1]))<1e-12);
-    assert.ok(Math.abs(f.observer.distanceTo(f.center)*149597870.7-site.radiusKm-.00165)<1e-6);
+    const groundRadius = site.observerRadiusKm ?? site.radiusKm;
+    assert.ok(Math.abs(f.observerKm.distanceTo(f.centerKm)-groundRadius-.00165)<1e-6, site.siteId);
   }
 });
 

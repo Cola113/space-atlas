@@ -13,10 +13,11 @@ export { AU_KM } from './definitions.js';
 export const physicalNames = Object.freeze({ sun:'Sun', mercury:'Mercury', venus:'Venus', earth:'Earth',
   moon:'Moon', mars:'Mars', jupiter:'Jupiter', io:'Io', europa:'Europa', ganymede:'Ganymede', callisto:'Callisto',
   amalthea:'Amalthea', metis:'Metis',
-  saturn:'Saturn', mimas:'Mimas', enceladus:'Enceladus', titan:'Titan', hyperion:'Hyperion', iapetus:'Iapetus', pan:'Pan',
-  uranus:'Uranus', miranda:'Miranda',
+  saturn:'Saturn', mimas:'Mimas', enceladus:'Enceladus', tethys:'Tethys', titan:'Titan', hyperion:'Hyperion', iapetus:'Iapetus', pan:'Pan',
+  uranus:'Uranus', umbriel:'Umbriel', miranda:'Miranda',
   neptune:'Neptune', triton:'Triton', proteus:'Proteus',
-  pluto:'Pluto', charon:'Charon', phobos:'Phobos', vesta:'Vesta', haumea:'Haumea' });
+  pluto:'Pluto', charon:'Charon', phobos:'Phobos', deimos:'Deimos', vesta:'Vesta', haumea:'Haumea',
+  bennu:'Bennu', 'comet-67p':'67P' });
 const vectorKm = value => new Vector3(value.x,value.y,value.z).multiplyScalar(AU_KM);
 const velocityKmS = value => new Vector3(value.vx,value.vy,value.vz).multiplyScalar(AU_KM/86400);
 export const systemsForBodies = ids => [...new Set(ids.map(id => EPHEMERIS_SYSTEMS[id] || EPHEMERIS_SYSTEMS[meanElements.bodies[id]?.parent]).filter(Boolean))];
@@ -66,8 +67,8 @@ export class PhysicalState {
     const inRange = inEphemerisRange(date);
     const extrapolation = inRange ? null : anchors.anchors[date.getUTCFullYear()<1900?'first':'last'].elements;
     const systems = [
-      ['saturn',['mimas','enceladus','titan','hyperion','iapetus']],
-      ['uranus',['miranda']],
+      ['saturn',['mimas','enceladus','tethys','titan','hyperion','iapetus']],
+      ['uranus',['umbriel','miranda']],
       ['neptune',['triton']],
       ['proteus',['proteus']],
       ['jupiter',['amalthea','metis']],
@@ -76,7 +77,9 @@ export class PhysicalState {
       ['ceres',['ceres']],
       ['vesta',['vesta']],
       ['haumea',['haumea']],
-      ['phobos',['phobos']],
+      ['phobos',['phobos','deimos']],
+      ['bennu',['bennu']],
+      ['comet-67p',['comet-67p']],
     ];
     for (const [system,ids] of systems) {
       const sysInRange = inEphemerisRange(date, system);
@@ -88,8 +91,10 @@ export class PhysicalState {
       const relativeAt = (target,parent,center,t) => at(target,center,t).sub(at(parent,center,t));
       const sysAnchors = system === 'pan'
         ? (sysInRange ? null : anchors.panAnchors[date.getUTCFullYear()<1950?'first':'last'].elements)
-        : extrapolation;
-      const model = sysInRange ? `JPL ${ {saturn:'SAT441',uranus:'URA184',neptune:'NEP098',proteus:'NEP098',jupiter:'JUP365',pan:'SAT415',pluto:'PLU060',ceres:'Horizons 小行星星历',vesta:'Horizons 小行星星历',haumea:'Horizons 矮行星星历',phobos:'MAR099'}[system]} 原始多项式`
+        : system === 'bennu'
+          ? (sysInRange ? null : anchors.bennuAnchors[date.getUTCFullYear()<2016?'first':'last'].elements)
+          : extrapolation;
+      const model = sysInRange ? `JPL ${ {saturn:'SAT441',uranus:'URA184',neptune:'NEP098',proteus:'NEP098',jupiter:'JUP365',pan:'SAT415',pluto:'PLU060',ceres:'Horizons 小行星星历',vesta:'Horizons 小行星星历',haumea:'Horizons 矮行星星历',phobos:'MAR099',bennu:'OSIRIS-REx 任务参考轨道','comet-67p':'Horizons 67P 任务历元轨道'}[system]} 多项式`
         : '范围外近似：最近边界 JPL 状态的二体轨道外推，无摄动及精度保证';
       if (system === 'pluto') {
         const barycenter = sysInRange ? at(9,0).sub(at(10,0)) : keplerPosition(sysAnchors.plutoBarycenter,time.tdbSeconds);
@@ -105,15 +110,15 @@ export class PhysicalState {
         add('charon',pluto.clone().add(relative),'pluto',relative,model,{relativeVelocityKmS:vRelative,velocityKmS:vPluto.clone().add(vRelative)});
         barycenters.set('pluto',barycenter);
         barycenterVelocities.set('pluto',vBary);
-      } else if (system === 'ceres' || system === 'vesta' || system === 'haumea') {
-        const target = {ceres:20000001,vesta:20000004,haumea:20136108}[system];
+      } else if (['ceres','vesta','haumea','bennu','comet-67p'].includes(system)) {
+        const target = {ceres:20000001,vesta:20000004,haumea:20136108,bennu:2101955,'comet-67p':1000012}[system];
         const heliocentric = sysInRange ? at(target,10) : keplerPosition(sysAnchors[system],time.tdbSeconds);
         const v = sysInRange ? derivative(t=>at(target,10,t))
           : keplerPosition(sysAnchors[system],time.tdbSeconds+1)
             .sub(keplerPosition(sysAnchors[system],time.tdbSeconds-1)).multiplyScalar(.5);
         add(system,heliocentric,'sun',heliocentric.clone(),model,{velocityKmS:v,relativeVelocityKmS:v.clone(),approximate:!sysInRange});
       } else for (const id of ids) {
-        const target = {mimas:601,enceladus:602,titan:606,hyperion:607,iapetus:608,pan:618,miranda:705,triton:801,proteus:808,phobos:401,amalthea:505,metis:516}[id];
+        const target = {mimas:601,enceladus:602,tethys:603,titan:606,hyperion:607,iapetus:608,pan:618,umbriel:702,miranda:705,triton:801,proteus:808,phobos:401,deimos:402,amalthea:505,metis:516}[id];
         const parentId = {saturn:'saturn',pan:'saturn',uranus:'uranus',neptune:'neptune',proteus:'neptune',jupiter:'jupiter',phobos:'mars'}[system];
         const parent = {saturn:699,pan:699,uranus:799,neptune:899,proteus:899,jupiter:599,phobos:499}[system];
         const center = {saturn:6,pan:6,uranus:7,neptune:8,proteus:8,jupiter:5,phobos:4}[system];

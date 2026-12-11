@@ -2164,6 +2164,8 @@ function updateResolution(body) {
   const pixels = map?.image?.width;
   $("resolution-status").textContent = (!body.detailReady || baseJobs.has(body.id) || highInFlight.has(body.id))
     ? `${pixels ? '预览可用' : '基础色预览'} · 正在加载细节`
+    : body.plateMesh
+    ? "任务实测形状网格"
     : pixels
     ? `${(pixels / 1024).toFixed(pixels % 1024 ? 1 : 0)}K ${body.id === "venus" && !body.layerVisible ? "雷达地表" : "星球纹理"}`
     : "纹理暂不可用";

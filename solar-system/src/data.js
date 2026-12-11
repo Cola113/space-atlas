@@ -257,8 +257,10 @@ export const bodies = [
 });
 
 // Reserve the full moon system, so neighbouring systems cannot intersect at conjunction.
+// Eccentric crossing small bodies (NEAs, comets) keep their proportional heliocentric
+// scale without pushing major planet systems outward.
 let outerEdge = 0;
-for (const body of bodies.filter((body) => !body.parent).sort((a, b) => a.orbit - b.orbit)) {
+for (const body of bodies.filter((body) => !body.parent && !body.crossingOrbit).sort((a, b) => a.orbit - b.orbit)) {
   const extent = Math.max(
     body.radius * (body.id === "saturn" ? 2.35 : body.rings?.outer || 1),
     ...bodies.filter((moon) => moon.parent === body.id).map((moon) => moon.orbit + moon.radius),

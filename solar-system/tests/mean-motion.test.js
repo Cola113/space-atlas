@@ -55,7 +55,7 @@ test('Haumea satellite positions and mutual plane angle match published 2009 sta
 
 test('retrograde orbital motion is independent of IAU spin',()=>{
   const time=physicalTime(new Date('2000-01-01T12:00:00Z'));
-  for(const id of ['phoebe','tethys']){
+  for(const id of ['phoebe','dione']){
     const state=meanMotion(id,time),orientation=bodyOrientation(id,time);
     assert.ok(state.orientation.quaternion.angleTo(orientation.quaternion)<1e-7,id);
   }

@@ -243,7 +243,10 @@ export function landmarkFrame(feature, body, dynamicAnchor = () => null, shadows
 
 export function landingFrame(site, body) {
   body.mesh.updateWorldMatrix(true, false);
-  const local = shapeSurfacePoint(body, uvDirection(geographic(site.latitude, site.longitude)));
+  const direction = uvDirection(geographic(site.latitude, site.longitude));
+  const local = body.plateMesh && site.observerRadiusKm
+    ? direction.clone().multiplyScalar(site.observerRadiusKm / body.plateMesh.displayRadiusKm)
+    : shapeSurfacePoint(body, direction);
   return {
     point: local.clone().applyMatrix4(body.mesh.matrixWorld),
     direction: local.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(body.mesh.matrixWorld)).normalize(),
@@ -254,10 +257,11 @@ export function landingFrame(site, body) {
 export function landingPointVisible(frame, body, observer, bodies) {
   const towardCamera = observer.clone().sub(frame.point);
   if (frame.direction.dot(towardCamera) <= 1e-8 * towardCamera.length()) return false;
-  const sightline = new THREE.Raycaster(observer, towardCamera.negate().normalize(), 0, observer.distanceTo(frame.point));
+  const sightline = new THREE.Raycaster(observer, towardCamera.negate().normalize(), 0,
+    observer.distanceTo(frame.point) - (body.plateMesh ? .014 * body.radius : 0));
   const occluders = [];
   for (const other of bodies) {
-    if (other.id === body.id || other.physicalAvailable === false || !other.root.visible) continue;
+    if ((other.id === body.id && !body.plateMesh) || other.physicalAvailable === false || !other.root.visible) continue;
     other.mesh.updateWorldMatrix(true, false);
     occluders.push(other.mesh);
   }

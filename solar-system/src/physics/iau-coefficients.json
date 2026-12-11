@@ -3184,6 +3184,70 @@
       "NUT_PREC_DEC": [],
       "NUT_PREC_PM": [],
       "angles": []
+    },
+    "bennu": {
+      "POLE_RA": [
+        85.45864,
+        0,
+        0
+      ],
+      "POLE_DEC": [
+        -60.36468,
+        0,
+        0
+      ],
+      "PM": [
+        150.48977,
+        2011.143058731885,
+        2e-06
+      ],
+      "NUT_PREC_RA": [],
+      "NUT_PREC_DEC": [],
+      "NUT_PREC_PM": [],
+      "angles": [],
+      "source": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc",
+      "model": "OSIRIS-REx Bennu PCK v17"
+    },
+    "comet-67p": {
+      "POLE_RA": [
+        69.54,
+        0,
+        0
+      ],
+      "POLE_DEC": [
+        64.11,
+        0,
+        0
+      ],
+      "PM": [
+        114.69,
+        696.543884683,
+        0
+      ],
+      "NUT_PREC_RA": [
+        0.32,
+        0
+      ],
+      "NUT_PREC_DEC": [
+        0.14,
+        0
+      ],
+      "NUT_PREC_PM": [
+        -0.288,
+        0
+      ],
+      "angles": [
+        [
+          372.52,
+          -1228878.5
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "source": "https://naif.jpl.nasa.gov/pub/naif/ROSETTA/kernels/pck/ROS_CG_ROT_1408_1409_V10.TPC",
+      "model": "Rosetta Cheops PCK"
     }
   }
 }

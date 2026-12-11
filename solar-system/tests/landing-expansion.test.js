@@ -12,8 +12,8 @@ const altitudeOf=(site,target,offsetMs=0)=>
   horizonAngles(surfaceFrame(site,new Date(Date.parse(site.date)+offsetMs)).targets[target].direction).altitude;
 
 test('every landing site has a decodable local image and never draws the observer body in the sky',async()=>{
-  assert.equal(landableBodyIds.length,25);
-  assert.equal(Object.keys(landingSites).length,32);
+  assert.equal(landableBodyIds.length,31);
+  assert.equal(Object.keys(landingSites).length,44);
   for(const [siteId,site] of Object.entries(landingSites)){
     assert.equal(site.siteId,siteId,'a site id must match its key');
     const frame=surfaceFrame(site);
@@ -26,8 +26,18 @@ test('every landing site has a decodable local image and never draws the observe
   }
 });
 
+test('Mercury’s double sunrise uses the upper limb and changes the ground exposure',()=>{
+  const site=landingSites['mercury-double-sunrise'];
+  const times=['2027-05-01T06:00:00Z','2027-05-09T08:00:00Z','2027-05-15T00:00:00Z'];
+  const frames=times.map(time=>surfaceFrame(site,new Date(time)));
+  const limb=frames.map(({targets:{Sun}})=>horizonAngles(Sun.direction).altitude+MathUtils.radToDeg(Sun.angularDiameter/2));
+  assert.ok(limb[0]>.7 && limb[1]<-.25 && limb[2]>.35, JSON.stringify(limb));
+  const daylight=frames.map(frame=>surfaceLight(frame,site,site.referenceSolarAltitude).brightness);
+  assert.ok(daylight[0]>daylight[1] && daylight[2]>daylight[1], JSON.stringify(daylight));
+});
+
 test('a body may carry several sites and keeps its own-keyed one as the default',()=>{
-  assert.deepEqual(sitesForBody('moon').map(s=>s.siteId),['moon','moon-farside']);
+  assert.deepEqual(sitesForBody('moon').map(s=>s.siteId),['moon','moon-farside','moon-connecting-ridge']);
   assert.deepEqual(sitesForBody('europa').map(s=>s.siteId),['europa','europa-subjovian']);
   for(const bodyId of landableBodyIds){
     const sites=sitesForBody(bodyId);

@@ -128,8 +128,23 @@ export function solarVisibility(frame,parentRadiusKm,parentName) {
 
 export function surfaceLight(frame, site, referenceAltitude) {
   const altitude = horizonAngles(frame.targets.Sun.direction).altitude;
-  const direct = smoothstep(altitude,-.3,3) * Math.max(0,Math.sin(degToRad(altitude)));
-  const reference = Math.max(.05,Math.sin(degToRad(referenceAltitude)));
+  let direct = smoothstep(altitude,-.3,3) * Math.max(0,Math.sin(degToRad(altitude)));
+  let reference = Math.max(.05,Math.sin(degToRad(referenceAltitude)));
+  if (site.lowSunExposure) {
+    const solarRadius = frame.targets.Sun.angularDiameter / 2;
+    // Integrate the illuminating portion of the solar disk above the ideal local horizon.
+    // The terrain silhouette still determines what the viewer sees in the rendered scene.
+    let area = 0;
+    direct = 0;
+    for (let slice = 0; slice < 32; slice++) {
+      const y = (slice + .5) / 16 - 1;
+      const width = Math.sqrt(1 - y * y);
+      area += width;
+      direct += width * Math.max(0, Math.sin(degToRad(altitude) + y * solarRadius));
+    }
+    direct /= area;
+    reference = Math.sin(degToRad(site.lowSunExposure));
+  }
   const eclipse = solarVisibility(frame,site.parentRadiusKm,site.parent);
   // Moonlight is a display term, not photometry: where the Moon is a resolvable
   // neighbour (the Earth viewer), a full moon high in the sky lifts the ground
@@ -538,7 +553,9 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       activityEvent: { value: 0 },
       configureMaterial: material => bindSkyDepth(material, solarGlobe.physicalScale, depthRange),
     });
-    group.renderOrder = 3;
+    // Order the meshes within the sky pass. A group renderOrder would sort
+    // every prominence after the foreground panorama's transparent pass.
+    for (const plume of group.children) plume.renderOrder = 3;
     solarGlobe.globe.add(group);
   }
 

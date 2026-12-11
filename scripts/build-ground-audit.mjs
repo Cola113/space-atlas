@@ -21,17 +21,19 @@ for (const [siteId, site] of Object.entries(landingSites)) {
   const illustrativeSpin = rotProvider === 'illustrative-tumbling' || rotProvider === 'mean-spin';
   const dates = site.id === 'pan'
     ? new Set(['1950-01-01T00:00:00Z', '1971-08-01T17:00:00Z', '2000-01-01T12:00:00Z', '2049-12-31T23:59:59Z', site.date])
+    : site.id === 'bennu' ? new Set(['2016-01-01T00:00:00Z', '2022-12-31T23:59:59Z', site.date])
     : new Set(['1900-01-01T00:00:00Z', '1900-12-31T23:59:59Z',
         '1971-08-01T17:00:00Z', '2000-01-01T12:00:00Z', '2100-12-31T23:59:59Z', site.date]);
+  const observedPeriod = ['bennu','comet-67p'].includes(site.id) ? site.solarDay : cycle;
   for (let step = 0; step <= 32; step++) {
-    dates.add(new Date(Date.parse(site.date) + step * cycle / 8 * 86400000).toISOString());
+    dates.add(new Date(Date.parse(site.date) + step * observedPeriod / 8 * 86400000).toISOString());
   }
   for (const date of dates) {
     const time = physicalTime(new Date(date));
     const basis = illustrativeSpin ? bodyOrientation(site.id, time) : null;
     requests.push({siteId, id:site.id, parent:site.parent.toLowerCase(), date,
       tdbSeconds:time.tdbSeconds, latitude:site.latitude, longitude:site.longitude,
-      radiusKm:site.radiusKm, parentRadiusKm:site.parentRadiusKm,
+      radiusKm:site.observerRadiusKm ?? site.radiusKm, parentRadiusKm:site.parentRadiusKm,
       ...(basis ? { illustrativeOrientation: true, illustrativeBasis: {
         prime: basis.prime.toArray(), east: basis.east.toArray(), north: basis.north.toArray(),
       } } : {}),

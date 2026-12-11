@@ -549,10 +549,12 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   }
   function aimStatus(name, target, angles) {
     if (!target || !angles || gate.blocked) return '等待星历';
-    if (angles.altitude < 0) return '地平线下';
+    const limb = site.lowSunExposure && name === 'Sun' ? deg(target.angularDiameter / 2) : 0;
+    const testedAltitude = angles.altitude + limb;
+    if (testedAltitude < 0) return '地平线下';
     if (site.atmosphere === 'venus' || site.atmosphere === 'titan' || (name === site.parent && site.obscuredParent)) return '雾霾遮蔽';
     const u=THREE.MathUtils.euclideanModulo((angles.azimuth-site.panoramaCenter)/360+.5,1);
-    const v=THREE.MathUtils.clamp(.5-angles.altitude/180,0,.999);
+    const v=THREE.MathUtils.clamp(.5-testedAltitude/180,0,.999);
     if (groundMask?.[(Math.floor(v*256)*512+Math.floor(u*512))*4+3]>128) return '地形遮挡';
     const blocker = Object.entries(frame.targets).find(([other, body]) => other !== name && sky.hasTarget(other) &&
       body.distanceKm < target.distanceKm && body.direction.angleTo(target.direction) + target.angularDiameter / 2 < body.angularDiameter / 2);

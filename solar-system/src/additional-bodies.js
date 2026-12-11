@@ -23,6 +23,22 @@ const artisticTextures = new Set([
 
 export const additionalBodies = [
   {
+    ...rock, id:'bennu', name:'本努', english:'BENNU', category:'近地小行星',
+    color:'#656561', baseTexture:'bennu-grey.webp', radius:.12, orbit:19.6, crossingOrbit:true,
+    description:'OSIRIS-REx 从这颗近地小行星带回了碳质样本，近距测绘揭示其表面覆盖大小不一的岩块。',
+    facts:[['physical:radius'],['physical:orbit','年'],['physical:spin'],['探测任务','OSIRIS-REx','']],
+    feature:'夜莺采样区', featureText:'采样器在北半球的 Hokioi 坑短暂接触并收集样本。总览网格来自 OLA 激光测高数字形状内核。',
+    caption:'本努', detail:'任务实测形状 · 简化网格', source:'solar-system/asteroids/101955-bennu/',
+  },
+  {
+    ...rock, id:'comet-67p', name:'67P 彗星', english:'67P / CHURYUMOV–GERASIMENKO', category:'短周期彗星',
+    color:'#817b75', baseTexture:'comet-67p-grey.webp', radius:.19, orbit:35.6, crossingOrbit:true,
+    description:'罗塞塔号近距测绘的双叶彗核，菲莱着陆器在小叶的岩块间停了下来。',
+    facts:[['physical:radius'],['physical:orbit','年'],['physical:spin'],['探测任务','罗塞塔号／菲莱','']],
+    feature:'菲莱最终落点', featureText:'菲莱在数次触地后停在 Abydos。总览使用罗塞塔任务数字形状内核的双叶网格。',
+    caption:'67P 彗星', detail:'任务实测形状 · 简化网格', source:'solar-system/comets/67p-churyumov-gerasimenko/',
+  },
+  {
     ...rock,
     id: "pluto",
     body: "Pluto",

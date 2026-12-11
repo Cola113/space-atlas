@@ -933,7 +933,407 @@
       "requestedSizeAccepted": true,
       "sourceNative2to1": false,
       "aiUpscaled": false
+    },
+    {
+      "id": "mercury-double-sunrise",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "image reference · artistic reconstruction",
+      "sourceReferences": [
+        {
+          "credit": "既有水星全景材质参考",
+          "referenceSha256": "2be11cd052d4a40620cd295d4c637fd4a3411fa119dd5a459607b68d9923063d"
+        }
+      ],
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "65081e8cfdc799948f0d5452fda7de66677d8ce899806e6f3888b740b46b993a",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "Source skyline trace, adaptive left/right seam, nadir smoothing, 2:1 terrain reprojection and Lanczos downsampling; Mercury east silhouette registered to the geometric horizon.",
+      "file": "mercury-double-sunrise.webp",
+      "bytes": 1457734,
+      "sha256": "7892cdbb05c4e74bbef5841387898a2e25b7716a99d675384f6d93067b3b1115"
+    },
+    {
+      "id": "pluto-ice-blades",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "image reference · artistic reconstruction",
+      "sourceReferences": [
+        {
+          "credit": "NASA/JHUAPL/SwRI PIA20544",
+          "referenceSha256": "ab0802441de09b98a1a0788bb188909ba9cdec1fa677b6f02c8af13316cad089"
+        }
+      ],
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "1fd5bcc85cbc72083ee7779efdb3bcba2c4d4e9bbc1e4d13b4f4bed45fc018a0",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "Source skyline trace, adaptive left/right seam, nadir smoothing, 2:1 terrain reprojection and Lanczos downsampling.",
+      "file": "pluto-ice-blades.webp",
+      "bytes": 1746454,
+      "sha256": "2c94866dc8ba6656f1c6bf91cc71bbc450b0a8713a35404b1d68b90abc63b622"
+    },
+    {
+      "id": "callisto-valhalla",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "image reference · artistic reconstruction",
+      "sourceReferences": [
+        {
+          "credit": "NASA/JPL PIA01649",
+          "referenceSha256": "1364453bfd3af9fc99057429e5362d7cd9270638f1762ecb0f027f067193a616"
+        }
+      ],
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "c5e15819fba327115a5bada6024fa0234fd9609f4ccf16a4ac2bc67a606be7ef",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "Source skyline trace, adaptive left/right seam, nadir smoothing, 2:1 terrain reprojection and Lanczos downsampling.",
+      "file": "callisto-valhalla.webp",
+      "bytes": 1551938,
+      "sha256": "a6c8c312c91762a4766dc9feac36b758e954fded913059e2f5c077abf61f00b4"
+    },
+    {
+      "id": "tethys-ithaca",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "image reference · artistic reconstruction",
+      "sourceReferences": [
+        {
+          "credit": "NASA/JPL-Caltech/SSI PIA10460",
+          "referenceSha256": "83b7b94d1cd778e4528eaa7b23852537bd4b3a080536f3b503413ff16b742513"
+        }
+      ],
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "3cea6e1ec2201731cd566ac896e06292ec8a50c7fc4c131c9a6e6451a9dea401",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "Source skyline trace, adaptive left/right seam, nadir smoothing, 2:1 terrain reprojection and Lanczos downsampling.",
+      "file": "tethys-ithaca.webp",
+      "bytes": 1441708,
+      "sha256": "a0d46124791b016ff1d93f8bd82c7f2f77f4dd45e48019457fcfd6b8cc1e0773"
+    },
+    {
+      "id": "umbriel-wunda",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "image reference · artistic reconstruction",
+      "sourceReferences": [
+        {
+          "credit": "NASA/JPL PIA00040",
+          "referenceSha256": "fcff5d5a493f949a6cf55e2b5fca8eaf8e5a72926a16e4fd83d4010a89914ddb"
+        }
+      ],
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "80fb2b1ec3a87a8ced9b4a4d3c7ca70979b5995163f509c87ebe6be14ff55a19",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "Source skyline trace, adaptive left/right seam, nadir smoothing, 2:1 terrain reprojection and Lanczos downsampling.",
+      "file": "umbriel-wunda.webp",
+      "bytes": 1272482,
+      "sha256": "c1f38be263a988af7665a1dd2f72b5372369d34e27cf38280534d5dfffb9c312"
+    },
+    {
+      "id": "titan-moray",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "image reference · artistic reconstruction",
+      "sourceReferences": [
+        {
+          "credit": "NASA/JPL-Caltech/ASI/USGS PIA17655",
+          "referenceSha256": "f2e08419e4bb58a90b440b53df7901ca6b46ae5fb9c962d6bb2578c3b6eec37f"
+        }
+      ],
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "b45e3e6da1190ccfa4d5d22bfcb8471d6415a3b27684d2a1de15954908076ad9",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "Source skyline trace, adaptive left/right seam, nadir smoothing, 2:1 terrain reprojection and Lanczos downsampling.",
+      "file": "titan-moray.webp",
+      "bytes": 1347778,
+      "sha256": "d3ed4376c1313fc18b1f0097b02f480182bfab1b9bba27874454117ecfc3dcef"
+    },
+    {
+      "id": "deimos-voltaire",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "image reference · artistic reconstruction",
+      "sourceReferences": [
+        {
+          "credit": "NASA/JPL-Caltech/University of Arizona PIA11826",
+          "referenceSha256": "142b63a31eed6639d11deb9da53921b8cbc66ae0ac5df7949735c154b4d16280"
+        }
+      ],
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "46fe1bd1090228e4b6cb7fa3864641033b55f1d042af332d8226ada18b1a907c",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "Source skyline trace, adaptive left/right seam, nadir smoothing, 2:1 terrain reprojection and Lanczos downsampling.",
+      "file": "deimos-voltaire.webp",
+      "bytes": 1288712,
+      "sha256": "72128f242d7e87da428fbeaa6299e0a9f48fc9ed79a65220551ee266a0d983a9"
+    },
+    {
+      "id": "moon-connecting-ridge",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "measured terrain silhouette / generated material",
+      "referenceFile": "moon-connecting-ridge-dem.tif",
+      "referenceSha256": "3ba7b97cb00a2bcf21189c3aeb535f65afc21207154ab9f0d43c5bdc1f7e747e",
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceSha256": "cb6ce78cea595cf94db5aef5644ced9a80e8f001a4aabadd50f98abd803123e8",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "The published elevation raster fixes the local silhouette within the DEM footprint; surface grains and shading use AI reference generation, azimuth column-wise sky trace registration and seam blending. Finite DEM extent and photo-texture approximation apply.",
+      "file": "moon-connecting-ridge.webp",
+      "bytes": 1396486,
+      "sha256": "f73675ef878c3a45f0a0b63197fe345e05172e1d5fd7ce037fbf89853d96db0e"
+    },
+    {
+      "id": "mars-candor",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "measured terrain silhouette / generated material",
+      "referenceFile": "mars-candor-dem.img",
+      "referenceSha256": "f157d69c05c054ab8a29444531a1e6495b4310f3f2ad93db5858113fa419b8d2",
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceSha256": "a0a0dff1e07e1d049499f28f6770153eff6a6fa3bd3294af6099c6da426c64f9",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "The published elevation raster fixes the local silhouette within the DEM footprint; surface grains and shading use AI reference generation, azimuth column-wise sky trace registration and seam blending. Finite DEM extent and photo-texture approximation apply. The final pass preserves the measured alpha silhouette and smooths the material warp with azimuthal and depth weighting to keep rock strata natural.",
+      "file": "mars-candor.webp",
+      "bytes": 1325486,
+      "sha256": "c32da5843d642560601e86161cae6d0903c2af8cb64fc56997d0cc49ffad197d"
+    },
+    {
+      "id": "mars-three-forks",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "Mastcam-Z observed image overlay / AI surrounding reconstruction",
+      "referenceFile": "mars-three-forks-original.jpg",
+      "referenceSha256": "acd6e086fc602f078049bf6299c39f2264d05682730f1eb07edc4471adbd2549",
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "sourceSha256": "ea24159d7aeda3e800e611a47e6102eb6aa9d4252e92fdb304543dcea14c8e9f",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "processing": "A calibrated approximate crop of NASA PIA25736 is composited over the reprojected panorama with a protective feathered mask; no original sky is used. Unobserved sectors and low foreground are reconstructed.",
+      "file": "mars-three-forks.webp",
+      "bytes": 1177682,
+      "sha256": "a71251aef151d7dbb63f5bdb972eb4d60dbbce009b6b42ddbf1b66b4eb34991a"
+    },
+    {
+      "id": "bennu-nightingale",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "measured DSK skyline / reference-based reconstructed near-field material",
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "eb95a26601db50921d545a962deddad9f83ecb0a1ab6666fb817a7e1f3d7b402",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "file": "bennu-nightingale.webp",
+      "sha256": "fd86d6eff92760dee76c37178618e7e629906251cfd79dc5ea5daf497a40f981",
+      "bytes": 1577440,
+      "imageReferenceSha256": "b038b22a08d6e789e316491d2e009d5ce530609742fd830bc07ea64a90b77ae9",
+      "shapeReferenceSha256": "6f2208c223c8c36c8eeeafe31ef9bdf9ddb6c67e0d56a86e5a49afb7248c1d83",
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "processing": "Local surface range and geometric cutout traced in CSPICE from mission digital shape kernels; synthesized textures aligned per azimuth to that silhouette, no visual sky objects are baked into the image. The final pass preserves the measured alpha silhouette and smooths the material warp with azimuthal and depth weighting to keep rock strata natural."
+    },
+    {
+      "id": "comet-abydos",
+      "model": "nano-banana-3",
+      "provider": "ColaFun Gemini native relay",
+      "generatedOn": "2026-12-11",
+      "mode": "measured DSK skyline / reference-based reconstructed near-field material",
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "sourceNative2to1": false,
+      "sourceSha256": "70f6125bbb0be1a60a2754f521254735df34c992b5962fd6fbc5daea866aac7e",
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "file": "comet-abydos.webp",
+      "sha256": "c0e542dc4bb471729f2d9ce84a9511bde50842c80cc790fc6bac148494bb0368",
+      "bytes": 1182142,
+      "imageReferenceSha256": "bfab160b6d35f79e4dd430ccc2229f929cb6ce0173ff881d13bce38e4ced9e4a",
+      "shapeReferenceSha256": "de782c579dcb5c3a4504fe62187489b0bd5654c2f32d5d05f92ceffd85d1ad2a",
+      "request": {
+        "imageSize": "4K",
+        "aspectRatio": "16:9",
+        "nominalPixels": [
+          5440,
+          3060
+        ]
+      },
+      "processing": "Local surface range and geometric cutout traced in CSPICE from mission digital shape kernels; synthesized textures aligned per azimuth to that silhouette, no visual sky objects are baked into the image. The final pass preserves the measured alpha silhouette and smooths the material warp with azimuthal and depth weighting to keep rock strata natural."
     }
   ],
-  "updatedOn": "2026-12-07"
+  "updatedOn": "2026-12-11"
 }

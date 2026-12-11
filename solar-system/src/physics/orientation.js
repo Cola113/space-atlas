@@ -28,7 +28,7 @@ export function iauOrientation(id, tdbSeconds) {
   const ra = polynomial(body.POLE_RA, centuries) + periodic(body.NUT_PREC_RA, Math.sin);
   const dec = polynomial(body.POLE_DEC, centuries) + periodic(body.NUT_PREC_DEC, Math.cos);
   const w = polynomial(body.PM, days) + periodic(body.NUT_PREC_PM, Math.sin);
-  return { ...basis(ra, dec, w), source: data.source, model: 'IAU PCK00011',
+  return { ...basis(ra, dec, w), source: body.source || data.source, model: body.model || 'IAU PCK00011',
     limitations: physicalDefinitions.bodies[id].rotation.validity };
 }
 

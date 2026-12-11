@@ -81,6 +81,22 @@ jobs:
             only: landings
             viewports: short
             landing_ids: mercury,mercury-pole,charon,venus,ceres,phobos-60e,phobos-311e,mimas,amalthea,metis,proteus,ganymede,haumea,hyperion,pan,vesta
+          - name: landings-desktop-expedition
+            only: landings
+            viewports: desktop
+            landing_ids: moon-connecting-ridge,mars-candor,mars-three-forks,mercury-double-sunrise,pluto-ice-blades,callisto,tethys,umbriel,deimos,titan-moray,bennu,comet-67p
+          - name: landings-phone-expedition
+            only: landings
+            viewports: phone
+            landing_ids: moon-connecting-ridge,mars-candor,mars-three-forks,mercury-double-sunrise,pluto-ice-blades,callisto,tethys,umbriel,deimos,titan-moray,bennu,comet-67p
+          - name: landings-tablet-expedition
+            only: landings
+            viewports: tablet
+            landing_ids: moon-connecting-ridge,mars-candor,mars-three-forks,mercury-double-sunrise,pluto-ice-blades,callisto,tethys,umbriel,deimos,titan-moray,bennu,comet-67p
+          - name: landings-short-expedition
+            only: landings
+            viewports: short
+            landing_ids: moon-connecting-ridge,mars-candor,mars-three-forks,mercury-double-sunrise,pluto-ice-blades,callisto,tethys,umbriel,deimos,titan-moray,bennu,comet-67p
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6

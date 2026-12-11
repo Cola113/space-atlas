@@ -54,10 +54,13 @@ test('every catalogue body has valid motion, physical radius and readable surfac
     if (b.orbit) assert.ok(b.root.position.distanceTo(original.get(b.id).position) > 1e-7, `${b.id}: not orbiting`);
     if (b.parent) assert.ok(objects.has(b.parent));
     assert.ok(b.physical.orientation.model, `${b.id}: missing attitude model`);
-    for (const file of [b.baseTexture || `2k_${b.texture}.jpg`, b.high].filter(Boolean)) {
+    for (const file of [b.baseTexture || `2k_${b.texture}.jpg`, b.high, `thumbnails/${b.id}.webp`].filter(Boolean)) {
       await access(new URL(`../../public/solar-system/textures/${file}`, import.meta.url));
     }
   }
+  const byId = Object.fromEntries(bodies.map(b => [b.id, b]));
+  assert.ok(byId.earth.orbit < byId.bennu.orbit && byId.bennu.orbit < byId.mars.orbit, 'Bennu overview orbit must sit between Earth and Mars');
+  assert.ok(byId.ceres.orbit < byId['comet-67p'].orbit && byId['comet-67p'].orbit < byId.jupiter.orbit, '67P overview orbit must sit between Ceres and Jupiter');
 });
 
 test('independent Pluto/Charon attitudes preserve near-locking without manufacturing an exact fixed face', () => {

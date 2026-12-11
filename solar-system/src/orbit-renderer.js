@@ -21,7 +21,7 @@ const IRREGULAR_MOONS = new Set([
 ]);
 
 const HIGH_ECCENTRICITY_IDS = new Set([
-  'mercury', 'pluto', 'makemake', 'haumea', 'eris', 'nereid', 'phoebe', 'himalia',
+  'mercury', 'pluto', 'makemake', 'haumea', 'eris', 'nereid', 'phoebe', 'himalia', 'bennu', 'comet-67p',
 ]);
 
 const MID_SEGMENT_IDS = new Set([

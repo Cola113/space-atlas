@@ -28,25 +28,33 @@ CACHE = ROOT / 'data' / 'jpl'
 DEST = ROOT / 'public' / 'ephemeris'
 BASE = 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/'
 SOURCES = {
-    'saturn': ('sat441.bsp', {601, 602, 606, 607, 608, 699}),
-    'uranus': ('ura184_part-3.bsp', {705, 799}),
+    'saturn': ('sat441.bsp', {601, 602, 603, 606, 607, 608, 699}),
+    'uranus': ('ura184_part-3.bsp', {702, 705, 799}),
     'neptune': ('nep098_part-1.bsp', {801, 899}),
     'pluto': ('plu060.bsp', {9, 10, 901, 999}),
-    'phobos': ('mar099.bsp', {401, 499}),
+    'phobos': ('mar099.bsp', {401, 402, 499}),
     'jupiter': ('jup365.bsp', {505, 516, 599}),
     'proteus': ('nep098_part-3.bsp', {808, 899}),
     'pan': ('sat415.bsp', {618, 699}),
+    'bennu': ('bennu_refdrmc_v1.bsp', {2101955}),
 }
 # Per-system default year spans and optional target re-expression (hours, degree)
 # when an upstream NAIF kernel is heavily oversampled or stores type-3 velocities.
 SYSTEM_YEARS = {
     'pan': (1950, 2049),
+    'bennu': (2016, 2022),
 }
 REEXPRESS = {
     ('proteus', 808): (12.0, 15),
     ('pan', 618): (6.0, 15),
 }
 J2000 = datetime(2000, 1, 1, 12, tzinfo=timezone.utc)
+
+
+def source_url(system, filename):
+    if system == 'bennu':
+        return f'https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/{filename}'
+    return BASE + filename
 
 
 def epoch(year):
@@ -112,7 +120,7 @@ def excerpt(system, filename, targets, first=1900, last=2100):
             return path
         path.unlink()
     print(f'Extracting {filename}: targets {sorted(targets)} ({first}-{last})', flush=True)
-    remote = RangeFile(BASE + filename)
+    remote = RangeFile(source_url(system, filename))
     if system in ('saturn', 'phobos', 'neptune', 'jupiter', 'proteus', 'pan'):
         remote.BLOCK = 4 * 1024 * 1024
     source = SPK(DAF(remote))
@@ -236,6 +244,10 @@ def build(system, filename, path, first, last):
     files, fixtures = {}, []
     for year in range(first, last + 1):
         start, end = epoch(year) - 86400, epoch(year + 1) + 86400
+        sample_times = [epoch(year), epoch(year) + 123456.789, epoch(year + 1)]
+        if len(SOURCES[system][1]) == 1:
+            span = epoch(year + 1) - epoch(year)
+            sample_times.extend(epoch(year) + fraction * span for fraction in (.25, .5, .75))
         payload, metadata = bytearray(), []
         for track in tracks:
             i = max(0, math.floor((start - track['initial']) / track['interval']))
@@ -250,7 +262,7 @@ def build(system, filename, path, first, last):
             payload.extend(data.tobytes())
             # Independent evaluator in jplephem supplies test vectors at the
             # year boundaries and a non-midpoint epoch; JS must reproduce them.
-            for t in (epoch(year), epoch(year) + 123456.789, epoch(year + 1)):
+            for t in sample_times:
                 if not (track['initial'] <= t <= track['initial'] + len(track['coefficients']) * track['interval']):
                     continue
                 if 'segment' in track:
@@ -275,7 +287,7 @@ def build(system, filename, path, first, last):
         (directory / name).write_bytes(content)
         files[str(year)] = {'bytes': len(content), 'sha256': hashlib.sha256(content).hexdigest()}
     result = {
-        'source': BASE + filename, 'excerptSha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+        'source': source_url(system, filename), 'excerptSha256': hashlib.sha256(path.read_bytes()).hexdigest(),
         'fromYear': first, 'throughYear': last,
         'tracks': [{k: v for k, v in t.items() if k not in ('coefficients', 'segment', 'segments')} for t in tracks],
         'files': files,

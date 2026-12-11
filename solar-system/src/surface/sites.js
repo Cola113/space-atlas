@@ -1,4 +1,5 @@
 import { physicalData } from '../physical-scale.js';
+import { expeditionSites } from './expedition-sites.js';
 
 const art = '地表艺术重建 · gpt-image-2.5-sunburst';
 const reconstructed = 'AI 艺术重建 · 非实测地形';
@@ -349,6 +350,7 @@ export const additionalLandingSites = Object.freeze({
     solarDay:0.222589, initialHeading:248, initialPitch:6, panoramaCenter:264, referenceSolarAltitude:20,
     coordinateNote:'拟定 74°S / 301°E（雷亚西尔维亚中央峰附近）观景坐标；山体与滑塌纹为艺术重建，不能用于测量。',
   },
+  ...expeditionSites,
 });
 
 // A body is landable when it owns at least one site; several sites may share one.

@@ -12,13 +12,13 @@ const output=new URL(process.env.ATLAS_OUTPUT||'../test-results/landings/',impor
 await mkdir(output,{recursive:true});
 const browser=await launchBrowser();
 const report=[];
-const ids=(process.env.ATLAS_LANDING_IDS||'earth,moon,moon-farside,europa,europa-subjovian,mars,mars-phoenix,io,io-subjovian,titan,enceladus,iapetus,triton,pluto,pluto-charonface,miranda,mercury,mercury-pole,charon,venus,ceres,phobos-60e,phobos-311e,mimas,amalthea,metis,proteus,ganymede,haumea,hyperion,pan,vesta').split(',').filter(Boolean);
+const ids=(process.env.ATLAS_LANDING_IDS||'earth,moon,moon-farside,europa,europa-subjovian,mars,mars-phoenix,io,io-subjovian,titan,enceladus,iapetus,triton,pluto,pluto-charonface,miranda,mercury,mercury-pole,charon,venus,ceres,phobos-60e,phobos-311e,mimas,amalthea,metis,proteus,ganymede,haumea,hyperion,pan,vesta,moon-connecting-ridge,mars-candor,mars-three-forks,mercury-double-sunrise,pluto-ice-blades,callisto,tethys,umbriel,deimos,titan-moray,bennu,comet-67p').split(',').filter(Boolean);
 const allViewports=[['desktop',{width:1440,height:900}],['phone',{width:390,height:844}],['tablet',{width:800,height:450}],['short',{width:640,height:360}]];
 const viewportFilter=(process.env.ATLAS_VIEWPORTS||'').split(',').filter(Boolean);
 const viewports=viewportFilter.length?allViewports.filter(([name])=>viewportFilter.includes(name)):allViewports;
 assert.ok(viewports.length>0,`Unknown ATLAS_VIEWPORTS: ${process.env.ATLAS_VIEWPORTS}`);
 // Sites whose parent cannot be looked at: haze hides it, or it never rises here.
-const parentNotice={titan:/雾霾|地平线下/,pluto:/地平线下/,'moon-farside':/地平线下/};
+const parentNotice={titan:/雾霾|地平线下/,'titan-moray':/雾霾|地平线下/,pluto:/地平线下/,'pluto-ice-blades':/地平线下/,'moon-farside':/地平线下/};
 async function pixels(page,checkBrightness=true){
   const buffer=await page.locator('.surface-canvas canvas').screenshot({animations:'disabled',timeout:60000});
   // fit:'fill' keeps the whole frame; the default 'cover' crops a portrait phone to

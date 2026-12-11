@@ -30,5 +30,17 @@
   "/surface/haumea.webp": "/surface/optimized/haumea-preview.webp",
   "/surface/hyperion.webp": "/surface/optimized/hyperion-preview.webp",
   "/surface/vesta.webp": "/surface/optimized/vesta-preview.webp",
-  "/surface/moon-tycho.webp": "/surface/optimized/moon-tycho-preview.webp"
+  "/surface/moon-tycho.webp": "/surface/optimized/moon-tycho-preview.webp",
+  "/surface/mercury-double-sunrise.webp": "/surface/optimized/mercury-double-sunrise-preview.webp",
+  "/surface/pluto-ice-blades.webp": "/surface/optimized/pluto-ice-blades-preview.webp",
+  "/surface/callisto-valhalla.webp": "/surface/optimized/callisto-valhalla-preview.webp",
+  "/surface/tethys-ithaca.webp": "/surface/optimized/tethys-ithaca-preview.webp",
+  "/surface/umbriel-wunda.webp": "/surface/optimized/umbriel-wunda-preview.webp",
+  "/surface/titan-moray.webp": "/surface/optimized/titan-moray-preview.webp",
+  "/surface/deimos-voltaire.webp": "/surface/optimized/deimos-voltaire-preview.webp",
+  "/surface/moon-connecting-ridge.webp": "/surface/optimized/moon-connecting-ridge-preview.webp",
+  "/surface/mars-candor.webp": "/surface/optimized/mars-candor-preview.webp",
+  "/surface/mars-three-forks.webp": "/surface/optimized/mars-three-forks-preview.webp",
+  "/surface/bennu-nightingale.webp": "/surface/optimized/bennu-nightingale-preview.webp",
+  "/surface/comet-abydos.webp": "/surface/optimized/comet-abydos-preview.webp"
 }

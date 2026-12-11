@@ -195,6 +195,30 @@
       "retrieved": "2026-09-14",
       "sha256": "2a6552344f38f3b33d12130169cc5749839861f4c0465e9bc14f788248adaf69",
       "reference": "Horizons Epimetheus metadata, revised 2018-10-03; IAU spin-pole validity note"
+    },
+    "bennu-mission-pck": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/pck/bennu_v17.tpc",
+      "retrieved": "2026-12-11",
+      "sha256": "cdb4bc04f2869d32503db87bddd5a9ab8ea59b6ae91a39cd144e5d9e93339a0a",
+      "bytes": 18460
+    },
+    "comet-cheops-pck": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/ROSETTA/kernels/pck/ROS_CG_ROT_1408_1409_V10.TPC",
+      "retrieved": "2026-12-11",
+      "sha256": "fcf4b76efc52dcff21eadfbc075a53a05899ea8abf9381be7c52d97a068b78d0",
+      "bytes": 2327
+    },
+    "bennu-radius": {
+      "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=101955&phys-par=1",
+      "reference": "Daly et al., Sci Adv 6, eabd3649 (2020)"
+    },
+    "comet-horizons": {
+      "url": "https://ssd.jpl.nasa.gov/horizons/",
+      "reference": "JPL Horizons solution 90000702, apparition epoch 2013"
+    },
+    "bennu-orbit-reference": {
+      "url": "https://ssd.jpl.nasa.gov/horizons/",
+      "reference": "JPL Bennu flight-project reference orbit, osculating epoch 2011-01-01 TDB"
     }
   },
   "bodies": {
@@ -802,7 +826,10 @@
         "provider": "mean-kepler",
         "center": "parent",
         "validity": "初步圆轨拟合给出 22,250±780 km、18.023±0.017 d、相对视线倾角 83.7±1.0°。本图以发现时的 J2000 视线将天球投影换成立体示意，取一侧镜像，节点和相位经近似。相对主星的顺逆行仍有歧义，不作位置、交会或掩食预报。",
-        "a": { "value": 22250, "unit": "km" },
+        "a": {
+          "value": 22250,
+          "unit": "km"
+        },
         "e": 0,
         "inclinationDegrees": 99,
         "ascendingNodeDegrees": 15,
@@ -824,7 +851,10 @@
         "source": "illustration",
         "epochTdbJd": 2457140.0744,
         "primeMeridianDegrees": 0,
-        "pole": { "orbitNormalOf": "mk2", "assumed": true },
+        "pole": {
+          "orbitNormalOf": "mk2",
+          "assumed": true
+        },
         "validity": "独立自转和极轴未测。画面采用示意的同步周期、轨道法向和初始经线。"
       }
     },
@@ -1642,9 +1672,10 @@
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
+        "stateSource": "local-ephemeris",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸与周期用于目录；1900—2100 年位置采用 MAR099 原始星历，范围外采用边界二体外推近似。",
         "a": {
           "value": 23457,
           "unit": "km"
@@ -2045,9 +2076,10 @@
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
+        "stateSource": "local-ephemeris",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸与周期用于目录；1900—2100 年位置采用 SAT441 原始星历，范围外采用边界二体外推近似。",
         "a": {
           "value": 295000,
           "unit": "km"
@@ -2791,9 +2823,10 @@
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
+        "stateSource": "local-ephemeris",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸与周期用于目录；1900—2100 年位置采用 URA184 原始星历，范围外采用边界二体外推近似。",
         "a": {
           "value": 265986,
           "unit": "km"
@@ -3442,6 +3475,82 @@
           "note": "采用参考历元轨道极轴作为姿态假设，不是已测自转极轴。"
         },
         "validity": "未测定独立自转周期，采用同步周期与固定极轴的示意，初始经线不作相向校准。"
+      }
+    },
+    "bennu": {
+      "name": "本努",
+      "parent": null,
+      "radius": {
+        "value": 0.24222,
+        "unit": "km",
+        "type": "volume-equivalent",
+        "label": "等效半径",
+        "source": "bennu-radius",
+        "validity": "用于角尺度；形状与观景坐标由数字形状内核确定。",
+        "epoch": null
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "stateSource": "local-ephemeris",
+        "validity": "2016—2022 使用 OSIRIS-REx 任务星历，范围外采用边界二体外推。",
+        "a": {
+          "value": 1.126391025894812,
+          "unit": "au"
+        },
+        "periodDays": 436.64907000000005,
+        "periodType": "Horizons osculating reference period",
+        "epochTdbJd": 2455562.5,
+        "periodEpochTdbJd": 2455562.5,
+        "referencePlane": "ecliptic",
+        "source": "local-ephemeris",
+        "periodSource": "bennu-orbit-reference",
+        "periodValidity": "对应所选参考轨道历元。"
+      },
+      "rotation": {
+        "provider": "iau-pck",
+        "coefficients": "bennu",
+        "source": "bennu-mission-pck",
+        "epochTdbJd": 2451545,
+        "validity": "采用任务 PCK v17；朝向以接触采样时期为重点，远离任务历元的场景为传播近似。"
+      }
+    },
+    "comet-67p": {
+      "name": "67P 彗星",
+      "parent": null,
+      "radius": {
+        "value": 1.7,
+        "unit": "km",
+        "type": "volume-equivalent",
+        "label": "等效半径",
+        "source": "comet-horizons",
+        "validity": "用于角尺度；形状与观景坐标由数字形状内核确定。",
+        "epoch": null
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "stateSource": "local-ephemeris",
+        "validity": "日心位置使用 Horizons 2013 回归解；远离任务时期的积分轨迹属于外推。",
+        "a": {
+          "value": 3.463765098842953,
+          "unit": "au"
+        },
+        "periodDays": 2354.621334731246,
+        "periodType": "Horizons osculating reference period",
+        "epochTdbJd": 2456444.5,
+        "periodEpochTdbJd": 2456444.5,
+        "referencePlane": "ecliptic",
+        "source": "comet-horizons",
+        "periodSource": "comet-horizons",
+        "periodValidity": "对应所选参考轨道历元。"
+      },
+      "rotation": {
+        "provider": "iau-pck",
+        "coefficients": "comet-67p",
+        "source": "comet-cheops-pck",
+        "epochTdbJd": 2451545,
+        "validity": "Cheops 参考框架系数来自 2014 年 8—9 月资料；用于 11 月落地场景时为外推，未模拟后续出气引起的转速变化。"
       }
     }
   }
