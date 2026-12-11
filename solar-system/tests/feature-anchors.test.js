@@ -5,6 +5,7 @@ import { ringShadowAnchor } from '../src/feature-anchors.js';
 import { landmarkFrame, landingFrame, landingPointVisible } from '../src/landmarks.js';
 import { landingSites, surfaceFrame } from '../src/surface/geometry.js';
 import { bodies } from '../src/data.js';
+import { sampleRadialRadius } from '../src/body-geometry.js';
 import { uvDirection } from '../src/feature-anchors.js';
 import { localPhysics } from './physical-fixture.js';
 import { updateDisplayState } from '../src/orbits.js';
@@ -145,18 +146,29 @@ test('landing markers sit on the measured ellipsoid of every shaped body', async
     const [sx, sy, sz] = shape;
     // Same mapping as landmarks.js's geographic(): longitude wrapped into [0, 1).
     const [ux, uy, uz] = [...uvDirection([((site.longitude + 180) % 360) / 360, (site.latitude + 90) / 180])];
-    // On the ellipsoid rather than on a unit sphere. The two differ by only 6e-5 for
-    // Mars at 4.85 degrees south, so the tolerance has to be far tighter than the
-    // flattening itself for this to detect a marker that ignored the shape.
-    assert.ok(Math.abs((local.x / sx) ** 2 + (local.y / sy) ** 2 + (local.z / sz) ** 2 - 1) < 1e-9,
-      `${site.id}: the landing marker left the measured surface`);
-    // Exactly the ellipsoid radius in that direction, which a unit sphere would miss even
-    // where the flattening barely shows.
-    const expected = Math.hypot(ux * sx, uy * sy, uz * sz);
-    assert.ok(Math.abs(local.length() - expected) < 1e-12,
-      `${site.id}: marker radius ${local.length()} against the ellipsoid's ${expected}`);
-    if (sy < .999 && Math.abs(uy) > 1e-3)
-      assert.ok(local.length() < 1 - 1e-9, `${site.id}: flattening never reached the landing marker`);
+    if (body.radialShape) {
+      // Irregular bodies with NASA PDS/NAIF 3D shape models anchor markers directly onto
+      // the measured radial surface (e.g. inside Stickney crater or Rheasilvia), not the
+      // smoothed reference ellipsoid.
+      const expected = sampleRadialRadius(body.radialShape, ux, uy, uz);
+      assert.ok(Math.abs(local.length() - expected) < 1e-12,
+        `${site.id}: marker radius ${local.length()} against the 3D PDS shape's ${expected}`);
+      assert.ok(local.clone().normalize().distanceTo(new Vector3(ux, uy, uz)) < 1e-12,
+        `${site.id}: marker moved off its planetocentric radial direction`);
+    } else {
+      // On the ellipsoid rather than on a unit sphere. The two differ by only 6e-5 for
+      // Mars at 4.85 degrees south, so the tolerance has to be far tighter than the
+      // flattening itself for this to detect a marker that ignored the shape.
+      assert.ok(Math.abs((local.x / sx) ** 2 + (local.y / sy) ** 2 + (local.z / sz) ** 2 - 1) < 1e-9,
+        `${site.id}: the landing marker left the measured surface`);
+      // Exactly the ellipsoid radius in that direction, which a unit sphere would miss even
+      // where the flattening barely shows.
+      const expected = Math.hypot(ux * sx, uy * sy, uz * sz);
+      assert.ok(Math.abs(local.length() - expected) < 1e-12,
+        `${site.id}: marker radius ${local.length()} against the ellipsoid's ${expected}`);
+      if (sy < .999 && Math.abs(uy) > 1e-3)
+        assert.ok(local.length() < 1 - 1e-9, `${site.id}: flattening never reached the landing marker`);
+    }
     // The pin aims along the observer's up, which is the radius vector and not the
     // ellipsoid normal: the surface view builds its horizon from the geocentric
     // direction, so a normal-aimed pin would fight the view it opens. Landmarks aim
@@ -165,7 +177,7 @@ test('landing markers sit on the measured ellipsoid of every shaped body', async
     // states the difference and then checks which one the pin followed.
     const normal = new Vector3(local.x / sx ** 2, local.y / sy ** 2, local.z / sz ** 2).normalize();
     const radial = frame.point.clone().sub(root.position).normalize();
-    if (sy < .999 && Math.abs(local.y) > 1e-2)
+    if (!body.radialShape && sy < .999 && Math.abs(local.y) > 1e-2)
       assert.ok(normal.distanceTo(local.clone().normalize()) > 1e-4,
         `${site.id}: the two conventions do not differ here, so this site proves nothing`);
     assert.ok(frame.direction.distanceTo(radial) < 1e-9, `${site.id}: pin direction is not the observer's up`);

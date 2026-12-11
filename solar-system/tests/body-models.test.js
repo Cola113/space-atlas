@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { bodies } from '../src/data.js';
 import { physicalDefinitions, rotationPeriodDays, sourceFor } from '../src/physics/definitions.js';
 import { physicalData } from '../src/physical-scale.js';
-import { createBodyGeometry, createNarrowRing } from '../src/body-geometry.js';
+import { createBodyGeometry, createNarrowRing, shapeSurfacePoint } from '../src/body-geometry.js';
 import { landmarks, landmarkFrame } from '../src/landmarks.js';
 import { uvDirection } from '../src/feature-anchors.js';
 import { updateDisplayState } from '../src/orbits.js';
@@ -237,7 +237,7 @@ test('every display silhouette is taken from a sourced set of semi-axes', () => 
     // Three's +Y axis is the spin axis, so a flattened body must be shortest along Y.
     assert.ok(display.shape[1] <= display.shape[2] + 1e-12, `${id}: shortest semi-axis is not the spin axis`);
 
-    if (display.ridge) continue; // The equatorial ridge adds a separate display bulge.
+    if (display.ridge || display.radialShape) continue; // Ridge and PDS radial 3D shapes carry dedicated mesh checks below.
     const geometry = createBodyGeometry(display, sphere);
     geometry.computeBoundingBox();
     const size = geometry.boundingBox.getSize(new THREE.Vector3());
@@ -248,6 +248,46 @@ test('every display silhouette is taken from a sourced set of semi-axes', () => 
   // Guards against a future edit quietly dropping most of the table back to spheres.
   assert.ok(shaped >= 50, `only ${shaped} bodies carry semi-axes`);
   assert.equal(bodies.filter(b => b.shapeEstimated).map(b => b.id).join(','), 'namaka');
+  sphere.dispose();
+});
+
+test('irregular bodies with NASA PDS/NAIF 3D shape models carry provenance, seamless normals and surface anchors', () => {
+  const sphere = new THREE.SphereGeometry(1, 112, 80);
+  const columns = 113;
+  const irregularBodies = bodies.filter(b => b.radialShape);
+  assert.equal(irregularBodies.length, 12, 'expected 12 official NASA PDS/NAIF irregular 3D shape models');
+  const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180 / Math.PI;
+  for (const body of irregularBodies) {
+    const rs = body.radialShape;
+    assert.ok(rs.url && rs.source && rs.retrieved && rs.sourceSha256, `${body.id}: radialShape missing provenance`);
+    const geometry = createBodyGeometry(body, sphere);
+    const pts = geometry.attributes.position;
+    let maxOriginRadius = 0;
+    for (let i = 0; i < pts.count; i++) {
+      maxOriginRadius = Math.max(maxOriginRadius, Math.hypot(pts.getX(i), pts.getY(i), pts.getZ(i)));
+    }
+    assert.ok(maxOriginRadius <= 1.0001, `${body.id}: max vertex radius ${maxOriginRadius} exceeds unit display radius`);
+    assert.ok(geometry.boundingSphere.radius <= 1.08, `${body.id}: boundingSphere exceeds envelope`);
+    geometry.computeBoundingBox();
+    const size = geometry.boundingBox.getSize(new THREE.Vector3());
+    assert.ok(Math.abs(size.y / size.x - rs.polarToEqRatio) < 0.03, `${body.id}: 3D polar ratio drifted from PDS shape`);
+    assert.ok(Math.abs(size.z / size.x - rs.eqAspectRatio) < 0.03, `${body.id}: 3D equatorial ratio drifted from PDS shape`);
+    const normals = geometry.attributes.normal;
+    let worstSeam = 0;
+    for (let row = 1; row < 80; row++) {
+      const first = row * columns, last = first + columns - 1;
+      const a = new THREE.Vector3(normals.getX(first), normals.getY(first), normals.getZ(first));
+      const b = new THREE.Vector3(normals.getX(last), normals.getY(last), normals.getZ(last));
+      assert.ok(Math.abs(a.length() - 1) < 1e-4, `${body.id}: non-unit seam normal`);
+      worstSeam = Math.max(worstSeam, angle(a, b));
+    }
+    assert.ok(worstSeam < 0.05, `${body.id}: radialShape meridian seam normals disagree by ${worstSeam.toFixed(3)} deg`);
+    // Surface anchor sits strictly within the PDS min/max radius envelope.
+    const probe = shapeSurfacePoint(body, uvDirection([0.364, 0.494]));
+    const minNorm = rs.minRadiusKm / rs.maxRadiusKm;
+    assert.ok(probe.length() >= minNorm - 0.01 && probe.length() <= 1.001, `${body.id}: surface point out of PDS radius range`);
+    geometry.dispose();
+  }
   sphere.dispose();
 });
 

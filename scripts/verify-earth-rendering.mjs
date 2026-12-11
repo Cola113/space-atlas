@@ -11,12 +11,12 @@ const base=process.env.ATLAS_URL||'http://127.0.0.1:5193';
 const output=new URL(process.env.ATLAS_EARTH_OUTPUT||'../work/verify-earth-rendering/',import.meta.url);
 await mkdir(output,{recursive:true});
 const ground=await sharp(fileURLToPath(new URL('../public/surface/earth.webp',import.meta.url))).extractChannel(3).raw().toBuffer({resolveWithObject:true});
-assert.equal(ground.info.width,3840);assert.equal(ground.info.height,1920);
+assert.equal(ground.info.width,4096);assert.equal(ground.info.height,2048);
 let coveragePixels=0;
 for(const alpha of ground.data)if(alpha>0&&alpha<255)coveragePixels++;
 assert.ok(coveragePixels>10000,'skyline must have graded coverage, not a binary cutout');
-assert.ok(ground.data.subarray(0,3840*600).every(alpha=>alpha===0),'upper sky must be transparent');
-for(let y=0;y<1920;y++)assert.equal(ground.data[y*3840],ground.data[y*3840+3839],'alpha must join at longitude wrap');
+assert.ok(ground.data.subarray(0,4096*600).every(alpha=>alpha===0),'upper sky must be transparent');
+for(let y=0;y<2048;y++)assert.equal(ground.data[y*4096],ground.data[y*4096+4095],'alpha must join at longitude wrap');
 const browser=await launchBrowser(),report=[];
 const snapshot=page=>page.evaluate(()=>window.earthFixture.snapshot());
 async function create(page,date){

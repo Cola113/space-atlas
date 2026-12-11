@@ -1,0 +1,13 @@
+# Upgraded 2026-12-11 (gemini-nano-banana-3 via RouteK Gemini Native, 5440x3060 -> 4096x2048)
+
+Purpose: Upgrade our 360 x 180 equirectangular surface panorama of Venus (Venera 13 landing site, east of Phoebe Regio, 7.5°S, 303°E) to razor-sharp true 4K optical planetary photography.
+Input image 1 (venus-ref.jpg): Exact composition, horizon silhouette, and Venera 13 basaltic geology anchor. Keep the extensive flat, dark fractured platy basaltic rock slabs (layered volcanic flagstones) separated by patches of dark reddish-brown fine volcanic soil and sharp angular rock fragments, receding toward low rolling volcanic plains.
+Upgrade required: Completely eliminate soft painted brushwork and waxy rock surfaces! Render ultra-crisp, dry, weathered volcanic basalt micro-texture, fractured slab edges, granular dark regolith grit, and sharp small scree fragments informed by the real 1982 Venera 13 surface photos.
+Lighting & sky separation: Soft, shadowless, even ochre-amber diffuse ground lighting (consistent with thick overcast Venus cloud deck, without baking any yellow sky above the horizon). Strictly NO Venera lander ring, NO camera cap, NO antenna, NO color bar. Everything above the terrain silhouette MUST be pure solid RGB(0,0,0) black (runtime renders the overcast sulfuric cloud sky).
+Projection & compositing requirements:
+- Full 360 x 180 degree equirectangular spherical panorama viewed from inside a sphere at 1.65 m eye height (NOT a perspective crop, NOT a fisheye, NOT an external globe map).
+- Everything above the exact terrain skyline MUST be uniform pure solid black RGB(0,0,0) empty compositing space for our independent astronomical sky renderer. ZERO stars, ZERO Sun, ZERO planets, ZERO moons, ZERO clouds, ZERO atmospheric haze, ZERO colored horizon glow, ZERO rim halo above the ground silhouette.
+- Ground covers the entire lower hemisphere smoothly down to the bottom nadir edge (no tripod, no hole, no pinched seam). Left and right edges match seamlessly in horizon elevation, rock texture, and lighting.
+- Ultra-sharp optical photographic spacecraft/field-camera micro-detail across every single rock, pebble, dust grain, ice fracture, and distant ridge. COMPLETELY eliminate any soft painterly brush strokes, oil-paint smudging, waxy smoothing, or AI blurriness from the reference image.
+- Soft readable neutral daylight illumination with natural local micro-shadows (no crushed black ground, no overexposed highlights, no baked sunset colors, no lens flare).
+- Forbidden: NO spacecraft, NO landers, NO rovers, NO astronauts, NO flags, NO text, NO borders, NO watermarks (unless explicitly specified above).

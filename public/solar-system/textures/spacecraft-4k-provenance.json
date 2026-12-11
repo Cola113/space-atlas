@@ -122,6 +122,36 @@
       "source": "NASA SDO/HMI 4096x4096 Flattened Intensitygram (SDO_20260112_000000_4096_HMIIF)",
       "processing": "Quiet-Sun photospheric granulation extracted from central SDO/HMI disk (no static sunspots baked under live differential sunspot shader), triplanar spherical seamless 4096x2048 mapping + subtle 3D macro convective luminance depth & solar gold-amber color ramp",
       "highSha256": "02df7ef5bb9a36d95a683adb6151b8df7db2843725f9b5d492894a10993956f6"
+    },
+    {
+      "id": "io",
+      "high": "4k_io.jpg",
+      "base": "2k_io.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "USGS Astrogeology Galileo SSI + Voyager Global Color Mosaic 1km (Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif, native 11445x5723 RGB)",
+      "url": "https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+      "date": "2026-12-11",
+      "processing": "Pure Lanczos downsample to 4096x2048 (zero upscaling, zero AI generation); mild Lab true-color sulfur contrast calibration; seamless longitude wrap and polar convergence",
+      "highSha256": "4eaf6f4452a2ded3cf4c01c6fd8fda8b4dd086bd2530a4f84ed545cbdc206421",
+      "baseSha256": "843cbe2e15e6a7598189205c427bb21e2a0fdc5ae310b8f02975329cb065b878"
+    },
+    {
+      "id": "phobos",
+      "high": "4k_phobos.jpg",
+      "base": "2k_phobos.jpg",
+      "dimensions": [
+        4096,
+        2048
+      ],
+      "source": "USGS Astrogeology Viking + DLR Controlled Global Mosaic 40ppd (Phobos_Viking_Mosaic_40ppd_DLRcontrol.tif, native 14400x7200)",
+      "url": "https://planetarymaps.usgs.gov/mosaic/Phobos_Viking_Mosaic_40ppd_DLRcontrol.tif",
+      "date": "2026-12-11",
+      "processing": "Pure Lanczos downsample to 4096x2048 (zero upscaling, zero AI generation); authentic Mars Express HRSC muted warm-taupe carbonaceous regolith balance with subtle Stickney cooler unit; aligned 0 deg E center matching PDS Gaskell 3D shape model; seamless wrap",
+      "highSha256": "1b3930d0fbd5d2907e85d200737d3b62fd4053305a20851420fcdd4ec529ccfe",
+      "baseSha256": "7276fa7f6c9a6acd6bf92b33a31c2700b0fd9e3cc0b7492d5b4f6c46604e31e9"
     }
   ]
 }

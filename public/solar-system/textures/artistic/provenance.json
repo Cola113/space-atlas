@@ -677,6 +677,35 @@
       "longitudeEdgeMaxDifferenceAfter": 0,
       "lowestCoverageTileMean": 170.43305989583334,
       "mode": "original artistic terrain"
+    },
+    {
+      "id": "mk2",
+      "processingVersion": 3,
+      "date": "2026-12-11",
+      "provider": "gcp-vertex-ai",
+      "model": "gemini-nano-banana-3",
+      "base": "mk2-1024.webp",
+      "high": "mk2-4096.webp",
+      "generatedDimensions": [
+        5440,
+        3060
+      ],
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "baseDimensions": [
+        1024,
+        512
+      ],
+      "sourceReference": null,
+      "generatedSha256": "149cf306e8cb15e23edc5091c9dca9dcec476797a83939a70fde5c88cd3c138e",
+      "baseSha256": "7ce8b33ce0f95507d847a63a3a7c1497c5eb4ed3ff6f7f75f2766272cd5b4d33",
+      "highSha256": "ec17629b74923be90c1481108f323be85c99401cc7988fbf230c7cc9e1ec50fe",
+      "baseBytes": 117848,
+      "highBytes": 2790530,
+      "longitudeEdgeMeanDifferenceAfter": 0.0,
+      "mode": "original artistic terrain (unmapped Kuiper-belt moon S/2015 (136472) 1; DP-wrapped and downsampled from 5440x3060, zero upscaling)"
     }
   ]
 }

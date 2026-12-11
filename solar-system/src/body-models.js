@@ -1,5 +1,6 @@
 import { physicalDefinitions } from './physics/definitions.js';
 import expeditionShapes from './physics/expedition-shapes.json';
+import irregularShapes from './physics/irregular-shapes.json';
 
 // Display shapes and prose only. Motion definitions live in physics/body-definitions.json
 // and the astronomical providers; shape ratios never change physical radii.
@@ -10,13 +11,17 @@ function measuredAxes(id) {
 
 // Every body whose radius record carries semi-axes takes its silhouette from those
 // numbers, so the globe mesh, the landmark anchors, the landing pins and the ring
-// shadow all share one sourced shape. A body with three equal semi-axes is rendered
-// as a sphere because its source adopted a sphere, not because we assumed one.
+// shadow all share one sourced shape. Bodies with official NASA PDS / NAIF 3D shape
+// models additionally carry a radialShape elevation grid (single-valued r(lat, lon))
+// preserving seamless equirectangular UVs and exact surface anchoring.
 // Sources, retrieval dates and the residual approximations are in BODY_MODELS.md.
 const measuredShapes = Object.fromEntries(
   Object.entries(physicalDefinitions.bodies)
     .filter(([, body]) => body.radius.semiAxesKm)
-    .map(([id]) => [id, { shape: measuredAxes(id) }]),
+    .map(([id]) => [id, {
+      shape: measuredAxes(id),
+      ...(irregularShapes.bodies[id] ? { radialShape: irregularShapes.bodies[id] } : {}),
+    }]),
 );
 
 // Bodies with no published triaxial shape. Their outline is still an assumption and

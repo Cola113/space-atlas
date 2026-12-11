@@ -257,11 +257,12 @@ export function landingFrame(site, body) {
 export function landingPointVisible(frame, body, observer, bodies) {
   const towardCamera = observer.clone().sub(frame.point);
   if (frame.direction.dot(towardCamera) <= 1e-8 * towardCamera.length()) return false;
+  const selfOccludes = Boolean(body.plateMesh || body.radialShape);
   const sightline = new THREE.Raycaster(observer, towardCamera.negate().normalize(), 0,
-    observer.distanceTo(frame.point) - (body.plateMesh ? .014 * body.radius : 0));
+    observer.distanceTo(frame.point) - (selfOccludes ? .018 * body.radius : 0));
   const occluders = [];
   for (const other of bodies) {
-    if ((other.id === body.id && !body.plateMesh) || other.physicalAvailable === false || !other.root.visible) continue;
+    if ((other.id === body.id && !selfOccludes) || other.physicalAvailable === false || !other.root.visible) continue;
     other.mesh.updateWorldMatrix(true, false);
     occluders.push(other.mesh);
   }

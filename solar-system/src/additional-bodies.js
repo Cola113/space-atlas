@@ -48,8 +48,8 @@ export const additionalBodies = [
     group: "others",
     color: "#c9b8a8",
     texture: "pluto",
-    baseTexture: "completed/pluto-1920.webp",
-    high: "completed/pluto-3840.webp",
+    baseTexture: "completed/pluto-2048.webp",
+    high: "completed/pluto-4096.webp",
     radius: 0.7,
     orbit: 72,
     viewUv: [0.51, 0.6],
@@ -65,7 +65,7 @@ export const additionalBodies = [
     featureText:
       "斯普特尼克平原的氮冰在漫长时间尺度上缓慢流动，水冰构成坚硬的山地。",
     caption: "冥王星冰原",
-    detail: "观测地貌保留 / AI 补绘",
+    detail: "新视野号 300m 实测影像 / AI 远距增强与南半球补绘",
     source: "dwarf-planets/pluto/facts/",
   },
   {
@@ -171,7 +171,7 @@ export const additionalBodies = [
     featureText:
       "巨大的南极撞击盆地与环绕赤道的沟槽，见证了这颗天体的碰撞历史。",
     caption: "灶神星地貌",
-    detail: "黎明号影像 / 外形为近似椭球",
+    detail: "黎明号影像与 DSK 实测三维地形",
     source: "solar-system/asteroids/4-vesta/",
   },
   {
@@ -211,8 +211,8 @@ export const additionalBodies = [
     parent: "mars",
     color: "#9f9385",
     texture: "phobos",
-    baseTexture: "completed/phobos-1920.webp",
-    high: "completed/phobos-3840.webp",
+    baseTexture: "2k_phobos.jpg",
+    high: "4k_phobos.jpg",
     radius: 0.19,
     orbit: 2.25,
     description:
@@ -226,7 +226,7 @@ export const additionalBodies = [
     feature: "撞击坑与细长沟槽",
     featureText: "暗色风化层覆盖着坑洼表面。沟槽与撞击坑属于长期保存的地貌。",
     caption: "火卫一地表",
-    detail: "探测影像与 AI 补绘 / 近似椭球",
+    detail: "海盗号与火星快车控网影像 / PDS 实测三维形状",
     source: "mars/moons/phobos/",
   },
   {
@@ -238,8 +238,8 @@ export const additionalBodies = [
     parent: "jupiter",
     color: "#ded18b",
     texture: "io",
-    baseTexture: "completed/io-1920.webp",
-    high: "completed/io-3840.webp",
+    baseTexture: "2k_io.jpg",
+    high: "4k_io.jpg",
     radius: 0.43,
     orbit: 4.6,
     description:
@@ -253,7 +253,7 @@ export const additionalBodies = [
     feature: "火山与硫质平原",
     featureText: "火山口与熔岩不断改变局部地表，羽状喷发将物质送向高空。",
     caption: "木卫一火山世界",
-    detail: "探测影像与 AI 补绘 / 火山为示意",
+    detail: "伽利略号与旅行者号 1km 实测彩色地图 / 火山为示意",
     source: "jupiter/moons/io/",
   },
   {
@@ -321,8 +321,8 @@ export const additionalBodies = [
     parent: "jupiter",
     color: "#9e978e",
     texture: "callisto",
-    baseTexture: "repaired/callisto-1920.webp",
-    high: "repaired/callisto-3840.webp",
+    baseTexture: "repaired/callisto-2048.webp",
+    high: "repaired/callisto-4096.webp",
     radius: 0.53,
     orbit: 10,
     description:
@@ -337,7 +337,7 @@ export const additionalBodies = [
     featureText:
       "瓦尔哈拉盆地周围的同心环结构源自巨大撞击，冰壳保存了漫长的撞击记录。",
     caption: "木卫四古老表面",
-    detail: "盆地影像局部保留 / AI 修复拼接区",
+    detail: "旅行者与伽利略 1km 影像 / AI 极区缺口补绘",
     source: "jupiter/moons/callisto/",
   },
   {
@@ -376,8 +376,8 @@ export const additionalBodies = [
     parent: "saturn",
     color: "#d6b777",
     texture: "titan",
-    baseTexture: "completed/titan-1920.webp",
-    high: "completed/titan-3840.webp",
+    baseTexture: "completed/titan-2048.webp",
+    high: "completed/titan-4096.webp",
     radius: 0.57,
     orbit: 9.2,
     description:
@@ -405,11 +405,11 @@ export const additionalBodies = [
     parent: "neptune",
     color: "#c9c5bc",
     texture: "triton",
-    baseTexture: "repaired/triton-1920.webp",
-    high: "repaired/triton-3840.webp",
+    baseTexture: "repaired/triton-2048.webp",
+    high: "repaired/triton-4096.webp",
     radius: 0.38,
     orbit: 4.4,
-    viewUv: [0.49, 0.72],
+    viewUv: [0.49, 0.42],
     description:
       "海王星最大的卫星，沿与海王星自转相反的方向运行。冰冻表面保留着极冠、奇特地形与暗色条带。",
     facts: [
@@ -422,7 +422,7 @@ export const additionalBodies = [
     featureText:
       "旅行者 2 号曾观测到喷流。这里保留部分探测影像，缺测区域用 AI 示意补全。",
     caption: "海卫一冰冻表面",
-    detail: "旅行者影像局部保留 / AI 补绘与边界修复",
+    detail: "旅行者 2 号近距实测彩色地图 / AI 远距增强与北半球补绘",
     source: "neptune/moons/triton/",
   },
   {
@@ -434,8 +434,8 @@ export const additionalBodies = [
     parent: "pluto",
     color: "#b9b0aa",
     texture: "charon",
-    baseTexture: "repaired/charon-1920.webp",
-    high: "repaired/charon-3840.webp",
+    baseTexture: "repaired/charon-2048.webp",
+    high: "repaired/charon-4096.webp",
     radius: 0.36,
     orbit: 2.7,
     viewUv: [0.48, 0.67],
@@ -451,7 +451,7 @@ export const additionalBodies = [
     featureText:
       "北极的深色物质与赤道附近的峡谷系统，记录了冰质表面复杂的演化历史。",
     caption: "冥卫一地表",
-    detail: "中央地貌保留 / AI 补绘与极区修复",
+    detail: "新视野号 300m 实测影像 / AI 远距增强与南半球补绘",
     source: "dwarf-planets/pluto/moons/charon/",
   },
   catalogSatellite({

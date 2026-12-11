@@ -106,6 +106,27 @@ NASA 与文献都把它称为粗略估计。Hyperion（确定性翻滚示意）�
 阋卫一只有热辐射等效半径；妊卫二没有任何形状测量，其显示比例 `[1, .82, .9]` 在 `body-models.js`
 里标记为 `shapeEstimated: true`，是唯一的推定轮廓。
 
+### 不规则天体的 NASA PDS / NAIF 实测三维形状（2026-12-11）
+
+对已有官方航天器三维形状模型的 12 颗不规则卫星与小行星，总览与着陆天空不再只按平滑三轴椭球渲染，而是加载由 `scripts/build-irregular-shapes.py` 从官方 NASA PDS4 / NAIF 档案生成的球面径向高程网格 `src/physics/irregular-shapes.json`（东经正、等距圆柱 `96×49` `uint16` 径向场，按各天体最大半径归一化以保持包围球 `≤ 1.0`）：
+
+| 天体 | 官方三维形状模型来源 | 拟合 RMS | 说明 |
+| --- | --- | --- | --- |
+| 火卫一（Phobos） | [NASA PDS4 SBN Gaskell ICQ-128 (`phobos_ver128q.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/gaskell.phobos.shape-model/data/phobos_ver128q.tab) | 0.21% | 还原斯蒂克尼巨坑与不规则土豆外形，东经 0° 对齐 `4k_phobos.jpg` |
+| 土卫九（Phoebe） | [NASA PDS4 Cassini ISS 128 (`phoebe_128_o.obj`)](https://sbnarchive.psi.edu/pds4/cassini/satellite-phoebe.cassini.shape-models-maps_V1_0/data/phoebe_128_o.obj) | 0.20% | 还原卡西尼号实测巨坑与崎岖轮廓 |
+| 灶神星（Vesta） | [NASA NAIF Dawn SPC ICQ-128 DSK (`dawn_vesta_grv_icq0128_v1.bds`)](https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/dsk/dawn_vesta_grv_icq0128_v1.bds) | 0.27% | 还原南极雷亚西尔维亚巨型盆地凹陷与赤道隆起（`IAU_VESTA` 坐标） |
+| 火卫二（Deimos） | [NASA PDS4 Thomas Viking 5° 形状网格 (`m2deimos.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/ast-sat.thomas.shape-models_V1_0/data/m2deimos.tab) | 0.00% | 西经正转换为东经正 |
+| 土卫七（Hyperion） | [NASA PDS4 Thomas Voyager 5° 形状网格 (`s7hyperion.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/ast-sat.thomas.shape-models_V1_0/data/s7hyperion.tab) | 0.35% | 保留不规则海绵状外形，并对齐主惯量轴与实测三轴比例 |
+| 土卫十（Janus） | [NASA PDS4 Thomas Voyager 5° 形状网格 (`s10janus.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/ast-sat.thomas.shape-models_V1_0/data/s10janus.tab) | 0.00% | 西经正转换为东经正 |
+| 土卫十一（Epimetheus） | [NASA PDS4 Thomas Voyager 5° 形状网格 (`s11epimetheus.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/ast-sat.thomas.shape-models_V1_0/data/s11epimetheus.tab) | 0.00% | 西经正转换为东经正 |
+| 木卫五（Amalthea） | [NASA PDS4 Stooke Voyager 5° 形状网格 (`j5amalthea.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/j5amalthea.tab) | 0.00% | 细长尖角不规则轮廓，西经正转换为东经正 |
+| 木卫十四（Thebe） | [NASA PDS4 Stooke Galileo 5° 形状网格 (`j14thebe.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/j14thebe.tab) | 0.00% | 西经正转换为东经正 |
+| 海卫八（Proteus） | [NASA PDS4 Stooke Voyager 5° 形状网格 (`n8proteus.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/n8proteus.tab) | 0.00% | 多面体块状外形与法罗斯巨坑凹陷，西经正转换为东经正 |
+| 土卫十六（Prometheus） | [NASA PDS4 Stooke Voyager 5° 形状网格 (`s16prometheus.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/s16prometheus.tab) | 0.00% | 细长雪茄形牧羊卫星，西经正转换为东经正 |
+| 土卫十七（Pandora） | [NASA PDS4 Stooke Voyager 5° 形状网格 (`s17pandora.tab`)](https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.shape-models/data/s17pandora.tab) | 0.00% | 西经正转换为东经正 |
+
+`body-geometry.js` 在球体网格顶点沿径向采样并做球面周期中心差分法线计算，保留无撕裂的 4K 等距圆柱 UV 与 `< 0.05°` 接缝法线连续性；`shapeSurfacePoint` 与 `shapeSurfaceNormal` 同步采样同一径向场，确保火卫一、灶神星等天体的降落图钉与地标紧贴真实三维地表并正确处理凹坑遮挡。`atlas` 与 `pan` 暂未在 SBN PDS4 存档中收录公开顶点网格，继续保留按卡西尼号实测标定的赤道飞碟脊模型；其余未测绘小卫星维持实测三轴椭球，不编造程序噪声外形。
+
 ## 轨道、参考平面与时标
 
 核心 19 个天体沿用 Astronomy Engine 2.1.19 与 [随站 JPL 年份星历](../public/ephemeris/README.md)。1900—2100 内必要星历缺失会暂停相关观测并提供重试；范围外明确标注近似。1971 仍是新会话默认日期。

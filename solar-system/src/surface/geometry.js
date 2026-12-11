@@ -23,7 +23,7 @@ const europa = { id: 'europa', name: '木卫二', title: '朝木星侧 · 冰原
   latitude: 0, longitude: 62, radiusKm: physicalData.europa.radiusKm,
   date: '2026-09-14T09:18:00Z', parent: 'Jupiter', parentName: '木星', parentRadiusKm: physicalData.jupiter.radiusKm,
   texture: '/surface/europa.webp', provenance: '冰原地貌 · AI 艺术重建', source: 'https://www.jpl.nasa.gov/missions/europa-lander/',
-  credit: '地表艺术重建 · gpt-image-2.5-sunburst · 天体纹理 Solar System Scope / NASA',
+  credit: '地表艺术重建 · gemini-nano-banana-3 · 天体纹理 Solar System Scope / NASA',
   description: '站在冰壳的裂隙之间，仰望木星。固定的观景点，属于尚未抵达的世界。',
   notes: '木卫二没有真实着陆全景。冰原由 AI 生成，不能作为实测地形；拟定落点使用 IAU 东经坐标；轨道与自转独立计算，未额外建模非刚体物理天平动。天空按表面模拟时间的星历与真实半径更新，木星云带使用展示纹理。地表整体亮度随日照变化，贴图内的局部阴影保持原样。落点在距次木星点约 62° 处，木星高度角约 27°。',
   panoramaCenter: 20, initialHeading: 270, initialPitch: 10, solarDay:3.55,

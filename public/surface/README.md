@@ -6,6 +6,15 @@
 
 2026-12-11 从 32 处扩至 44 处。各阶段独立天空校核见[地表审计](../../solar-system/GROUND_AUDIT.md)，下方较早日期的数字为历史基线。
 
+## 2026-12-11 十八处早期 GPT 落点 + 地球云海层真 4K 升级
+
+为消除早期 `gpt-image-2.5-sunburst`（`3840×1920`）落点全景的涂抹感及地球云海层纵拉伸模糊问题，以下 19 项表面素材统一经由 `gemini-nano-banana-3`（4K `16:9` 原图 `5440×3060` 经 DP 最小能量波浪接缝融合、逐列透明天空追踪与纯 Lanczos 降采样至 `4096×2048` RGBA WebP，零插值放大；`sourceNative2to1: false`）完成高清重绘：
+
+- **独立云海后景层**：`earth-cloud-sea.webp`（冒纳凯阿 4207 m 独立 360° 航拍层积云海，替换旧 148 行拉伸云纹）。
+- **十八处地表着陆全景**：`earth`、`titan`、`europa`、`europa-subjovian`、`venus`、`pluto`、`pluto-charonface`、`ceres`、`enceladus`、`mars-phoenix`、`miranda`、`mercury-pole`（低平天际线 `≤ 1.8°`，确保 ±2° 极昼太阳清晰可见）、`mercury`、`moon-tycho`（保留 2077 远方第谷基地、近景钛金属冰蓝信标与单行靴印）、`io`、`io-subjovian`、`charon`、`moon-farside`。
+
+每张素材的源图尺寸、交付尺寸、SHA-256 与处理说明见 [landings-provenance.json](landings-provenance.json)，对应提示词保存在各自 `*-prompt.txt`。
+
 ## 2026-12-11 十二处新增落点
 
 | 落点 | 地形依据与处理 |

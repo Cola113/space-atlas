@@ -216,14 +216,34 @@
       "sha256": "99139705afc14c503d036343c40495e293c4befc184ea33a1bafb5f42ae4fa39"
     },
     {
+      "id": "bennu",
+      "source": "bennu-grey.webp",
+      "sourceSha256": "2c3483adb464754b1095fd12e1872f86bce9112694fe9cc6d4eeae2507d38b7d",
+      "file": "thumbnails/bennu.webp",
+      "bytes": 48,
+      "width": 8,
+      "height": 4,
+      "sha256": "f3f2aee1c38c0926e8a823d75974411a1c195a5ba308adf0e47e7b2cdd2a333f"
+    },
+    {
+      "id": "comet-67p",
+      "source": "comet-67p-grey.webp",
+      "sourceSha256": "b6cbbe336f6029604ffd4efa5d4f0d65eaace354b3ad78c14470adafe4095716",
+      "file": "thumbnails/comet-67p.webp",
+      "bytes": 48,
+      "width": 8,
+      "height": 4,
+      "sha256": "8409ba49bffaaebe10352b8b4d16d02a9bd37c235bb27b66fbef7e57c4e5ef14"
+    },
+    {
       "id": "pluto",
-      "source": "completed/pluto-1920.webp",
-      "sourceSha256": "2a661d61c5bf0d1b9910f01c05e213c21678a7938f256c6524def5b6c5a259b5",
+      "source": "completed/pluto-2048.webp",
+      "sourceSha256": "11fd19b2a4de1135fef00863f52ca4eaa7a041be788bdb61f9233b4e7990b058",
       "file": "thumbnails/pluto.webp",
-      "bytes": 2214,
+      "bytes": 2440,
       "width": 192,
       "height": 96,
-      "sha256": "1ddb99d4e2356057418907061e71cea00050526c10161cb5be1b1b90f0822408"
+      "sha256": "fe7d13289071a5605867b39d2171c2eac8b7a378741fbd8fb5739b5ae6dae073"
     },
     {
       "id": "ceres",
@@ -248,12 +268,12 @@
     {
       "id": "mk2",
       "source": "artistic/mk2-1024.webp",
-      "sourceSha256": "12a42ca913de41dd087759fb8af76cc4397f81c02e9f0aae3c3cd713367d7640",
+      "sourceSha256": "7ce8b33ce0f95507d847a63a3a7c1497c5eb4ed3ff6f7f75f2766272cd5b4d33",
       "file": "thumbnails/mk2.webp",
-      "bytes": 200,
+      "bytes": 1512,
       "width": 192,
       "height": 96,
-      "sha256": "a79a5db67a0edd31dfd49f03e2ac58a49a59d7308efb84150e16afc21c2c9f84"
+      "sha256": "e087f707922b8a76529b22bea41b97ee9d8f58f9db148b4cb95982e2040cdd30"
     },
     {
       "id": "haumea",
@@ -297,23 +317,23 @@
     },
     {
       "id": "phobos",
-      "source": "completed/phobos-1920.webp",
-      "sourceSha256": "e63ace19c70d67fb7f13da43cfffbdfc6f12a762b8d27aaa257fff97f3917665",
+      "source": "2k_phobos.jpg",
+      "sourceSha256": "7276fa7f6c9a6acd6bf92b33a31c2700b0fd9e3cc0b7492d5b4f6c46604e31e9",
       "file": "thumbnails/phobos.webp",
-      "bytes": 2850,
+      "bytes": 2998,
       "width": 192,
       "height": 96,
-      "sha256": "4ea0db1f464ebb88d44255827d25d07dc36aa0d983b00c2114fe9294941efdd1"
+      "sha256": "4dd277a66c66fcfc5daebf26940e68c6b06b0e369f503cbfd24c2e756a608e3f"
     },
     {
       "id": "io",
-      "source": "completed/io-1920.webp",
-      "sourceSha256": "590c5d9c4a2e9ff8eba4185ec5ca3a01b2b3101d68ee5ceb37145313827b34ec",
+      "source": "2k_io.jpg",
+      "sourceSha256": "843cbe2e15e6a7598189205c427bb21e2a0fdc5ae310b8f02975329cb065b878",
       "file": "thumbnails/io.webp",
-      "bytes": 4004,
+      "bytes": 2840,
       "width": 192,
       "height": 96,
-      "sha256": "c3e5b378c466d862ac1d7372d567bbd803361fbfd5f74d8c0f8dc4dfbe9a9a18"
+      "sha256": "dee61b42792a04156b704ed97299bb920bb3263c0a7eb9b0d612866a3fce855c"
     },
     {
       "id": "europa",
@@ -337,13 +357,13 @@
     },
     {
       "id": "callisto",
-      "source": "repaired/callisto-1920.webp",
-      "sourceSha256": "8511c2e10b1a826b92180d829452452e0903c5855a0f5503826458fd030f1356",
+      "source": "repaired/callisto-2048.webp",
+      "sourceSha256": "01ede90d521917b8b4b095fccface8b723cf1485c9e53541c8aac38807952dc3",
       "file": "thumbnails/callisto.webp",
-      "bytes": 3882,
+      "bytes": 2394,
       "width": 192,
       "height": 96,
-      "sha256": "63e97f5a3011c53ea982c4fb55709120c3042e514f09d44ba9a9b2536a68a9ba"
+      "sha256": "8956e44c4b3378c7bccf49b0f97168e6fc09ef2c8876ef65523849c08ad3fae0"
     },
     {
       "id": "enceladus",
@@ -357,33 +377,33 @@
     },
     {
       "id": "titan",
-      "source": "completed/titan-1920.webp",
-      "sourceSha256": "76a4863ffe500d13e3edc307e59681d85cad563ab2997dcbdc436b3af919c686",
+      "source": "completed/titan-2048.webp",
+      "sourceSha256": "07863ad67ebce763876cd04bd22ef2cb69a58cc7fba1beee35bbda3492fe324b",
       "file": "thumbnails/titan.webp",
-      "bytes": 382,
+      "bytes": 376,
       "width": 192,
       "height": 96,
-      "sha256": "7daeafed1889739787a977b402115318407726dee217236bab5bcc85d82f0c33"
+      "sha256": "5bd559514d4291a898d649ba2d9a7d19db852175fca4b6ca542cdc2f47a041ea"
     },
     {
       "id": "triton",
-      "source": "repaired/triton-1920.webp",
-      "sourceSha256": "a8a1fe06745bd4032bf7f407f296f17a68b94d6eee8a7b23e1584f044205d800",
+      "source": "repaired/triton-2048.webp",
+      "sourceSha256": "7a48e7229630ca221f165dec5343aae27ab3733387bc58387dcb09bdc6a32879",
       "file": "thumbnails/triton.webp",
-      "bytes": 1758,
+      "bytes": 1332,
       "width": 192,
       "height": 96,
-      "sha256": "86e301522370bab18b9c0e63b50158c081808e8b1ba544d53ef1438cc0163035"
+      "sha256": "aa9205cea792798e869820e0465f3b8c91fbe9f099b012dd3b69454332263e7c"
     },
     {
       "id": "charon",
-      "source": "repaired/charon-1920.webp",
-      "sourceSha256": "a619a9d6ab72e9ab530052f8908939165125af4f43c4ff9b604ed116ee2e79d1",
+      "source": "repaired/charon-2048.webp",
+      "sourceSha256": "1654b1b3f5d52c4e971ec81e4135600c2b4a7b0d2214ffa45e02660b66af2ac1",
       "file": "thumbnails/charon.webp",
-      "bytes": 1214,
+      "bytes": 2214,
       "width": 192,
       "height": 96,
-      "sha256": "06471c30c1b25e9e53d0295a57a4571db20fb4ab730684385bb295a810125a89"
+      "sha256": "08fbce545eadfbfc2db1605df0c38146fd931aed15d5cc37a0be2f93e15768e3"
     },
     {
       "id": "miranda",
@@ -714,26 +734,6 @@
       "width": 192,
       "height": 96,
       "sha256": "61c157c72f1277455626bf7e72be8f0f5cf455983c88f827cbab286664a2d719"
-    },
-    {
-      "id": "bennu",
-      "source": "bennu-grey.webp",
-      "sourceSha256": "2c3483adb464754b1095fd12e1872f86bce9112694fe9cc6d4eeae2507d38b7d",
-      "file": "thumbnails/bennu.webp",
-      "bytes": 48,
-      "width": 8,
-      "height": 4,
-      "sha256": "f3f2aee1c38c0926e8a823d75974411a1c195a5ba308adf0e47e7b2cdd2a333f"
-    },
-    {
-      "id": "comet-67p",
-      "source": "comet-67p-grey.webp",
-      "sourceSha256": "b6cbbe336f6029604ffd4efa5d4f0d65eaace354b3ad78c14470adafe4095716",
-      "file": "thumbnails/comet-67p.webp",
-      "bytes": 48,
-      "width": 8,
-      "height": 4,
-      "sha256": "8409ba49bffaaebe10352b8b4d16d02a9bd37c235bb27b66fbef7e57c4e5ef14"
     }
   ],
   "firstScreenBytes": 242212

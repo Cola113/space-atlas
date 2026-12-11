@@ -170,7 +170,7 @@ export const easterEggLandingSites = Object.freeze({
     texture: '/surface/moon-tycho.webp',
     parentClouds: '/solar-system/textures/2k_earth_clouds.jpg',
     provenance: '2077 致敬彩蛋 · AI 艺术重建',
-    credit: '第谷坑缘虚构观景点 · 致敬《赛博朋克 2077：往日之影》· 地表重绘 gpt-image-2.5-sunburst · 真实星历驱动天空',
+    credit: '第谷坑缘虚构观景点 · 致敬《赛博朋克 2077：往日之影》· 地表重绘 gemini-nano-banana-3 · 真实星历驱动天空',
     source: 'https://planetarynames.wr.usgs.gov/Feature/6175',
     description: '站在第谷撞击坑南缘高地。右前方月岩旁静静放着一枚拉丝钛金属微光信标与远去的靴印，北方地平线上是静默的第谷月面穹顶与质量投射器，头顶悬着 2077 年的蓝色地球。',
     notes: '本落点是致敬《赛博朋克 2077：往日之影》百灵鸟登月结局的隐藏彩蛋观景点：近景信标、靴印与远方第谷基地、质量投射器轮廓均为 AI 艺术重建，不是实测地形。落点取在第谷撞击坑南缘（44.71°S / 11.08°W，IAU 东经 348.92°E；坑心 43.31°S / 11.36°W 位于正北约 42 千米）；天空中的 2077 年地球高度角约 37.5°–49.8°、视直径约 1.82°–1.98°、地球相位与昼夜灯光、太阳与星空全部由本项目真实星历实时计算。切至望远镜 4× 或 8× 望向地球盘面旁，可观察到位于真实地月 L1 拉格朗日点（Halo 展示偏移、站体视大小经展示增强）的「水晶宫」轨道空间站。',

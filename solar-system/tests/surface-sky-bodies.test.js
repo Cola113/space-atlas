@@ -24,7 +24,10 @@ test('the landing sky draws every body with the catalogue outline, not a sphere'
     const [x, y, z] = axes(skyGlobeGeometry(id, true));
     // A ridge rescales the whole body so its widest radius stays 1, so the polar ratio
     // below only holds for the bodies whose outline is the ellipsoid alone.
-    if (model.shape && !model.ridge) {
+    if (model.radialShape) {
+      assert.ok(Math.abs(y / x - model.radialShape.polarToEqRatio) < 0.03, `${id}: polar/equatorial ratio ${y / x} drifted from PDS radialShape ${model.radialShape.polarToEqRatio}`);
+      assert.ok(Math.abs(z / x - model.radialShape.eqAspectRatio) < 0.03, `${id}: third axis ratio ${z / x} drifted from PDS radialShape ${model.radialShape.eqAspectRatio}`);
+    } else if (model.shape && !model.ridge) {
       const [sx, sy, sz] = model.shape;
       assert.ok(Math.abs(y / x - sy / sx) < 1e-6, `${id}: polar/equatorial ratio ${y / x} is not the modelled ${sy / sx}`);
       assert.ok(Math.abs(z / x - sz / sx) < 1e-6, `${id}: third axis ratio ${z / x} is not the modelled ${sz / sx}`);
@@ -50,8 +53,8 @@ test('the landing sky takes each body texture from the same catalogue entry as t
     assert.equal(bodyTexturePath(site.parent), `/solar-system/textures/${baseTextureKey(body)}`, siteId);
   }
   // The bodies whose shipped map is a processed file must not fall back to the older jpg.
-  assert.equal(bodyTexturePath('pluto'), '/solar-system/textures/completed/pluto-1920.webp');
-  assert.equal(bodyTexturePath('charon'), '/solar-system/textures/repaired/charon-1920.webp');
+  assert.equal(bodyTexturePath('pluto'), '/solar-system/textures/completed/pluto-2048.webp');
+  assert.equal(bodyTexturePath('charon'), '/solar-system/textures/repaired/charon-2048.webp');
   assert.equal(landingSites.pluto.texture.startsWith('/surface/'), true, 'the ground panorama is still a landing asset');
 });
 

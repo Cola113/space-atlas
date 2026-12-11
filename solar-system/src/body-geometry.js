@@ -1,17 +1,97 @@
 import * as THREE from 'three';
 
-// Surface features must be placed with the same per-axis scaling the mesh uses,
-// or markers sit above the surface wherever `shape` pulls it inward.
+const decodedRadialGrids = new WeakMap();
+
+function radialGridValues(radialShape) {
+  let values = decodedRadialGrids.get(radialShape);
+  if (values) return values;
+  const bytes = Uint8Array.from(atob(radialShape.radiiU16), ch => ch.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  const count = bytes.length / 2;
+  values = new Float32Array(count);
+  for (let i = 0; i < count; i++) values[i] = view.getUint16(i * 2, true) / 65535;
+  decodedRadialGrids.set(radialShape, values);
+  return values;
+}
+
+function sampleRadialAtLatLon(radialShape, lat, lon) {
+  const { width, height } = radialShape;
+  const values = radialGridValues(radialShape);
+  const clampedLat = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, lat));
+  const fy = (clampedLat / Math.PI + 0.5) * (height - 1);
+  const iy0 = Math.min(height - 2, Math.max(0, Math.floor(fy)));
+  const iy1 = iy0 + 1;
+  const ty = fy - iy0;
+  const u = ((lon / (Math.PI * 2) + 0.5) % 1 + 1) % 1;
+  const fx = u * width;
+  const ix0 = Math.floor(fx) % width;
+  const ix1 = (ix0 + 1) % width;
+  const tx = fx - Math.floor(fx);
+  const r00 = values[iy0 * width + ix0];
+  const r01 = values[iy0 * width + ix1];
+  const r10 = values[iy1 * width + ix0];
+  const r11 = values[iy1 * width + ix1];
+  return (r00 * (1 - tx) + r01 * tx) * (1 - ty) + (r10 * (1 - tx) + r11 * tx) * ty;
+}
+
+export function sampleRadialRadius(radialShape, x, y, z) {
+  const len = Math.hypot(x, y, z) || 1;
+  const nx = x / len, ny = y / len, nz = z / len;
+  const lat = Math.asin(Math.max(-1, Math.min(1, ny)));
+  const lon = Math.atan2(-nz, nx);
+  return sampleRadialAtLatLon(radialShape, lat, lon);
+}
+
+function radialPointAtLatLon(radialShape, lat, lon) {
+  const r = sampleRadialAtLatLon(radialShape, lat, lon);
+  const cl = Math.cos(lat);
+  return [r * cl * Math.cos(lon), r * Math.sin(lat), -r * cl * Math.sin(lon)];
+}
+
+export function sampleRadialNormal(radialShape, x, y, z) {
+  const len = Math.hypot(x, y, z) || 1;
+  const nx = x / len, ny = y / len, nz = z / len;
+  if (Math.abs(ny) > 0.9999) return [0, ny >= 0 ? 1 : -1, 0];
+  const lat = Math.asin(Math.max(-1, Math.min(1, ny)));
+  const lon = Math.atan2(-nz, nx);
+  const dLat = Math.PI / ((radialShape.height - 1) * 2);
+  const dLon = (Math.PI * 2) / (radialShape.width * 2);
+  const [ex, ey, ez] = radialPointAtLatLon(radialShape, lat, lon + dLon);
+  const [wx, wy, wz] = radialPointAtLatLon(radialShape, lat, lon - dLon);
+  const [px, py, pz] = radialPointAtLatLon(radialShape, Math.min(Math.PI / 2, lat + dLat), lon);
+  const [sx, sy, sz] = radialPointAtLatLon(radialShape, Math.max(-Math.PI / 2, lat - dLat), lon);
+  const ax = ex - wx, ay = ey - wy, az = ez - wz;
+  const bx = px - sx, by = py - sy, bz = pz - sz;
+  // East x North points outward in Three.js (+X=0E, +Y=+90N, -Z=90E).
+  const vx = ay * bz - az * by;
+  const vy = az * bx - ax * bz;
+  const vz = ax * by - ay * bx;
+  const nLen = Math.hypot(vx, vy, vz);
+  if (nLen < 1e-10) return [nx, ny, nz];
+  return [vx / nLen, vy / nLen, vz / nLen];
+}
+
+// Surface features must be placed with the same per-axis scaling or radial shape model
+// the mesh uses, or markers float above or sink inside irregular terrain.
 export function shapeSurfacePoint(body, point) {
+  if (body.radialShape) {
+    const len = point.length() || 1;
+    const ux = point.x / len, uy = point.y / len, uz = point.z / len;
+    const r = sampleRadialRadius(body.radialShape, ux, uy, uz);
+    return point.set(ux * r, uy * r, uz * r);
+  }
   const [sx, sy, sz] = body.shape || [1, 1, 1];
   return point.set(point.x * sx, point.y * sy, point.z * sz);
 }
 
-// The outward normal of the ellipsoid, the gradient of x²/sx² + y²/sy² + z²/sz².
-// On a flattened globe this is not the radius vector, and a camera placed along the
-// radius looks at the marker off-axis; the difference reaches several degrees at
-// mid latitudes on Saturn. Mutates `point`: pass a clone when the position is kept.
+// The outward normal of the ellipsoid or radial PDS shape model.
+// On a flattened or irregular globe this is not the radius vector, and a camera placed
+// along the radius looks at the marker off-axis. Mutates `point`: pass a clone when kept.
 export function shapeSurfaceNormal(body, point) {
+  if (body.radialShape) {
+    const [nx, ny, nz] = sampleRadialNormal(body.radialShape, point.x, point.y, point.z);
+    return point.set(nx, ny, nz).normalize();
+  }
   const [sx, sy, sz] = body.shape || [1, 1, 1];
   return point.set(point.x / (sx * sx), point.y / (sy * sy), point.z / (sz * sz)).normalize();
 }
@@ -43,6 +123,22 @@ export function createBodyGeometry(body, sphere) {
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(positions.length / 3 * 2), 2));
     geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+  if (body.radialShape) {
+    const geometry = sphere.clone();
+    const points = geometry.attributes.position;
+    const normals = geometry.attributes.normal;
+    for (let i = 0; i < points.count; i++) {
+      const ux = points.getX(i), uy = points.getY(i), uz = points.getZ(i);
+      const r = sampleRadialRadius(body.radialShape, ux, uy, uz);
+      points.setXYZ(i, ux * r, uy * r, uz * r);
+      const [nx, ny, nz] = sampleRadialNormal(body.radialShape, ux, uy, uz);
+      normals.setXYZ(i, nx, ny, nz);
+    }
+    points.needsUpdate = true;
+    normals.needsUpdate = true;
     geometry.computeBoundingSphere();
     return geometry;
   }
