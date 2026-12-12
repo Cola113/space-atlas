@@ -1,5 +1,6 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { scenes } from '../platform/scenes.js';
 
 const revision = process.argv[2];
 if (!/^[a-f0-9]{40}$/.test(revision ?? '')) {
@@ -7,11 +8,11 @@ if (!/^[a-f0-9]{40}$/.test(revision ?? '')) {
 }
 
 const prefix = `/__atlas/${revision}`;
-const publicPaths = /(["'`]|url\()\/(?=(?:assets|ephemeris|surface|shared|licenses|landmarks)\/|solar-system\/(?:textures|sky|easter-eggs)(?=[/"'`])|orion-nebula\/[\w-]+\.(?:json|webp))/g;
+const publicPaths = /(["'`]|url\()\/(?=(?:assets|ephemeris|surface|shared|licenses|landmarks)\/|solar-system\/(?:textures|sky|easter-eggs)(?=[/"'`])|(?:orion-nebula|whirlpool-galaxy)\/[\w-]+\.(?:json|webp))/g;
 // Vite prepends `/` to these dependency paths when preloading dynamic imports.
 // Give the preload and the subsequent relative import the same release URL.
 const preloadPaths = /(["'])assets\/([\w.-]+\.(?:js|css))\1/g;
-const pages = ['index.html', 'solar-system/index.html', 'black-hole/index.html', 'orion-nebula/index.html'];
+const pages = ['index.html', ...scenes.map(scene => `${scene.path.slice(1)}index.html`)];
 const chunks = (await readdir('dist/assets')).filter(name => /\.(?:js|css)$/.test(name));
 const chunkNames = new Set(chunks);
 for (const relative of [...pages, ...chunks.map(name => join('assets', name))]) {

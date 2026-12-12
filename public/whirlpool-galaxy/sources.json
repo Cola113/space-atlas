@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "retrieved": "2026-12-12",
+  "generatedWithAI": false,
+  "license": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "terms": "https://esahubble.org/public/copyright/",
+    "attribution": "Keep the full credit adjacent to each displayed image, link to its source and licence, and note the modifications. No endorsement implied."
+  },
+  "references": {
+    "overview": "https://science.nasa.gov/asset/hubble/out-of-this-whirl-the-whirlpool-galaxy-m51-and-companion-galaxy/",
+    "comparison": "https://esahubble.org/images/opo1103a/"
+  },
+  "sources": {
+    "heic0506a": {
+      "title": "Out of this whirl: The Whirlpool Galaxy (M51) and companion galaxy",
+      "product": "HST/ACS optical colour composite, including H-alpha, full pair",
+      "page": "https://esahubble.org/images/heic0506a/",
+      "url": "https://cdn.esahubble.org/archives/images/publicationjpg/heic0506a.jpg",
+      "credit": "NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)",
+      "license": "CC BY 4.0",
+      "imagePageDimensions": [11477, 7965],
+      "fieldArcmin": [9.56, 6.64],
+      "northClockwiseDeg": 91.9,
+      "width": 4000,
+      "height": 2776,
+      "bytes": 4060187,
+      "sha256": "7b13a932bcf54653c591d369e8d1c4cbdbeb693ecc468242facb239fde52e4c2"
+    },
+    "opo1103c": {
+      "title": "Hubble ACS visible image of M51",
+      "product": "HST/ACS optical colour composite, inner field",
+      "page": "https://esahubble.org/images/opo1103c/",
+      "url": "https://cdn.esahubble.org/archives/images/large/opo1103c.jpg",
+      "credit": "NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA)",
+      "license": "CC BY 4.0",
+      "imagePageDimensions": [2685, 3617],
+      "fieldArcmin": [2.24, 3.01],
+      "northClockwiseDeg": -89.6,
+      "width": 2685,
+      "height": 3617,
+      "bytes": 6024270,
+      "sha256": "3551754e9604ba2f0efdcb60d5b661b26d3f52ac7f60ac0f09877a37b0f6858b"
+    },
+    "opo1103b": {
+      "title": "Hubble NICMOS infrared image of M51",
+      "product": "Inner dust structure derived from HST optical and near-infrared observations with most starlight removed. Assigned colours, not a raw infrared exposure.",
+      "page": "https://esahubble.org/images/opo1103b/",
+      "url": "https://cdn.esahubble.org/archives/images/large/opo1103b.jpg",
+      "credit": "NASA, ESA, M. Regan and B. Whitmore (STScI) and R. Chandar (University of Toledo, USA)",
+      "license": "CC BY 4.0",
+      "imagePageDimensions": [2685, 3617],
+      "fieldArcmin": [2.24, 3.01],
+      "northClockwiseDeg": -89.5,
+      "width": 2685,
+      "height": 3617,
+      "bytes": 7942776,
+      "sha256": "c9820960b77aa962f07a7b491681e3bd9cbe35df3fd6dcfbfa2d63b4fc13773d"
+    }
+  },
+  "processing": {
+    "note": "width/height and SHA-256 in sources describe the exact downloaded JPEG; imagePageDimensions is the larger archival size when different. North is clockwise from image up, before local correction.",
+    "tool": "sharp 0.35.4, libvips 8.18.6, libwebp 1.6.0",
+    "operations": "Decode JPEG to sRGB. Where specified, rotate into an expanded bounding box first and extract the common field using zero-based top-left XYWH. Resize to the file dimensions using Lanczos3 (fit fill, fastShrinkOnLoad false); overview.webp is native size. Encode WebP with effort 5 and smartSubsample true. No recolouring, sharpening, depth synthesis or gap filling.",
+    "limits": "The panorama and the detail pair have different footprints and nearly opposite orientations. Only the two detail views are registered to each other. These are 2D presentation images, not photometric data or a map of individual distances."
+  },
+  "files": {
+    "overview-preview.webp": {
+      "source": "heic0506a",
+      "width": 1280,
+      "height": 888,
+      "quality": 88,
+      "bytes": 192648,
+      "sha256": "78ff2c6da320e66f182af95288681204f5249de85b5651a7f8adfc2b743e090a"
+    },
+    "overview.webp": {
+      "source": "heic0506a",
+      "width": 4000,
+      "height": 2776,
+      "quality": 87,
+      "bytes": 2425846,
+      "sha256": "8382fd7b3f578d63d9117b55d210306a89042448a40ebde05dd88b6c6fafbd9a"
+    },
+    "detail-optical.webp": {
+      "source": "opo1103c",
+      "width": 1600,
+      "height": 2155,
+      "quality": 89,
+      "cropXYWH": [6, 8, 2673, 3601],
+      "bytes": 1264742,
+      "sha256": "7025526d47ff3578a0c860cdaa4c23e99d90cca1a75c8938708ca3f7d3ff1a0e"
+    },
+    "detail-dust.webp": {
+      "source": "opo1103b",
+      "width": 1600,
+      "height": 2155,
+      "quality": 89,
+      "rotateClockwiseDeg": -0.08,
+      "rotatedSize": [2690, 3621],
+      "cropXYWH": [8, 9, 2673, 3601],
+      "bytes": 1840210,
+      "sha256": "92ec2d201eba4c9999f33913cdfdfc91b0428af35b2fc1e239f1d8b6bab65041"
+    }
+  },
+  "landmarkMethod": "Selected in the published 4000 x 2776 composite, using local brightness peaks for the two nuclei, red excess for the pink complex and low brightness on the dust lane. sampleWidth is the square averaging window in pixels. Coordinates are approximate visual guides, not astrometric centres. Pixel coordinates are zero-based from top left; normalized x/y use pixel centres.",
+  "landmarks": {
+    "core": {
+      "label": "M51 luminous centre",
+      "pixel": [1548, 1347],
+      "x": 0.387125,
+      "y": 0.485411,
+      "sampleWidth": 27
+    },
+    "formation": {
+      "label": "Pink star-forming complex on the spiral arm",
+      "pixel": [789, 636],
+      "x": 0.197375,
+      "y": 0.229287,
+      "sampleWidth": 27
+    },
+    "dust": {
+      "label": "Dust lane along the inner arm",
+      "pixel": [1933, 1568],
+      "x": 0.483375,
+      "y": 0.565022,
+      "sampleWidth": 13
+    },
+    "companion": {
+      "label": "Luminous centre of NGC 5195",
+      "pixel": [3345, 929],
+      "x": 0.836375,
+      "y": 0.334834,
+      "sampleWidth": 33
+    }
+  },
+  "alignment": {
+    "fixed": "detail-optical.webp",
+    "moving": "detail-dust.webp",
+    "grid": [1600, 2155],
+    "method": "The published position angles differ by about 0.08 degrees. The uncorrected regional shifts also fitted a small rotation with about one original pixel of translation. Rotate the dust product by -0.08 degrees (clockwise positive), take the two common-field crops in files, then resample both to the same grid.",
+    "measurement": "On the delivered WebPs take gradient magnitudes (Gaussian sigma 1.5 px) of optical blue and dust red. Subtract a local Gaussian mean (sigma 10 px) and divide by 1 + that mean. In each of 4 x 5 equal tiles cross-correlate these features, normalized by the product of tile L2 norms, searching +/-12 px. Refine each peak using a three-sample parabola on each axis. Exclude weak peaks below the threshold. This is a visual edge check across different tracers, not a bound on per-pixel astrometric error.",
+    "columns": ["xCentre", "yCentre", "offsetX", "offsetY", "peakScore"],
+    "minimumPeakScore": 0.1,
+    "samples": [
+      [200, 215.5, 0.197, 0.046, 0.315],
+      [600, 215.5, 0.129, 0.09, 0.256],
+      [1000, 215.5, 0.201, 0.083, 0.252],
+      [1400, 215.5, 0.446, 0.049, 0.154],
+      [200, 646.5, 0.174, -0.043, 0.369],
+      [600, 646.5, 0.136, -0.078, 0.539],
+      [1000, 646.5, 0.184, -0.077, 0.572],
+      [1400, 646.5, 0.157, -0.069, 0.373],
+      [200, 1077.5, 0.287, -0.094, 0.342],
+      [600, 1077.5, 0.272, -0.098, 0.468],
+      [1000, 1077.5, 0.195, -0.115, 0.406],
+      [1400, 1077.5, 0.307, 0.025, 0.329],
+      [200, 1508.5, 0.348, -0.051, 0.174],
+      [600, 1508.5, 0.34, -0.204, 0.187],
+      [1000, 1508.5, 0.197, -0.147, 0.284],
+      [1400, 1508.5, 0.295, 0.007, 0.227],
+      [200, 1939.5, 0.227, -0.108, 0.319],
+      [600, 1939.5, 0.171, -0.104, 0.242],
+      [1000, 1939.5, 0.306, -0.015, 0.139],
+      [1400, 1939.5, 0.31, 0.178, 0.071]
+    ],
+    "accepted": 19,
+    "rmsPixels": 0.2701,
+    "maxPixels": 0.4487
+  }
+}

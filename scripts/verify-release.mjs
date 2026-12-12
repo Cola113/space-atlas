@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { deploymentFetch } from './deployment-access.mjs';
+import { scenes } from '../platform/scenes.js';
 
 const base = process.env.ATLAS_URL;
 assert.ok(base && new URL(base).protocol === 'https:', 'Set ATLAS_URL to the deployed HTTPS origin');
@@ -33,6 +34,9 @@ for (const doc of docs) {
 const previews = JSON.parse(await readFile(new URL('solar-system/textures/previews/manifest.json',dist),'utf8'));
 paths.add('solar-system/textures/previews/manifest.json');
 for (const item of previews.firstScreen) paths.add(`solar-system/textures/${item.file}`);
+const whirlpool = JSON.parse(await readFile(new URL('whirlpool-galaxy/sources.json',dist),'utf8'));
+paths.add('whirlpool-galaxy/sources.json');
+for (const file of Object.keys(whirlpool.files)) paths.add(`whirlpool-galaxy/${file}`);
 const panoramas = JSON.parse(await readFile(new URL('../test-results/surface-panorama/assets.json',import.meta.url),'utf8'));
 for (const {file} of panoramas) paths.add(file.replace(/^\//,''));
 const report = {base,startedAt:new Date().toISOString(),links,files:[],routes:[],errors:[]};
@@ -52,7 +56,7 @@ try {
   }));
   for (const result of workers) if(result.status==='rejected') report.errors.push(String(result.reason));
   assert.equal(report.errors.length,0,report.errors.join('\n'));
-  for (const [path,expectedPath] of [['/','/solar-system/'],['/solar-system','/solar-system/'],['/black-hole','/black-hole/'],['/orion-nebula','/orion-nebula/']]) {
+  for (const [path,expectedPath] of [['/',scenes[0].path], ...scenes.map(({path}) => [path.slice(0,-1),path])]) {
     const response=await deploymentFetch(`${base}${path}`,{signal:AbortSignal.timeout(30000)});
     assert.equal(response.status,200);
     assert.equal(new URL(response.url).pathname,expectedPath);

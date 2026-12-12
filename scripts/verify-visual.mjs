@@ -20,6 +20,8 @@ import {launchBrowser,browserChannel} from './browser-launch.mjs';
 const CHECKS=[
   {id:'integration',script:'verify-integration.mjs',reports:['test-results/integration.json'],
    what:'key screenshots, scene switching and asset loading'},
+  {id:'whirlpool',script:'verify-whirlpool.mjs',reports:['test-results/whirlpool/report.json'],
+   what:'M51 landmarks, deferred assets, comparison pixels, share links and retry'},
   {id:'saturn-shadows',script:'verify-saturn-shadows.mjs',reports:['test-results/saturn-shadows/report.json'],
    what:'Saturn ring-shadow toggle and four viewports'},
   {id:'controls',script:'verify-solar-controls.mjs',reports:['test-results/solar-controls/report.json'],

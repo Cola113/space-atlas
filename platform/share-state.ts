@@ -2,7 +2,7 @@ import { sceneById } from './scenes.js';
 import { MASS_SOLAR, MAX_SPIN, type MassScale } from '../black-hole/src/simulation/kerr';
 
 export type Triplet = [number, number, number];
-type ShareScene = 'solar-system' | 'black-hole' | 'orion-nebula';
+type ShareScene = 'solar-system' | 'black-hole' | 'orion-nebula' | 'whirlpool-galaxy';
 type SolarClock = { date: number; playing: boolean; speed: number; direction: 1 | -1 };
 
 export type OrbitShare = SolarClock & {
@@ -52,7 +52,17 @@ export type OrionShare = {
 
 export const ORION_LANDMARK_IDS = ['trapezium', 'bar', 'dark-bay', 'm43', 'proplyds', 'overview'] as const;
 export const ORION_VIEW_CONE = 28 * Math.PI / 180;
-export type ShareState = OrbitShare | SurfaceShare | BlackHoleShare | OrionShare;
+export const WHIRLPOOL_PINS = ['core', 'formation', 'dust', 'companion'] as const;
+export const WHIRLPOOL_MAX_ZOOM = 8;
+export type WhirlpoolShare = {
+  kind: 'whirlpool-galaxy';
+  // Image coordinates, not screen pixels. The split is a percentage of the detail frame.
+  camera: { u: number; v: number; zoom: number };
+  landmark?: typeof WHIRLPOOL_PINS[number];
+  pins: boolean;
+  split: number;
+};
+export type ShareState = OrbitShare | SurfaceShare | BlackHoleShare | OrionShare | WhirlpoolShare;
 export type SharePolicy = {
   rates: readonly number[];
   defaultRate: number;
@@ -79,7 +89,7 @@ const short = (value: number) => String(Number(value.toFixed(6)));
 const join = (values: readonly number[]) => values.map(short).join('~');
 
 export function observationURL(origin: string, state: ShareState, defaultSolarRate = 1000): string {
-  const scene = state.kind === 'black-hole' || state.kind === 'orion-nebula' ? state.kind : 'solar-system';
+  const scene = state.kind === 'orbit' || state.kind === 'surface' ? 'solar-system' : state.kind;
   const url = new URL(sceneById(scene)!.path, origin);
   const params = url.searchParams;
   params.set('v', VERSION);
@@ -111,6 +121,12 @@ export function observationURL(origin: string, state: ShareState, defaultSolarRa
       const c = state.camera;
       set('cam', join([c.yaw, c.pitch, c.zoom, c.u, c.v]));
     }
+  } else if (state.kind === 'whirlpool-galaxy') {
+    const { u, v, zoom } = state.camera;
+    set('cam', join([u, v, zoom]), '0.5~0.5~1');
+    set('landmark', state.landmark);
+    set('p', Number(state.pins), 1);
+    set('split', short(state.split), '50');
   } else {
     // Signed Unix milliseconds preserve the UTC instant, including pre-1970 dates.
     set('t', Math.trunc(state.date));
@@ -220,6 +236,16 @@ export function readObservationShare(search: string, scene: ShareScene, policy?:
       split: bit('split', false),
       camera: raw ? { yaw: raw[0] * factor, pitch: raw[1] * factor,
         zoom: bounded(raw[2], 1, 3.5), u: bounded(raw[3], .12, .88), v: bounded(raw[4], .12, .88) } : undefined,
+    });
+  }
+
+  if (scene === 'whirlpool-galaxy') {
+    const [u, v, zoom] = vector([3]) ?? [.5, .5, 1];
+    const id = token('landmark', value => WHIRLPOOL_PINS.some(pin => pin === value));
+    return result({
+      kind: scene, camera: { u: bounded(u, 0, 1), v: bounded(v, 0, 1), zoom: bounded(zoom, 1, WHIRLPOOL_MAX_ZOOM) },
+      landmark: WHIRLPOOL_PINS.find(pin => pin === id),
+      pins: bit('p', true), split: numeric('split', value => bounded(value, 0, 100)) ?? 50,
     });
   }
 

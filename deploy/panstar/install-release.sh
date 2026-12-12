@@ -56,7 +56,7 @@ with tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz") as archive:
     archive.extractall(sys.argv[1], filter="data")
 ' "$staging"
 [[ $(<"$staging/dist/deploy-revision.txt") == "$revision" ]]
-for scene in solar-system black-hole orion-nebula; do
+for scene in solar-system black-hole orion-nebula whirlpool-galaxy; do
   test -s "$staging/dist/$scene/index.html"
   grep -Fq "/__atlas/$revision/assets/" "$staging/dist/$scene/index.html"
 done
@@ -103,7 +103,7 @@ for domain in space.colafun.xyz atlas.icola.cc; do
   [[ $(curl "${curl_args[@]}" -o /dev/null -w '%{redirect_url}' "$origin/") == "$origin/solar-system/" ]]
   [[ $(curl "${curl_args[@]}" "$origin/deploy-revision.txt") == "$revision" ]]
 done
-for scene in solar-system black-hole orion-nebula; do
+for scene in solar-system black-hole orion-nebula whirlpool-galaxy; do
   html=$(curl --fail --silent --show-error --max-time 8 "http://127.0.0.1:8450/$scene/")
   [[ $html == *"/__atlas/$revision/assets/"* ]]
 done

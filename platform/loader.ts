@@ -1,6 +1,6 @@
 import './loader.css';
 
-export type LoaderTheme = 'solar-system' | 'black-hole' | 'orion-nebula' | 'surface';
+export type LoaderTheme = 'solar-system' | 'black-hole' | 'orion-nebula' | 'whirlpool-galaxy' | 'surface';
 
 export interface LoaderFact {
   tag: string;
@@ -148,6 +148,12 @@ function buildFacts(theme: LoaderTheme): LoaderFact[] {
       { tag: 'PROTOPLANETARY DISKS · 03', text: '哈勃望远镜在 M42 中拍到上百个原行星盘（Proplyds），每一枚都在孕育未来的行星系统。', vignette: 'light-beam' },
     ];
   }
+  if (theme === 'whirlpool-galaxy') {
+    return [
+      { tag: 'M51 · 01', text: '在涡状星系的旋臂上，粉红色的发光气体标出了许多恒星诞生的地方。', vignette: 'orion-birth' },
+      { tag: 'HUBBLE · 02', text: '选择「尘埃对照」，可以比较同一片天区的可见光影像和减去大部分星光的近红外图。', vignette: 'light-beam' },
+    ];
+  }
   return [
     earthSeasonDispatch(now),
     { tag: 'LIGHT TIME · 太阳系尺度', text: '太阳光以每秒 30 万公里飞驰，抵达地球需约 8 分 20 秒，抵达冥王星则要超过 5 个小时。', vignette: 'light-beam' },
@@ -234,6 +240,18 @@ export function heroEmblemMarkup(theme: LoaderTheme): string {
       <circle class="al-orion-star" cx="77" cy="87" r="1.8" fill="#ffd8b4"/>
       <line x1="75" y1="69" x2="75" y2="83" stroke="rgba(255,255,255,0.45)" stroke-width="0.8"/>
       <line x1="68" y1="76" x2="82" y2="76" stroke="rgba(255,255,255,0.45)" stroke-width="0.8"/>
+    </svg>`;
+  }
+
+  if (theme === 'whirlpool-galaxy') {
+    return `<svg viewBox="0 0 160 160" aria-hidden="true">
+      ${outer}
+      <g transform="rotate(-25 80 80)" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M80 80C59 54 24 89 54 113S133 105 136 70" stroke="#a9cdec"/>
+        <path d="M80 80C101 106 136 71 106 47S27 55 24 90" stroke="#eef4ff"/>
+      </g>
+      <circle cx="80" cy="80" r="5" fill="#fff1d3"/>
+      <circle cx="129" cy="48" r="4" fill="#ffba91"/>
     </svg>`;
   }
 

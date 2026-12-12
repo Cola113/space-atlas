@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05070b">
+  <title>星际图鉴 · 涡状星系 M51</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" as="image" href="/whirlpool-galaxy/overview-preview.webp">
+</head>
+<body>
+<main id="app">
+  <canvas id="universe" tabindex="0" aria-label="涡状星系与伴星系。拖动或方向键平移，滚轮、双指或加减键缩放，R 回到全景。"></canvas>
+  <header class="topbar">
+    <div id="scene-navigation"></div>
+    <div class="top-actions">
+      <button id="share" data-share aria-label="复制观测链接"><i data-icon="share"></i>分享</button>
+      <button id="info" aria-haspopup="dialog"><i data-icon="info"></i>资料</button>
+    </div>
+  </header>
+  <section id="caption">
+    <span class="kicker">M51 &nbsp;/&nbsp; NGC 5194</span>
+    <h1>涡状星系</h1>
+    <p>哈勃空间望远镜 · ACS</p>
+  </section>
+  <div id="features" aria-label="星系地标"></div>
+  <section id="brief" hidden aria-labelledby="brief-title">
+    <button id="close-brief" aria-label="关闭地标简介，返回上个视角"><i data-icon="close"></i></button>
+    <span class="kicker">M51 / 天文地标</span>
+    <h2 id="brief-title"></h2>
+    <div class="brief-scroll">
+      <p id="brief-text"></p>
+      <a href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noreferrer">查看哈勃影像来源 ↗</a>
+    </div>
+  </section>
+  <a class="credit" href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noreferrer">NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)</a>
+  <nav class="dock" aria-label="观测工具">
+    <div class="zoom">
+      <button id="zoom-out" aria-label="缩小"><i data-icon="minus"></i></button>
+      <output id="zoom-value" aria-label="缩放倍率">1.0×</output>
+      <button id="zoom-in" aria-label="放大"><i data-icon="plus"></i></button>
+    </div>
+    <button id="reset" aria-label="回到全景"><i data-icon="reset"></i><span>全景</span></button>
+    <button id="pins" aria-label="显示标注" aria-pressed="true"><i data-icon="pins"></i><span>标注</span></button>
+    <button id="compare" class="primary" aria-haspopup="dialog"><i data-icon="compare"></i>尘埃对照</button>
+  </nav>
+
+  <dialog id="comparison" aria-labelledby="comparison-title">
+    <button id="close-comparison" class="close" aria-label="关闭尘埃对照" autofocus><i data-icon="close"></i></button>
+    <div class="pair">
+      <div id="plates" hidden>
+        <img id="optical" alt="哈勃 ACS 可见光局部合成图">
+        <img id="dust" alt="哈勃 NICMOS 近红外减星光尘埃图">
+        <span class="divider" aria-hidden="true"><i data-icon="drag"></i></span>
+        <input id="split" type="range" min="0" max="100" value="50" aria-label="可见光所占宽度，左右移动分隔线">
+      </div>
+      <div id="pair-status" role="status"><span>正在加载同一视场的两幅影像…</span><button id="retry-pair" hidden>重新加载</button></div>
+    </div>
+    <section class="description">
+      <span class="kicker">M51 / 中央区域</span>
+      <h2 id="comparison-title">尘埃对照</h2>
+      <p>拖动白线对照。左为可见光，右为结合可见光与近红外观测、<strong>减去大部分星光</strong>后的尘埃图。</p>
+      <div class="presets" aria-label="对照位置">
+        <button data-split="100">可见光</button><button data-split="50">对半</button><button data-split="0">尘埃图</button>
+      </div>
+      <p class="note">局部图方向与全景不同，仅显示中央重叠视场。两图已配准、裁切、转码，配色不是肉眼所见。</p>
+      <div class="references">
+        <a href="https://esahubble.org/images/opo1103c/" target="_blank" rel="noreferrer">ACS · NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA) ↗</a>
+        <a href="https://esahubble.org/images/opo1103b/" target="_blank" rel="noreferrer">NICMOS · NASA, ESA, M. Regan and B. Whitmore (STScI) and R. Chandar (University of Toledo, USA) ↗</a>
+      </div>
+      <button data-share id="share-comparison" aria-label="分享此对照"><i data-icon="share"></i><span>分享此对照</span></button>
+    </section>
+  </dialog>
+
+  <dialog id="sources" aria-labelledby="sources-title">
+    <button id="close-info" class="close" aria-label="关闭资料" autofocus><i data-icon="close"></i></button>
+    <section class="source-content" tabindex="0" aria-label="影像档案与署名">
+    <span class="kicker">M51 / 影像档案</span>
+    <h2 id="sources-title">涡状星系与伴星系</h2>
+    <p>看向猎犬座方向，涡状星系 NGC 5194 的两条旋臂几乎正对着我们。右上方的伴星系是 NGC 5195。</p>
+    <p>全景是哈勃发布的合成影像，经缩放和转码。标注指向图上的代表区域，不是精确天球坐标。平移与缩放只改变取景，不代表实测三维深度或实时运动。</p>
+    <p>尘埃对照采用另一组中央视场影像。两图经过配准、共同裁切、缩放和转码；近红外图由原发布团队减去大部分星光。<a href="https://esahubble.org/images/opo1103a/" target="_blank" rel="noreferrer">处理说明 ↗</a></p>
+    <dl>
+      <dt><a href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noreferrer">全景 · heic0506a ↗</a></dt>
+      <dd>NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)</dd>
+      <dt><a href="https://esahubble.org/images/opo1103c/" target="_blank" rel="noreferrer">局部可见光 · opo1103c ↗</a></dt>
+      <dd>NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA)</dd>
+      <dt><a href="https://esahubble.org/images/opo1103b/" target="_blank" rel="noreferrer">局部近红外 · opo1103b ↗</a></dt>
+      <dd>NASA, ESA, M. Regan and B. Whitmore (STScI) and R. Chandar (University of Toledo, USA)</dd>
+    </dl>
+    <div class="references">
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0 ↗</a>
+      <a href="/whirlpool-galaxy/sources.json" target="_blank" rel="noreferrer">素材与配准记录 ↗</a>
+    </div>
+    </section>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+  <div id="loading" class="atlas-loader" role="status">正在加载涡状星系</div>
+  <div id="fatal" role="alert" hidden>全景影像未能加载。<button id="retry-preview">重试</button></div>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

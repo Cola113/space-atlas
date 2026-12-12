@@ -14,7 +14,7 @@ const browser = await launchBrowser();
 const report = [];
 let currentPage, currentName, currentErrors;
 const events = [];
-const settle = page => page.waitForFunction(() => window.solarAtlas?.snapshot().ready || window.observatory?.getState().ready || window.orionAtlas?.snapshot().ready, null, { timeout: 90000 });
+const settle = page => page.waitForFunction(() => window.solarAtlas?.snapshot().ready || window.observatory?.getState().ready || window.orionAtlas?.snapshot().ready || window.whirlpoolAtlas?.snapshot().ready, null, { timeout: 90000 });
 async function screenshot(page, name) {
   await page.screenshot({ path: fileURLToPath(new URL(name + '.png', output)), animations: 'disabled', timeout: 60000 });
 }
@@ -110,6 +110,7 @@ try {
     await page.goBack({ waitUntil:'domcontentloaded' });
     await settle(page);
     assert.equal(await page.evaluate(() => window.solarAtlas.snapshot().selected), 'saturn');
+    assert.ok(!requests.some(url => /\/(?:whirlpool-galaxy\/|assets\/whirlpool-galaxy-)/.test(url)), 'Inactive M51 engine or assets loaded');
     await switchScene(page, 'orion-nebula');
     await checkHeader(page);
     await page.waitForFunction(() => window.orionAtlas.snapshot().frames > 80, null, { timeout: 90000 });
@@ -127,6 +128,17 @@ try {
     for (const key of ['position','target']) nebula.pose[key].forEach((value,index) => {
       assert.ok(Math.abs(nebulaRestored.pose[key][index]-value)<1e-8, 'Nebula camera was not restored');
     });
+    await switchScene(page, 'whirlpool-galaxy');
+    await checkHeader(page);
+    await canvasPixels(page);
+    await screenshot(page, name + '-whirlpool');
+    await page.locator('#zoom-in').click();
+    await page.waitForFunction(() => window.whirlpoolAtlas.snapshot().highResolution);
+    const galaxy = await page.evaluate(() => window.whirlpoolAtlas.snapshot());
+    await switchScene(page, 'solar-system');
+    assert.equal(await page.evaluate(() => window.solarAtlas.snapshot().selected), 'saturn');
+    await switchScene(page, 'whirlpool-galaxy');
+    assert.deepEqual(await page.evaluate(() => window.whirlpoolAtlas.snapshot().camera), galaxy.camera);
     assert.deepEqual(errors, []);
     assert.ok(!requests.some(url => /^https?:/.test(url) && new URL(url).origin !== new URL(base).origin), 'scene boot or navigation requested an external service');
     report.push({name, viewport, passed:true, solarBodies:returned.bodies.length, browserErrors:errors});
@@ -151,7 +163,7 @@ try {
     const hit = box ? document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) : null;
     return { url: location.href, visibility: document.visibilityState, ready: document.documentElement.dataset.sceneReady,
       text: document.body.innerText, switcher: button?.outerHTML, hit: hit?.outerHTML,
-      solar: window.solarAtlas?.snapshot(), blackHole: window.observatory?.getState(), orion: window.orionAtlas?.snapshot() };
+      solar: window.solarAtlas?.snapshot(), blackHole: window.observatory?.getState(), orion: window.orionAtlas?.snapshot(), whirlpool: window.whirlpoolAtlas?.snapshot() };
   }).catch(() => null);
   await writeFile(new URL('integration-failure.json', output), JSON.stringify({ name: currentName, error: String(error), errors: currentErrors, events, state }, null, 2));
   await currentPage?.screenshot({ path: fileURLToPath(new URL('integration-failure.png', output)) }).catch(() => {});
