@@ -26,7 +26,7 @@
 .sl-s-metrics, .sl-s-summary { bottom: 20px; }
 .sl-s-place strong { font-size: 20px; color: var(--sky-color); line-height: 1.2; }
 .sl-s-summary b { color: var(--sky-color); font-weight: 600; }
-@media (max-width: 700px) and (min-height: 501px), (max-width: 930px) and (orientation: portrait) {
+@media (max-width: 700px) and (min-height: 501px), (max-width: 930px) and (orientation: portrait), (max-width: 460px) {
   [data-lab="analemma"] .sl-stage { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-height: 630px), (max-width: 700px) and (min-height: 501px), (max-width: 930px) and (orientation: portrait) {
@@ -47,4 +47,12 @@
   .sl-s-epoch { top: 34%; }
   .sl-s-count { display: none; }
   .sl-sun .sl-s-summary { top: 86%; }
+}
+@media (max-width: 460px) and (max-height: 430px) {
+  .sl-s-az { display: none; }
+  .sl-sun .sl-s-metrics { top: 63%; }
+}
+@media (min-width: 461px) and (max-width: 540px) and (max-height: 500px) {
+  .sl-sun b { font-size: 12px; }
+  .sl-s-date { white-space: nowrap; }
 }

@@ -91,7 +91,7 @@ function makeSky(panel) {
     const hst = new Date(+current.date - 10 * 3600000);
     const date = hst.toISOString().slice(0, 10).replaceAll('-', '.');
     const zone = clock(Math.round((hst.getUTCHours() * 3600 + hst.getUTCMinutes() * 60 + hst.getUTCSeconds()) / 60));
-    get('.sl-s-date').textContent = mars ? `第 ${index + 1} 个火星日` : date;
+    get('.sl-s-date').textContent = mars ? `第${index + 1}个火星日` : date;
     get('.sl-s-clock').textContent = mars ? `${clock(minutes)} LMST` : `约 ${zone} HST`;
     get('.sl-s-alt').textContent = current.above ? `高度 ${current.altitude.toFixed(1)}°` : '地平线下';
     get('.sl-s-az').textContent = current.above ? `方位 ${current.azimuth.toFixed(1)}°` : `高度 ${current.altitude.toFixed(1)}°`;

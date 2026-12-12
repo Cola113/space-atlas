@@ -21,7 +21,7 @@
   color: var(--sl-soft);
 }
 .sl-vector b { width: 100%; font-size: 18px; font-weight: 600; }
-@media (max-width: 700px) and (min-height: 501px), (max-width: 930px) and (orientation: portrait) {
+@media (max-width: 700px) and (min-height: 501px), (max-width: 930px) and (orientation: portrait), (max-width: 460px) {
   [data-lab="mars-loop"] .sl-stage { grid-template-columns: 1fr; grid-template-rows: 1.1fr 1fr; }
   .sl-orbit { --orbit-side: 1; border-left: 0; border-top: 1px solid var(--sl-border); }
   .sl-orbit .sl-cap, .sl-vector { left: 62%; }
@@ -36,7 +36,7 @@
   .sl-orbit .sl-cap { top: 9%; }
   .sl-vector { bottom: 12%; }
 }
-@media (max-height: 500px) {
+@media (max-height: 500px) and (min-width: 461px) {
   [data-lab="mars-loop"] .sl-stage { grid-template-columns: 1.6fr 1fr; }
   #sky-lab-dialog .sl-magnify { top: 2px; }
   .sl-vector { right: 8px; bottom: 5px; left: 8px; gap: 4px; justify-content: center; }

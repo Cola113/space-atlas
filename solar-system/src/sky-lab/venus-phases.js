@@ -72,11 +72,13 @@ function makePanel(button) {
   let cached;
   return (sample, active, clouds) => {
     const { ctx, w, h } = surface(canvas);
-    const short = !!getComputedStyle(canvas).getPropertyValue('--v-side');
+    const style = getComputedStyle(canvas);
+    const short = !!style.getPropertyValue('--v-side');
+    const reserve = Number(style.getPropertyValue('--v-reserve')) || 117;
     const x = short ? w * .72 : w / 2, y = short ? h * .5 : h * .49;
     // The divider is drawn *over* B, never subtracted from its width.
     const half = button.parentElement.getBoundingClientRect().width / 2;
-    const scale = Math.max(1, Math.min(short ? half * .45 : half * .81, short ? h * .82 : h - 117)) / 60;
+    const scale = Math.max(1, Math.min(short ? half * .45 : half * .81, short ? h * .82 : h - reserve)) / 60;
     const radius = sample.diameter * scale / 2;
     // A one-per-cent crescent can be a single CSS pixel wide. Oversample
     // further there, where only a few texels require the lighting work.

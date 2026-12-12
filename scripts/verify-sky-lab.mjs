@@ -7,7 +7,8 @@ import { createServer } from 'vite';
 import sharp from 'sharp';
 import { launchBrowser } from './browser-launch.mjs';
 
-const output = 'test-results/sky-lab/' + (process.env.ATLAS_URL ? 'integration' : 'isolated');
+const compact = process.argv.includes('--compact');
+const output = 'test-results/sky-lab/' + (compact ? 'compact-' : '') + (process.env.ATLAS_URL ? 'integration' : 'isolated');
 await mkdir(output, { recursive: true });
 const labs = [
   ['mars-loop', 'openMarsLoop', 'mars-loop'],
@@ -91,7 +92,7 @@ async function exercise(view, width, height, touch) {
           window.trial = trial;
         }, [lab, method]);
       } else {
-        await click('#topbar-observatory');
+        if (!await page.locator('#observatory-dialog[open]').isVisible()) await click('#topbar-observatory');
         await click(`#observatory-dialog [data-experiment="${key}"]`);
       }
       await root.waitFor({ state: 'visible' });
@@ -197,6 +198,7 @@ async function exercise(view, width, height, touch) {
     assert.deepEqual(await scene(page), frozen, lab + ': mutated orbit scene');
     if (touch) await click('.sl-close'); else await page.keyboard.press('Escape');
     await root.waitFor({ state: 'detached' });
+    if (!server) await page.locator('#observatory-dialog[open]').waitFor({ state: 'visible' });
     if (server) {
       assert.equal(await page.evaluate(() => { window.trial.lab.dispose(); return window.trial.closed; }), 1);
       await open();
@@ -208,9 +210,10 @@ async function exercise(view, width, height, touch) {
   await context.close();
 }
 try {
-  for (const view of [['desktop', 1440, 900, false], ['mobile', 390, 844, true], ['landscape', 640, 360, true]]) {
-    await exercise(...view);
-  }
+  const screens = compact
+    ? [['narrow', 320, 480, true], ['mini', 480, 320, true], ['tablet', 820, 1180, true]]
+    : [['desktop', 1440, 900, false], ['mobile', 390, 844, true], ['landscape', 640, 360, true]];
+  for (const view of screens) await exercise(...view);
   assert.deepEqual(errors, []);
   console.log('Sky lab: verified', report.length, 'captures', output);
 } finally {

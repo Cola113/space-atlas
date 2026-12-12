@@ -54,7 +54,7 @@ function sky(canvas, model, index, stars, zoom) {
     const r = .6 + 1.58 * Math.pow(star.brightness, .62);
     if (star.brightness > .08) shine(ctx, x, y, 8 * r, `rgb(${rgb} / ${star.brightness * .56})`);
     circle(ctx, x, y, r, `rgb(${rgb} / ${Math.min(1, .55 + star.brightness)})`);
-    if (starNames.has(star.id) && y > (tight ? 35 : 65) && x + 65 < w) {
+    if (starNames.has(star.id) && y > (tight ? 35 : 65) && x + 65 < w && (x + 140 < w || y > 62)) {
       label(ctx, starNames.get(star.id), x + 9, y, '#c8d7e8', tight ? 10 : 12, 'left');
     }
   }
@@ -107,7 +107,7 @@ function orbit(canvas, model, index) {
   const { ctx, w, h } = surface(canvas);
   const compact = h < 315 || w < 340, side = !!getComputedStyle(canvas).getPropertyValue('--orbit-side');
   const cx = side ? w * .31 : w / 2, cy = side ? h * .5 : h * .48;
-  const scale = Math.min(side ? w * .58 : w * .94, side ? h * .87 : h * .75) / 3.55;
+  const scale = Math.min(side ? w * .58 : w * .94, side ? h * (h < 140 ? .78 : .87) : h * .75) / 3.55;
   const alignment = model.opposition.earth;
   const rotation = Math.atan2(alignment.y, alignment.x) - Math.PI / 2;
   const c = Math.cos(rotation), s = Math.sin(rotation);
@@ -155,7 +155,7 @@ function orbit(canvas, model, index) {
     if (p === earth) circle(ctx, p.x, p.y, 1.85 * r, direct + '90', 1.2);
     const sign = p.x > cx + scale ? -1 : p.x < cx - scale ? 1 : offset;
     const x = p.x + (r + 7) * sign;
-    const y = p.y + (p.y > cy ? 1 : -1) * (compact ? 8 : 12);
+    const y = Math.max(8, p.y + (p.y > cy ? 1 : -1) * (compact ? 8 : 12));
     ctx.save();
     ctx.shadowColor = '#020814'; ctx.shadowBlur = 4;
     label(ctx, name, x, y, color, compact ? 11 : 13, sign === 1 ? 'left' : 'right');
