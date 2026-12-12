@@ -2,12 +2,17 @@ import * as THREE from 'three';
 import { brightStars } from './sky-data/bright-stars.js';
 import { skyRotation, equatorialDirection, equatorialToGalactic, starAppearance, skyExposure } from './sky-coordinates.js';
 
+// Visible in every orbit view. Stay behind the selected system (75–100)
+// but ahead of speculative maps for the other planets and moons (0).
+const skyPriority = 20;
+export const galaxyPreviewUrl = '/solar-system/sky/milky-way-preview.webp';
+
 // The surface owns a second WebGL context while the orbit renderer is suspended.
 // Avoid holding two 8K panoramas. All tiers cover the exact same Galactic UVs.
 export function galaxySources({ maxTextureSize, height, compact, surface }) {
   const widths = compact ? [2048] : !surface && height >= 800 ? [8192, 4096, 2048] : [4096, 2048];
   return widths.filter(width => width <= maxTextureSize)
-    .map(width => `/solar-system/sky/gaia-edr3-${width / 1024}k.webp`)
+    .map(width => `/solar-system/sky/milky-way-${width / 1024}k.webp`)
     .concat('/solar-system/sky/gaia-edr3-diffuse.webp');
 }
 
@@ -52,7 +57,7 @@ const fragment = `
 export function createStarfield(renderer, { resources, frameWork, autoStart = true, surface = false,
   onReady, onCatalogueError } = {}) {
   const group = new THREE.Group();
-  group.name = 'HYG stars and Gaia sky';
+  group.name = 'HYG stars and diffuse Galactic background';
   group.renderOrder = -1000;
   let disposed = false, count = brightStars.length, fullCatalogue = false, galaxyReady = false;
   let catalogueFailed = false, galaxyFailed = false, day = null, exposure = 1, occupancy = 0;
@@ -126,16 +131,48 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
     `,
     side: THREE.BackSide, depthWrite: false, toneMapped: false,
   }));
-  dome.name = 'Gaia diffuse Milky Way';
+  dome.name = 'Illustrated Milky Way';
   dome.frustumCulled = false;
   dome.renderOrder = -1000;
   group.add(dome);
 
   let background;
+  let previewJob = null, showingPreview = false;
   let catalogueJob = null;
   let galaxyJob = null;
   function schedule(key, work) {
-    return frameWork ? frameWork.run(key, work, { priority: -10 }) : Promise.resolve().then(work);
+    return frameWork ? frameWork.run(key, work, { priority: skyPriority }) : Promise.resolve().then(work);
+  }
+  function installMap(texture, preview) {
+    if (disposed || (preview && galaxyReady)) { texture.dispose(); return; }
+    // If all larger tiers failed, prefer the matching preview to a change
+    // of scenery at the same resolution. Gaia is the emergency-only map.
+    if (showingPreview && texture.image.width <= dome.material.uniforms.uMap.value.image.width) {
+      texture.dispose();
+      showingPreview = false;
+      galaxyReady = true;
+      return;
+    }
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    renderer.initTexture(texture);
+    const uniforms = dome.material.uniforms;
+    uniforms.uMap.value.dispose();
+    uniforms.uMap.value = texture;
+    showingPreview = preview;
+    if (!preview) { galaxyReady = true; galaxyFailed = false; }
+    if (surface || preview) uniforms.uReady.value = 1;
+    onReady?.();
+  }
+  function loadPreview() {
+    // Reuse the image preload without waiting on the main texture queue or
+    // holding up first paint. A late preview may never replace a full map.
+    if (disposed || galaxyReady) return;
+    previewJob ??= new THREE.TextureLoader().loadAsync(galaxyPreviewUrl)
+      .then(texture => installMap(texture, true))
+      .catch(() => { /* Independent full map and lower tiers can still load. */ });
+    return previewJob;
   }
   function loadCatalogueTask() {
     if (fullCatalogue) return Promise.resolve();
@@ -147,7 +184,7 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
       return response.json();
     };
     const job = (resources
-      ? resources.queue.run('star-catalogue', loadCatalogue, { priority: -10, timeout: 30000 })
+      ? resources.queue.run('star-catalogue', loadCatalogue, { priority: skyPriority, timeout: 30000 })
       : loadCatalogue(abort.signal))
       .then(data => {
         if (disposed) return;
@@ -185,21 +222,11 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
       throw new Error('Galactic map unavailable');
     }
     const job = (resources
-      ? resources.texture(galaxyUrl, { priority: -10, timeout: 60000, fallbacks })
+      ? resources.texture(galaxyUrl, { priority: skyPriority, timeout: 60000, fallbacks })
       : loadLocal())
       .then(texture => {
         if (disposed) { texture.dispose(); return; }
-        return schedule('galaxy-upload', () => {
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.wrapS = THREE.RepeatWrapping;
-          texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-          renderer.initTexture(texture);
-          dome.material.uniforms.uMap.value.dispose();
-          dome.material.uniforms.uMap.value = texture;
-          galaxyReady = true; galaxyFailed = false;
-          if (surface) dome.material.uniforms.uReady.value = 1;
-          onReady?.();
-        });
+        return schedule('galaxy-upload', () => installMap(texture, false));
       })
       .catch(() => { if (!disposed) galaxyFailed = true; })
       .finally(() => { if (galaxyJob === job) galaxyJob = null; });
@@ -208,8 +235,9 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
   }
   function loadBackground() {
     if (disposed) return Promise.resolve();
+    loadPreview();
     if (!background || catalogueFailed || galaxyFailed) {
-      background = Promise.all([loadCatalogueTask(), loadGalaxyTask()]);
+      background = Promise.all([loadGalaxyTask(), loadCatalogueTask()]);
     }
     return background;
   }
@@ -224,6 +252,7 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
   if (autoStart) loadBackground();
   return {
     group,
+    loadPreview,
     loadBackground,
     retryFailed,
     get ready() { return background || Promise.resolve(); },
@@ -245,11 +274,13 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
       points.material.uniforms.uExposure.value = exposure;
       points.material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
       dome.material.uniforms.uExposure.value = exposure;
-      dome.material.uniforms.uReady.value = THREE.MathUtils.damp(dome.material.uniforms.uReady.value, galaxyReady ? 1 : 0, 2.5, dt);
+      // Only fade in if the independent preview failed or arrived too late.
+      if (galaxyReady) dome.material.uniforms.uReady.value = THREE.MathUtils.damp(dome.material.uniforms.uReady.value, 1, 14, dt);
       return Math.abs(exposure - target) > .005 || (galaxyReady && dome.material.uniforms.uReady.value < .995);
     },
     snapshot: () => ({ mode: fullCatalogue ? 'catalogue' : 'bright-stars', count, catalogue: 'HYG v4.1', magnitudeLimit: 6.5,
       galaxyReady, galaxyWidth: galaxyReady ? dome.material.uniforms.uMap.value.image.width : 0,
+      previewWidth: showingPreview ? dome.material.uniforms.uMap.value.image.width : 0,
       catalogueFailed, galaxyFailed, exposure, brightOccupancy: occupancy, maxStarCoreSigmaCss: 0.88,
       epoch: 'J2000.0', frame: surface ? 'local horizon' : 'true ecliptic of simulation date', rotation: rotation.toArray() }),
     dispose() {

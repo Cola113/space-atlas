@@ -4,7 +4,7 @@
 
 线上入口为 [space.colafun.xyz](https://space.colafun.xyz/) 和 [atlas.icola.cc](https://atlas.icola.cc/)。主线通过构建和单测后，GitHub Actions 自动发布到 Panstar VPS，候选版本通过服务器检查后才接管流量。视觉检查独立运行。
 
-首次访问时，太阳系默认隐藏星体名称、从 1971-08-01 17:00 UTC 以真实时间 1k× 流速运行，地球云层使用动态模拟；可手动切换为卫星观测。背景采用 HYG 真实亮星与经过压暗的 Gaia 银河图，星点保持细小，突出实际天体。黑洞默认开启镜头巡游，拖动或缩放即可接管镜头；系统开启减少动态效果时，初始运动暂停。当前标签页中已保存的观察状态优先恢复。
+首次访问时，太阳系默认隐藏星体名称、从 1971-08-01 17:00 UTC 以真实时间 1k× 流速运行，地球云层使用动态模拟；可手动切换为卫星观测。背景采用 HYG 真实亮星与按银道坐标展示的艺术重建银河，星点保持细小，突出实际天体。黑洞默认开启镜头巡游，拖动或缩放即可接管镜头；系统开启减少动态效果时，初始运动暂停。当前标签页中已保存的观察状态优先恢复。
 
 ## 运行
 
@@ -41,7 +41,7 @@ black-hole/src/            Schwarzschild 光线积分、吸积盘、截图与画
 orion-nebula/src/          三维密度场、体积云壁、自动巡游与截图
 server/                    同域静态网页与云图 API 服务
 public/shared/             黑洞使用的合成星空纹理
-public/solar-system/       行星与卫星纹理、HYG 亮星与 Gaia 银河图
+public/solar-system/       行星与卫星纹理、HYG 亮星、银河贴图及观测备用图
 public/orion-nebula/       哈勃影像派生素材与来源记录
 public/licenses/           第三方素材及库许可证
 tests/                     平台状态与正式服务测试
@@ -64,6 +64,6 @@ scripts/                   星空生成和浏览器集成验证
 
 猎户座星云参考哈勃合成影像构建三维云体，包含独立星点与尘埃消光。通过约 96 秒的自动巡游展示正面核心、云壁和远景；支持暂停与截图，不提供拖动或缩放。深度及星点距离为视觉示意。详情见 [星云说明](orion-nebula/README.md)。
 
-太阳系轨道间距和天体大小采用展示比例，动态活动部分为示意；卫星云图带有来源、时间与缺测说明。太阳系背景使用 HYG v4.1 的 8,920 颗亮星（CC BY-SA 4.0）与滤波后的 Gaia EDR3 全天图（CC BY-SA 3.0 IGO），坐标随模拟日期转换，亮度与星点尺寸为显示近似。完整数据、许可和修改说明见 [星空数据](public/solar-system/sky/README.md)，可用 `node scripts/build-solar-sky.mjs` 重建，原始下载仅缓存到忽略提交的 `test-results/sky-sources/`。黑洞使用非旋转 Schwarzschild 模型，其背景仍为固定种子的合成星空，不是某个已观测黑洞的实时画面。
+太阳系轨道间距和天体大小采用展示比例，动态活动部分为示意；卫星云图带有来源、时间与缺测说明。太阳系背景使用 HYG v4.1 的 8,920 颗亮星（CC BY-SA 4.0）和 Nano Banana 3 文生图重建的银河弥散光。星表方向随模拟日期转换，亮度与星点尺寸为显示近似。尘埃纹理仅供展示，备用图取自 Gaia EDR3（CC BY-SA 3.0 IGO）。来源、许可和重建命令见 [星空数据](public/solar-system/sky/README.md)。黑洞使用非旋转 Schwarzschild 模型，其背景仍为固定种子的合成星空，不是某个已观测黑洞的实时画面。
 
 完整科学说明与素材来源见 [太阳系说明](solar-system/README.md) 和 [黑洞说明](black-hole/README.md)。行星贴图含 Solar System Scope 的 CC BY 4.0 素材，以及 NASA/JPL 等影像加工；详细作者、来源链接与修改方式均保留。黑洞星空纹理可通过 `node scripts/generate-stars.mjs` 重建。宣传视频、录制帧、临时日志、云图缓存与凭据不属于此应用源码。

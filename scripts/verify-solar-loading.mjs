@@ -66,8 +66,25 @@ try {
       assert.ok(initial.snapshot.loading.queue.peak <= 4);
       assert.equal(initial.snapshot.starfield.mode, 'bright-stars');
       assert.equal(initial.snapshot.starfield.galaxyReady, false);
+      assert.equal(initial.snapshot.starfield.previewWidth, 0);
       await capture(page, name + '-background-held');
       const initialIdentity = initial.snapshot.bodies.map(item => [item.id, item.meshId]);
+
+      // Release just the sky preview. The paused scene must redraw even
+      // while both the high-resolution map and full catalogue are blocked.
+      const previewIndex = held.findIndex(route => route.request().url().endsWith('/milky-way-preview.webp'));
+      assert.ok(previewIndex >= 0);
+      const frames = await page.evaluate(() => window.solarAtlas.snapshot().loading.renderedFrames);
+      await held.splice(previewIndex, 1)[0].continue();
+      await page.waitForFunction(previous => {
+        const state = window.solarAtlas.snapshot();
+        return state.starfield.previewWidth === 1024 && state.loading.renderedFrames > previous;
+      }, frames);
+      const preview = await page.evaluate(() => window.solarAtlas.snapshot());
+      assert.equal(preview.starfield.galaxyReady, false);
+      assert.equal(preview.date, initial.snapshot.date);
+      assert.equal(preview.playing, false);
+      await capture(page, name + '-sky-preview');
 
       // A new selection gets priority over the original background sequence;
       // a second target can be selected while that first selection is loading.
@@ -109,6 +126,10 @@ try {
       assert.equal(loaded.failedTextures.length, 0);
       const admitted = await page.evaluate(index => window.resourceStarts.slice(index).filter(item => item.url.includes('/textures/') && !item.url.includes('/thumbnails/')), startsBeforeRelease);
       assert.equal(admitted[0]?.url, targetKey, 'next free request slot must serve the last selected body');
+      await page.waitForFunction(() => window.solarAtlas.snapshot().starfield.galaxyReady);
+      const sky = await page.evaluate(() => window.solarAtlas.snapshot().starfield);
+      assert.equal(sky.previewWidth, 0);
+      assert.ok(sky.galaxyWidth >= 2048);
       await capture(page, name + '-selected-loaded');
       // Hidden atlas entries must not have issued their image requests.
       const thumbnails = await page.evaluate(() => window.resourceStarts.filter(item => item.url.includes('/thumbnails/')).map(item => item.url));
@@ -117,6 +138,7 @@ try {
       assert.deepEqual(errors, []);
       report.push({ name, viewport: { width, height, dpr }, firstFrameAt: initial.snapshot.loading.firstFrameAt,
         beforeFrame, queue: { peak: loaded.loading.queue.peak, backgroundConcurrency: loaded.loading.queue.concurrency },
+        skyWidths: [preview.starfield.previewWidth, sky.galaxyWidth],
         stableDate: loaded.date, stableMeshCount: loaded.bodies.length, thumbnails });
       console.log(JSON.stringify({ name, status: 'passed', firstFrameAt: initial.snapshot.loading.firstFrameAt }));
     } catch (error) {

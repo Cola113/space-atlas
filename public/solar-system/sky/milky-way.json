@@ -1,0 +1,55 @@
+{
+  "source": "Text-to-image artistic reconstruction of diffuse Milky Way light. No observational input or reference images.",
+  "model": "gemini-nano-banana-3",
+  "provider": "RouteK",
+  "prompt": "milky-way-prompt.txt",
+  "request": {
+    "imageSize": "8K",
+    "thinkingLevel": "HIGH",
+    "targetPixelsInPrompt": [
+      11520,
+      5760
+    ]
+  },
+  "response": {
+    "format": "jpeg",
+    "pixels": [
+      11520,
+      5760
+    ],
+    "sha256": "93a2b2d8738fc1572c3b829ce06afdd2a4ae1d19f7880e30c953a3277a248cd2"
+  },
+  "projection": "Equirectangular 360 x 180 degrees, north up, Galactic plane at mid-height, centre at l=0, b=0.",
+  "limitations": "Dust and light patterns are illustrative. Generated specks can remain. Catalogue stars are a separate HYG layer.",
+  "processing": "Resample to 8192 x 4096, reduce grain and isolated bright peaks, lift midtones, converge polar rows and close the wrap. WebP Q91 for display tiers, Q80 for preview.",
+  "preview": {
+    "name": "milky-way-preview.webp",
+    "width": 1024,
+    "height": 512,
+    "bytes": 14040,
+    "sha256": "557bf3172e55c15c96beaa16aa83854c213f6fcb1c299b599a5fa59aa47b81e9"
+  },
+  "outputs": [
+    {
+      "name": "milky-way-8k.webp",
+      "width": 8192,
+      "height": 4096,
+      "bytes": 693022,
+      "sha256": "ad508b846bec80349a9962a70dd56394b8dba5c5ea91463eb2935716ef5e2109"
+    },
+    {
+      "name": "milky-way-4k.webp",
+      "width": 4096,
+      "height": 2048,
+      "bytes": 243010,
+      "sha256": "e4cdcc4fe1dbabbac3e8fb05637e3bbe7828b9f12b0c19b3655c5996c78aa5ad"
+    },
+    {
+      "name": "milky-way-2k.webp",
+      "width": 2048,
+      "height": 1024,
+      "bytes": 85564,
+      "sha256": "4dfa54065d0246c78b0a4d11b3db8f774fb9e37e5e46106426714e3142c124a7"
+    }
+  ]
+}
