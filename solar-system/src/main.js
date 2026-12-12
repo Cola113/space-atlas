@@ -191,6 +191,7 @@ let interactiveAt = null;
 let renderedFrames = 0;
 let shadersReady = false;
 let shaderCompileMs = null;
+let skyPrewarm = null;
 let firstRenderMs = null;
 let sceneLoader = null;
 let scene,
@@ -4268,7 +4269,16 @@ async function init() {
     keyLight.visible = fillLight.visible = Boolean(window.__promoOffline);
     scene.add(keyLight, keyLight.target, fillLight, fillLight.target);
     createStars();
-    const textures = await loadBaseTextures();
+    const previews = loadBaseTextures();
+    // ResourceQueue starts its fetches in microtasks. Let those run first.
+    await Promise.resolve();
+    // Limit speculative work to a fresh overview; keep restored cameras and
+    // observation links on their existing, fully configured startup path.
+    if (!document.hidden && !disposed && !contextLost && !window.__promoOffline &&
+        !location.search && !location.hash && !readSession("solar-system")) {
+      skyPrewarm = starfield.prewarmOrbit(camera, scene);
+    }
+    const textures = await previews;
     const uniqueTextures = [...new Set(textures.values())];
     let preparedCount = 0;
     const preparationCount = uniqueTextures.length + firstScreenIds.size;
@@ -4423,7 +4433,7 @@ async function init() {
       snapshot: () => ({
         ready: state.ready,
         loading: { firstFrameAt, interactiveAt, renderedFrames, backgroundStarted,
-          shaderCompileMs, firstRenderMs,
+          skyPrewarm, shaderCompileMs, firstRenderMs,
           queue: textureResources.queue.snapshot(), frameWork: frameWork.entries.size,
           highTextureBytes: cachedHighTextureBytes(), highTextureBudget: highTextureBudget(), ringDetails: Boolean(ringDetails) },
         selected: state.selected,

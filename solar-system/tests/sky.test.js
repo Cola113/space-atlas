@@ -8,6 +8,36 @@ import { Vector, Ecliptic, MakeTime } from 'astronomy-engine';
 import { skyRotation, equatorialDirection, galacticUv, starAppearance, skyExposure, DISPLAY_LONGITUDE_OFFSET } from '../src/sky-coordinates.js';
 import { createStarfield, galaxyPreviewUrl, galaxySources } from '../src/starfield.js';
 
+test('fresh orbit sky can submit just the two stable shaders without changing the sky or awaiting compilation', () => {
+  const submitted = [];
+  let parallel = false;
+  const renderer = {
+    getPixelRatio: () => 1,
+    extensions: { has: name => parallel && name === 'KHR_parallel_shader_compile' },
+    compile: (...args) => submitted.push(args),
+    compileAsync: () => assert.fail('readiness belongs to the final visible-shader pass'),
+  };
+  const camera = {}, scene = {};
+  const sky = createStarfield(renderer, { autoStart: false });
+  const before = sky.snapshot();
+  assert.equal(sky.prewarmOrbit(camera, scene), null);
+  parallel = true;
+  const timing = sky.prewarmOrbit(camera, scene);
+  assert.ok(timing.submitMs >= 0);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0][0], sky.group);
+  assert.equal(submitted[0][1], camera);
+  assert.equal(submitted[0][2], scene);
+  assert.deepEqual(sky.group.children.map(child => child.name), ['Catalogue stars', 'Illustrated Milky Way']);
+  assert.deepEqual(sky.snapshot(), before);
+  sky.dispose();
+  assert.equal(sky.prewarmOrbit(camera, scene), null);
+  const surface = createStarfield(renderer, { autoStart: false, surface: true });
+  assert.equal(surface.prewarmOrbit(camera, scene), null);
+  surface.dispose();
+  assert.equal(submitted.length, 1);
+});
+
 test('Galactic map tiers respect the second context, compact screens and hardware limits', () => {
   const paths = overrides => galaxySources({ maxTextureSize:8192, height:900, ...overrides })
     .map(url => url.split('-').pop());

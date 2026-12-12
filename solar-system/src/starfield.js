@@ -257,6 +257,22 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
     loadPreview,
     loadBackground,
     retryFailed,
+    prewarmOrbit(camera, scene) {
+      if (surface || disposed || !renderer.extensions?.has?.('KHR_parallel_shader_compile') ||
+          typeof renderer.compileAsync !== 'function') return null;
+      // The two orbit shaders are stable across preview/HD map changes (only
+      // uniforms change). Submit them during preview loading, without polling
+      // or drawing. The normal first-frame compileAsync pass still checks both
+      // cache keys and waits for the actual programs before revealing the scene.
+      const startedAt = performance.now();
+      try {
+        renderer.compile(group, camera, scene);
+        return { startedAt, submitMs: performance.now() - startedAt };
+      } catch (error) {
+        console.warn('Sky prewarm skipped:', error);
+        return null;
+      }
+    },
     get ready() { return background || Promise.resolve(); },
     updateSurface(localRotation, visibility) {
       rotation.copy(localRotation);
