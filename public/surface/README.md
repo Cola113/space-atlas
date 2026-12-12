@@ -266,4 +266,4 @@ Chandrasekhar 粒子层光度学。判据与验收见[天体模型](../solar-sys
 
 ## 地表星空
 
-地表与轨道共用 [Gaia 全天图和 HYG 星表](../solar-system/sky/README.md)。每个落点按当地地平坐标显示银河和恒星，曝光沿用日照、食与大气条件。金星、土卫六不加载星空。高清银河以 ESA/Gaia/DPAC（致谢 A. Moitinho.）4000 × 2000 观测图为底图，混入 Nano Banana 3 直接超分生成的少量明暗细节，仅供展示。直接超分不传文字提示词。[处理记录与尺寸](../solar-system/sky/gaia-refinement.json)。
+地表与轨道共用 [银河贴图和 HYG 星表](../solar-system/sky/README.md)。每个落点按当地地平坐标显示银河和恒星，曝光沿用日照、食与大气条件。金星和土卫六的浓雾遮住星空。银河弥散光由 Nano Banana 3 根据[文字提示](../solar-system/sky/milky-way-prompt.txt)生成，尘埃形态为艺术重建，星表独立渲染。Gaia EDR3 观测图仅用于加载失败时的备用显示。[处理记录与尺寸](../solar-system/sky/milky-way.json)。

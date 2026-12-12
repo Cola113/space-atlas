@@ -1278,7 +1278,8 @@ function needsRingDetails(focused) {
 }
 
 function createStars() {
-  starfield = createStarfield(renderer, { resources: textureResources, frameWork, autoStart: false });
+  starfield = createStarfield(renderer, { resources: textureResources, frameWork, autoStart: false, onReady: requestOrbitFrame });
+  starfield.loadPreview();
   scene.add(starfield.group);
   belt = createAsteroidBelt({ bodies, physicalData, mobile });
   belt.setDate(state.date);

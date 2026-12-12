@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { Matrix3, Vector3 } from 'three';
 import { Vector, Ecliptic, MakeTime } from 'astronomy-engine';
 import { skyRotation, equatorialDirection, galacticUv, starAppearance, skyExposure, DISPLAY_LONGITUDE_OFFSET } from '../src/sky-coordinates.js';
-import { createStarfield, galaxySources } from '../src/starfield.js';
+import { createStarfield, galaxyPreviewUrl, galaxySources } from '../src/starfield.js';
 
 test('Galactic map tiers respect the second context, compact screens and hardware limits', () => {
   const paths = overrides => galaxySources({ maxTextureSize:8192, height:900, ...overrides })
@@ -21,19 +21,46 @@ test('Galactic map tiers respect the second context, compact screens and hardwar
 
 test('shipped Galactic tiers match the reviewed 2:1 maps and close across longitude', async () => {
   const base = new URL('../../public/solar-system/sky/', import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL('gaia-refinement.json', base), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('milky-way.json', base), 'utf8'));
+  assert.equal(manifest.model, 'gemini-nano-banana-3');
+  assert.equal(manifest.response.sha256, '93a2b2d8738fc1572c3b829ce06afdd2a4ae1d19f7880e30c953a3277a248cd2');
+  assert.ok(readFileSync(new URL(manifest.prompt, base), 'utf8').includes('equirectangular'));
+  const sources = galaxySources({ maxTextureSize:8192, height:900 });
+  assert.deepEqual(sources.slice(0, 3), manifest.outputs.map(item => '/solar-system/sky/' + item.name));
+  assert.equal(galaxyPreviewUrl, '/solar-system/sky/' + manifest.preview.name);
+  assert.ok(readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes(`href="${galaxyPreviewUrl}"`));
   assert.deepEqual(manifest.outputs.map(item => item.width), [8192,4096,2048]);
-  for (const {name, width, height, sha256} of manifest.outputs) {
+  assert.equal(manifest.preview.width, 1024);
+  for (const {name, width, height, sha256} of [...manifest.outputs, manifest.preview]) {
     const bytes = readFileSync(new URL(name, base));
+    if (width === 1024) assert.ok(bytes.length < 32 * 1024, 'first paint preview budget');
     assert.equal(createHash('sha256').update(bytes).digest('hex'), sha256);
     const {data, info} = await sharp(bytes).raw().toBuffer({resolveWithObject:true});
-    assert.deepEqual([info.width, info.height, info.channels], [width, width/2, 3]);
+    assert.equal(height, width / 2);
+    assert.deepEqual([info.width, info.height, info.channels], [width, height, 3]);
     let delta = 0;
     for (let y = 0; y < height; ++y) for (let c = 0; c < 3; ++c) {
       const left = y * width * 3 + c;
       delta += Math.abs(data[left] - data[left + (width - 1) * 3]);
     }
     assert.ok(delta / (height * 3) < 3, name);
+    if (width === 8192) {
+      // Measure small-scale contrast on the same 576 x 256 patches of the
+      // diffuse map. A uniform blur would also erase the structure in the lane.
+      function localContrast(cx, cy) {
+        let sum = 0;
+        for (let y = cy - 128; y < cy + 128; ++y) {
+          for (let x = cx - 288; x < cx + 288; ++x) {
+            const green = (y * width + x) * 3 + 1;
+            sum += (data[green] - data[green + 5 * 3]) ** 2;
+          }
+        }
+        return Math.sqrt(sum / (576 * 256));
+      }
+      assert.ok(localContrast(2621, 2540) < 2, 'faint sky should be smooth');
+      assert.ok(localContrast(5253, 1708) < 2, 'compact peaks should be attenuated');
+      assert.ok(localContrast(4280, 1737) > 3, 'dark lane structure should remain');
+    }
   }
 });
 
@@ -68,7 +95,7 @@ test('catalogue directions use the same dated ecliptic orientation as the planet
   }
 });
 
-test('Gaia texture is centred on the Galactic centre, with north up and Magellanic Clouds on the right', () => {
+test('Galactic UVs place the centre at mid-frame, north up and the LMC direction on the right', () => {
   const radians = Math.PI / 180;
   const center = galacticUv(equatorialDirection(266.4051 * radians, -28.936175 * radians));
   assert.ok(Math.abs(center[0] - 0.5) < 0.001);
