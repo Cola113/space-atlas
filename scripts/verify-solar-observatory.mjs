@@ -21,6 +21,10 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(new URL("/solar-system/", base).href);
     await page.waitForFunction(() => window.solarAtlas?.snapshot().ready && document.getElementById("loading-screen").hidden, null, { timeout:90000 });
+    assert.ok(!requests.some(url => /(?:observatory[-.]|mars-samples|cassini-e21|saturn-rings|mars-echo|venus-phases|eclipse-2027|sky-lab)/i.test(url)), 'Observatory loaded before opt-in');
+    const wasPlaying = await page.evaluate(() => window.solarAtlas.snapshot().playing);
+    if (!wasPlaying) await page.locator("#play-toggle").click();
+    await page.waitForFunction(() => window.solarAtlas.snapshot().playing);
     const clockBefore = await page.evaluate(() => window.solarAtlas.snapshot());
     const trigger = page.getByRole("button", { name: "观测实验室", exact:true });
     await trigger.click();
@@ -47,6 +51,13 @@ try {
     await dialog.waitFor({ state:"hidden" });
     assert.equal(await page.evaluate(() => document.activeElement.id), "topbar-observatory");
     assert.equal((await page.evaluate(() => window.solarAtlas.snapshot())).selected, clockBefore.selected);
+    await page.waitForFunction(date => window.solarAtlas.snapshot().date !== date, atPause2);
+    await page.locator("#topbar-moments").click();
+    await page.locator("#moments-observatory").click();
+    await dialog.waitFor();
+    assert.equal(await page.locator("#moments-dialog").evaluate(el => el.open), false);
+    await dialog.getByRole("button", { name:"关闭观测实验室" }).click();
+    await dialog.waitFor({ state:"hidden" });
     assert.deepEqual(errors, []);
     // Only the catalogue itself should be loaded here, not a mission payload.
     assert.ok(!requests.some(url=>/(?:mars-samples|cassini-e21|saturn-rings|mars-echo|venus-phases|eclipse-2027|sky-lab)/i.test(url)), requests.join("\n"));
