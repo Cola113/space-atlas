@@ -1,8 +1,11 @@
 import { createElement, Pause, Play, RotateCcw } from 'lucide';
 import { createRenderer } from './flight-renderer';
 import { stepDifferential, tracerPair } from './flight-motion';
-import { basis, clamp, differentialPose, FLIGHT_SECONDS, flightPose, project, type Pose } from './flight-view';
+import { basis, differentialPose, FAR, focusPose, NEAR, project, type Focus, type Pose } from './flight-view';
+import { bindCamera } from './flight-input';
 import './flight.css';
+
+export { loadGuide } from './flight-renderer';
 
 type Screen = { x: number; y: number };
 type Tracers = { inner: Screen; outer: Screen };
@@ -60,52 +63,73 @@ function trace(canvas: HTMLCanvasElement, view: ReturnType<typeof basis>, progre
   return { outer: draw('outer', '外圈', '#94efff'), inner: draw('inner', '内圈', '#ffe7ac') };
 }
 
-export function createFlight(onClose: (error: boolean) => void) {
+export function createFlight(guide: ImageBitmap, onClose: (error: boolean) => void) {
   const item = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById('flight' + id) as T;
   const dialog = item<HTMLDialogElement>('');
   const canvas = item<HTMLCanvasElement>('-canvas');
   const overlay = item<HTMLCanvasElement>('-tracers');
   const range = item<HTMLInputElement>('-progress');
   const play = item<HTMLButtonElement>('-play');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const hint = item('-hint'), help = item('-help');
+  const mode = item('-mode'), guidePanel = item('-guide');
+  const presets = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-focus]'));
   const controller = new AbortController();
   const { signal } = controller;
-  const renderer = createRenderer(canvas);
-  const pointers = new Map<number, Screen>();
-  let flyby = 0, phase = 0, playing = !reduced.matches;
-  let differential = false, dirty = true;
-  let manual: Pose | undefined, tracers: Tracers | undefined;
-  let raf = 0, previous = 0, cost = 0, samples = 0;
-  const position = () => differential ? phase : flyby;
-  const pose = () => differential ? differentialPose : manual ?? flightPose(flyby);
+  const renderer = createRenderer(canvas, guide);
+  const aspect = () => canvas.clientWidth / canvas.clientHeight || innerWidth / innerHeight;
+  let focus: Focus | null = 'overview';
+  let camera = focusPose(focus, aspect());
+  let differential = false, phase = 0, playing = false, dirty = true;
+  let tracers: Tracers | undefined;
+  let raf = 0, previous = 0, cost = 0, samples = 0, timing = 0, hintTimer = 0;
+  const pose = () => differential ? differentialPose : camera;
 
   function close(error = false) {
     if (signal.aborted) return;
     controller.abort();
     cancelAnimationFrame(raf);
+    cancelAnimationFrame(timing);
+    clearTimeout(hintTimer);
     renderer.dispose();
     dialog.close();
     onClose(error);
   }
 
-  function labels() {
-    const restart = (!differential && !!manual) || position() === 1;
-    play.title = playing ? '暂停' : restart ? '重播' : '播放';
+  function showGuide(visible: boolean) {
+    guidePanel.hidden = !visible;
+    help.setAttribute('aria-expanded', String(visible));
+  }
+
+  function hush() {
+    clearTimeout(hintTimer);
+    if (!differential) hint.hidden = true;
+    showGuide(false);
+  }
+
+  function setPlaying(active: boolean) {
+    playing = active;
+    previous = 0;
+    play.title = active ? '暂停' : phase === 1 ? '重播' : '播放';
     play.setAttribute('aria-label', play.title);
-    const symbol = createElement(playing ? Pause : restart ? RotateCcw : Play);
+    const symbol = createElement(active ? Pause : phase === 1 ? RotateCcw : Play);
     symbol.setAttribute('aria-hidden', 'true');
     play.replaceChildren(symbol);
-    overlay.hidden = !differential;
+    request(false);
+  }
+
+  function labels() {
+    overlay.hidden = item('-demo').hidden = !differential;
+    help.hidden = item('-explore').hidden = differential;
     dialog.classList.toggle('is-differential', differential);
-    item('-title').textContent = differential ? '差速示意 · 结构冻结' : '旋臂飞越';
-    item('-mode').textContent = differential ? '返回飞越' : '差速示意';
-    item('-hint').textContent = differential
-      ? '两点线速度相同，内圈转角更大。模型时间，非实测轨道。'
-      : manual ? '自由视角 · 拖动环视，重播回到飞越路线' : '拖动接管镜头 · 只重建一条旋臂';
-    range.setAttribute('aria-label', differential ? '归一化模型时间' : '飞越进度');
+    item('-title').textContent = differential ? '差速示意 · 结构冻结' : '涡状星系';
+    mode.querySelector('span')!.textContent = differential ? '返回探索' : '差速';
+    mode.setAttribute('aria-label', differential ? '返回自由探索' : '差速示意');
+    mode.title = mode.getAttribute('aria-label')!;
     canvas.tabIndex = differential ? -1 : 0;
-    canvas.setAttribute('aria-label', differential ? '固定镜头，星系结构冻结，两个示意点运动。'
-      : '旋臂三维重建。拖动或方向键环视，滚轮或加减键缩放。');
+    canvas.setAttribute('aria-label', differential ? '固定镜头，背景冻结，仅标记移动。'
+      : '自由探索。拖动旋转，按住 Shift 拖动平移，滚轮缩放；亦可使用方向键和加减键。');
+    hint.textContent = differential ? '两点线速度相同，内圈转角更大。模型时间，非实测轨道。'
+      : matchMedia('(pointer: coarse)').matches ? '单指旋转 · 双指平移或缩放' : '拖动旋转 · 滚轮缩放 · 右键平移';
   }
 
   function request(redraw = true) {
@@ -113,145 +137,148 @@ export function createFlight(onClose: (error: boolean) => void) {
     if (!raf && !document.hidden && !signal.aborted) raf = requestAnimationFrame(frame);
   }
 
+  // Time only the next presentation interval after an actual draw. Pauses
+  // between user gestures are not slow frames and must not trigger fallback.
+  function observeCost(now: number) {
+    timing = requestAnimationFrame(next => {
+      if (document.hidden || signal.aborted || next <= now) return;
+      cost += next - now;
+      if (++samples < 16) return;
+      const average = cost / samples;
+      cost = samples = 0;
+      if (average > 40 && renderer.quality > 0) renderer.lower();
+      else if (average > 95) close(true);
+    });
+  }
+
   function frame(now: number) {
     raf = 0;
     if (!dialog.open || document.hidden) return;
-    if (playing && previous) {
-      const elapsed = now - previous;
-      if (differential) phase = stepDifferential(phase, elapsed / 1000);
-      else {
-        flyby = Math.min(1, flyby + elapsed / (1000 * FLIGHT_SECONDS));
-        dirty = true;
-        cost += elapsed;
-        if (++samples >= 16) {
-          if (cost / samples > 37) {
-            if (renderer.quality > 0) renderer.lower();
-            else if (cost / samples > 85) return close(true);
-          }
-          samples = cost = 0;
-        }
-      }
-      if (position() >= 1) { playing = false; labels(); }
-    }
-    previous = playing ? now : 0;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     const view = basis(pose(), w / h, differential, h);
     try {
-      if (dirty) renderer.render(view, w, h);
-      dirty = false;
-      tracers = differential ? trace(overlay, view, phase) : undefined;
-    } catch { return close(true); }
-    const percent = Math.round(100 * position()) + '%';
-    range.value = String(Math.round(1000 * position()));
-    range.setAttribute('aria-valuetext', percent);
-    item('-value').textContent = percent;
-    if (playing) request(false);
+      if (dirty) {
+        renderer.render(view, w, h);
+        dirty = false;
+        observeCost(now);
+      }
+      if (differential) {
+        if (playing && previous) phase = stepDifferential(phase, (now - previous) / 1000);
+        if (playing && phase === 1) setPlaying(false);
+        previous = playing ? now : 0;
+        tracers = trace(overlay, view, phase);
+        const percent = Math.round(phase * 100) + '%';
+        range.value = String(Math.round(phase * 1000));
+        range.setAttribute('aria-valuetext', percent);
+        item('-value').textContent = percent;
+        if (playing) request(false);
+      } else {
+        const zoom = focusPose('overview', w / h).distance / camera.distance;
+        item('-zoom').textContent = zoom.toFixed(1) + '×';
+        item<HTMLButtonElement>('-in').disabled = camera.distance <= NEAR;
+        item<HTMLButtonElement>('-out').disabled = camera.distance >= FAR;
+        for (const button of presets) button.setAttribute('aria-pressed', String(focus === button.dataset.focus));
+      }
+    } catch { close(true); }
   }
 
-  function change(next: boolean) {
-    playing = next;
-    previous = samples = cost = 0;
-    labels();
-    request(!differential);
-  }
-  function seek(progress: number) {
-    if (differential) phase = progress;
-    else { manual = undefined; flyby = progress; }
-    change(false);
-  }
-  function orbit(dx: number, dy: number, zoom = 1) {
-    if (differential) return;
-    const current = pose(), takingOver = !manual;
-    manual = {
-      azimuth: current.azimuth - dx * .006,
-      elevation: clamp(current.elevation + dy * .005, .064, 1.47),
-      distance: clamp(current.distance * zoom, 3.6, 10),
-    };
-    if (playing || takingOver) change(false);
-    else request();
+  function changeCamera(next: Pose, name: Focus | null = null) {
+    hush();
+    focus = name;
+    camera = next;
+    request();
   }
 
-  canvas.addEventListener('pointerdown', event => {
-    if (differential || event.button !== 0 || pointers.size >= 2) return;
-    canvas.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    change(false);
-  }, { signal });
-  canvas.addEventListener('pointermove', event => {
-    const p = pointers.get(event.pointerId);
-    if (!p) return;
-    const x = event.clientX, y = event.clientY;
-    const other = [...pointers.values()].find(v => v !== p);
-    if (other) {
-      const before = Math.hypot(p.x - other.x, p.y - other.y);
-      const after = Math.hypot(x - other.x, y - other.y);
-      if (before > 4 && after > 4) orbit(0, 0, before / after);
-    } else orbit(x - p.x, y - p.y);
-    p.x = x; p.y = y;
-  }, { signal });
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-    canvas.addEventListener(name, event => { pointers.delete(event.pointerId); }, { signal });
+  function select(name: Focus) {
+    controls.clear();
+    changeCamera(focusPose(name, aspect()), name);
   }
-  canvas.addEventListener('wheel', event => {
-    event.preventDefault();
-    orbit(0, 0, Math.exp(clamp(event.deltaY, -240, 240) * .002));
-  }, { passive: false, signal });
-  canvas.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    switch (event.key) {
-      case 'ArrowLeft': orbit(-16, 0); break;
-      case 'ArrowRight': orbit(16, 0); break;
-      case 'ArrowUp': orbit(0, 16); break;
-      case 'ArrowDown': orbit(0, -16); break;
-      case '+': case '=': orbit(0, 0, .9); break;
-      case '-': orbit(0, 0, 1.1); break;
-      default: return;
-    }
-    event.preventDefault();
-  }, { signal });
 
+  const controls = bindCamera(canvas, {
+    current: () => camera,
+    enabled: () => !differential,
+    apply: next => changeCamera(next),
+    reset: () => select('overview'),
+  }, signal);
+
+  dialog.addEventListener('pointerdown', event => {
+    if (!help.contains(event.target as Node) && !guidePanel.contains(event.target as Node)) showGuide(false);
+  }, { signal });
+  help.addEventListener('click', () => {
+    const open = guidePanel.hidden;
+    hush();
+    showGuide(open);
+  }, { signal });
+  for (const button of presets) {
+    button.addEventListener('click', () => select(button.dataset.focus as Focus), { signal });
+  }
+  item('-in').addEventListener('click', () => controls.zoom(.75), { signal });
+  item('-out').addEventListener('click', () => controls.zoom(1 / .75), { signal });
   item('-exit').addEventListener('click', () => close(), { signal });
   dialog.addEventListener('close', () => { if (!dialog.open) close(); }, { signal });
-  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); }, { signal });
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!guidePanel.hidden) { showGuide(false); help.focus(); }
+    else if (differential) toggleDemo();
+    else close();
+  }, { signal });
   canvas.addEventListener('webglcontextlost', event => {
-    event.preventDefault(); // Permit a later retry once the device restores WebGL.
+    event.preventDefault();
     close(true);
   }, { signal });
-  play.addEventListener('click', () => {
-    if (!playing && (position() >= 1 || !differential && manual)) seek(0);
-    change(!playing);
-  }, { signal });
-  item('-reset').addEventListener('click', () => seek(0), { signal });
-  item('-mode').addEventListener('click', () => {
+
+  function toggleDemo() {
+    controls.clear();
+    hush();
     differential = !differential;
-    pointers.clear();
-    phase = 0;
+    tracers = undefined;
     dirty = true;
-    change(differential && !reduced.matches);
+    hint.hidden = !differential;
+    labels();
+    setPlaying(false);
+  }
+
+  mode.addEventListener('click', toggleDemo, { signal });
+  play.addEventListener('click', () => {
+    if (!playing && phase === 1) phase = 0;
+    setPlaying(!playing);
   }, { signal });
-  range.addEventListener('pointerdown', () => change(false), { signal });
-  range.addEventListener('input', () => seek(range.valueAsNumber / 1000), { signal });
-  window.addEventListener('resize', () => request(), { signal });
+  item('-rewind').addEventListener('click', () => { phase = 0; setPlaying(false); }, { signal });
+  range.addEventListener('pointerdown', () => setPlaying(false), { signal });
+  range.addEventListener('input', () => { phase = range.valueAsNumber / 1000; setPlaying(false); }, { signal });
+  window.addEventListener('resize', () => {
+    if (focus) camera = focusPose(focus, aspect());
+    request();
+  }, { signal });
   document.addEventListener('visibilitychange', () => {
     previous = 0;
-    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
-    else request();
+    if (document.hidden) {
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(timing);
+      raf = 0;
+    } else request();
   }, { signal });
-  reduced.addEventListener('change', () => { if (reduced.matches) change(false); }, { signal });
 
   const source = document.querySelector<HTMLAnchorElement>('.credit')!.cloneNode(true) as HTMLAnchorElement;
   source.removeAttribute('class');
-  source.prepend('形态参考 · ');
+  source.prepend('重建依据 · ');
   dialog.querySelector('.flight-reference')!.replaceChildren(source);
   labels();
+  showGuide(false);
+  hint.hidden = false;
+  hintTimer = window.setTimeout(() => { hint.hidden = true; }, 5300);
+  // Programmatic entry via a deep link should not leave a page-sized
+  // focus ring in the image. Restore keyboard focus styling on first use.
+  canvas.classList.toggle('initial-focus', document.activeElement === document.body);
+  dialog.addEventListener('keydown', () => canvas.classList.remove('initial-focus'), { signal, once: true });
   dialog.showModal();
   request();
   return {
     close,
     snapshot: () => ({
-      mode: differential ? 'differential' : 'flyby', progress: position(), playing,
-      pose: { ...pose() }, frames: renderer.frames, quality: renderer.quality, tracers,
+      mode: differential ? 'differential' : 'explore', progress: phase, playing,
+      pose: { ...pose(), target: [...pose().target] }, focus, frames: renderer.frames, quality: renderer.quality, tracers,
     }),
   };
 }

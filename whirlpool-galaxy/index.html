@@ -14,7 +14,7 @@
   <header class="topbar">
     <div id="scene-navigation"></div>
     <div class="top-actions">
-      <button id="fly" aria-haspopup="dialog"><i data-icon="flight"></i>三维飞越</button>
+      <button id="fly" aria-haspopup="dialog"><i data-icon="flight"></i>三维探索</button>
       <button id="share" data-share aria-label="复制观测链接"><i data-icon="share"></i><span>分享</span></button>
       <button id="info" aria-label="资料" aria-haspopup="dialog"><i data-icon="info"></i><span>资料</span></button>
     </div>
@@ -47,24 +47,46 @@
   </nav>
 
   <dialog id="flight" aria-labelledby="flight-title" aria-describedby="flight-hint">
-    <canvas id="flight-canvas" tabindex="0" aria-label="旋臂三维重建。拖动或方向键环视，滚轮或加减键缩放。"></canvas>
+    <canvas id="flight-canvas" tabindex="0" autofocus aria-label="自由探索。拖动旋转，按住 Shift 平移，滚轮缩放；可用方向键和加减键。"></canvas>
     <canvas id="flight-tracers" aria-hidden="true" hidden></canvas>
-    <div class="flight-header">
+    <header class="flight-header">
       <div>
         <span class="kicker">M51 · 三维重建 · 深度示意</span>
-        <h2 id="flight-title">旋臂飞越</h2>
+        <h2 id="flight-title">涡状星系</h2>
       </div>
-      <button id="flight-exit" autofocus><i data-icon="close"></i>返回实拍</button>
-    </div>
+      <div class="flight-actions">
+        <button id="flight-help" aria-label="操作说明" title="操作说明" aria-controls="flight-guide" aria-expanded="false"><i data-icon="help"></i></button>
+        <button id="flight-exit" aria-label="返回实拍"><i data-icon="close"></i><span>返回实拍</span></button>
+      </div>
+    </header>
+    <aside id="flight-guide" hidden aria-label="操作说明">
+      <strong>自由探索</strong>
+      <dl>
+        <dt>旋转</dt><dd>拖动、单指滑动或方向键</dd>
+        <dt>平移</dt><dd>右键拖动、双指移动或按住 Shift 拖动</dd>
+        <dt>缩放</dt><dd>指向目标滚动、双指捏合或按 ＋ / －</dd>
+        <dt>复位</dt><dd>点全景或按 R 键</dd>
+      </dl>
+    </aside>
     <footer class="flight-footer">
       <p id="flight-hint"></p>
-      <div class="flight-controls">
-        <button id="flight-play" aria-label="暂停"><i data-icon="pause"></i></button>
-        <input id="flight-progress" type="range" min="0" max="1000" value="0" aria-label="飞越进度">
-        <span id="flight-value" aria-hidden="true">0%</span>
-        <button id="flight-reset" aria-label="回到起点" title="回到起点"><i data-icon="restart"></i></button>
-        <button id="flight-mode">差速示意</button>
-      </div>
+      <nav class="flight-controls" aria-label="三维工具">
+        <div id="flight-explore">
+          <button id="flight-out" aria-label="拉远" title="拉远"><i data-icon="minus"></i></button>
+          <span id="flight-zoom" aria-label="相对全景倍率">1.0×</span>
+          <button id="flight-in" aria-label="靠近" title="靠近"><i data-icon="plus"></i></button>
+          <button id="flight-reset" data-focus="overview" aria-label="回到全景" title="回到全景"><i data-icon="reset"></i><span>全景</span></button>
+          <button id="flight-dust" data-focus="dust" aria-label="聚焦尘埃带" title="聚焦尘埃带">尘带</button>
+          <button id="flight-cluster" data-focus="cluster" aria-label="聚焦恒星形成区" title="聚焦恒星形成区">星团</button>
+        </div>
+        <div id="flight-demo" hidden>
+          <button id="flight-play" aria-label="播放"></button>
+          <input id="flight-progress" type="range" min="0" max="1000" value="0" aria-label="归一化模型时间">
+          <span id="flight-value" aria-hidden="true">0%</span>
+          <button id="flight-rewind" aria-label="回到差速起点" title="回到差速起点"><i data-icon="restart"></i></button>
+        </div>
+        <button id="flight-mode" aria-label="差速示意"><i data-icon="flight"></i><span>差速</span></button>
+      </nav>
       <div class="flight-reference"></div>
     </footer>
   </dialog>
@@ -104,7 +126,7 @@
     <p>看向猎犬座方向，涡状星系 NGC 5194 的两条旋臂几乎正对着我们。右上方的伴星系是 NGC 5195。</p>
     <p>全景是哈勃发布的合成影像，经缩放和转码。标注指向图上的代表区域，不是精确天球坐标。平移与缩放只改变取景，不代表实测三维深度或实时运动。</p>
     <p>尘埃对照采用另一组中央视场影像。两图经过配准、共同裁切、缩放和转码；近红外图由原发布团队减去大部分星光。<a href="https://esahubble.org/images/opo1103a/" target="_blank" rel="noreferrer">处理说明 ↗</a></p>
-    <p>三维飞越参考全景里的一条旋臂，程序重建星团、尘云与核球。只模拟视差与遮光，深度、色彩和时长均为示意。差速演示使用两个等线速标记，不是实测的恒星轨道或旋臂转速。</p>
+    <p>三维探索参考哈勃全景的亮度、颜色和尘带分布，程序重建星团、尘云与核球。高度、厚度和伴星系纵深是示意，不是实测距离。差速演示使用两个等线速标记，不是实测的恒星轨道或旋臂转速。</p>
     <dl>
       <dt><a href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noreferrer">全景 · heic0506a ↗</a></dt>
       <dd>NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)</dd>

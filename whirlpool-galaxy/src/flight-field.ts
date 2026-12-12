@@ -1,22 +1,13 @@
-// Approximate ridge traced in the 1280 × 888 Hubble heic0506a preview.
-// The camera faces the inner dark lane near (619,502). Rotate this *image*
-// coordinate basis for composition, not as a claim to deproject the galaxy.
-const RIDGE = [
-  [443,405], [464,380], [521,350], [577,357], [615,394], [632,444],
-  [629,489], [601,541], [559,586], [505,627], [427,661], [342,644],
-  [265,606], [199,552], [162,484], [149,399], [160,310], [197,242],
-  [252,204], [329,158], [414,115], [502,90], [615,76],
-].map(([u, v]) => {
-  const x = (u - 495.5) / 70, y = (v - 431) / 70;
-  return { x: .5 * x - .8660254 * y, z: .8660254 * x + .5 * y };
-});
-
-export const FIELD_SIZE = 512;
+// XZ is the disk; world extents preserve the Hubble image-plane aspect.
+// Heights and dispersions are illustrative. The companion is set slightly
+// behind the main disk to separate the two volumes, not as a distance fit.
+export const WORLD_WIDTH = 12.8, WORLD_HEIGHT = 8.8832;
+export const ORIGIN = [.387125, .485411] as const;
+export const COMPANION = [5.7504, -.38, -1.3376] as const;
 export const NOISE_SIZE = 64;
-export const STAR_COUNT = 156000;
+export const STAR_COUNT = 262000;
 const TAU = Math.PI * 2;
 
-// A fixed seed keeps the same field at every frame, resolution and viewing angle.
 function seedGenerator() {
   let seed = 0x51a32;
   return () => {
@@ -25,92 +16,75 @@ function seedGenerator() {
   };
 }
 
-function ridge(t: number) {
-  const index = Math.min(RIDGE.length - 2, Math.floor(t));
-  const a = RIDGE[Math.max(index - 1, 0)], b = RIDGE[index];
-  const c = RIDGE[index + 1], d = RIDGE[Math.min(index + 2, RIDGE.length - 1)];
-  const u = t - index;
-  function interpolate(x: number, y: number, z: number, w: number) {
-    return y + .5 * u * (z - x + u * (2 * x - 5 * y + 4 * z - w + u * (3 * (y - z) + w - x)));
-  }
-  return { x: interpolate(a.x, b.x, c.x, d.x), z: interpolate(a.z, b.z, c.z, d.z) };
-}
-
-export function createField() {
+export function createField(field: Uint8Array | Uint8ClampedArray, width: number, height: number, count = STAR_COUNT) {
+  if (!width || !height || field.length !== width * height * 4) throw new Error('Invalid M51 field');
   const random = seedGenerator();
   const gaussian = () => Math.sqrt(-2 * Math.log(Math.max(1e-8, random()))) * Math.cos(TAU * random());
-  const field = new Uint8Array(FIELD_SIZE * FIELD_SIZE * 4);
   const noise = new Uint8Array(NOISE_SIZE ** 3 * 4);
   for (let i = 0; i < noise.length; i++) noise[i] = random() * 256;
-
-  // RGBA are four *scalar* guides: diffuse arm light, dust, emission regions,
-  // young clusters. None is an RGB picture. The fragment shader integrates
-  // different, inhomogeneous 3D distributions from these profiles.
-  function stamp(x: number, z: number, radius: number, channel: number, weight: number) {
-    const u = (x / 14 + .5) * FIELD_SIZE, v = (z / 14 + .5) * FIELD_SIZE;
-    const sigma = radius * FIELD_SIZE / 14, scale = .5 / (sigma * sigma);
-    const extent = Math.ceil(sigma * 3);
-    for (let j = Math.max(0, Math.floor(v) - extent); j <= Math.min(FIELD_SIZE - 1, v + extent); j++) {
-      const row = weight * 255 * Math.exp(-((j - v) ** 2) * scale);
-      for (let i = Math.max(0, Math.floor(u) - extent); i <= Math.min(FIELD_SIZE - 1, u + extent); i++) {
-        const offset = 4 * (i + j * FIELD_SIZE) + channel;
-        const value = row * Math.exp(-((i - u) ** 2) * scale);
-        if (value > field[offset]) field[offset] = value;
-      }
+  // Build an inverse distribution over 2x2 cells. This permits subpixel
+  // jitter and variable star heights without a particle for every pixel.
+  const cells = Math.floor(width / 2), rows = Math.floor(height / 2);
+  const weights = new Float64Array(cells * rows);
+  let mass = 0;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < cells; column++) {
+      const i = 8 * (row * width + column);
+      const young = Math.max(0, field[i + 3] - 128);
+      mass += field[i] * field[i] * .003 + .85 * field[i + 2] + young * 1.42;
+      weights[column + row * cells] = mass;
     }
   }
+  if (!mass) throw new Error('Empty M51 field');
 
-  const knots: { x: number; z: number; radius: number; red: boolean }[] = [];
-  for (let i = 0; i < 360; i++) {
-    const t = (RIDGE.length - 1) * i / 360, p = ridge(t);
-    const envelope = Math.min(1, t / 2, (RIDGE.length - 1 - t) / 3);
-    const thick = .25 + t * .014;
-    const inner = 1 - .18 / Math.hypot(p.x, p.z);
-    stamp(p.x, p.z, thick, 0, envelope);
-    stamp(p.x * inner, p.z * inner, .115 + .05 * Math.sin(2.5 * t) ** 2, 1, envelope);
-    stamp(p.x * (inner - .11), p.z * (inner - .11), .048, 1, envelope * .55);
-    if (random() < .39 * envelope) {
-      const red = random() < .51;
-      const ratio = 1 + (red ? .017 : .075);
-      const x = p.x * ratio + .13 * gaussian(), z = p.z * ratio + .13 * gaussian();
-      const radius = .03 + .14 * random() ** 2;
-      knots.push({ x, z, radius, red });
-      stamp(x, z, radius * 1.45, red ? 2 : 3, .25 + .73 * random());
-    }
-  }
-
-  // Interleave populations so lower LOD uses the same positions, not a new seed.
-  const stars = new Float32Array(STAR_COUNT * 7);
-  for (let i = 0; i < STAR_COUNT; i++) {
+  // Interleave populations: reducing the draw count keeps exactly the same
+  // stars in the same places. Only the camera moves, never the random seed.
+  const stars = new Float32Array(count * 7);
+  for (let i = 0; i < count; i++) {
     const group = random(), white = random();
     let x: number, y: number, z: number, heat: number;
-    if (group < .35) {
-      const a = TAU * random(), r = Math.abs(gaussian()) * 2.2;
-      x = r * Math.sin(a); z = r * Math.cos(a);
-      y = gaussian() * (.16 + .16 * Math.exp(-r));
-      heat = .15 + .43 * random();
-    } else if (group < .79) {
-      const t = random() * (RIDGE.length - 1), p = ridge(t);
-      x = p.x + gaussian() * .31; z = p.z + gaussian() * .31;
-      y = gaussian() * .13;
-      heat = .28 + .72 * random();
-    } else if (group < .96) {
-      const k = knots[Math.floor(random() * knots.length)];
-      x = k.x + k.radius * gaussian(); z = k.z + k.radius * gaussian();
-      y = gaussian() * .065;
-      heat = .58 + random() * .42;
+    if (group < .55) {
+      const selected = random() * mass;
+      let low = 0, high = weights.length - 1;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (weights[mid] <= selected) low = mid + 1;
+        else high = mid;
+      }
+      const u = 2 * (low % cells), v = 2 * Math.floor(low / cells);
+      const k = 4 * (u + v * width);
+      const young = Math.min(1, Math.max(0, field[k + 3] - 128) / 115 + field[k + 2] / 230);
+      const radius = .038 - young * .031;
+      x = ((u + 1) / width - ORIGIN[0]) * WORLD_WIDTH + radius * gaussian();
+      z = ((v + 1) / height - ORIGIN[1]) * WORLD_HEIGHT + radius * gaussian();
+      y = gaussian() * (.085 - .048 * young) + .046 * field[k + 2] / 255;
+      heat = .38 + .37 * random() + .25 * young;
+    } else if (group < .92) {
+      const companion = group > .862;
+      const a = TAU * random(), r = Math.sqrt(-Math.log(Math.max(1e-8, random())));
+      const radius = r * (companion ? .85 : .18 + 3.1 * random() ** 1.17);
+      x = radius * Math.sin(a);
+      z = radius * Math.cos(a);
+      y = gaussian() * (.098 + .156 * Math.exp(-radius));
+      heat = .06 + .47 * random();
+      if (companion) {
+        x = x * .84 + COMPANION[0];
+        z += COMPANION[2];
+        y += COMPANION[1];
+      }
     } else {
-      const a = random() * TAU;
-      x = Math.cos(a) * 16; z = Math.sin(a) * 16; y = gaussian() * 7;
+      const a = random() * TAU, polar = 2 * random() - 1;
+      const radial = 55 * Math.sqrt(1 - polar * polar);
+      x = Math.cos(a) * radial; z = Math.sin(a) * radial; y = polar * 55;
       heat = random();
     }
-    const size = .25 + .51 * white ** 3 + .48 * white ** 22 + 1.64 * white ** 247;
+    const size = .223 + .465 * white ** 3 + .58 * white ** 21 + 1.68 * white ** 522;
     const j = i * 7;
     stars[j] = x; stars[j + 1] = y; stars[j + 2] = z;
-    stars[j + 3] = 1.15 - heat * .68;
+    stars[j + 3] = 1.16 - heat * .66;
     stars[j + 4] = .65 + .23 * heat;
-    stars[j + 5] = .36 + .96 * heat;
-    stars[j + 6] = size * (group > .96 ? 2 : 1);
+    stars[j + 5] = .37 + .95 * heat;
+    stars[j + 6] = size * (group >= .92 ? 1.82 : 1);
   }
-  return { field, noise, stars };
+  return { noise, stars };
 }

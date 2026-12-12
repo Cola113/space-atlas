@@ -66,6 +66,18 @@
     "limits": "The panorama and the detail pair have different footprints and nearly opposite orientations. Only the two detail views are registered to each other. These are 2D presentation images, not photometric data or a map of individual distances."
   },
   "files": {
+    "field.webp": {
+      "source": "heic0506a",
+      "input": "overview.webp",
+      "process": "scripts/build-whirlpool-guide.mjs",
+      "type": "Scalar weights for a procedural reconstruction, not an observation or photometric map",
+      "channels": ["arm emissivity", "dust proxy", "H II proxy", "blue knots, encoded above 128"],
+      "width": 1600,
+      "height": 1110,
+      "lossless": true,
+      "bytes": 1049792,
+      "sha256": "16cb235d2c877df3a891fb94eacb3f9c8d60c919b59be61643e7c62de8a25252"
+    },
     "overview-preview.webp": {
       "source": "heic0506a",
       "width": 1280,

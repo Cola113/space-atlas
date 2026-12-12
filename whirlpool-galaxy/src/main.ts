@@ -1,6 +1,6 @@
 import '../../platform/tokens.css';
 import './style.css';
-import { createElement, Share2, Orbit, Pause, RotateCcw, Info, Minus, Plus, Scan, Crosshair, Columns2, X, ChevronsLeftRight } from 'lucide';
+import { createElement, Share2, Orbit, CircleHelp, RotateCcw, Info, Minus, Plus, Scan, Crosshair, Columns2, X, ChevronsLeftRight } from 'lucide';
 import { mountNavigation } from '../../platform/navigation';
 import { mountSceneLoader } from '../../platform/loader';
 import { readSession, rememberScene } from '../../platform/session';
@@ -17,7 +17,7 @@ const context = canvas.getContext('2d', { alpha: false })!;
 const brief = element('brief');
 const sources = element<HTMLDialogElement>('sources');
 const pair = comparison(() => { landmark = undefined; requestRender(); });
-const icons = { flight: Orbit, pause: Pause, restart: RotateCcw, share: Share2, info: Info, minus: Minus, plus: Plus, reset: Scan, pins: Crosshair, compare: Columns2, close: X, drag: ChevronsLeftRight };
+const icons = { flight: Orbit, help: CircleHelp, restart: RotateCcw, share: Share2, info: Info, minus: Minus, plus: Plus, reset: Scan, pins: Crosshair, compare: Columns2, close: X, drag: ChevronsLeftRight };
 for (const slot of document.querySelectorAll<HTMLElement>('[data-icon]')) {
   const icon = createElement(icons[slot.dataset.icon as keyof typeof icons]);
   icon.setAttribute('aria-hidden', 'true');
@@ -30,10 +30,11 @@ const loader = mountSceneLoader(element('loading'), {
   initialStatus: '读取哈勃全景影像', indeterminate: true,
 });
 const shared = readObservationShare(location.search, id);
+const direct = !shared && new URLSearchParams(location.search).get('explore') === '1';
 const saved = shared ? shared.state : readSession<WhirlpoolShare>(id);
 const initial = saved?.kind === id ? saved : undefined;
 let camera = constrain(initial?.camera);
-let landmark = WHIRLPOOL_PINS.find(key => key === initial?.landmark);
+let landmark = direct ? undefined : WHIRLPOOL_PINS.find(key => key === initial?.landmark);
 let pins = initial?.pins !== false;
 if (Number.isFinite(initial?.split)) pair.setSplit(initial!.split);
 let previousView: Camera = OVERVIEW;
@@ -189,25 +190,36 @@ element('zoom-out').addEventListener('click', () => adjust(0, 0, 1 / 1.5));
 element('pins').addEventListener('click', () => { pins = !pins; navigate(camera); });
 element('compare').addEventListener('click', () => select('dust'));
 const fly = element('fly');
-fly.addEventListener('click', async () => {
-  if (!ready || fly.hasAttribute('aria-busy')) return;
+async function openExplorer() {
+  if (!ready || flight || fly.hasAttribute('aria-busy')) return;
   fly.setAttribute('aria-busy', 'true');
-  notice('正在准备旋臂飞越…');
+  notice('正在准备三维探索…');
+  // If the observer starts doing something else while the guide is being
+  // fetched, don't open a late modal over their new selection.
+  const pending = new AbortController();
+  const cancel = () => { pending.abort(); element('notice').hidden = true; };
+  document.addEventListener('pointerdown', cancel, { signal: pending.signal });
+  document.addEventListener('keydown', cancel, { signal: pending.signal });
   try {
-    const { createFlight } = await import('./flight');
-    element('notice').hidden = true;
-    if (!document.querySelector('dialog[open], :popover-open')) {
-      flight = createFlight(error => {
+    const { createFlight, loadGuide } = await import('./flight');
+    if (pending.signal.aborted) return;
+    const guide = await loadGuide();
+    try {
+      if (pending.signal.aborted || document.querySelector('dialog[open], :popover-open')) return;
+      element('notice').hidden = true;
+      flight = createFlight(guide, error => {
         flight = undefined;
-        if (error) notice('当前设备无法运行三维飞越，已返回实拍。');
+        if (error) notice('当前设备无法运行三维探索，已返回实拍。');
       });
-    }
+    } finally { guide.close(); }
   } catch {
-    notice('三维飞越暂不可用，可继续查看实拍。');
+    if (!pending.signal.aborted) notice('三维探索暂不可用，可继续查看实拍或重试。');
   } finally {
+    pending.abort();
     fly.removeAttribute('aria-busy');
   }
-});
+}
+fly.addEventListener('click', openExplorer);
 element('info').addEventListener('click', () => sources.showModal());
 element('close-info').addEventListener('click', () => sources.close());
 element('close-brief').addEventListener('click', closeBrief);
@@ -277,6 +289,7 @@ async function start() {
   loader.finish();
   if (shared?.warning) notice(shared.warning);
   rememberScene(id, state);
+  if (direct) void openExplorer();
 }
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', requestRender);

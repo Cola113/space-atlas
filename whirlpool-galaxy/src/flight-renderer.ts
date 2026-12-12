@@ -1,19 +1,39 @@
-import { createField, FIELD_SIZE, NOISE_SIZE, STAR_COUNT } from './flight-field';
+import { createField, NOISE_SIZE, STAR_COUNT } from './flight-field';
 import { triangle, volume, particles, starlight } from './flight-shaders';
 import type { basis } from './flight-view';
 
 const presets = [
-  { pixels: 245000, samples: 24, starSamples: 8, fraction: .35 },
-  { pixels: 560000, samples: 40, starSamples: 12, fraction: .64 },
-  { pixels: 1400000, samples: 64, starSamples: 16, fraction: 1 },
+  { pixels: 275000, samples: 26, starSamples: 10, fraction: .29 },
+  { pixels: 660000, samples: 42, starSamples: 14, fraction: .62 },
+  { pixels: 1440000, samples: 64, starSamples: 20, fraction: 1 },
 ];
 
-export function createRenderer(canvas: HTMLCanvasElement) {
+// The data map, unlike the Hubble panorama, is only requested after the
+// user opens the spatial view. Neither paper-thin layer nor RGB backdrop.
+export async function loadGuide(): Promise<ImageBitmap> {
+  const response = await fetch('/whirlpool-galaxy/field.webp');
+  if (!response.ok) throw new Error('M51 guide unavailable');
+  return createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' });
+}
+
+function readGuide(guide: ImageBitmap) {
+  const canvas = document.createElement('canvas');
+  canvas.width = guide.width;
+  canvas.height = guide.height;
+  const context = canvas.getContext('2d')!;
+  context.drawImage(guide, 0, 0);
+  return context.getImageData(0, 0, canvas.width, canvas.height).data;
+}
+
+export function createRenderer(canvas: HTMLCanvasElement, guide: ImageBitmap) {
   const context = canvas.getContext('webgl2', { alpha: false, depth: false, antialias: false });
   if (!context) throw new Error('WebGL 2 unavailable');
   const gl = context;
   const cleanup: (() => void)[] = [];
-  function dispose() { for (const release of cleanup.splice(0)) release(); }
+  function dispose() {
+    gl.useProgram(null);
+    for (const release of cleanup.splice(0)) release();
+  }
 
   function program(vertex: string, fragment: string) {
     const object = gl.createProgram()!;
@@ -50,9 +70,15 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
   try {
     const gas = program(triangle, volume), points = program(particles, starlight);
-    const { field, noise, stars } = createField();
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const software = debug && /swiftshader|llvmpipe|software|microsoft basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+    let quality = software ? 0 : matchMedia('(pointer: coarse), (max-width: 900px)').matches ? 1 : 2;
+    const field = readGuide(guide);
+    const { noise, stars } = createField(field, guide.width, guide.height, Math.round(STAR_COUNT * presets[quality].fraction));
     texture(gl.TEXTURE0, gl.TEXTURE_2D, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, FIELD_SIZE, FIELD_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, field);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, guide.width, guide.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, field);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     texture(gl.TEXTURE1, gl.TEXTURE_3D, gl.REPEAT);
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
     const buffer = gl.createBuffer();
@@ -62,9 +88,6 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
     gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
-    const debug = gl.getExtension('WEBGL_debug_renderer_info');
-    const software = debug && /swiftshader|llvmpipe|software|microsoft basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
-    let quality = software ? 0 : matchMedia('(pointer: coarse), (max-width: 900px)').matches ? 1 : 2;
     let frames = 0;
 
     function render(camera: ReturnType<typeof basis>, width: number, height: number) {
@@ -90,7 +113,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
           gl.enable(gl.BLEND);
           gl.blendFunc(gl.ONE, gl.ONE);
           gl.uniform1i(pass.steps, mode.starSamples);
-          gl.uniform1f(pass.scale, Math.max(.65, Math.sqrt(h / 850)));
+          gl.uniform1f(pass.scale, Math.max(.72, Math.sqrt(h / 860)));
           gl.drawArrays(gl.POINTS, 0, Math.round(STAR_COUNT * mode.fraction));
         }
       }
