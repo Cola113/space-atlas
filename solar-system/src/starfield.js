@@ -237,7 +237,9 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
     if (disposed) return Promise.resolve();
     loadPreview();
     if (!background || catalogueFailed || galaxyFailed) {
-      background = Promise.all([loadGalaxyTask(), loadCatalogueTask()]);
+      // Start the smaller catalogue first. If a click takes a busy slot,
+      // the later, larger galaxy download yields while the preview stays up.
+      background = Promise.all([loadCatalogueTask(), loadGalaxyTask()]);
     }
     return background;
   }

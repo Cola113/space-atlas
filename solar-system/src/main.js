@@ -77,6 +77,7 @@ import { landableBodyIds } from './surface/sites.js';
 import { catalogSections, dockCatalogs, dockCatalogFor, matchesCatalog, proximityCatalog, satelliteSystems, systemMembers, systemName } from './catalog.js';
 import { baseTextureKey } from './body-textures.js';
 import { createBodyGeometry, createNarrowRing } from './body-geometry.js';
+import { loadBodyShape, shapeDataUrl, shapeQueue } from './body-models.js';
 import { createMoonTransitSystem, createMoonTransitUniforms } from './moon-transits.js';
 import { createMoonTransitDiscs } from './moon-transit-discs.js';
 import { createRingSystemGeometry, overviewRingSystems, overviewRingSystemFor as ringSystemFor } from './ring-overview.js';
@@ -177,6 +178,7 @@ let onlineRetryHandler = null;
 const detailSphere = new THREE.SphereGeometry(1, 112, 80);
 let thumbnailObserver;
 let backgroundStarted = false;
+let focusTimer = null;
 let ringDetails = null;
 let ringDetailJob = null;
 const ringedBodies = Object.keys(overviewRingSystems);
@@ -375,6 +377,12 @@ async function restoreSharedObservation(shared) {
     try { await physicalState.ensure(new Date(settings.date), required, { prefetch: false }); }
     catch { return { warning: "链接所需星历暂未加载，已打开默认观测。" }; }
     if (disposed) return {};
+    if (!body.shapeReady) {
+      try { await loadBodyShape(body, selectedBasePriority); }
+      catch { return { warning: "链接所需的天体模型加载失败，已打开默认观测。" }; }
+      if (disposed) return {};
+      installBodyGeometry(body);
+    }
   }
   state.date = settings.date;
   state.playing = site ? false : settings.playing;
@@ -438,6 +446,8 @@ function disposeScene() {
   for (const timer of thumbnailRetryTimers) clearTimeout(timer);
   thumbnailRetryTimers.clear();
   frameWork.dispose();
+  clearTimeout(focusTimer);
+  shapeQueue.dispose();
   surfaceShaderJobs.clear();
   cancelAnimationFrame(orbitFrame);
   textureResources.dispose();
@@ -857,7 +867,7 @@ function loadSaturnPolarMaps(priority = -5, preempt = false) {
 
 async function loadPreview(item) {
   const texture = await textureResources.texture(textureRoot + item.file,
-    { priority: 100, timeout: 8000, longitude: item.id !== 'saturn-ring', color: item.id !== 'earth-clouds', preempt: state.ready });
+    { priority: 100, timeout: 8000, color: item.id !== 'earth-clouds', preempt: state.ready });
   if (disposed) return;
   // A slow retry must never replace a full-resolution map already in use.
   if ((textureMap.get(item.key)?.image?.width || 0) <= texture.image.width) {
@@ -880,15 +890,19 @@ function clearTextureFailure(key) {
   updateResourceStatus();
 }
 
+function detailPending(body) {
+  return (!body.detailReady && !failedTextures.has(shapeDataUrl(body))) ||
+    baseJobs.has(body.id) || highInFlight.has(body.id);
+}
+
 function updateResourceStatus() {
   const body = objects.get(state.selected);
   if (body) {
-    const pending = !body.detailReady || baseJobs.has(body.id) || highInFlight.has(body.id);
-    $('planet-english').textContent = body.english + (pending ? ' · 细节加载中' : '');
+    $('planet-english').textContent = body.english + (detailPending(body) ? ' · 细节加载中' : '');
   }
   const wasFocused = [ $('resource-retry'), $('ephemeris-retry') ].includes(document.activeElement);
   $('resource-status').hidden = !state.ready || (!textureFailures.size && !observationGate?.blocked);
-  $('resource-message').textContent = observationGate?.blocked ? (observationGate.error ? '星历加载失败，时间已暂缓。' : '正在加载当前年份星历，时间暂缓。') : `${textureFailures.size} 项纹理未加载，可继续观测。`;
+  $('resource-message').textContent = observationGate?.blocked ? (observationGate.error ? '星历加载失败，时间已暂缓。' : '正在加载当前年份星历，时间暂缓。') : `${textureFailures.size} 项资源未加载，可继续观测。`;
   $('ephemeris-retry').hidden = !observationGate?.error;
   $('surface-button').disabled = Boolean(body && !body.physicalAvailable);
   for (const id of ['zoom-in', 'zoom-out']) $(id).disabled = Boolean(body && !body.physicalAvailable);
@@ -904,12 +918,12 @@ function updateResourceStatus() {
 
 const baseKey = baseTextureKey;
 const baseTextureUrl = key => textureRoot + (optimizedBaseTextures[key] || key);
-const PRELOAD_AUXILIARY_BASE_KEYS = ['2k_earth_clouds.jpg', 'earth_night_2016.jpg', '2k_saturn_ring_alpha.png', '2k_titan-haze.png'];
+// Rings use the measured optical profiles, with no sampled colour/alpha map.
+const PRELOAD_AUXILIARY_BASE_KEYS = ['2k_earth_clouds.jpg', 'earth_night_2016.jpg', '2k_titan-haze.png'];
 const ALL_AUXILIARY_BASE_KEYS = [...PRELOAD_AUXILIARY_BASE_KEYS, '2k_venus_surface.jpg'];
 function bodiesForTexture(key) {
   if (key === '2k_earth_clouds.jpg' || key === 'earth_night_2016.jpg') return [objects.get('earth')];
   if (key === '2k_venus_surface.jpg') return [objects.get('venus')];
-  if (key === '2k_saturn_ring_alpha.png') return [objects.get('saturn')];
   if (key === '2k_titan-haze.png') return [objects.get('titan')];
   if (key === 'titan-north-lakes-mask.png') return [objects.get('titan')];
   return [...objects.values()].filter(body => baseKey(body) === key);
@@ -925,7 +939,7 @@ function usefulToUpload(body) {
 
 function applyTexture(key, texture) {
   const preview = firstScreenTextures.find(item => item.key === key);
-  if (preview && texture.image.width >= (preview.id === 'earth-clouds' || preview.id === 'saturn-ring' ? 512 : 768))
+  if (preview && texture.image.width >= (preview.id === 'earth-clouds' ? 512 : 768))
     clearTextureFailure(preview.file);
   for (const body of bodiesForTexture(key)) {
     if (baseKey(body) === key) {
@@ -954,8 +968,6 @@ function applyTexture(key, texture) {
     if (key === '2k_titan-haze.png' && body.clouds) {
       body.clouds.material.map = texture; body.clouds.material.needsUpdate = true;
     }
-    // The ring no longer samples a colour map: the particles' colour is measured, and
-    // that image's radial RGB variation does not follow any measured property.
     dynamics?.refreshTextures(body.id);
   }
   updateResourceStatus();
@@ -986,7 +998,7 @@ function requestBaseTexture(key, priority = 0, preempt = false) {
   if (loadedBaseTextures.has(key)) return Promise.resolve(textureMap.get(key));
   // Cloud greyscale is a coverage mask. sRGB decoding would erase the thin cloud skirt.
   const options = {
-    priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt,
+    priority, timeout: 60000, preempt,
     color: key !== '2k_earth_clouds.jpg', fallbacks: preferred ? [textureRoot + key] : [],
   };
   if (baseTextureJobs.has(key)) {
@@ -1096,12 +1108,31 @@ async function warmDeferredSurfaceShaders() {
   }
 }
 
+function installBodyGeometry(body) {
+  const old = body.mesh.geometry;
+  body.mesh.geometry = createBodyGeometry(body, detailSphere);
+  if (old !== body.placeholderGeometry) old.dispose();
+  body.shapeReady = true;
+}
+
 function prepareBody(body, priority = 0) {
   if (body.detailReady) return Promise.resolve();
+  const url = shapeDataUrl(body);
+  if (url) {
+    const retry = () => prepareBody(body, 100);
+    return loadBodyShape(body, priority).then(() => {
+      if (disposed) return;
+      clearTextureFailure(url);
+      // Re-evaluate focus after download, including rapid back-and-forth clicks.
+      return prepareBody(body, body.id === state.selected ? selectedBasePriority : 0);
+    }, error => {
+      recordTextureFailure(url, retry);
+      throw error;
+    });
+  }
   return frameWork.run(`body:${body.id}`, () => {
-    const oldGeometry = body.mesh.geometry;
-    body.mesh.geometry = createBodyGeometry(body, detailSphere);
-    if (oldGeometry !== body.placeholderGeometry) oldGeometry.dispose();
+    // Plate meshes have a single resolution, independent of the sphere LOD.
+    if (!body.plateMesh || !body.shapeReady) installBodyGeometry(body);
     attachBodyDetails(body, textureMap);
     const deferSurface = firstFrameAt === null && state.selected !== body.id && DEFERRED_OVERVIEW_WEATHER_SET.has(body.id);
     dynamics.activate(body.id, { deferSurface });
@@ -1133,13 +1164,40 @@ function requestBody(body, priority = 0) {
   return promise;
 }
 
-function highTexturePriority(body, retry = false) {
-  if (retry) return 100;
-  // When viewing a primary planet with satellites from orbital range, its first-screen
-  // preview / 2K map is already visible; let nearby satellites fetch their base textures
-  // (priority 80) before multi-megabyte 8K upgrades occupy the queue.
-  const hasSatellites = !state.close && !body.parent && systemMembers(body.id).length > 1;
-  return hasSatellites ? 65 : 85;
+// Start the visible globe before its polar overlays (92) and high map.
+// All three go ahead of siblings (80), even for a planet with many moons.
+const selectedBasePriority = 95;
+const selectedHighPriority = 85;
+
+// Give the first usable map a brief head start across independent queues.
+// Active downloads keep their progress unless the selected job needs a slot.
+// Always lift the limit, even if a server stalls or the map fails.
+function holdBackground(hold) {
+  clearTimeout(focusTimer);
+  focusTimer = null;
+  textureResources.queue.setMinimumPriority(hold ? selectedBasePriority : -Infinity);
+  shapeQueue.setMinimumPriority(hold ? selectedHighPriority : -Infinity);
+  physicalState.ephemeris.setBackgroundPaused(hold);
+}
+
+function requestSelectedMaps(body) {
+  const base = requestBody(body, selectedBasePriority);
+  const needsMap = !loadedBaseTextures.has(baseKey(body));
+  holdBackground(needsMap);
+  if (!needsMap) {
+    void loadHighTexture(body);
+    return;
+  }
+  // Don't start a multi-MB upgrade for a passing click. On a stalled base
+  // request the high map can still rescue the view after the short head start.
+  const resume = () => {
+    if (disposed || focusTimer !== timer) return;
+    void loadHighTexture(body);
+    holdBackground(false);
+  };
+  const timer = setTimeout(resume, 2500);
+  focusTimer = timer;
+  void base.then(resume, resume);
 }
 
 function auxiliaryPriorities(selected, relatedIds) {
@@ -1150,11 +1208,10 @@ function auxiliaryPriorities(selected, relatedIds) {
     saturnPolar: id === 'saturn' ? 92 : relatedIds.has('saturn') ? 70 : -5,
     titanLakeMask: id === 'titan' ? 92 : relatedIds.has('titan') ? 70 : -5,
     baseKeys: {
-      '2k_earth_clouds.jpg': id === 'earth' ? 75 : -5,
-      'earth_night_2016.jpg': id === 'earth' ? 75 : -5,
-      '2k_saturn_ring_alpha.png': id === 'saturn' ? 75 : -5,
-      '2k_titan-haze.png': id === 'titan' ? 75 : -5,
-      '2k_venus_surface.jpg': id === 'venus' && venus && !venus.layerVisible ? 90 : -5,
+      '2k_earth_clouds.jpg': id === 'earth' ? 88 : -5,
+      'earth_night_2016.jpg': id === 'earth' ? 88 : -5,
+      '2k_titan-haze.png': id === 'titan' ? 88 : -5,
+      '2k_venus_surface.jpg': id === 'venus' && venus && !venus.layerVisible ? 96 : -5,
     },
   };
 }
@@ -1167,9 +1224,10 @@ function prioritizeObservation(body) {
   const basePriorities = new Map();
   const highPriorities = new Map();
   textureResources.queue.setPaused(true);
+  shapeQueue.setPaused(true);
   for (const item of objects.values()) {
-    const priority = item.id === body.id ? 90 : memberSet.has(item) ? 80 : 0;
-    const highPriority = item.id === body.id ? highTexturePriority(item) : 0;
+    const priority = item.id === body.id ? selectedBasePriority : memberSet.has(item) ? 80 : 0;
+    const highPriority = item.id === body.id ? selectedHighPriority : 0;
     const key = baseKey(item);
     basePriorities.set(key, Math.max(basePriorities.get(key) ?? -Infinity, priority));
     if (item.high) {
@@ -1182,6 +1240,8 @@ function prioritizeObservation(body) {
     }
     frameWork.reprioritize(`body:${item.id}`, priority);
     frameWork.reprioritize(`high:${item.id}`, highPriority);
+    const shapeUrl = shapeDataUrl(item);
+    if (shapeUrl) shapeQueue.reprioritize(shapeUrl, priority);
   }
   for (const [key, priority] of basePriorities) {
     baseTexturePriorities.set(key, priority);
@@ -1210,7 +1270,8 @@ function prioritizeObservation(body) {
   if (aux.titanLakeMask > 0) void loadTitanLakeMask(aux.titanLakeMask);
   else textureResources.queue.reprioritize(TITAN_LAKE_MASK_URL, aux.titanLakeMask);
   for (const member of members) if (member && member !== body) void requestBody(member, 80);
-  void requestBody(body, 90);
+  requestSelectedMaps(body);
+  shapeQueue.setPaused(document.hidden);
   textureResources.queue.setPaused(document.hidden);
   updateResourceStatus();
 }
@@ -1225,7 +1286,8 @@ function startBackgroundResources() {
   const aux = auxiliaryPriorities(selected, related);
   startThumbnails();
   textureResources.queue.setPaused(true);
-  for (const body of objects.values()) void requestBody(body, body.id === state.selected ? 90 : related.has(body.id) ? 80 : 0);
+  shapeQueue.setPaused(true);
+  for (const body of objects.values()) void requestBody(body, body.id === state.selected ? selectedBasePriority : related.has(body.id) ? 80 : 0);
   for (const key of PRELOAD_AUXILIARY_BASE_KEYS) void requestBaseTexture(key, aux.baseKeys[key]);
   void loadTitanLakeMask(aux.titanLakeMask);
   void loadJupiterPolarMaps(aux.jupiterPolar);
@@ -1233,8 +1295,8 @@ function startBackgroundResources() {
   starfield.loadBackground();
   if (selected) {
     prioritizeObservation(selected);
-    loadHighTexture(selected);
   } else {
+    shapeQueue.setPaused(document.hidden);
     textureResources.queue.setPaused(document.hidden);
   }
   observedClouds.startBackground();
@@ -1313,7 +1375,10 @@ function createBodies(textures) {
       material.bumpMap = map;
       material.bumpScale = body.radius * 0.025;
     }
-    const geometry = createBodyGeometry(body, sphere);
+    // Subpixel overview placeholders use the catalogue axes. Never anchor
+    // a feature or landing site to one before the measured mesh takes over.
+    const shapeReady = !shapeDataUrl(body);
+    const geometry = createBodyGeometry(shapeReady ? body : { shape: body.shape }, sphere);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.scale.setScalar(body.radius);
     mesh.userData.bodyId = body.id;
@@ -1324,7 +1389,7 @@ function createBodies(textures) {
       sunDirection: new THREE.Vector3(1,0,0), physicalAvailable: false,
       moonTransitUniforms: createMoonTransitUniforms(),
       orbitCenter: new THREE.Vector3(), lowMap: map, nightMap: null, surfaceMap: null,
-      layerVisible: true, detailReady: false, placeholderGeometry: sphere,
+      layerVisible: true, detailReady: false, shapeReady, placeholderGeometry: sphere,
       label: document.querySelector(`[data-label="${body.id}"]`),
     });
   }
@@ -1447,8 +1512,8 @@ function updatePositions() {
 
 function refreshObservationGate() {
   const body=objects.get(state.selected), family=familyOf(body);
-  // With nothing selected the overview still prefetches every body whose state comes
-  // from a year bundle, so each one is available (or visibly missing) on arrival.
+  // The overview needs every system for this date, but not two extra years
+  // of every system competing with the first user selection.
   const ids=body ? (family ? systemMembers(family.id).map(member=>member.id) : [body.id]) : (backgroundStarted ? [...ephemerisBodyIds] : []);
   const key=ids.join(',');
   if(key!==observationKey){
@@ -1462,7 +1527,7 @@ function refreshObservationGate() {
         else if(!flight && !surfaceView){const delta=focused.root.position.clone().sub(previous);camera.position.add(delta);controls.target.add(delta);}
       }
       updateResourceStatus();
-    });
+    }, body ? undefined : { background: true, prefetch: false });
   }
   updatePositions(); observationGate.check(new Date(state.date)); updateResourceStatus();
 }
@@ -2134,13 +2199,15 @@ function setAtlas(open) {
 }
 
 function updateResolution(body) {
-  if (state.selected === body.id) $('selected-english').textContent = (!body.detailReady || baseJobs.has(body.id) || highInFlight.has(body.id)) ? '细节加载中…' : body.english;
+  if (state.selected === body.id) $('selected-english').textContent = detailPending(body) ? '细节加载中…' : body.english;
   const map =
     body.id === "venus" && body.layerVisible
       ? body.lowMap
       : body.mesh.material.map;
   const pixels = map?.image?.width;
-  $("resolution-status").textContent = (!body.detailReady || baseJobs.has(body.id) || highInFlight.has(body.id))
+  $("resolution-status").textContent = !body.shapeReady
+    ? (failedTextures.has(shapeDataUrl(body)) ? '轮廓预览 · 外形数据未加载' : '轮廓预览 · 正在加载外形')
+    : detailPending(body)
     ? `${pixels ? '预览可用' : '基础色预览'} · 正在加载细节`
     : body.plateMesh
     ? "任务实测形状网格"
@@ -2208,7 +2275,7 @@ async function loadHighTexture(body, retry = false, fullResolution = false) {
     return;
   }
   const [preferred, ...fallbacks] = highTextureCandidates(body.high, fullResolution);
-  const priority = highTexturePriority(body, retry);
+  const priority = retry ? 100 : selectedHighPriority;
   if (highInFlight.has(body.id)) {
     const active = highInFlight.get(body.id);
     if (active.preferred === preferred) {
@@ -2258,7 +2325,7 @@ function queueHighTexture(body, texture) {
     if (!current) return;
     renderer.initTexture(current);
     applyHighTexture(body);
-  }, { priority: body.id === state.selected ? highTexturePriority(body) : 0,
+  }, { priority: body.id === state.selected ? selectedHighPriority : 0,
     visible: () => highTextures.get(body.id) !== texture || usefulToUpload(body) }).catch(() => {});
 }
 
@@ -2283,7 +2350,7 @@ function setLayer(visible) {
   body.layerVisible = visible;
   if (body.clouds) body.clouds.visible = visible;
   if (body.id === "venus") {
-    if (!visible && !body.surfaceMap) void requestBaseTexture('2k_venus_surface.jpg', 90);
+    if (!visible && !body.surfaceMap) void requestBaseTexture('2k_venus_surface.jpg', 96);
     else if (visible) {
       baseTexturePriorities.set('2k_venus_surface.jpg', -5);
       textureResources.queue.reprioritize(baseTextureUrl('2k_venus_surface.jpg'), -5);
@@ -2398,7 +2465,7 @@ function selectBody(id) {
   else { flight=null; pendingArrival=body.id; }
   setLayer(body.layerVisible);
   updateResolution(body);
-  if (firstFrameAt !== null) { prioritizeObservation(body); loadHighTexture(body); }
+  if (firstFrameAt !== null) prioritizeObservation(body);
 }
 
 function goOverview() {
@@ -2410,6 +2477,7 @@ function goOverview() {
   setAtlas(false);
   clearLandmark();
   state.selected = null;
+  holdBackground(false);
   if (state.solarFilter !== "continuum") {
     state.solarFilter = dynamics?.setSolarFilter("continuum") || "continuum";
   }
@@ -2467,7 +2535,6 @@ function toggleClose() {
     "zoom",
   );
   prioritizeObservation(body);
-  loadHighTexture(body);
 }
 
 function zoom(factor) {
@@ -2957,6 +3024,13 @@ function selectLandmark(id) {
     selectBody(body.id);
     return;
   }
+  // A gallery jump can select the body and a landmark in the same event.
+  // Only finish that jump if the user is still looking at the same body.
+  if (!body.shapeReady) {
+    return prepareBody(body, selectedBasePriority).then(() => {
+      if (!disposed && state.selected === body.id && body.shapeReady) return selectLandmark(id);
+    }, () => {}); // The resource notice offers a retry.
+  }
   const feature = landmarkView.select(id);
   if (!feature) { clearLandmark(); return; }
   if (landmarkFollow === null) landmarkFollow = state.followRotation;
@@ -2998,7 +3072,6 @@ function selectLandmark(id) {
   flight.landmark = feature.id;
   flight.focusPoint = Boolean(feature.focusPoint);
   prioritizeObservation(body);
-  loadHighTexture(body);
   return photosReady;
 }
 
@@ -4283,7 +4356,7 @@ async function init() {
       });
       await Promise.allSettled([...retries.map(retry => retry()), starfield?.retryFailed?.()]);
       $('resource-retry').disabled = false;
-      $('resource-retry').textContent = '重试纹理';
+      $('resource-retry').textContent = '重试资源';
       updateResourceStatus();
     });
     onlineRetryHandler = () => {
@@ -4296,6 +4369,7 @@ async function init() {
     document.addEventListener('visibilitychange', () => {
       textureResources.queue.setPaused(document.hidden);
       textureResources.thumbQueue.setPaused(document.hidden);
+      shapeQueue.setPaused(document.hidden);
       lastFrame = performance.now();
       requestOrbitFrame();
     });
@@ -4463,6 +4537,7 @@ async function init() {
             ringVisible: Boolean(body.ring?.visible && body.root.visible),
             ringOuterRadius: body.rings ? body.radius * body.rings.outer : null,
             detailReady: body.detailReady,
+            shapeReady: body.shapeReady,
             textureWidth: body.mesh.material.map?.image?.width || 0,
             textureUrl: body.mesh.material.map?.userData.assetUrl || null,
             cloudsVisible: body.clouds?.visible,

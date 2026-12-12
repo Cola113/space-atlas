@@ -8,7 +8,7 @@ import { createStarfield } from '../starfield.js';
 import { SurfaceExposure } from './SurfaceExposure.js';
 import { bindSkyDepth, skyDepthParameters } from './sky-depth.js';
 import { createBodyGeometry } from '../body-geometry.js';
-import { bodyModels } from '../body-models.js';
+import { bodyModels, loadBodyShape, shapeDataUrl } from '../body-models.js';
 import { bodyTexturePath } from '../body-textures.js';
 import { createRingSystemGeometry, ringSystemFor } from '../ring-systems.js';
 import { createRingScatteringTexture, SCATTERING_ROW_BASE, shippedScatteringTable } from '../ring-multiple-scattering.js';
@@ -175,7 +175,7 @@ export function skyGlobeGeometry(id, detailed) {
   return createBodyGeometry(bodyModels[id] || {}, sphere);
 }
 
-export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLayerMap,groundMaterial,onCatalogueError,onCatalogueReady,signal,provider=physicalState,initialFrame,createProminences}) {
+export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLayerMap,groundMaterial,onCatalogueError,onCatalogueReady,onShapeError,signal,provider=physicalState,initialFrame,createProminences}) {
   const epoch=Date.parse(site.date), objects=new Map();
   let frame=initialFrame || surfaceFrame(site,new Date(site.date),provider), clouds, cloudLayer;
   const referenceAltitude=site.referenceSolarAltitude??horizonAngles(frame.targets.Sun.direction).altitude;
@@ -241,7 +241,16 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     const material=emissive
       ? new THREE.MeshBasicMaterial({map,color:map?'#ffffff':'#fff8e8',...(isSun?{toneMapped:false}:{})})
       : new THREE.MeshLambertMaterial({map,color:map?'#ffffff':'#bbbcb6'});
-    const globe=new THREE.Mesh(skyGlobeGeometry(id,detailed || isSun),material);
+    const pendingShape = shapeDataUrl(bodyModels[id]);
+    const globe=new THREE.Mesh(pendingShape ? new THREE.BufferGeometry() : skyGlobeGeometry(id,detailed || isSun),material);
+    if (pendingShape) {
+      loadBodyShape(bodyModels[id], 85).then(() => {
+        if (signal.aborted) return;
+        globe.geometry.dispose();
+        globe.geometry = skyGlobeGeometry(id, detailed || isSun);
+        onCatalogueReady?.();
+      }).catch(() => { if (!signal.aborted) onShapeError?.(); });
+    }
     globe.name=`surface-${name}`;
     // The same haze, solar limb darkening and polar morphology as the overview. Surface
     // skies show the representative baseline; demonstration weather events belong to the overview.

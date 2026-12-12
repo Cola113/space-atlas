@@ -3,6 +3,7 @@ import { mkdir,writeFile } from 'node:fs/promises';
 import { launchBrowser } from './browser-launch.mjs';
 import { PhysicalState } from '../solar-system/src/physics/state.js';
 import { EphemerisStore } from '../solar-system/src/physics/ephemeris.js';
+import { landingSites } from '../solar-system/src/surface/geometry.js';
 import { localFetcher } from './verify-phobos-reference.mjs';
 import { Vector3 } from 'three';
 import sharp from 'sharp';
@@ -25,14 +26,17 @@ try {
     await page.goto(base+'/solar-system/',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>{const s=window.solarAtlas?.snapshot();return s?.ready&&!s.flight&&!s.ephemeris.blocked&&s.bodies.find(b=>b.id==='phobos')?.physicalAvailable;},null,{timeout:90000});
     await page.waitForFunction(()=>document.getElementById('loading-screen').hidden);
-    await page.waitForFunction(()=>window.solarAtlas.snapshot().bodies.find(b=>b.id==='phobos').textureWidth>0,null,{timeout:60000});
+    await page.waitForFunction(()=>{
+      const body=window.solarAtlas.snapshot().bodies.find(b=>b.id==='phobos');
+      return body.shapeReady && body.textureWidth>0;
+    },null,{timeout:60000});
     const s=await page.evaluate(()=>window.solarAtlas.snapshot()),b=s.bodies.find(b=>b.id==='phobos');
     await writeFile(out+'/'+name+'-snapshot.json',JSON.stringify(s,null,2));
     await page.screenshot({path:out+'/'+name+'-initial.png'});
     assert.equal(s.selected,'phobos');assert.equal(s.date,Date.parse(date));assert.equal(s.playing,false);
     assert.match(b.physicalModel,/MAR099/);assert.equal(b.visible,true);assert.ok(b.inView);assert.ok(b.textureWidth>0);
     assert.deepEqual(s.landing.filter(l=>l.body==='phobos').map(l=>l.siteId).sort(),['phobos-311e','phobos-60e']);
-    assert.equal(s.landing.length,21);
+    assert.deepEqual(s.landing.map(site=>site.siteId).sort(),Object.keys(landingSites).sort());
     await provider.ensure(new Date(date),['phobos'],{prefetch:false});
     const expected=provider.frame(new Date(date)).bodies.get('phobos');
     const positionErrorKm=new Vector3().fromArray(b.physicalPositionKm).distanceTo(expected.positionKm);

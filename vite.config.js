@@ -1,10 +1,34 @@
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { cloudPlugin } from "./solar-system/server/cloud-service.js";
 import { scenes } from "./platform/scenes.js";
 
 const localPath = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+// Keep the shape metadata (axes, tier, sources) in the catalogue. The packed
+// grids and triangle buffers are only needed for the individual meshes.
+// Split the existing source JSON before Vite embeds it in the entry chunk.
+const splitBodyShapes = {
+  name: 'split-body-shapes',
+  apply: 'build',
+  enforce: 'pre',
+  transform(source, id) {
+    if (!/\/solar-system\/src\/physics\/(irregular|expedition)-shapes\.json$/.test(id)) return;
+    const catalogue = JSON.parse(source);
+    for (const [name, shape] of Object.entries(catalogue.bodies || catalogue)) {
+      const fields = shape.radiiU16 ? ['radiiU16'] : ['positionsI16', 'indicesU16'];
+      const data = JSON.stringify(Object.fromEntries(fields.map(key => [key, shape[key]])));
+      const hash = createHash('sha256').update(data).digest('hex').slice(0, 12);
+      const fileName = `assets/shape-${name}-${hash}.json`;
+      this.emitFile({ type: 'asset', fileName, source: data });
+      for (const field of fields) delete shape[field];
+      shape.dataUrl = '/' + fileName;
+    }
+    return { code: JSON.stringify(catalogue), map: null };
+  },
+};
 
 // Emit the maintained sources once at build time, so published citations do
 // not point at missing repository-only files or diverging copied documents.
@@ -30,7 +54,7 @@ const scientificSources = {
 };
 
 export default defineConfig({
-  plugins: [cloudPlugin(process.env.CLOUD_CACHE_DIR || localPath("./data/clouds/")), scientificSources],
+  plugins: [cloudPlugin(process.env.CLOUD_CACHE_DIR || localPath("./data/clouds/")), scientificSources, splitBodyShapes],
   server: { watch: { usePolling: process.platform === "win32", interval: 350 } },
   build: {
     target: "es2022",

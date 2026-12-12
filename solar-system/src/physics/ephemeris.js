@@ -1,3 +1,5 @@
+import { ResourceQueue } from '../resource-queue.js';
+
 export const EPHEMERIS_YEARS = Object.freeze({ first: 1900, last: 2100 });
 export const SYSTEM_EPHEMERIS_YEARS = Object.freeze({
   pan: Object.freeze({ first: 1950, last: 2049 }),
@@ -83,6 +85,10 @@ export class EphemerisStore {
   constructor({fetcher = (...args) => globalThis.fetch(...args), maxEntries = 48, timeoutMs = 15000} = {}) {
     this.fetcher = fetcher; this.maxEntries = maxEntries; this.timeoutMs = timeoutMs;
     this.cache = new Map(); this.pending = new Map(); this.failures = new Map();
+    // Keep the annual files independent of image decoding. Even a cold
+    // overview must leave bandwidth for an immediate change of target.
+    this.queue = new ResourceQueue(2, { foregroundPriority: 1 });
+    this.focusPriority = 0;
     this.disposed = false; this.revision = 0;
   }
   get(system, year) {
@@ -96,45 +102,56 @@ export class EphemerisStore {
     if (!bundle) throw new MissingEphemerisError(system, year, this.failures.get(`${system}/${year}`));
     return bundle;
   }
-  load(system, year) {
+  setBackgroundPaused(value) {
+    this.queue.setMinimumPriority(value ? 1 : -Infinity);
+  }
+  load(system, year, priority = 1) {
     if (this.disposed) return Promise.reject(new Error('Ephemeris store disposed'));
     const range = ephemerisRangeFor(system);
     if (!EPHEMERIS_SYSTEM_IDS.includes(system) || !Number.isInteger(year) || year < range.first || year > range.last) return Promise.reject(new RangeError('Unsupported ephemeris year or system'));
     const key = `${system}/${year}`, cached = this.get(system, year);
     if (cached) return Promise.resolve(cached);
-    if (this.pending.has(key)) return this.pending.get(key).promise;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error('Ephemeris request timed out')), this.timeoutMs);
-    const promise = Promise.resolve().then(async () => {
-      const response = await this.fetcher(`/ephemeris/${key}.bin`, {signal: controller.signal});
+    const pending = this.pending.get(key);
+    if (pending) {
+      if (priority > pending.priority) {
+        pending.priority = priority;
+        this.queue.reprioritize(key, priority);
+      }
+      return pending.promise;
+    }
+    const promise = this.queue.run(key, async (signal, admittedPriority) => {
+      const response = await this.fetcher(`/ephemeris/${key}.bin`, {signal, priority: admittedPriority > 0 ? 'high' : 'low'});
       if (!response.ok) throw new Error(`Ephemeris HTTP ${response.status}`);
       const bundle = decodeEphemeris(await response.arrayBuffer());
       if (bundle.system !== system || bundle.year !== year) throw new Error('Wrong ephemeris year or system');
+      return bundle;
+    }, { priority, timeout: this.timeoutMs }).then(bundle => {
       if (this.disposed) throw new Error('Ephemeris store disposed');
       this.cache.set(key, bundle); this.failures.delete(key);
       while (this.cache.size > this.maxEntries) this.cache.delete(this.cache.keys().next().value);
       this.revision++;
       return bundle;
     }).catch(error => { this.failures.set(key, error); throw new MissingEphemerisError(system, year, error); })
-      .finally(() => { clearTimeout(timer); this.pending.delete(key); });
-    this.pending.set(key, {promise, controller});
+      .finally(() => { this.queue.forget(key); this.pending.delete(key); });
+    this.pending.set(key, {promise, priority});
     return promise;
   }
-  async ensure(date, systems, {prefetch = true} = {}) {
+  async ensure(date, systems, {prefetch = true, background = false} = {}) {
     const year = date.getUTCFullYear(), unique = [...new Set(systems)];
     const loadable = unique.filter(system => inEphemerisRange(date, system));
     if (!loadable.length) return;
-    await Promise.all(loadable.map(system => this.load(system, year)));
+    const priority = background ? 0 : ++this.focusPriority;
+    await Promise.all(loadable.map(system => this.load(system, year, priority)));
     if (prefetch) for (const system of loadable) {
       const range = ephemerisRangeFor(system);
       for (const neighbor of [year - 1, year + 1]) {
-        if (neighbor >= range.first && neighbor <= range.last) void this.load(system, neighbor).catch(() => {});
+        if (neighbor >= range.first && neighbor <= range.last) void this.load(system, neighbor, -1).catch(() => {});
       }
     }
   }
   dispose() {
     this.disposed = true;
-    for (const item of this.pending.values()) item.controller.abort();
+    this.queue.dispose();
     this.cache.clear(); this.failures.clear();
     this.revision++;
   }
