@@ -75,6 +75,8 @@ export function createObservedClouds({ dynamics, isPaused, reducedMotion, onChan
     if (!enabled) label = "动态模拟";
     if (enabled && frame && isPaused()) label = "画面已暂停";
     $("cloud-status").textContent = label;
+    $("cloud-time").hidden = !enabled;
+    $("cloud-simulation-source").hidden = enabled;
     $("cloud-panel").dataset.status = !enabled ? "simulation" : stale || failed ? "stale" : "ready";
     $("cloud-observed-at").textContent = frame
       ? `${dateFormat.format(new Date(frame.observedAt))}（UTC+8）` : "等待卫星影像";
@@ -82,7 +84,7 @@ export function createObservedClouds({ dynamics, isPaused, reducedMotion, onChan
     else $("cloud-observed-at").removeAttribute("datetime");
     const age = ageMs === null ? "" : ageMs < 3600000
       ? `${Math.floor(ageMs / 60000)} 分钟前` : `${(ageMs / 3600000).toFixed(1)} 小时前`;
-    let detail = !enabled ? "演示云层与风暴，可调节活动速度。"
+    let detail = !enabled ? "云流随活动倍率演变，不对应所选日期的天气。"
       : !frame ? (failed ? "数据暂未取得，当前不显示观测云层。" : "首次获取中，完成后自动显示。")
       : `红外云系估计 · ${age}${stale ? "，已超过 6 小时" : ""}。`;
     if (enabled && frame && failed) detail += navigator.onLine ? "更新暂不可达，保留最近一帧。" : "已离线，保留最近一帧。";

@@ -81,6 +81,7 @@ import { createMoonTransitSystem, createMoonTransitUniforms } from './moon-trans
 import { createMoonTransitDiscs } from './moon-transit-discs.js';
 import { createRingSystemGeometry, overviewRingSystems, overviewRingSystemFor as ringSystemFor } from './ring-overview.js';
 import { createObservedClouds } from "./observed-clouds.js";
+import { EARTH_CLOUD_SCALE } from "./earth-clouds.js";
 import { physicalSubsolarPoint } from './earth-observation.js';
 import { createStarfield } from "./starfield.js";
 import { skyRotation } from "./sky-coordinates.js";
@@ -856,7 +857,7 @@ function loadSaturnPolarMaps(priority = -5, preempt = false) {
 
 async function loadPreview(item) {
   const texture = await textureResources.texture(textureRoot + item.file,
-    { priority: 100, timeout: 8000, longitude: item.id !== 'saturn-ring', preempt: state.ready });
+    { priority: 100, timeout: 8000, longitude: item.id !== 'saturn-ring', color: item.id !== 'earth-clouds', preempt: state.ready });
   if (disposed) return;
   // A slow retry must never replace a full-resolution map already in use.
   if ((textureMap.get(item.key)?.image?.width || 0) <= texture.image.width) {
@@ -983,20 +984,19 @@ function requestBaseTexture(key, priority = 0, preempt = false) {
   textureResources.queue.reprioritize(url, priority);
   frameWork.reprioritize(`upload:${key}`, priority);
   if (loadedBaseTextures.has(key)) return Promise.resolve(textureMap.get(key));
+  // Cloud greyscale is a coverage mask. sRGB decoding would erase the thin cloud skirt.
+  const options = {
+    priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt,
+    color: key !== '2k_earth_clouds.jpg', fallbacks: preferred ? [textureRoot + key] : [],
+  };
   if (baseTextureJobs.has(key)) {
     if (preempt) {
-      void textureResources.texture(url, {
-        priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt: true,
-        fallbacks: preferred ? [textureRoot + key] : [],
-      }).catch(() => {});
+      void textureResources.texture(url, options).catch(() => {});
     }
     return baseTextureJobs.get(key);
   }
   const retry = () => requestBaseTexture(key, 100, true);
-  const promise = textureResources.texture(url, {
-    priority, timeout: 60000, longitude: key !== '2k_saturn_ring_alpha.png', preempt,
-    fallbacks: preferred ? [textureRoot + key] : [],
-  }).then(texture => {
+  const promise = textureResources.texture(url, options).then(texture => {
     if (disposed) return;
     loadedBaseTextures.add(key);
     textureMap.set(key, texture);
@@ -1347,7 +1347,7 @@ function attachBodyDetails(body, textures) {
         roughness: 1,
       }),
     );
-    clouds.scale.setScalar(body.radius * 1.012);
+    clouds.scale.fromArray(body.shape).multiplyScalar(body.radius * EARTH_CLOUD_SCALE);
     clouds.rotation.y = mesh.rotation.y;
     tilted.add(clouds);
   }

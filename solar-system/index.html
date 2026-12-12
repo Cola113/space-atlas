@@ -167,10 +167,11 @@
               <select id="cloud-mode" aria-label="云层模式"><option value="observed">卫星观测</option><option value="simulation" selected>动态模拟</option></select>
               <button id="cloud-refresh" type="button" hidden>检查更新</button>
             </div>
-            <div class="cloud-time">观测时间 <time id="cloud-observed-at">等待卫星影像</time></div>
+            <div class="cloud-time" id="cloud-time" hidden>观测时间 <time id="cloud-observed-at">等待卫星影像</time></div>
             <p id="cloud-detail"></p>
             <details class="cloud-source"><summary>来源与覆盖范围</summary>
-              <p><a href="https://user.eumetsat.int/catalogue/EO:EUM:DAT:0330" target="_blank" rel="noreferrer">EUMETSAT 全球红外拼接</a> · CC BY 4.0。每小时检查，源数据通常每 3 小时一帧。</p>
+              <p id="cloud-simulation-source">模拟云带以 Solar System Scope 云图为底，风向参考 <a href="https://www.noaa.gov/jetstream/global/global-atmospheric-circulations" target="_blank" rel="noreferrer">NOAA 全球大气环流</a>。云高和流速为展示近似。</p>
+              <p>卫星观测采用 <a href="https://user.eumetsat.int/catalogue/EO:EUM:DAT:0330" target="_blank" rel="noreferrer">EUMETSAT 全球红外拼接</a> · CC BY 4.0。每小时检查，源数据通常每 3 小时一帧。</p>
               <p>红外云系估计，并非完整云量或云高测量。低云、冰雪及冷地表可能存在误差；极区和部分拼接区域缺测，空白不代表晴空。观测模式不叠加模拟风暴或闪电。</p>
               <p>云层厚度与照明为展示效果，城市夜光来自 2016 年合成图。</p>
             </details>

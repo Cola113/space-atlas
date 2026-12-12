@@ -23,7 +23,7 @@ export function createTextureResources(configure) {
     if (!response.ok) throw new Error(`Resource HTTP ${response.status}`);
     return response.blob();
   }
-  function texture(url, { priority = 0, timeout = 15000, longitude = true, preempt = false, fallbacks = [] } = {}) {
+  function texture(url, { priority = 0, timeout = 15000, longitude = true, color = true, preempt = false, fallbacks = [] } = {}) {
     async function decode(source, signal) {
       const imageUrl = URL.createObjectURL(await blob(source, signal));
       const image = new Image();
@@ -35,7 +35,7 @@ export function createTextureResources(configure) {
         await image.decode();
         signal.throwIfAborted();
         if (disposed) throw new Error('Textures disposed');
-        const value = configure(new THREE.Texture(image), true, longitude);
+        const value = configure(new THREE.Texture(image), color, longitude);
         textures.add(value);
         textureKeys.set(value, url);
         value.userData.assetUrl = source;
