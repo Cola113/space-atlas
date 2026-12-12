@@ -1,7 +1,7 @@
 // Celestial meshes keep compact display coordinates, but every fragment writes
 // depth from its physical camera-space distance. Comparing compressed sphere
 // centers is insufficient: a foreground moon can fall inside the parent mesh.
-// Reserve a depth band behind the 100-unit terrain and ahead of 2000-unit stars.
+// Reserve a depth band behind the 100-unit terrain and ahead of the distant sky.
 export function skyDepthParameters(targets) {
   const near=Math.max(1,Math.min(...targets.map(t=>t.distanceKm-t.radiusKm))/4);
   const far=Math.max(near*2,...targets.map(t=>(t.distanceKm+t.radiusKm)*2));

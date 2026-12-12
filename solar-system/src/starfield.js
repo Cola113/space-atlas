@@ -2,37 +2,58 @@ import * as THREE from 'three';
 import { brightStars } from './sky-data/bright-stars.js';
 import { skyRotation, equatorialDirection, equatorialToGalactic, starAppearance, skyExposure } from './sky-coordinates.js';
 
+// The surface owns a second WebGL context while the orbit renderer is suspended.
+// Avoid holding two 8K panoramas. All tiers cover the exact same Galactic UVs.
+export function galaxySources({ maxTextureSize, height, compact, surface }) {
+  const widths = compact ? [2048] : !surface && height >= 800 ? [8192, 4096, 2048] : [4096, 2048];
+  return widths.filter(width => width <= maxTextureSize)
+    .map(width => `/solar-system/sky/gaia-edr3-${width / 1024}k.webp`)
+    .concat('/solar-system/sky/gaia-edr3-diffuse.webp');
+}
+
 const vertex = `
   uniform mat3 uSkyRotation;
   uniform float uPixelRatio;
   attribute vec3 starColour;
   attribute float starSize;
   varying vec3 vColour;
+  varying float vRadius;
+  varying float vLight;
   void main() {
     vec3 direction = mat3(viewMatrix) * uSkyRotation * position;
     gl_Position = projectionMatrix * vec4(direction, 1.0);
     // Render at infinity. Translation and zoom cannot make star discs expand.
     gl_Position.z = gl_Position.w * 0.999999;
-    gl_PointSize = starSize * uPixelRatio;
+    // A tiny Gaussian core gives sub-pixel stars a smoother footprint in motion.
+    // Only bright stars need extra sprite area for a faint outer skirt.
+    vLight = smoothstep(1.4, 1.82, starSize);
+    float extent = 3.6 + 9.0 * vLight;
+    vRadius = extent / (0.45 + 0.43 * vLight);
+    gl_PointSize = extent * uPixelRatio;
     vColour = starColour;
   }
 `;
 const fragment = `
   uniform float uExposure;
   varying vec3 vColour;
+  varying float vRadius;
+  varying float vLight;
   void main() {
-    float radius = length(gl_PointCoord * 2.0 - 1.0);
-    float alpha = 1.0 - smoothstep(0.15, 1.0, radius);
-    if (alpha < 0.005) discard;
-    gl_FragColor = vec4(vColour * uExposure, alpha);
+    vec2 offset = (gl_PointCoord - 0.5) * vRadius;
+    float r2 = dot(offset, offset);
+    float alpha = exp(-0.56*r2) + 0.10*vLight*vLight*exp(-0.054*r2);
+    if (alpha < 0.002) discard;
+    gl_FragColor = vec4(vColour * uExposure * (1.32 + 0.48*vLight), min(1.0, alpha));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
 
-export function createStarfield(renderer, { resources, frameWork, autoStart = true } = {}) {
+export function createStarfield(renderer, { resources, frameWork, autoStart = true, surface = false,
+  onReady, onCatalogueError } = {}) {
   const group = new THREE.Group();
   group.name = 'HYG stars and Gaia sky';
+  group.renderOrder = -1000;
   let disposed = false, count = brightStars.length, fullCatalogue = false, galaxyReady = false;
   let catalogueFailed = false, galaxyFailed = false, day = null, exposure = 1, occupancy = 0;
   const abort = new AbortController();
@@ -68,7 +89,6 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
     uniforms: {
       uMap: { value: empty }, uExposure: { value: 1 }, uReady: { value: 0 },
       uSkyRotation: { value: rotation }, uGalactic: { value: equatorialToGalactic },
-      uBackground: { value: new THREE.Color('#07090b') },
     },
     vertexShader: `
       uniform mat3 uSkyRotation;
@@ -83,23 +103,28 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
     fragmentShader: `
       uniform sampler2D uMap;
       uniform mat3 uGalactic;
-      uniform vec3 uBackground;
       uniform float uExposure;
       uniform float uReady;
       varying vec3 vEquatorial;
       void main() {
         vec3 d = normalize(uGalactic * normalize(vEquatorial));
         vec2 uv = vec2(0.5 - atan(d.y, d.x) / 6.28318530718, 0.5 + asin(clamp(d.z, -1.0, 1.0)) / 3.14159265359);
-        vec3 sampleColour = texture2D(uMap, uv).rgb;
-        // Gaia's colour map is a processed observation; this is a muted display,
-        // not a physical radiance or human-eye exposure reconstruction.
-        vec3 diffuse = pow(sampleColour, vec3(1.25)) * 0.013 * uExposure * uReady;
-        gl_FragColor = vec4(uBackground + diffuse, 1.0);
-        #include <tonemapping_fragment>
+        // Differentiate the shorter arc across ±180°, not the full texture.
+        vec2 dx = dFdx(uv), dy = dFdy(uv);
+        dx.x -= floor(dx.x + 0.5);
+        dy.x -= floor(dy.x + 0.5);
+        vec3 sky = textureGrad(uMap, uv, dx, dy).rgb;
+        float lum = dot(sky, vec3(0.2126, 0.7152, 0.0722));
+        float level = pow(max(0.0, lum - 0.004), 0.91) * pow(uExposure, 1.55) * uReady;
+        vec3 hue = mix(vec3(1.0), clamp(sky / max(lum, 0.001), 0.5, 1.5), 0.41);
+        vec3 tint = mix(vec3(0.69, 0.87, 1.15), vec3(1.02, 1.0, 0.98), smoothstep(0.10, 0.73, lum));
+        // Fixed display curve shared by the ACES orbit and non-ACES ground scenes.
+        vec3 base = vec3(0.00032, 0.00065, 0.0019);
+        gl_FragColor = vec4(base + hue * tint * level * (0.011 + 0.020 * level), 1.0);
         #include <colorspace_fragment>
       }
     `,
-    side: THREE.BackSide, depthWrite: false, depthTest: false,
+    side: THREE.BackSide, depthWrite: false, toneMapped: false,
   }));
   dome.name = 'Gaia diffuse Milky Way';
   dome.frustumCulled = false;
@@ -135,9 +160,10 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
           const geometry = geometryFor(data.stars);
           points.geometry.dispose(); points.geometry = geometry;
           count = data.stars.length; fullCatalogue = true; catalogueFailed = false;
+          onReady?.();
         });
       })
-      .catch(() => { if (!disposed) catalogueFailed = true; })
+      .catch(() => { if (!disposed) { catalogueFailed = true; onCatalogueError?.(); } })
       .finally(() => { if (catalogueJob === job) catalogueJob = null; });
     catalogueJob = job;
     return job;
@@ -146,10 +172,21 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
     if (galaxyReady) return Promise.resolve();
     if (galaxyJob) return galaxyJob;
     galaxyFailed = false;
-    const galaxyUrl = '/solar-system/sky/gaia-edr3-diffuse.webp';
+    const [galaxyUrl, ...fallbacks] = galaxySources({
+      maxTextureSize: renderer.capabilities.maxTextureSize, height: renderer.domElement.height, surface,
+      compact: innerWidth <= 760 || matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4,
+    });
+    async function loadLocal() {
+      const loader = new THREE.TextureLoader();
+      for (const url of [galaxyUrl, ...fallbacks]) {
+        if (disposed) throw new Error('Sky disposed');
+        try { return await loader.loadAsync(url); } catch { /* try the smaller map */ }
+      }
+      throw new Error('Galactic map unavailable');
+    }
     const job = (resources
-      ? resources.texture(galaxyUrl, { priority: -10, timeout: 30000 })
-      : new THREE.TextureLoader().loadAsync(galaxyUrl))
+      ? resources.texture(galaxyUrl, { priority: -10, timeout: 60000, fallbacks })
+      : loadLocal())
       .then(texture => {
         if (disposed) { texture.dispose(); return; }
         return schedule('galaxy-upload', () => {
@@ -160,6 +197,8 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
           dome.material.uniforms.uMap.value.dispose();
           dome.material.uniforms.uMap.value = texture;
           galaxyReady = true; galaxyFailed = false;
+          if (surface) dome.material.uniforms.uReady.value = 1;
+          onReady?.();
         });
       })
       .catch(() => { if (!disposed) galaxyFailed = true; })
@@ -188,6 +227,14 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
     loadBackground,
     retryFailed,
     get ready() { return background || Promise.resolve(); },
+    updateSurface(localRotation, visibility) {
+      rotation.copy(localRotation);
+      exposure = visibility;
+      group.visible = visibility > 0;
+      points.material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+      points.material.uniforms.uExposure.value = visibility;
+      dome.material.uniforms.uExposure.value = visibility;
+    },
     update({ camera, date, physicalTime, dt, brightOccupancy = 0 }) {
       group.position.copy(camera.position);
       const nextDay = Math.floor(date / 86400000);
@@ -198,12 +245,13 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
       points.material.uniforms.uExposure.value = exposure;
       points.material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
       dome.material.uniforms.uExposure.value = exposure;
-      dome.material.uniforms.uReady.value = THREE.MathUtils.damp(dome.material.uniforms.uReady.value, galaxyReady ? 1 : 0, 0.65, dt);
+      dome.material.uniforms.uReady.value = THREE.MathUtils.damp(dome.material.uniforms.uReady.value, galaxyReady ? 1 : 0, 2.5, dt);
       return Math.abs(exposure - target) > .005 || (galaxyReady && dome.material.uniforms.uReady.value < .995);
     },
     snapshot: () => ({ mode: fullCatalogue ? 'catalogue' : 'bright-stars', count, catalogue: 'HYG v4.1', magnitudeLimit: 6.5,
-      galaxyReady, catalogueFailed, galaxyFailed, exposure, brightOccupancy: occupancy, maxStarSizeCss: 1.85,
-      epoch: 'J2000.0', frame: 'true ecliptic of simulation date', rotation: rotation.toArray() }),
+      galaxyReady, galaxyWidth: galaxyReady ? dome.material.uniforms.uMap.value.image.width : 0,
+      catalogueFailed, galaxyFailed, exposure, brightOccupancy: occupancy, maxStarCoreSigmaCss: 0.88,
+      epoch: 'J2000.0', frame: surface ? 'local horizon' : 'true ecliptic of simulation date', rotation: rotation.toArray() }),
     dispose() {
       disposed = true; abort.abort(); group.removeFromParent();
       points.geometry.dispose(); points.material.dispose();

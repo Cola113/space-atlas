@@ -61,24 +61,26 @@ try {
   {
     const shot = await capture();
     const value = (x, y) => shot.data[y * shot.info.width + x];
-    // Sky level well above the ring, then the brightest row within a few pixels of the
-    // ring line on the sunward side of the planet.
-    // The ring is a line a pixel or two wide at this opening angle, so a row average
-    // dilutes it into the sky. The peak within the band is the quantity that says whether
-    // the slab is lit; the sky is the same statistic measured well away from the ring.
-    const peakIn = (x0, x1, y0, y1) => {
+    // A single catalogue star can outshine the thin edge of the rings. Measure
+    // the brightest continuous 16-column stroke in each band, allowing a few
+    // pixels of vertical drift for the tilt. Stay above the terrain.
+    const strokePeak = (top, bottom) => {
       let peak = 0;
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (value(x, y) > peak) peak = value(x, y);
+      for (let y = top; y < bottom; y++) {
+        for (let x = 660; x <= 990 - 16; x++) {
+          let floor = 255;
+          for (let i = x; i < x + 16 && floor > peak; i++) {
+            let column = 0;
+            for (let j = y - 2; j <= y + 2; j++) column = Math.max(column, value(i, j));
+            floor = Math.min(floor, column);
+          }
+          peak = Math.max(peak, floor);
+        }
+      }
       return peak;
     };
-    const sky = peakIn(600, 950, 40, 140);
-    let ringPeak = 0, ringRow = 0;
-    for (let y = 250; y < 430; y++) {
-      let peak = 0;
-      for (let x = 660; x < 990; x++) if (value(x, y) > peak) peak = value(x, y);
-      if (peak > ringPeak) { ringPeak = peak; ringRow = y; }
-    }
-    report.push({ check: 'saturn-ring', skyPeak: sky, ringPeak, ringRow });
+    const sky = strokePeak(40, 140), ringPeak = strokePeak(250, 365);
+    report.push({ check: 'saturn-ring', skyStroke: sky, ringStroke: ringPeak });
     const span = system => system.regions.reduce((total, [, inner]) => Math.min(total, inner), Infinity);
     assert.ok(Math.abs(span(ringSystemFor('saturn')) - 66900) < 1, 'the shipped ring system no longer starts at the D ring');
     assert.ok(ringPeak > sky + 20, `the ring is not lit above the sky (ring peak ${ringPeak} vs sky peak ${sky})`);

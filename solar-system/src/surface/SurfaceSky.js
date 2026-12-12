@@ -4,8 +4,7 @@ import { surfaceFrame, surfaceSunDirection, angularDiameter, horizonAngles } fro
 import { physicalData } from '../physical-scale.js';
 import { AU_KM, physicalDefinitions } from '../physics/definitions.js';
 import { physicalState } from '../physics/state.js';
-import { brightStars } from '../sky-data/bright-stars.js';
-import { equatorialDirection, starAppearance } from '../sky-coordinates.js';
+import { createStarfield } from '../starfield.js';
 import { SurfaceExposure } from './SurfaceExposure.js';
 import { bindSkyDepth, skyDepthParameters } from './sky-depth.js';
 import { createBodyGeometry } from '../body-geometry.js';
@@ -56,8 +55,8 @@ const { smoothstep, clamp, degToRad } = THREE.MathUtils;
 const HOURS = 3600000;
 const WIND_CYCLE_HOURS = 72;
 
-// Terrain stays at 100 units, compact celestial meshes at 300–1200, stars at
-// 2000. Celestial fragment depth uses physical distances (see sky-depth.js).
+// Terrain stays at 100 units, compact celestial meshes at 300–1200, starfield
+// at infinity. Celestial fragment depth uses physical distances (see sky-depth.js).
 export const surfaceCameraRange = Object.freeze({near:10, far:3000});
 
 // Bound mesh coordinates inside the camera clip planes; physical fragment
@@ -126,6 +125,8 @@ export function solarVisibility(frame,parentRadiusKm,parentName) {
   return clamp(1-covered/Math.PI,0,1);
 }
 
+const opaqueSky = site => site.atmosphere === 'titan' || site.atmosphere === 'venus';
+
 export function surfaceLight(frame, site, referenceAltitude) {
   const altitude = horizonAngles(frame.targets.Sun.direction).altitude;
   let direct = smoothstep(altitude,-.3,3) * Math.max(0,Math.sin(degToRad(altitude)));
@@ -164,7 +165,7 @@ export function surfaceLight(frame, site, referenceAltitude) {
       + (site.atmosphere==='mars'?.065*smoothstep(altitude,-11.5,-.5)*(1-smoothstep(altitude,0,12))*eclipse:0)
       + (site.atmosphere==='titan'?.085*smoothstep(altitude,-15,-.5)*(1-smoothstep(altitude,0,14))*eclipse:0)
       + (site.atmosphere==='venus'?.08*smoothstep(altitude,-12,-.5)*(1-smoothstep(altitude,0,14))*eclipse:0), 0, 1.5),
-    stars:THREE.MathUtils.lerp(1.25,.35,smoothstep(direct*eclipse+moonlight,0,.15)) };
+    stars:opaqueSky(site) ? 0 : THREE.MathUtils.lerp(1.25,.35,smoothstep(direct*eclipse+moonlight,0,.15)) };
 }
 
 // The globe outline for a body, from the same model the solar-system view builds its mesh
@@ -176,7 +177,7 @@ export function skyGlobeGeometry(id, detailed) {
 
 export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLayerMap,groundMaterial,onCatalogueError,onCatalogueReady,signal,provider=physicalState,initialFrame,createProminences}) {
   const epoch=Date.parse(site.date), objects=new Map();
-  let frame=initialFrame || surfaceFrame(site,new Date(site.date),provider), stars, clouds, cloudLayer;
+  let frame=initialFrame || surfaceFrame(site,new Date(site.date),provider), clouds, cloudLayer;
   const referenceAltitude=site.referenceSolarAltitude??horizonAngles(frame.targets.Sun.direction).altitude;
   const exposure=new SurfaceExposure();
   let illumination;
@@ -186,25 +187,6 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   const light=new THREE.DirectionalLight('#ffffff',2.2);
   scene.add(ambient,light);
 
-  function makeStars(rows) {
-    const positions=[],colours=[],sizes=[];
-    for(const [,ra,dec,mag,bv] of rows){
-      positions.push(...equatorialDirection(ra,dec).multiplyScalar(2000).toArray());
-      const a=starAppearance(mag,bv);
-      colours.push(...a.colour.map(x=>x*a.brightness));sizes.push(a.size);
-    }
-    const geometry=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
-      .setAttribute('starColour',new THREE.Float32BufferAttribute(colours,3)).setAttribute('starSize',new THREE.Float32BufferAttribute(sizes,1));
-    const material=new THREE.ShaderMaterial({uniforms:{pixelRatio:{value:renderer.getPixelRatio()},rotation:{value:frame.rotation.clone()},exposure:{value:.35}},
-      vertexShader:`attribute vec3 starColour;attribute float starSize;uniform float pixelRatio;uniform mat3 rotation;varying vec3 vColour;
-        void main(){vColour=starColour;gl_Position=projectionMatrix*modelViewMatrix*vec4(rotation*position,1.);gl_PointSize=starSize*pixelRatio;}`,
-      fragmentShader:`uniform float exposure;varying vec3 vColour;
-        void main(){float a=1.-smoothstep(.1,1.,length(gl_PointCoord*2.-1.));gl_FragColor=vec4(vColour*exposure,a);
-        #include <colorspace_fragment>
-        }`,transparent:true,depthWrite:false});
-    const result=new THREE.Points(geometry,material);result.frustumCulled=false;result.renderOrder=-10;
-    scene.add(result);return result;
-  }
   function windMaterial(material, strength) {
     material.onBeforeCompile=shader=>{
       shader.uniforms.surfaceWindCycle=windCycle;
@@ -581,15 +563,15 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   if (tychoEcho) scene.add(tychoEcho.sprite);
   let easterTargets = { active: false, crystalPalace: null, tychoEcho: null };
 
-  stars=makeStars(brightStars);
-  fetch('/solar-system/sky/hyg-v41-mag65.json',{signal})
-    .then(r=>{if(!r.ok)throw new Error('catalogue');return r.json();})
-    .then(data=>{
-      if(signal.aborted)return;
-      const rows=Array.isArray(data)?data:data.stars;
-      if(!Array.isArray(rows))throw new Error('catalogue format');
-      scene.remove(stars);stars.geometry.dispose();stars.material.dispose();stars=makeStars(rows);onCatalogueReady();
-    }).catch(()=>{if(!signal.aborted)onCatalogueError();});
+  // The horizon frame already transforms J2000 equatorial vectors into the
+  // observer's basis. Applying the overview's ecliptic rotation here would
+  // rotate both the star catalogue and the Galactic plane twice.
+  const sky = opaqueSky(site) ? null :
+    createStarfield(renderer, { surface:true, onReady:onCatalogueReady, onCatalogueError });
+  if (sky) {
+    scene.add(sky.group);
+    signal.addEventListener('abort', () => sky.dispose(), { once:true });
+  }
 
   function update(time,camera,{resetExposure=false}={}) {
     frame=surfaceFrame(site,new Date(time),provider);
@@ -722,7 +704,6 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     if(groundMaterial.uniforms.wind)groundMaterial.uniforms.wind.value.copy(windCycle.value);
     if(resetExposure||!exposure.value)exposure.reset(illumination);
     advanceExposure(0);
-    stars.material.uniforms.rotation.value.copy(frame.rotation);
     const sun=frame.targets.Sun;
     // The shared arches follow the dated solar orientation. Their turbulence is illustrative.
     if (createProminences && !reducedMotion)
@@ -742,10 +723,10 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     if(!illumination)return;
     const display=exposure.update(illumination,elapsedSeconds);
     groundMaterial.uniforms.daylight.value=display.brightness;
-    stars.material.uniforms.exposure.value=display.stars;
-    if(site.atmosphere==='mars')stars.material.uniforms.exposure.value*=1-smoothstep(illumination.altitude,-11.5,2.5);
-    if(site.atmosphere==='earth')stars.material.uniforms.exposure.value*=1-smoothstep(illumination.altitude,-8,2);
-    if(site.atmosphere==='titan'||site.atmosphere==='venus')stars.material.uniforms.exposure.value=0;
+    let visibility=display.stars;
+    if(site.atmosphere==='mars')visibility*=1-smoothstep(illumination.altitude,-11.5,2.5);
+    if(site.atmosphere==='earth')visibility*=1-smoothstep(illumination.altitude,-8,2);
+    sky?.updateSurface(frame.rotation,visibility);
     if(atmosphere)atmosphere.material.uniforms.day.value=smoothstep(display.brightness,0,1);
     if(cloudLayer)cloudLayer.material.uniforms.daylight.value=display.brightness;
     if(cryoPlumes){
@@ -774,5 +755,6 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     advanceExposure,
     faceCamera:camera=>halo.quaternion.copy(camera.quaternion),
     getEasterEggTargets:()=>easterTargets,
+    starfieldSnapshot:()=>sky?.snapshot() ?? null,
   };
 }

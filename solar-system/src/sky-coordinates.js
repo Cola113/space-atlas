@@ -35,5 +35,5 @@ export function starAppearance(magnitude, colourIndex) {
   return { brightness, size, colour };
 }
 export function skyExposure(occupancy) {
-  return 1 - 0.78 * MathUtils.smoothstep(occupancy, 0.015, 0.32);
+  return 1 - 0.94 * MathUtils.smoothstep(occupancy, 0.008, 0.2);
 }

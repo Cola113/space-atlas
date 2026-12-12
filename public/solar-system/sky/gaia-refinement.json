@@ -1,0 +1,53 @@
+{
+  "source": "https://www.esa.int/ESA_Multimedia/Images/2020/12/The_colour_of_the_sky_from_Gaia_s_Early_Data_Release_32",
+  "observationSha256": "68fef2ee355015f84a43105bbf296f5a8d8b38d2fe8fe1a068ba1402e9ce5550",
+  "originalPixels": [
+    4000,
+    2000
+  ],
+  "credit": "ESA/Gaia/DPAC; acknowledgement: A. Moitinho.",
+  "license": "CC BY-SA 3.0 IGO",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/igo/",
+  "projection": "Galactic equirectangular; centre l=0,b=0; longitude increases to the left; north up",
+  "model": "gemini-nano-banana-3",
+  "provider": "RouteK",
+  "imageConfig": {
+    "task": "UPSCALE",
+    "imageSize": "8K"
+  },
+  "prompt": null,
+  "input": "Single official Gaia EDR3 PNG. Direct upsampling takes no text prompt.",
+  "response": {
+    "format": "jpeg",
+    "pixels": [
+      11520,
+      5760
+    ],
+    "sha256": "d8304c81b567fa34d002e3fb5d2e8bf510405960ccc8da593f8909ae67eb31fe"
+  },
+  "processing": "Median and Gaussian filtered Gaia EDR3 base, isolated peak suppression, registered AI luminance band limited to +/-7 of 255 before rounding, pole and wrap correction, WebP Q91. Display detail only, not additional observations.",
+  "meanAbsoluteDetail": 0.335,
+  "outputs": [
+    {
+      "name": "gaia-edr3-8k.webp",
+      "width": 8192,
+      "height": 4096,
+      "bytes": 2098644,
+      "sha256": "fa9c355931c883522c0c4c703eab19ed513b12683ef281e6531d3a74b2f03124"
+    },
+    {
+      "name": "gaia-edr3-4k.webp",
+      "width": 4096,
+      "height": 2048,
+      "bytes": 865090,
+      "sha256": "848f180295a289ae225ad38be1556a9cbb7ec8a2e15a66630d812a226f4ff624"
+    },
+    {
+      "name": "gaia-edr3-2k.webp",
+      "width": 2048,
+      "height": 1024,
+      "bytes": 305408,
+      "sha256": "b936be256ae22224f97cd6413114cead698066238f9a3aa86a3f29480a17daad"
+    }
+  ]
+}

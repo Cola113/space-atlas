@@ -154,6 +154,7 @@ test('upgraded Titan, Venus, Pluto, Triton, and Earth surface atmospheres and sk
     const deepNight = surfaceLight(sunFrameAt(-25), site, 25);
     const twilight = surfaceLight(sunFrameAt(-4), site, 25);
     const noon = surfaceLight(sunFrameAt(35), site, 25);
+    assert.deepEqual([deepNight.stars, twilight.stars, noon.stars], [0, 0, 0], `${atmo} must hide both sky layers`);
     assert.ok(Math.abs(deepNight.brightness - 0.025) < 1e-6, `${atmo} deep night should sit at nightFloor`);
     assert.ok(twilight.brightness > deepNight.brightness + 0.03, `${atmo} twilight should lift ground gently`);
     assert.ok(noon.brightness > twilight.brightness * 4, `${atmo} noon should dominate twilight`);
@@ -162,6 +163,5 @@ test('upgraded Titan, Venus, Pluto, Triton, and Earth surface atmospheres and sk
   // Verify SurfaceSky keeps opaque Titan/Venus skies free of star bleed and shares orbital limb shells.
   const skySrc = await readFile(new URL('../src/surface/SurfaceSky.js', import.meta.url), 'utf8');
   assert.ok(skySrc.includes('createPlanetaryAtmosphereShell('));
-  assert.ok(skySrc.includes("if(site.atmosphere==='titan'||site.atmosphere==='venus')stars.material.uniforms.exposure.value=0;"));
   assert.ok(skySrc.includes("['earth','mars','pluto','triton'].includes(site.atmosphere)?THREE.AdditiveBlending:THREE.NormalBlending"));
 });
