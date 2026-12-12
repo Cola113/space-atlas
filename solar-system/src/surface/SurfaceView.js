@@ -163,8 +163,8 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       syncSurfaceEasterState();
     }, { signal: events.signal });
   }
-  let lastFrame = null, lastDraw = -Infinity, lastSkyUpdate = -Infinity, skyTime = null, lastOrbit = null, dirty = true, lastReadout = '';
-  let resetExposure = true, exposureElapsed = 0;
+  let lastFrame = null, skyTime = null, lastOrbit = null, resetExposure = true;
+  let lastReadout = '', lastControls = '';
   const initialPitch = () => {
     if (site.siteId === 'moon-tycho') {
       if (innerHeight < 540) return site.initialPitch + 2;
@@ -227,7 +227,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       await gate.retry();
       if(disposed)return;
       if(!loaded){journey.enter('preparing');void load();}
-      else {lastSkyUpdate=-Infinity;invalidate();}
+      else invalidateSky();
     } catch { /* The persistent notice keeps the retry reachable. */ }
   });
   function setClockPanel(open, focus=true) {
@@ -245,7 +245,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   function info(open, focus = true) {
     $('.surface-details').hidden = !open;
     $('.surface-info-button').setAttribute('aria-expanded',String(open));
-    if(open){setClockPanel(false,false);setAimPanel(false,false);}
+    if(open){setClockPanel(false,false);setAimPanel(false,false);updateReadout();}
     if(focus)(open?$('.surface-details-close'):$('.surface-info-button')).focus();
   }
   function dispose() {
@@ -293,7 +293,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     magnification=next;
     camera.zoom=magnification;camera.updateProjectionMatrix();
     $('.surface-optics').textContent=`${displayMagnification()}× · 纵向视场 ${telescopeFieldOfView(magnification).toFixed(1)}°`;
-    root.dataset.magnification=String(magnification);lastSkyUpdate=-Infinity;invalidate();
+    root.dataset.magnification=String(magnification);invalidateSky();
   }
   listen($('.surface-share'), 'click', async () => {
     const link = observationURL(location.origin, { kind: 'surface', site: site.siteId, date: clock.time,
@@ -305,40 +305,42 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     clock.tick(performance.now(),journey.phase==='landed'&&!document.hidden);
     clock.setRate(simulationRates[Number(event.target.value)]);
     onRateChange?.(clock.rate);
-    updateReadout();
     invalidate();
   });
   listen($('.surface-pause'),'click',()=>{
     clock.tick(performance.now(),journey.phase==='landed'&&!document.hidden);
-    clock.playing=!clock.playing;clock.suspend();lastFrame=null;exposureElapsed=0;invalidate();
+    clock.playing=!clock.playing;clock.suspend();lastFrame=null;invalidate();
     onPlayingChange?.(clock.playing);
   });
   listen($('.surface-direction'),'click',()=>{
     clock.tick(performance.now(),journey.phase==='landed'&&!document.hidden&&!gate.blocked);
     clock.setDirection(-clock.direction);onDirectionChange?.(clock.direction);
     // A failed year ahead must not trap a user who reverses into available data.
-    gate.check(new Date(clock.time));lastFrame=null;exposureElapsed=0;
-    updateReadout();invalidate();
+    gate.check(new Date(clock.time));lastFrame=null;invalidate();
   });
-  listen($('.surface-rewind'),'click',()=>{clock.reset();lastSkyUpdate=-Infinity;resetExposure=true;exposureElapsed=0;invalidate();});
+  listen($('.surface-rewind'),'click',()=>{clock.reset();resetExposure=true;invalidateSky();});
   listen(document,'visibilitychange',()=>{
-    clock.suspend();lastFrame=null;exposureElapsed=0;
+    clock.suspend();lastFrame=null;
     if(document.hidden){cancelAnimationFrame(raf);raf=0;}else invalidate();
   });
 
   function updateReadout() {
-    const time=new Date(clock.time).toISOString().replace('T',' ').slice(0,19)+' UTC';
+    const iso=new Date(clock.time).toISOString();
+    const time=iso.replace('T',' ').slice(0,19)+' UTC';
     if(time!==lastReadout){
       lastReadout=time;$('.surface-time-readout').textContent=time;
-      $('.surface-time-readout').dateTime=new Date(clock.time).toISOString();
+      $('.surface-time-readout').dateTime=iso;
       $('.surface-details-time').textContent=time;
-      const parent=frame?.targets[site.parent];
-      if(parent){
+    }
+    const parent=frame?.targets[site.parent];
+    if(parent && !$('.surface-details').hidden){
       $('.surface-accuracy').textContent=frame.accuracy;
       $('.surface-parent-data').textContent=`${deg(angularDiameter(site.parentRadiusKm,parent.distanceKm)).toFixed(2)}° / ${horizonAngles(parent.direction).altitude.toFixed(1)}°`;
       $('.surface-sun-data').textContent=`${horizonAngles(frame.targets.Sun.direction).altitude.toFixed(1)}°`;
-      }
     }
+    const controls=`${clock.playing}/${clock.direction}/${clock.rate}/${gate.blocked}`;
+    if(controls===lastControls)return;
+    lastControls=controls;
     const direction=simulationDirectionLabel(clock.direction);
     $('.surface-time-toggle').textContent=gate.blocked?'星历未就绪 · 时间暂缓':`${clock.playing?'时间设置':'已暂停'} · ${direction} ${formatSimulationRate(clock.rate)}`;
     $('.surface-direction').textContent=`时间方向 · ${direction}`;
@@ -359,6 +361,8 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     camera.lookAt(lookDirection(heading,pitch-(1-settle)*10));
     if(settle<1)camera.rotateZ(rad((1-settle)*.8));
     camera.updateMatrixWorld();
+  }
+  function updateLabels() {
     $('.surface-bearing strong').textContent = `${compass(heading)} ${heading.toFixed(0)}°`;
     root.dataset.heading = heading.toFixed(2); root.dataset.pitch = pitch.toFixed(2);
     const parent=frame.targets[site.parent];
@@ -486,11 +490,10 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     journey.tick(dt);
     if(journey.phase==='closed'){const finalTime=clock.time;dispose();onClosed(finalTime);return;}
     const sample=journey.sample(), interactive=journey.phase==='landed';
-    if(interactive&&clock.playing)exposureElapsed+=dt/1000;
     if (haze && interactive && clock.playing && !gate.blocked && hazeEnabled && !reducedMotion) hazeTime += dt / 1000 * hazeRate;
     clock.tick(now,interactive&&!gate.blocked);
     if(root.dataset.phase!==journey.phase){
-      root.dataset.phase=journey.phase;dirty=true;
+      root.dataset.phase=journey.phase;
       root.dataset.ready=String(interactive);
       for(const selector of ['.surface-footer','.surface-details','.surface-clock-panel'])$(selector).inert=!interactive;
       $('.surface-info-button').disabled=!interactive;
@@ -510,24 +513,30 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       pitch=THREE.MathUtils.lerp(motion.pitch,motion.targetPitch,ease);
       if(t===1) motion=null;
     }
-    if(loaded&&sample.surface&&(dirty||motion||!interactive||now-lastDraw>=33)){
-      updateCamera(sample.settle);
-      if((skyTime!==clock.time&&(now-lastSkyUpdate>=50||dirty))||lastSkyUpdate===-Infinity){
-        frame=sky.update(clock.time,camera,{resetExposure});skyTime=clock.time;lastSkyUpdate=now;resetExposure=false;
-        syncSurfaceEasterState();
-        updateEasterHud();
-      }
-      updateOccator();
-      sky.advanceExposure(exposureElapsed);exposureElapsed=0;
-      sky.faceCamera(camera);updateReadout();renderer.render(scene,camera);
-      lastDraw=now;dirty=false;
+    if(loaded&&sample.surface){
+      drawSurface(sample.settle,interactive&&clock.playing&&!gate.blocked ? dt/1000 : 0);
       if (interactive && finishSurfaceLoading) {
         const finish = finishSurfaceLoading;
         finishSurfaceLoading = null;
         finish();
       }
     }
-    if(motion||['approach','settling','departing','retreating'].includes(journey.phase)||(interactive&&clock.playing&&!gate.blocked))schedule();
+    if(motion||['approach','settling','departing','retreating'].includes(journey.phase)||(interactive&&clock.playing&&!gate.blocked))invalidate();
+  }
+  function drawSurface(settle=1,elapsedSeconds=0) {
+    updateCamera(settle);
+    // Sample the sky and project its labels at the same instant on every
+    // playback frame. Camera-only redraws can reuse the paused sky.
+    if(skyTime!==clock.time){
+      frame=sky.update(clock.time,camera,{resetExposure,elapsedSeconds});
+      skyTime=clock.time;
+      resetExposure=false;
+      syncSurfaceEasterState();
+    } else sky.faceCamera(camera);
+    updateOccator();
+    updateReadout();
+    updateLabels();
+    renderer.render(scene,camera);
   }
   function updateOccator() {
     if (!haze || !frame) return;
@@ -538,8 +547,8 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     const readout = $('.surface-occator-state');
     if (readout.textContent !== status) readout.textContent = status;
   }
-  function schedule(){if(!raf&&!disposed&&!document.hidden)raf=requestAnimationFrame(render);}
-  function invalidate(){dirty=true;schedule();}
+  function invalidate(){if(!raf&&!disposed&&!document.hidden)raf=requestAnimationFrame(render);}
+  function invalidateSky(){skyTime=null;invalidate();}
   function aim(targetHeading,targetPitch) {
     const delta=THREE.MathUtils.euclideanModulo(targetHeading-heading+180,360)-180;
     const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:950;
@@ -634,7 +643,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       if(disposed)return;
       if(time===null){notice('未来两个当地太阳日内，太阳仍未升到适合观景的高度。');return;}
       if(!clock.setTime(time)){notice('寻找日照所需的星历未加载，请再次点击日照重试。');return;}
-      lastSkyUpdate=-Infinity;resetExposure=true;exposureElapsed=0;
+      skyTime=null;resetExposure=true;
     } catch(error) {
       if(disposed)return;
       notice(error instanceof MissingEphemerisError?'寻找日照所需的星历未加载，请再次点击日照重试。':'暂时无法查找下一次日照。');
@@ -789,15 +798,14 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       syncSurfaceEasterState();
       sky=createSurfaceSky({scene,renderer,site,groundMaterial:dome.material,signal:events.signal,provider,initialFrame:frame,
         createProminences:showSolarActivity?createSolarProminences:undefined,
-        onCatalogueReady:()=>{lastSkyUpdate=-Infinity;invalidate();},
+        onCatalogueReady:invalidateSky,
         onCatalogueError:()=>{notice('完整星表暂未加载，已显示主要亮星。');invalidate();}});
       finishSurfaceLoading = () => {
         const apply = (pending, update) => {
           void pending?.then(value=>{
             if (value && !disposed && journey.phase === 'landed') {
               update(value);
-              lastSkyUpdate=-Infinity;
-              invalidate();
+              invalidateSky();
             }
           }).catch(()=>{});
         };
@@ -855,7 +863,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       });
       listen($('.surface-photo'),'click',()=>{
         if(!loaded||journey.phase!=='landed')return;
-        updateCamera();frame=sky.update(clock.time,camera);updateOccator();renderer.render(scene,camera);
+        drawSurface();
         const photo=document.createElement('canvas');photo.width=canvas.width;photo.height=canvas.height;
         const context=photo.getContext('2d');context.drawImage(canvas,0,0);
         const scale=photo.width/innerWidth;

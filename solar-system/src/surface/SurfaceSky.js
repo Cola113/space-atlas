@@ -573,7 +573,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     signal.addEventListener('abort', () => sky.dispose(), { once:true });
   }
 
-  function update(time,camera,{resetExposure=false}={}) {
+  function update(time,camera,{resetExposure=false,elapsedSeconds=0}={}) {
     frame=surfaceFrame(site,new Date(time),provider);
     const active2077 = isSongbird2077Active(frame.date);
     const l1 = active2077 && crystalPalaceSky ? computeEarthMoonL1(frame, { halo: true }) : null;
@@ -703,7 +703,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     if(groundMaterial.uniforms.eclipse)groundMaterial.uniforms.eclipse.value=illumination.eclipse;
     if(groundMaterial.uniforms.wind)groundMaterial.uniforms.wind.value.copy(windCycle.value);
     if(resetExposure||!exposure.value)exposure.reset(illumination);
-    advanceExposure(0);
+    advanceExposure(elapsedSeconds);
     const sun=frame.targets.Sun;
     // The shared arches follow the dated solar orientation. Their turbulence is illustrative.
     if (createProminences && !reducedMotion)

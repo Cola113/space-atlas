@@ -90,7 +90,9 @@ window.inspectDepth=async ({foreground,satellite=false})=>{
     ['io',b('Io','jupiter',[0,0,-au-(foreground?300000:1100000)],1800)]
   ]:[
     ['test',b('Test','sun',[0,0,au],1)],['sun',b('Sun',null,[0,0,0],695700)],
-    ['mercury',b('Mercury','sun',[0,0,(foreground?.3:-.3)*au],695700*1.5)]
+    // A catalogue id such as Mercury would pick up its measured semi-axes
+    // instead of this synthetic sphere's radius, leaving the Sun uncovered.
+    ['occluder',b('Occluder','sun',[0,0,(foreground?.3:-.3)*au],695700*1.5)]
   ];
   const provider={frame:()=>({bodies:new Map(bodies),time:{timescaleNote:'Synthetic depth fixture'},accuracy:'Synthetic depth fixture'})};
   const site={id:'test',date:date.toISOString(),parent:satellite?'Jupiter':'Sun',parentRadiusKm:satellite?70000:695700,latitude:0,longitude:0};
