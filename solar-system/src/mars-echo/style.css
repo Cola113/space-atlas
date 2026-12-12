@@ -1,0 +1,207 @@
+#mars-echo { --echo-earth: 74px; --echo-end: 54px; }
+.echo-config, .echo-actions, .echo-time-row, .echo-epoch, .echo-readout, .echo-epoch strong {
+  display: flex;
+  align-items: center;
+}
+.echo-config, .echo-actions, .echo-time-row, .echo-readout { justify-content: space-between; gap: 8px; }
+.echo-config { padding: 14px var(--op-edge); }
+.echo-config > div { display: flex; gap: 6px; }
+.echo-sky {
+  position: relative;
+  background:
+    radial-gradient(ellipse at left, #102a4570, transparent 56%),
+    radial-gradient(ellipse at 90% 10%, #4a291f33, transparent 55%),
+    #040811;
+  border-block: 1px solid var(--op-line);
+}
+.echo-sky::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 16px 44px, #ffffff70 .6px, transparent 1px) 0 0 / 111px 119px,
+    radial-gradient(circle at 41px 15px, #9ab9ff47 .5px, transparent 1px) 0 0 / 73px 51px,
+    radial-gradient(circle at 63px 32px, #ffdfa735 .7px, transparent 1px) 0 0 / 184px 81px;
+}
+.echo-line {
+  padding: 16px var(--op-edge);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 174px;
+  align-items: center;
+  gap: clamp(15px, 4vw, 35px);
+  position: relative;
+}
+.echo-line + .echo-line { border-top: 1px solid var(--op-line); }
+.echo-epoch { gap: 10px; font: 12px/1.3 var(--op-mono); color: #cedbea; }
+.echo-epoch strong {
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 7px;
+  background: #27415b;
+  color: #dff1ff;
+  font-size: 13px;
+}
+.echo-epoch .echo-km { margin-left: auto; color: #bdcde1; font-size: 12px; }
+.echo-route {
+  display: flex;
+  align-items: center;
+  height: calc(var(--echo-earth) + 4px);
+  margin: 2px calc(var(--echo-end) / 2) 2px calc(var(--echo-earth) / 2);
+  background: linear-gradient(to right, #b6c9e32e 1px, transparent 1px) left center / 10% 6px repeat-x;
+}
+.echo-path { height: 24px; position: relative; --where: 0%; }
+.echo-path img { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.echo-origin { left: 0; width: var(--echo-earth); filter: drop-shadow(0 0 8px #4782e474); }
+.echo-target { left: 100%; width: var(--echo-end); filter: drop-shadow(0 0 6px #ffb77a51); }
+.echo-path i { display: block; position: absolute; }
+.echo-line { --signal-color: var(--op-accent); }
+.echo-path { --out: var(--where); --back: 100%; }
+.echo-line:is([data-phase="returning"], [data-phase="returned"], [data-phase="arrived"]) {
+  --signal-color: var(--op-warm);
+}
+.echo-line:is([data-phase="returning"], [data-phase="returned"], [data-phase="arrived"]) .echo-path {
+  --out: 100%;
+  --back: var(--where);
+}
+.echo-out, .echo-in {
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: #95acc742;
+}
+.echo-out { top: 5px; }
+.echo-in { bottom: 5px; }
+.echo-out::before, .echo-in::before { content: ''; position: absolute; inset: 0; }
+.echo-out::before { background: linear-gradient(90deg, #5da3da96, #93dbff); width: var(--out); }
+.echo-in::before { background: linear-gradient(90deg, #ffd097, #d67a4c8c); left: var(--back); }
+.echo-pulse {
+  top: 5px;
+  left: var(--where);
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: white;
+  color: var(--signal-color);
+  box-shadow: 0 0 0 2px currentColor, 0 0 11px 4px currentColor, 0 0 25px currentColor;
+}
+.echo-pulse::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  position: absolute;
+  top: 0;
+  left: 18px;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
+}
+.echo-line[data-phase="returning"] .echo-pulse::after { left: -17px; transform: rotate(-135deg); }
+.echo-line:is([data-phase="returning"],[data-phase="returned"]) .echo-pulse { top: 18px; }
+.echo-line:is([data-phase="returned"],[data-phase="arrived"],[data-phase="start"]) .echo-pulse {
+  top: 50%;
+  width: var(--echo-earth);
+  height: var(--echo-earth);
+  border: 1px solid;
+  background: transparent;
+  box-shadow: 0 0 15px #ffffff29;
+}
+.echo-line[data-phase="arrived"] .echo-pulse { width: var(--echo-end); height: var(--echo-end); }
+.echo-line:is([data-phase="returned"],[data-phase="arrived"],[data-phase="start"]) .echo-pulse::after { display: none; }
+.echo-readout { font-size: 12px; color: var(--op-label); }
+.echo-readout span { display: inline-flex; align-items: center; gap: 5px; }
+.echo-readout small { font-size: inherit; }
+.echo-readout img { width: 22px; height: 22px; }
+.echo-readout strong { font-size: 13px; font-weight: 600; color: var(--signal-color); }
+.echo-stops { display: grid; gap: 8px; }
+.echo-stops button { display: grid; gap: 0; justify-items: start; justify-content: stretch; line-height: 1.4; }
+.echo-stops button span { color: #b6c6dc; font-size: 12px; }
+.echo-stops button b { font-size: 16px; font-weight: 600; }
+.echo-timer { padding: 16px var(--op-edge); }
+.echo-time-row { color: var(--op-label); font-size: 13px; }
+.echo-dial { font-size: 21px; font-weight: 600; color: white; margin-left: 8px; }
+.echo-actions { justify-content: start; }
+.echo-actions .echo-compare { margin-left: auto; color: var(--op-accent); }
+.echo-timer p { margin-top: 10px; font-size: 12px; }
+@media (max-width: 680px) {
+  #mars-echo { --echo-earth: 56px; --echo-end: 42px; }
+  .echo-config { padding-block: 10px; flex-wrap: wrap; }
+  .echo-config > div { flex: 1; }
+  .echo-config > div button { flex: 1; }
+  .echo-config button { font-size: 12px; padding-inline: 8px; }
+  .echo-line { grid-template-columns: 1fr; padding-block: 10px; gap: 9px; }
+  .echo-epoch { gap: 6px; font-size: 11px; }
+  .echo-epoch .echo-km { font-size: 11px; }
+  .echo-readout { font-size: 11px; }
+  .echo-readout strong { font-size: 12px; }
+  .echo-stops { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .echo-stops button { padding: 6px; justify-items: center; }
+  .echo-stops button span { font-size: 11px; }
+  .echo-stops button b { font-size: 14px; }
+  .echo-timer { padding-block: 11px; }
+  .echo-timer p span { display: block; }
+  .echo-actions .optics-play { min-width: 93px; }
+  .echo-actions button { font-size: 12px; }
+  .echo-time-row { font-size: 12px; }
+  .echo-dial { font-size: 18px; }
+}
+@media (max-width: 359px) {
+  .echo-config .echo-date-toggle { width: 100%; }
+  .echo-epoch { flex-wrap: wrap; }
+  .echo-readout { flex-wrap: wrap; row-gap: 2px; }
+  .echo-actions button { padding-inline: 6px; }
+}
+@media (min-width: 550px) and (max-height: 500px) {
+  #mars-echo { --echo-earth: 48px; --echo-end: 36px; }
+  .echo-layout { display: grid; grid-template-columns: minmax(0, 1fr) 210px; }
+  .echo-sky { grid-column: 1; grid-row: 1 / 3; display: grid; align-content: space-evenly; border: none; }
+  .echo-config { grid-column: 2; grid-row: 1; display: grid; padding: 8px 12px 0; gap: 5px; }
+  .echo-config button { flex: 1; font-size: 12px; padding-inline: 6px; }
+  .echo-line { grid-template-columns: minmax(0, 1fr) 103px; gap: 10px; padding: 8px 12px; }
+  .echo-stops { grid-template-columns: 1fr; align-content: center; }
+  .echo-stops button { padding: 4px 6px; justify-items: center; }
+  .echo-stops button b { font-size: 14px; }
+  .echo-epoch, .echo-epoch .echo-km, .echo-readout, .echo-time-row { font-size: 11px; }
+  .echo-epoch { gap: 4px; flex-wrap: wrap; }
+  .echo-readout { flex-wrap: wrap; row-gap: 0; }
+  .echo-readout img { width: 17px; height: 17px; }
+  .echo-timer p span { display: inline; }
+  .echo-readout strong { font-size: 12px; }
+  .echo-dial { font-size: 17px; }
+  .echo-limit { display: none; }
+  .echo-timer { padding: 4px 12px 10px; }
+  .echo-actions { flex-wrap: wrap; gap: 5px; }
+  .echo-actions .echo-compare { flex-basis: 100%; }
+  .echo-actions button { flex: 1; font-size: 12px; padding: 4px; }
+  .echo-timer p { font-size: 11px; line-height: 1.5; margin-top: 6px; }
+}
+@media (min-width: 550px) and (max-width: 660px) and (max-height: 500px) {
+  .echo-layout { grid-template-columns: minmax(0, 1fr) 185px; }
+  .echo-config, .echo-timer { padding-inline: 7px; }
+  .echo-line { grid-template-columns: minmax(0, 1fr) 89px; padding-inline: 8px; }
+  .echo-epoch, .echo-epoch .echo-km, .echo-readout, .echo-readout strong { font-size: 10px; }
+  .echo-stops button { padding: 4px 2px; font-size: 11px; }
+  .echo-stops button b { font-size: 13px; }
+}
+@media (max-width: 420px) and (max-height: 710px) {
+  #mars-echo { --echo-earth: 43px; --echo-end: 32px; }
+  .echo-stops button { padding-block: 3px; }
+  .echo-line { padding-block: 7px; gap: 5px; }
+  .echo-route { margin-block: 1px; }
+  .echo-readout, .echo-readout strong { font-size: 10px; }
+  .echo-readout img { width: 15px; height: 15px; }
+  .echo-config { padding-block: 7px; gap: 5px; }
+  .echo-timer { padding-block: 6px; }
+}
+@media (max-width: 359px) and (max-height: 660px) {
+  .echo-config > div { gap: 3px; }
+  .echo-config button { padding-inline: 3px; font-size: 11px; }
+  .echo-config .echo-date-toggle { width: auto; }
+  .echo-time-row { font-size: 11px; }
+}
+@media (max-height: 375px) and (min-width: 550px) {
+  .echo-timer p { font-size: 10px; }
+  .echo-timer p span { display: none; }
+}

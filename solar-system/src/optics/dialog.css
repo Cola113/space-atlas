@@ -1,0 +1,119 @@
+dialog.optics-dialog {
+  --op-edge: clamp(15px, 3vw, 28px);
+  --op-label: #a6b7cb;
+  --op-accent: #94d3ff;
+  --op-warm: #ffbf8d;
+  --op-line: rgba(177, 202, 230, 0.17);
+  --op-mono: var(--nasa-font-mono, ui-monospace, monospace);
+  color-scheme: dark;
+  color: var(--nasa-text, #f5f7fa);
+  font: 14px/1.5 var(--nasa-font-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  width: min(870px, calc(100vw - 30px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--op-line);
+  border-radius: 16px;
+  background: #0b1019;
+  box-shadow: var(--nasa-shadow-lg);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+dialog.optics-dialog[open] { display: flex; flex-flow: column; }
+dialog.optics-dialog::backdrop { background: rgba(1, 4, 9, 0.78); backdrop-filter: blur(7px); }
+.optics-dialog .optics-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 8px;
+  padding: 15px calc(var(--op-edge) - 7px) 14px var(--op-edge);
+  background: linear-gradient(110deg, #111c2c, #0c111a 70%);
+  border-bottom: 1px solid var(--op-line);
+}
+.optics-heading small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--op-label);
+  font: 11px/1.5 var(--op-mono);
+  letter-spacing: .085em;
+}
+.optics-heading small::before { content: ''; width: 17px; height: 2px; background: var(--nasa-signal, #fc3d21); }
+.optics-dialog .optics-heading h2 { font-size: clamp(19px, 3vw, 24px); line-height: 1.35; font-weight: 600; margin: 4px 0 0; }
+.optics-dialog .optics-scroll {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #455263 #0b1019;
+}
+.optics-dialog p { font-size: 13px; line-height: 1.7; color: var(--op-label); margin: 0; }
+.optics-dialog button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 7px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--op-line);
+  color: #d9e8f7;
+  background: rgba(175, 205, 245, .045);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.optics-dialog button:hover:enabled { background: #213044; color: #fff; }
+.optics-dialog button[aria-pressed="true"] { background: #183149; color: #cceaff; border-color: #5c95c1; }
+.optics-dialog button[aria-pressed="true"]:hover { background: #224563; }
+.optics-dialog button[data-dismiss] {
+  width: 44px;
+  min-height: 44px;
+  font-size: 26px;
+  line-height: 1;
+  background: none;
+  border-color: transparent;
+  color: #cfddf1;
+}
+.optics-dialog button.optics-play { min-width: 105px; color: #0a1320; background: #eef4ff; font-weight: 600; }
+.optics-dialog button.optics-play:hover:enabled { color: #07111b; background: #c7e6fc; }
+.optics-dialog :is(button, input, a, summary):focus-visible { outline: 2px solid #f5f8ff; outline-offset: 2px; }
+.optics-dialog input[type="range"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--op-accent);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.optics-dialog .optics-note { padding: 10px var(--op-edge) 12px; border-top: 1px solid var(--op-line); }
+.optics-dialog .optics-note summary { padding: 7px 0; font-size: 12px; color: var(--op-label); cursor: pointer; }
+.optics-dialog .optics-note p { max-width: 68ch; margin: 6px 0; }
+.optics-dialog .optics-note a { color: var(--op-accent); text-underline-offset: 3px; }
+@media (max-width: 610px), (max-height: 455px) {
+  dialog.optics-dialog {
+    --op-edge: 14px;
+    width: min(870px, calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 13px;
+  }
+  .optics-dialog .optics-heading { padding-block: 8px; }
+  .optics-dialog .optics-heading small { font-size: 10px; }
+  .optics-dialog button { padding-inline: 10px; }
+  .optics-dialog .optics-note { padding-block: 5px; }
+}
+@media (max-height: 455px) {
+  .optics-dialog .optics-heading { padding-block: 1px; }
+  .optics-dialog .optics-heading h2 { font-size: 17px; margin: 0; }
+  .optics-dialog .optics-heading > div { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.optics-dialog::backdrop { backdrop-filter: none; }
+}
