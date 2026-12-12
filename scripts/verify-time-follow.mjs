@@ -15,6 +15,29 @@ async function settle(){await page.waitForFunction(()=>{const s=window.solarAtla
 async function select(id){await page.locator('#atlas-tab').click();await page.locator('#atlas-search').fill(id);await page.locator(`.atlas-item[data-body="${id}"]`).click();await settle();}
 async function play(value){const s=await snap();if(s.playing!==value)await page.locator('#play-toggle').click();await page.waitForTimeout(100);}
 async function advance(ms=500){const start=(await snap()).date;await page.waitForTimeout(ms);const s=await snap();assert.ok(s.date!==start,'date does not advance');return s;}
+async function verifySurfacePlayback(direction){
+  // Check each clock step, independent of the browser's actual refresh rate.
+  const samples=await page.evaluate(async()=>{
+    const frames=[];
+    for(let i=0;i<=20;i++){
+      await new Promise(requestAnimationFrame);
+      const {date,surface}=window.solarAtlas.snapshot();
+      frames.push({date,localDate:surface.date,stars:surface.starfield.rotation,sun:surface.targets.Sun.direction});
+    }
+    return frames;
+  });
+  let steps=0;
+  for(let i=1;i<samples.length;i++){
+    const previous=samples[i-1],current=samples[i];
+    assert.equal(current.date,current.localDate,'surface and orbit clocks disagree');
+    if(current.date===previous.date)continue;
+    assert.ok((current.date-previous.date)*direction>0,'surface time advanced in the wrong direction');
+    assert.notDeepEqual(current.stars,previous.stars,'starfield held while the clock advanced');
+    assert.notDeepEqual(current.sun,previous.sun,'Sun held while the clock advanced');
+    steps++;
+  }
+  assert.ok(steps>1,'too few surface clock steps to check sky motion');
+}
 async function followDrift(){await page.waitForTimeout(600);const start=await snap();const end=await advance(600);const drift=local(start).distanceTo(local(end));assert.ok(drift<.002,`follow drift ${drift}`);assert.ok(quat(body(start).orientation).angleTo(quat(body(end).orientation))>1e-5,'body stopped rotating');return drift;}
 async function timeMenu(){await page.locator('#time-settings-toggle').click();assert.equal(await page.locator('#time-settings').getAttribute('open'),'');}
 async function verifyBounds(selector){const r=await page.locator(selector).boundingBox();const vp=page.viewportSize();assert.ok(r&&r.x>=-.1&&r.y>=-.1&&r.x+r.width<=vp.width+.1&&r.y+r.height<=vp.height+.1,`${selector} ${JSON.stringify(r)}`);return r;}
@@ -52,9 +75,9 @@ for(const testCase of [['desktop',1440,900,1],['phone',390,844,3],['tablet',800,
  await page.locator('.surface-time-toggle').click();await page.locator('.surface-direction').scrollIntoViewIfNeeded();await verifyBounds('.surface-direction');
  await page.locator('.surface-direction').click();assert.equal((await snap()).surface.direction,1);assert.equal((await snap()).direction,1);assert.equal((await snap()).surface.date,departure.date);
  await page.locator('.surface-clock-close').click();assert.equal(await page.locator('.surface-time-toggle').evaluate(e=>document.activeElement===e),true);
- await page.locator('.surface-pause').click();await page.waitForTimeout(500);await page.locator('.surface-pause').click();let ground=(await snap()).surface;assert.ok(ground.date>departure.date);assert.equal((await snap()).playing,false);
+ await page.locator('.surface-pause').click();await verifySurfacePlayback(1);await page.locator('.surface-pause').click();let ground=(await snap()).surface;assert.ok(ground.date>departure.date);assert.equal((await snap()).playing,false);
  await page.locator('.surface-time-toggle').click();await page.locator('.surface-direction').click();await page.locator('.surface-clock-close').click();const forward=ground.date;
- await page.locator('.surface-pause').click();await page.waitForTimeout(500);await page.locator('.surface-pause').click();ground=(await snap()).surface;assert.ok(ground.date<forward);
+ await page.locator('.surface-pause').click();await verifySurfacePlayback(-1);await page.locator('.surface-pause').click();ground=(await snap()).surface;assert.ok(ground.date<forward);
  for(const zoom of [2,4,8]){await wheelSurfaceTo(page,zoom);assert.ok(Math.abs((await snap()).surface.magnification-zoom)<1e-9);}
  const download=page.waitForEvent('download');await page.locator('.surface-photo').click();assert.equal((await download).suggestedFilename(),'space-atlas-europa.png');await page.screenshot({path:`${out}/${name}-surface-8x.png`});
  await page.locator('.surface-exit').click();await page.waitForFunction(()=>!document.querySelector('.surface-view'));await settle();const returned=await snap();
