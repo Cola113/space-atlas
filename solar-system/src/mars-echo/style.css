@@ -205,3 +205,12 @@
   .echo-timer p { font-size: 10px; }
   .echo-timer p span { display: none; }
 }
+@media (min-width: 550px) and (max-height: 335px) {
+  #mars-echo { --echo-earth: 42px; --echo-end: 33px; }
+  .echo-line { padding-block: 5px; }
+  .echo-config { padding-top: 4px; }
+  .echo-timer { padding-block: 2px 4px; }
+  .echo-config button, .echo-actions button { min-height: 33px; padding-block: 2px; }
+  .echo-timer input#echo-time { height: 34px; }
+  .echo-timer p { margin-top: 3px; }
+}
