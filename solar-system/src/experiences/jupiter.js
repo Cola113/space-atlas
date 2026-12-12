@@ -1,0 +1,338 @@
+import { HST_START, HST_END, JOVIAN_TARGETS } from './jupiter-geometry.js';
+import { createJupiterScope } from './jupiter-scope.js';
+import './jupiter.css';
+
+const names = { io: '木卫一', europa: '木卫二', callisto: '木卫四' };
+const numbers = { io: 'I', europa: 'II', callisto: 'IV' };
+const stamp = t => new Date(Math.round(t / 1000) * 1000).toISOString().slice(11, 19);
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const speed = 60;
+const info = `
+  <h2>为什么影子先到了？</h2>
+  <p>太阳和地球的方向略有偏差。月亮截住阳光，影子落在云顶；站在地球看，月亮和自己的影子不一定重合。切到木卫二，试试前后两个时刻。</p>
+  <h3>哈勃的两次观测 · 2015.01.24</h3>
+  <p><b>06:28 UT</b>　木卫一和木卫四在木星盘面前，木卫二的影子已经抵达。此时能看到三道影子。</p>
+  <p><b>07:10 UT</b>　木卫二也进入盘面，但木卫一的影子已经离开。此时能看到三颗卫星、两道影子。</p>
+  <a href="https://science.nasa.gov/missions/hubble/hubble-captures-rare-triple-moon-conjunction/" target="_blank" rel="noreferrer">对照 NASA / Hubble 实拍 ↗</a>
+  <h3>这是推算，不是录像</h3>
+  <p>时间轴标的是地心接收 UTC。按地球接收时和光离开木星时的位置迭代求出约 36 分 22 秒的单程光行时，再用光离开木星的时刻计算木星、卫星与投影。自由视角沿用这组时刻。</p>
+  <p>Astronomy Engine 2.1.19（伽利略卫星采用 IMCCE L1.2 模型），木星按扁球、卫星按实尺度绘制，投影依有限太阳圆面和球形卫星计算。木星云图及卫星补全纹理用于辨认，不对应当天云况或哈勃滤镜。</p>
+  <p class="jl-size"></p>
+  <p>正交望远镜近似，未单独修正各卫星光程、像差或哈勃轨道位置。只统计这三颗卫星在当前方向上与木星盘面重叠的本体及可见的影轴中心，画外也计入。接触时刻与亮度不是精密预报。</p>
+  <a href="https://github.com/cosinekitty/astronomy/blob/master/source/js/astronomy.ts" target="_blank" rel="noreferrer">Astronomy Engine · JupiterMoons ↗</a>
+  <h3>自由观测</h3>
+  <p>点名字同时跟看月亮和影子，点天体或上、下标注可看局部。拖动旋转，滚轮或双指缩放，右键或双指平移。「地球视角」随时回正。键盘聚焦望远镜后可用方向键和加减号，0 复位。</p>`;
+
+function createDialog() {
+  const root = document.createElement('dialog');
+  root.className = 'jupiter-lab';
+  root.setAttribute('aria-label', '三卫凌木 · 哈勃观测时刻模拟');
+  root.innerHTML = `
+    <header>
+      <button data-jl="exit" aria-label="返回实验室">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg>
+        <span>返回实验室</span>
+      </button>
+      <h1>三卫凌木 <small>JUPITER</small></h1>
+      <div class="jl-tools">
+        <button data-jl="labels" aria-pressed="true">标注</button>
+        <button data-jl="home">地球视角</button>
+        <button data-jl="info" aria-label="观测资料" aria-expanded="false" aria-controls="jl-info">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 5v2m0 2v6"/></svg>
+        </button>
+      </div>
+    </header>
+    <main class="jl-main">
+      <div class="jl-field">
+        <canvas aria-label="木星望远镜。拖动旋转，滚轮或双指缩放，按 0 回正。" tabindex="0"></canvas>
+        <div class="jl-overlays" aria-hidden="true">${JOVIAN_TARGETS.map(id =>
+          ['body', 'shadow'].map(kind => `<div data-jl-target="${id}-${kind}" class="jl-tag jl-${kind}" hidden><i></i><span></span></div>`).join('')
+        ).join('')}</div>
+        <output class="jl-status">正在展开木星云带…</output>
+      </div>
+      <section class="jl-counts" aria-label="当前盘面">
+        <div class="jl-date">2015.01.24 UTC<span> · 模拟</span></div>
+        <div><span class="jl-body">盘前 <b></b> 星</span><span class="jl-shadow">云顶 <b></b> 影</span></div>
+        <span class="jl-bearing"></span>
+      </section>
+      <div class="jl-targets" role="group" aria-label="跟看一颗卫星和它的影子">
+        ${JOVIAN_TARGETS.map(id => `<button data-jl-moon="${id}" aria-label="跟看${names[id]}" aria-pressed="false"><span>${names[id]}</span><small>${id.toUpperCase()}</small></button>`).join('')}
+      </div>
+      <div class="jl-optics">
+        <button data-jl="plus" aria-label="放大">+</button>
+        <span></span>
+        <button data-jl="minus" aria-label="缩小">−</button>
+      </div>
+      <div class="jl-readout">
+        <div class="jl-note"></div>
+        <div class="jl-hint">点名字跟看 · 拖动旋转 · <span>滚轮或</span>双指缩放</div>
+      </div>
+    </main>
+    <footer>
+      <div class="jl-times">
+        <span>地球接收 <time></time></span>
+        <span class="jl-light"></span>
+        <span>木星反射 <time></time></span>
+      </div>
+      <div class="jl-clock">
+        <button data-jl="start" aria-label="回到哈勃 06:28 观测时刻">06:28</button>
+        <input type="range" min="0" max="${(HST_END - HST_START) / 1000}" step="1" value="0" aria-label="地球接收时间 UTC">
+        <button data-jl="end" aria-label="跳到哈勃 07:10 观测时刻">07:10</button>
+        <button data-jl="play" aria-pressed="false">播放 60×</button>
+      </div>
+    </footer>
+    <aside id="jl-info" role="region" aria-label="观测资料" hidden>
+      <div><span>观测资料</span><button data-jl="hide" aria-label="关闭观测资料">×</button></div>
+      ${info}
+    </aside>`;
+  return root;
+}
+
+function createMarkers(root) {
+  const nodes = [...root.querySelectorAll('[data-jl-target]')];
+  const byKey = new Map(nodes.map(n => [n.dataset.jlTarget, n]));
+  const positions = [];
+  function paint({ width, height, markers, tracking }, selected, labels, side) {
+    positions.length = 0;
+    const painted = new Set();
+    for (const kind of ['body', 'shadow']) {
+      const sign = kind === 'body' ? -1 : 1;
+      const targets = markers.filter(m => m.kind === kind && m.x > side && m.x < width - side && m.y > 0 && m.y < height)
+        .sort((a, b) => a.x - b.x);
+      const tags = [];
+      // Pass once from each limb: separate the chips without ever moving
+      // either endpoint at the actual satellite / cloud-top intersection.
+      let edge = side + 6;
+      for (const m of targets) {
+        const active = m.id === selected;
+        const position = { ...m };
+        positions.push(position);
+        if (!labels || (tracking && !active)) continue;
+        const span = active ? (kind === 'shadow' ? 88 : 54) : (kind === 'shadow' ? 44 : 32);
+        const x = Math.max(m.x, edge + span / 2);
+        const y = clamp(m.y + sign * (m.r + clamp(height * .116, 38, 70)), 15, height - 15);
+        tags.push({ m, position, x, y, span, active });
+        edge = x + span / 2 + 6;
+      }
+      edge = width - side - 6;
+      for (const { m, position, x: desired, y, span, active } of tags.reverse()) {
+        const x = Math.min(desired, edge - span / 2);
+        const distance = Math.hypot(x - m.x, y - m.y);
+        if (x - span / 2 < side || distance < m.r + 16) continue;
+        edge = x - span / 2 - 6;
+        const label = active ? names[m.id] + (kind === 'shadow' ? '的影子' : '') : numbers[m.id] + (kind === 'shadow' ? ' 影' : '');
+        const node = byKey.get(m.id + '-' + kind);
+        position.box = { x, y, span };
+        painted.add(node);
+        node.hidden = false;
+        node.classList.toggle('jl-selected', active);
+        node.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+        const line = node.firstElementChild;
+        line.style.width = distance - m.r - 5 + 'px';
+        line.style.transform = 'rotate(' + Math.atan2(m.y - y, m.x - x) + 'rad)';
+        setText(node.lastElementChild, label);
+      }
+    }
+    for (const node of nodes) if (!painted.has(node)) node.hidden = true;
+  }
+  function hit(x, y) {
+    return positions.find(m => m.box && Math.abs(m.box.x - x) < m.box.span / 2 && Math.abs(m.box.y - y) <= 17)
+      || positions.map(m => ({ ...m, distance: Math.hypot(m.x - x, m.y - y) }))
+        .filter(m => m.distance <= Math.max(20, m.r)).sort((a, b) => a.distance - b.distance)[0];
+  }
+  return { paint, hit };
+}
+
+export function openJupiterShadows({ signal, onClose }) {
+  signal?.throwIfAborted();
+  const root = createDialog();
+  const events = new AbortController();
+  const $ = sel => root.querySelector(sel);
+  const button = id => $('[data-jl="' + id + '"]');
+  const listen = (el, type, callback) => el.addEventListener(type, callback, { signal: events.signal });
+  const canvas = $('canvas'), input = $('input'), details = $('#jl-info');
+  const markers = createMarkers(root);
+  const status = $('.jl-status'), play = button('play');
+  const moonButtons = [...root.querySelectorAll('[data-jl-moon]')];
+  const times = root.querySelectorAll('time');
+  let raf = 0, previous = null, playing = false, epoch = HST_START, frame;
+  let selected = 'io', labels = true, side = 0, scope, observer;
+  function dispose() {
+    if (events.signal.aborted) return;
+    signal?.removeEventListener('abort', dispose);
+    cancelAnimationFrame(raf);
+    observer?.disconnect();
+    events.abort();
+    root.close();
+    root.remove();
+  }
+  function close() {
+    if (events.signal.aborted) return;
+    dispose();
+    onClose();
+  }
+  const invalidate = () => {
+    if (!events.signal.aborted && !raf && !document.hidden) raf = requestAnimationFrame(draw);
+  };
+  function draw(now) {
+    raf = 0;
+    if (playing && previous !== null) {
+      const dt = now - previous;
+      if (dt > 0 && dt <= 1000) epoch = Math.min(epoch + dt * speed, HST_END);
+      if (epoch >= HST_END) playing = false;
+    }
+    previous = playing ? now : null;
+    frame = scope.draw(Math.round(epoch));
+    const { sample, projection, earth, zoom, tracking } = frame;
+    const { reception, emission } = sample;
+    const delay = Math.round((reception - emission) / 1000);
+    markers.paint(frame, selected, labels, side);
+    setText(times[0], stamp(reception));
+    setText(times[1], stamp(emission));
+    setText($('.jl-light'), '← ' + Math.floor(delay / 60) + '分' + delay % 60 + '秒');
+    setText($('.jl-counts .jl-body b'), String(projection.bodies));
+    setText($('.jl-counts .jl-shadow b'), String(projection.shadows));
+    setText($('.jl-bearing'), earth ? '地球视角 · 模拟' : '自由视角 · 模拟');
+    setText($('.jl-optics span'), +zoom.toFixed(1) + '×');
+    const m = projection.rows.find(m => m.id === selected);
+    if (!details.hidden) {
+      const diameter = km => Math.round(km).toLocaleString('zh-CN') + ' km';
+      const umbra = m.shadow.shadowDiameterKm ? '此时本影垂直影轴的截面直径约为 ' +
+        diameter(m.shadow.shadowDiameterKm) + '，不是云顶投影的长轴。' : '此时影轴没有与木星相交。';
+      setText($('.jl-size'), names[m.id] + ' 平均直径约 ' + diameter(m.sat.radiusKm * 2) + '。' + umbra);
+    }
+    const bodyStatus = !m.visible ? '本体被遮住' : m.inFront ? '本体在盘前' : '本体在盘外';
+    const shadowStatus = m.shadowSeen ? '影子落在云顶' : m.shadowCentre ? '影子不可见' : '影子已离开';
+    setText($('.jl-note'), names[m.id] + ' · ' + bodyStatus + '，' + shadowStatus);
+    for (const b of moonButtons) {
+      b.setAttribute('aria-pressed', String(b.dataset.jlMoon === selected));
+      b.classList.toggle('jl-tracking', tracking?.id === b.dataset.jlMoon);
+    }
+    root.dataset.view = earth ? 'earth' : 'free';
+    root.dataset.tracking = tracking?.kind || '';
+    root.dataset.zoom = zoom.toFixed(3);
+    root.dataset.selected = selected;
+    play.setAttribute('aria-pressed', String(playing));
+    setText(play, playing ? '暂停' : epoch >= HST_END ? '重播 60×' : '播放 60×');
+    const seconds = Math.round((epoch - HST_START) / 1000);
+    input.value = seconds;
+    input.setAttribute('aria-valuetext', stamp(reception) + ' UTC');
+    input.style.setProperty('--jl-progress', 100 * seconds / input.max + '%');
+    if (playing) invalidate();
+  }
+  function seek(next) {
+    epoch = clamp(next, HST_START, HST_END);
+    playing = false;
+    previous = null;
+    invalidate();
+  }
+  function showInfo(open) {
+    details.hidden = !open;
+    button('info').setAttribute('aria-expanded', String(open));
+    if (open) { seek(epoch); details.scrollTop = 0; }
+    button(open ? 'hide' : 'info').focus({ preventScroll: true });
+  }
+  function dismiss() {
+    if (!details.hidden) showInfo(false);
+    else close();
+  }
+  function follow(id, kind) {
+    const same = frame?.tracking?.id === id && frame.tracking.kind === kind;
+    selected = id;
+    if (same) scope.home();
+    else scope.track(id, kind);
+  }
+  signal?.addEventListener('abort', dispose, { once: true });
+  document.body.append(root);
+  try {
+    root.showModal();
+    scope = createJupiterScope(canvas, events.signal, invalidate, failed => {
+      status.hidden = !failed;
+      if (failed) status.textContent = '部分纹理未加载，暂用纯色显示。';
+      root.dataset.ready = String(!failed);
+      invalidate();
+    });
+    const resize = () => {
+      const list = $('.jl-targets');
+      side = getComputedStyle(list).position === 'absolute' ? list.getBoundingClientRect().right + 8 : 0;
+      scope.resize(side);
+    };
+    observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    listen(root, 'close', close);
+    listen(root, 'cancel', event => { event.preventDefault(); dismiss(); });
+    listen(button('exit'), 'click', close);
+    listen(button('info'), 'click', () => showInfo(details.hidden));
+    listen(button('hide'), 'click', () => showInfo(false));
+    listen(button('home'), 'click', scope.home);
+    listen(button('labels'), 'click', () => {
+      labels = !labels;
+      button('labels').setAttribute('aria-pressed', String(labels));
+      invalidate();
+    });
+    listen(button('plus'), 'click', () => scope.zoom(1.4));
+    listen(button('minus'), 'click', () => scope.zoom(1 / 1.4));
+    listen(button('start'), 'click', () => seek(HST_START));
+    listen(button('end'), 'click', () => seek(HST_END));
+    listen(input, 'input', () => seek(HST_START + 1000 * input.valueAsNumber));
+    listen(play, 'click', () => {
+      if (epoch >= HST_END) epoch = HST_START;
+      playing = !playing;
+      previous = null;
+      invalidate();
+    });
+    for (const b of moonButtons) listen(b, 'click', () => follow(b.dataset.jlMoon, 'pair'));
+    listen(document, 'visibilitychange', () => {
+      previous = null;
+      if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+      else invalidate();
+    });
+    listen(root, 'keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+      } else if (event.target === canvas && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        const step = .04;
+        const action = {
+          ArrowRight: () => scope.turn(step, 0), ArrowLeft: () => scope.turn(-step, 0),
+          ArrowUp: () => scope.turn(0, -step), ArrowDown: () => scope.turn(0, step),
+          '+': () => scope.zoom(1.2), '=': () => scope.zoom(1.2),
+          '-': () => scope.zoom(1 / 1.2), '0': scope.home,
+        }[event.key];
+        if (action) { event.preventDefault(); action(); }
+      }
+    });
+    let touch = null;
+    listen(canvas, 'pointerdown', e => {
+      touch = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY, e.pointerId] : null;
+    });
+    listen(canvas, 'pointermove', e => {
+      if (touch && Math.hypot(e.clientX - touch[0], e.clientY - touch[1]) > 6) touch = null;
+    });
+    listen(canvas, 'pointercancel', () => { touch = null; });
+    listen(canvas, 'pointerup', e => {
+      if (touch?.[2] !== e.pointerId) return;
+      touch = null;
+      const { x, y } = canvas.getBoundingClientRect();
+      const match = markers.hit(e.clientX - x, e.clientY - y);
+      if (match) follow(match.id, match.kind);
+    });
+    invalidate();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  return {
+    dispose,
+    snapshot: () => frame && ({
+      reception: frame.sample.reception, emission: frame.sample.emission,
+      bodies: frame.projection.bodies, shadows: frame.projection.shadows,
+      selected, playing, labels, earth: frame.earth, zoom: frame.zoom,
+      direction: frame.direction.toArray(), tracking: frame.tracking && { ...frame.tracking },
+      markers: frame.markers.map(m => ({ ...m })),
+    }),
+  };
+}
