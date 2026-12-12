@@ -5,7 +5,7 @@ import "./observatory.css";
 const modules = import.meta.glob([
   "./missions/cassini.js", "./missions/saturn-rings.js",
   "./experiences/phobos.js", "./experiences/jupiter.js",
-  "./mars-samples/index.js", "./sky-lab/*.js",
+  "./mars-samples/index.js", "./sky-lab/mars-loop.js", "./sky-lab/venus-phases.js", "./sky-lab/analemma.js",
   "./mars-echo/index.js", "./eclipse-2027/index.js",
 ]);
 

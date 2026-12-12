@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { launchBrowser } from "./browser-launch.mjs";
 
@@ -11,6 +11,14 @@ const configurations = [
   ["short", 640, 360, false],
 ];
 const requested = (process.env.ATLAS_LAB_IDS || "").split(",").map(value=>value.trim()).filter(Boolean);
+const manifest = await readFile(new URL("../dist/.vite/manifest.json", import.meta.url), "utf8").then(JSON.parse, () => null);
+const catalogue = manifest?.["solar-system/src/observatory.js"];
+const experimentAssets = catalogue ? (catalogue.dynamicImports ?? []).flatMap(key => [
+  manifest[key]?.file, ...(manifest[key]?.css ?? []),
+].filter(Boolean)) : [];
+const lazyOnEntry = new Set([catalogue?.file, ...(catalogue?.css ?? []), ...experimentAssets].filter(Boolean));
+const requestedPath = (url) => new URL(url).pathname.replace(/^\/__atlas\/[0-9a-f]{40}\//, "").replace(/^\//, "");
+if (requested.length === 10 && manifest) assert.equal(catalogue?.dynamicImports?.length, 10);
 const browser = await launchBrowser();
 try {
   await mkdir(output, { recursive: true });
@@ -23,6 +31,7 @@ try {
     await page.goto(new URL("/solar-system/", base).href);
     await page.waitForFunction(() => window.solarAtlas?.snapshot().ready && document.getElementById("loading-screen").hidden, null, { timeout:90000 });
     assert.ok(!requests.some(url => /(?:observatory[-.]|mars-samples|cassini-e21|saturn-rings|mars-echo|venus-phases|eclipse-2027|sky-lab)/i.test(url)), 'Observatory loaded before opt-in');
+    assert.ok(!requests.some(url => lazyOnEntry.has(requestedPath(url))), "A built observatory chunk was requested before opt-in");
     const wasPlaying = await page.evaluate(() => window.solarAtlas.snapshot().playing);
     if (!wasPlaying) await page.locator("#play-toggle").click();
     await page.waitForFunction(() => window.solarAtlas.snapshot().playing);
@@ -61,6 +70,7 @@ try {
     await dialog.waitFor({ state:"hidden" });
     assert.deepEqual(errors, []);
     // Only the catalogue itself should be loaded here, not a mission payload.
+    assert.ok(!requests.some(url => experimentAssets.includes(requestedPath(url))), "A built experiment chunk loaded when merely browsing the catalogue");
     assert.ok(!requests.some(url=>/(?:mars-samples|cassini-e21|saturn-rings|mars-echo|venus-phases|eclipse-2027|sky-lab)/i.test(url)), requests.join("\n"));
     console.log(id + " picker, filter, paused clock, focus & lazy requests passed");
     if (requested.length) {
@@ -79,6 +89,7 @@ try {
         await dialog.waitFor({ state:"hidden", timeout:45000 });
         await page.waitForFunction(() => Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
           .some(el => el.id !== 'observatory-dialog' && el.getBoundingClientRect().width > 80), null, { timeout:45000 });
+        if (experiment === "jupiter") await page.locator('.jupiter-lab[data-ready="true"]').waitFor({ timeout:30000 });
         await page.screenshot({ path:join(output,id+"-"+experiment+".png"), animations:"disabled" });
         await page.keyboard.press("Escape");
         await dialog.waitFor({ timeout:25000 });
