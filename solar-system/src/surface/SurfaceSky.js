@@ -127,7 +127,7 @@ export function solarVisibility(frame,parentRadiusKm,parentName) {
 
 const opaqueSky = site => site.atmosphere === 'titan' || site.atmosphere === 'venus';
 
-export function surfaceLight(frame, site, referenceAltitude) {
+export function surfaceLight(frame, site, referenceAltitude, visibility) {
   const altitude = horizonAngles(frame.targets.Sun.direction).altitude;
   let direct = smoothstep(altitude,-.3,3) * Math.max(0,Math.sin(degToRad(altitude)));
   let reference = Math.max(.05,Math.sin(degToRad(referenceAltitude)));
@@ -146,7 +146,7 @@ export function surfaceLight(frame, site, referenceAltitude) {
     direct /= area;
     reference = Math.sin(degToRad(site.lowSunExposure));
   }
-  const eclipse = solarVisibility(frame,site.parentRadiusKm,site.parent);
+  const eclipse = visibility ?? solarVisibility(frame,site.parentRadiusKm,site.parent);
   // Moonlight is a display term, not photometry: where the Moon is a resolvable
   // neighbour (the Earth viewer), a full moon high in the sky lifts the ground
   // well above the night floor, while a new moon or a lunar-set night stays
@@ -170,12 +170,15 @@ export function surfaceLight(frame, site, referenceAltitude) {
 
 // The globe outline for a body, from the same model the solar-system view builds its mesh
 // from. Exported so a test can hold the landing sky to that model instead of a screenshot.
-export function skyGlobeGeometry(id, detailed) {
-  const sphere = new THREE.SphereGeometry(1, detailed ? 72 : 24, detailed ? 48 : 32);
+export function skyGlobeGeometry(id, detailed, closeUp = false) {
+  // A close-up puts thousands of pixels across the Martian limb. More
+  // subdivisions avoid false first light through the coarse polygon chords.
+  const sphere = closeUp ? new THREE.SphereGeometry(1, 360, 240)
+    : new THREE.SphereGeometry(1, detailed ? 72 : 24, detailed ? 48 : 32);
   return createBodyGeometry(bodyModels[id] || {}, sphere);
 }
 
-export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLayerMap,groundMaterial,onCatalogueError,onCatalogueReady,onShapeError,signal,provider=physicalState,initialFrame,createProminences}) {
+export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLayerMap,groundMaterial,onCatalogueError,onCatalogueReady,onShapeError,signal,provider=physicalState,initialFrame,createProminences,phobosEclipse}) {
   const epoch=Date.parse(site.date), objects=new Map();
   let frame=initialFrame || surfaceFrame(site,new Date(site.date),provider), clouds, cloudLayer;
   const referenceAltitude=site.referenceSolarAltitude??horizonAngles(frame.targets.Sun.direction).altitude;
@@ -242,12 +245,13 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       ? new THREE.MeshBasicMaterial({map,color:map?'#ffffff':'#fff8e8',...(isSun?{toneMapped:false}:{})})
       : new THREE.MeshLambertMaterial({map,color:map?'#ffffff':'#bbbcb6'});
     const pendingShape = shapeDataUrl(bodyModels[id]);
-    const globe=new THREE.Mesh(pendingShape ? new THREE.BufferGeometry() : skyGlobeGeometry(id,detailed || isSun),material);
+    const geometry = () => skyGlobeGeometry(id, detailed || isSun, id === 'mars' && Boolean(phobosEclipse));
+    const globe=new THREE.Mesh(pendingShape ? new THREE.BufferGeometry() : geometry(),material);
     if (pendingShape) {
       loadBodyShape(bodyModels[id], 85).then(() => {
         if (signal.aborted) return;
         globe.geometry.dispose();
-        globe.geometry = skyGlobeGeometry(id, detailed || isSun);
+        globe.geometry = geometry();
         onCatalogueReady?.();
       }).catch(() => { if (!signal.aborted) onShapeError?.(); });
     }
@@ -302,6 +306,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
       patchMarsPolar(material,marsPolar);
       marsAtmo=createMarsAtmosphereUniforms();
       marsAtmo.uMarsAtmoEnabled.value=0;
+      if (phobosEclipse) marsAtmo.uMarsAtmoStrength.value = phobosEclipse.hazeExposure;
       updateMarsAtmosphereSeasonUniforms(marsAtmo,frame.date);
       patchMarsSurfaceAtmosphere(material,marsAtmo);
     }
@@ -320,6 +325,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
         uniforms:marsAtmo,
         configureMaterial:shellMaterial=>bindSkyDepth(shellMaterial,physicalScale,depthRange),
       });
+      phobosEclipse?.gradeLimb(marsLimb.mesh.material);
       globe.add(marsLimb.mesh);
     } else if(hasPlanetaryAtmosphere(id)){
       // Share the same oblate limb-scattering shell (and backlit eclipse ring, e.g. Earth's
@@ -534,6 +540,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     }`,
     transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
   halo.renderOrder=2;scene.add(halo);
+  if (phobosEclipse) halo.visible = false; // No illustrative corona over the measured sliver.
   const solarGlobe = objects.get('Sun');
   bindSkyDepth(halo.material,solarGlobe.physicalScale,depthRange);
 
@@ -582,8 +589,8 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     signal.addEventListener('abort', () => sky.dispose(), { once:true });
   }
 
-  function update(time,camera,{resetExposure=false,elapsedSeconds=0}={}) {
-    frame=surfaceFrame(site,new Date(time),provider);
+  function update(time,camera,{resetExposure=false,elapsedSeconds=0,observer=site}={}) {
+    frame=surfaceFrame(observer,new Date(time),provider);
     const active2077 = isSongbird2077Active(frame.date);
     const l1 = active2077 && crystalPalaceSky ? computeEarthMoonL1(frame, { halo: true }) : null;
     const depthTargets = [...objects.keys()].map(name=>frame.targets[name]).filter(Boolean);
@@ -701,7 +708,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     }
     if(panEnckeRings) panEnckeRings.update(frame);
     if(haumeaRing) haumeaRing.update(frame);
-    illumination=surfaceLight(frame,site,referenceAltitude);
+    illumination=surfaceLight(frame,observer,referenceAltitude,phobosEclipse?.visibility(frame));
     if(atmosphere){atmosphere.material.uniforms.sun.value.copy(frame.targets.Sun.direction);
       atmosphere.material.uniforms.sunAlt.value=illumination.altitude;
       atmosphere.material.uniforms.eclipse.value=illumination.eclipse;}

@@ -13,7 +13,7 @@ import { titanAtmosphereGLSL } from './titan-atmosphere.js';
 import { venusAtmosphereGLSL } from './venus-atmosphere.js';
 import { cryoAtmosphereGLSL } from './cryo-atmosphere.js';
 import './surface.css';
-import { SURFACE_FOV_DEGREES, MIN_MAGNIFICATION, MAX_MAGNIFICATION, telescopeFieldOfView } from './lens.js';
+import { SURFACE_FOV_DEGREES, MIN_MAGNIFICATION, MAX_MAGNIFICATION } from './lens.js';
 import { physicalState } from '../physics/state.js';
 import { bodyTexturePath } from '../body-textures.js';
 import { bodies } from '../data.js';
@@ -33,8 +33,8 @@ const bodyNames = new Map(bodies.map(body => [body.id, body.name]));
 
 // Camera position is fixed. A brief lens/attitude change settles the arrival;
 // after landing, only the look direction changes. Time and rate carry across views.
-export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,initialRate,initialDirection=1,initialPlaying=true,initialLook,shareWarning,onDirectionChange,onPlayingChange,onRateChange,onTimeChange,provider=physicalState,showSolarActivity=true,initialActivityRate=1}) {
-  const site = resolveLandingSite(siteId);
+export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,initialRate,initialDirection=1,initialPlaying=true,initialLook,shareWarning,onDirectionChange,onPlayingChange,onRateChange,onTimeChange,provider=physicalState,showSolarActivity=true,initialActivityRate=1,phobosEclipse}) {
+  let site = resolveLandingSite(siteId);
   if (!site) throw new Error('这个天体还没有开放着陆点。');
   const isOccator = site.siteId === 'ceres';
   let hazeEnabled = showSolarActivity;
@@ -45,11 +45,11 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     : (typeof initialDate === 'number' ? initialDate : Date.parse(initialDate || site.date));
   const startTime = Number.isFinite(parsedDate) ? parsedDate : Date.parse(site.date);
   let frame = null;
-  const clock = new SurfaceClock(startTime,initialRate,onTimeChange);
+  const clock = new SurfaceClock(startTime,initialRate,onTimeChange,phobosEclipse?.interval);
   clock.playing=initialPlaying;
   clock.setDirection(initialDirection);
   const journey = new SurfaceJourney(matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if (initialLook) journey.skip();
+  if (initialLook || phobosEclipse) journey.skip();
   const root = document.createElement('dialog');
   root.className = 'surface-view';
   root.dataset.phase = journey.phase;
@@ -85,12 +85,12 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         <small class="surface-occator-state"></small>
         <p>${OCCATOR.text}</p>
       </section>` : ''}
-      <p>${site.description}</p>
+      <p class="surface-description">${site.description}</p>
       <dl><div><dt>表面模拟时间</dt><dd class="surface-details-time"></dd></div>
-      <div><dt>落点坐标</dt><dd>${Math.abs(site.latitude).toFixed(4)}° ${site.latitude<0?'S':'N'} / ${site.longitude.toFixed(4)}° E</dd></div>
+      <div><dt>落点坐标</dt><dd class="surface-coordinates">${Math.abs(site.latitude).toFixed(4)}° ${site.latitude<0?'S':'N'} / ${site.longitude.toFixed(4)}° E</dd></div>
       <div><dt>${site.parentName}视直径 / 高度角</dt><dd class="surface-parent-data"></dd></div>
       <div><dt>太阳高度角</dt><dd class="surface-sun-data"></dd></div></dl>
-      <p>${site.notes}</p><p>${site.coordinateNote||''} 天空随模拟日期与对应天体模型更新。地表随日照和遮挡整体调光，原图中的局部阴影保持原样；曝光与大气散射是展示近似。</p>
+      <p class="surface-site-notes">${site.notes}</p><p>${site.coordinateNote||''} 天空随模拟日期与对应天体模型更新。地表随日照和遮挡整体调光，原图中的局部阴影保持原样；曝光与大气散射是展示近似。</p>
       ${showSolarActivity ? '<p>太阳边缘的日珥为程序示意。</p>' : ''}
       <p class="surface-accuracy"></p><p class="surface-credit">${site.credit}</p>
       <p class="surface-links"><a href="${site.source}" target="_blank" rel="noreferrer">地表资料 ↗</a><a href="/surface/README.md" target="_blank" rel="noreferrer">加工与来源 ↗</a></p>
@@ -268,7 +268,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   function exit() {
     if(disposed)return;
     motion=null;viewPointers.clear();setClockPanel(false);info(false,false);setAimPanel(false,false);
-    journey.exit();lastFrame=null;invalidate();
+    journey.exit();if(phobosEclipse)journey.skip();lastFrame=null;invalidate();
   }
   listen($('.surface-exit'),'click',exit);
   function dismiss() {
@@ -288,11 +288,11 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   listen($('.surface-clock-close'),'click',()=>setClockPanel(false));
   const displayMagnification = () => Number(magnification.toFixed(2));
   function setMagnification(value) {
-    const next = THREE.MathUtils.clamp(value, MIN_MAGNIFICATION, MAX_MAGNIFICATION);
+    const next = THREE.MathUtils.clamp(value, MIN_MAGNIFICATION, phobosEclipse?.maxZoom ?? MAX_MAGNIFICATION);
     if (next === magnification) return;
     magnification=next;
     camera.zoom=magnification;camera.updateProjectionMatrix();
-    $('.surface-optics').textContent=`${displayMagnification()}× · 纵向视场 ${telescopeFieldOfView(magnification).toFixed(1)}°`;
+    $('.surface-optics').textContent=`${displayMagnification()}× · 纵向视场 ${camera.getEffectiveFOV().toFixed(1)}°`;
     root.dataset.magnification=String(magnification);invalidateSky();
   }
   listen($('.surface-share'), 'click', async () => {
@@ -528,7 +528,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     // Sample the sky and project its labels at the same instant on every
     // playback frame. Camera-only redraws can reuse the paused sky.
     if(skyTime!==clock.time){
-      frame=sky.update(clock.time,camera,{resetExposure,elapsedSeconds});
+      frame=sky.update(clock.time,camera,{resetExposure,elapsedSeconds,observer:site});
       skyTime=clock.time;
       resetExposure=false;
       syncSurfaceEasterState();
@@ -536,6 +536,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     updateOccator();
     updateReadout();
     updateLabels();
+    phobosEclipse?.draw({ site, frame, camera });
     renderer.render(scene,camera);
   }
   function updateOccator() {
@@ -698,10 +699,35 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     if (domeMaterial) {
       const previous = domeMaterial.uniforms.panorama.value;
       domeMaterial.uniforms.panorama.value = ground;
-      textures.delete(previous);
-      previous.dispose();
+      if (!phobosEclipse) {
+        textures.delete(previous);
+        previous.dispose();
+      }
       invalidate();
     }
+  }
+  // The two Phobos panoramas share the planet, renderer and clock. Keep the
+  // current one on screen until a new one has decoded, then swap atomically.
+  const stationMaps = new Map();
+  async function switchStation(id) {
+    const next = resolveLandingSite(id);
+    if (!phobosEclipse || next?.id !== 'phobos' || !phobosEclipse.stations.includes(id)) return;
+    const map = stationMaps.get(id) ?? await panorama(next.texture);
+    if (disposed || journey.phase !== 'landed') return;
+    stationMaps.set(id, map);
+    applyPanorama(map);
+    site = next;
+    domeMaterial.uniforms.center.value = rad(site.panoramaCenter);
+    $('.surface-location .surface-eyebrow').textContent = site.english;
+    $('.surface-location small').textContent = site.title;
+    $('.surface-details h2').textContent = site.title;
+    $('.surface-description').textContent = site.description;
+    $('.surface-site-notes').textContent = site.notes;
+    $('.surface-coordinates').textContent = `${site.latitude.toFixed(4)}° N / ${site.longitude.toFixed(4)}° E`;
+    frame = surfaceFrame(site, new Date(clock.time), provider);
+    resetExposure = true;
+    invalidateSky();
+    return frame;
   }
   async function load() {
     try {
@@ -717,7 +743,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       $('.surface-canvas').append(canvas);
       const compact=innerWidth<=760||renderer.capabilities.maxTextureSize<(site.textureWidth||8192);
       const groundUrl=compact?(site.mobileTexture||site.texture):site.texture;
-      const previewUrl = panoramaPreviews[groundUrl];
+      const previewUrl = !phobosEclipse && panoramaPreviews[groundUrl];
       // The parent's texture comes from the same catalogue key the solar-system view
       // starts from, so one world cannot be drawn from two different images.
       const parentUrl=bodyTexturePath(site.parent);
@@ -797,7 +823,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       }));dome.renderOrder=20;domeMaterial=dome.material;scene.add(dome);
       syncSurfaceEasterState();
       sky=createSurfaceSky({scene,renderer,site,groundMaterial:dome.material,signal:events.signal,provider,initialFrame:frame,
-        createProminences:showSolarActivity?createSolarProminences:undefined,
+        phobosEclipse, createProminences:showSolarActivity?createSolarProminences:undefined,
         onCatalogueReady:invalidateSky,
         onShapeError:()=>{notice('部分天体的外形数据未加载，已暂时隐藏。');invalidate();},
         onCatalogueError:()=>{notice('完整星表暂未加载，已显示主要亮星。');invalidate();}});
@@ -870,7 +896,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         const scale=photo.width/innerWidth;
         context.scale(scale,scale);context.fillStyle='rgba(0,0,0,.65)';context.fillRect(0,innerHeight-98,innerWidth,98);
         context.fillStyle='#eee';context.font='15px sans-serif';context.fillText(`星际图鉴 · ${site.name} / ${site.title}`,20,innerHeight-68,innerWidth-40);
-        context.font='11px sans-serif';context.fillStyle='#b9bac0';context.fillText(`${site.provenance} · ${displayMagnification()}× / 纵向 ${telescopeFieldOfView(magnification).toFixed(1)}° · ${new Date(clock.time).toISOString().replace('T',' ').slice(0,19)} UTC`,20,innerHeight-43,innerWidth-40);
+        context.font='11px sans-serif';context.fillStyle='#b9bac0';context.fillText(`${site.provenance} · ${displayMagnification()}× / 纵向 ${camera.getEffectiveFOV().toFixed(1)}° · ${new Date(clock.time).toISOString().replace('T',' ').slice(0,19)} UTC`,20,innerHeight-43,innerWidth-40);
         context.fillText(site.credit,20,innerHeight-22,innerWidth-40);
         photo.toBlob(blob=>{
           if(disposed)return;
@@ -883,6 +909,18 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
           notice(framedEarth ? '照片已生成，已定格 2077 年第谷的地球与 L1 星火。' : '照片已生成，已开始下载。');
         },'image/png');
       });
+      if (phobosEclipse) {
+        stationMaps.set(site.siteId, ground);
+        phobosEclipse.mount({
+          root, clock, provider, listen, switchStation, notice,
+          redraw() { resetExposure = true; invalidateSky(); },
+          look(azimuth, altitude, zoom) {
+            motion = null; heading = azimuth; pitch = altitude;
+            setMagnification(zoom); invalidate();
+          },
+          frame,
+        });
+      }
       loaded=true;journey.ready();lastFrame=null;invalidate();
     } catch(error) {
       if(disposed)return;
@@ -898,6 +936,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   return { dispose, getTime:()=>clock.time, snapshot:()=>{
     const easterTargets = sky?.getEasterEggTargets?.() || { active: isSongbird2077Active(clock.time), crystalPalace: null, tychoEcho: null };
     return {siteId:site.siteId,body:site.id,date:clock.time,playing:clock.playing,rate:clock.rate,direction:clock.direction,heading,pitch,magnification,fieldOfView:camera.getEffectiveFOV(),cameraZoom:camera.zoom,ephemeris:root.dataset.ephemeris,
+      ...(phobosEclipse ? { eclipse: phobosEclipse.snapshot() } : {}),
       observerKm:frame?.observerKm.toArray(),centerKm:frame?.centerKm.toArray(),
       starfield:sky?.starfieldSnapshot() ?? null,
       ...(haze ? { occator: { enabled: hazeEnabled, strength: hazeStrength, rate: hazeRate, time: hazeTime } } : {}),
