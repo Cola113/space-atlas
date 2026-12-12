@@ -1,0 +1,90 @@
+[data-lab="venus-phases"] .sl-stage {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) min(31%, 165px);
+}
+#sky-lab-dialog .sl-venus {
+  display: block;
+  border-radius: 0;
+  text-align: left;
+  padding: 0;
+  white-space: normal;
+  color: var(--sl-soft);
+}
+#sky-lab-dialog .sl-venus[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 1px #f5c08884, inset 0 -2px #ffd39c;
+  pointer-events: none;
+}
+#sky-lab-dialog .sl-venus:focus-visible::after { box-shadow: inset 0 0 0 2px var(--sl-blue); }
+.sl-venus canvas { cursor: pointer; }
+.sl-venus + .sl-venus::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  border-left: 1px solid var(--sl-border);
+  pointer-events: none;
+}
+.sl-v-date, .sl-v-data, .sl-v-dist {
+  position: absolute;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.sl-v-date {
+  left: var(--sl-pad);
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 15px/1.2 var(--sl-mono);
+  color: var(--sl-ink);
+}
+.sl-v-date b {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 1px solid var(--sl-border);
+  border-radius: 4px;
+  background: #2b3b50;
+}
+.sl-venus[aria-pressed=true] .sl-v-date b { background: #f8f9f9; color: #101826; }
+.sl-v-dist { top: 55px; left: var(--sl-pad); font-size: 12px; color: var(--sl-muted); }
+.sl-v-data {
+  color: var(--sl-soft);
+  left: 0;
+  right: 0;
+  bottom: 17px;
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.sl-v-data b { font: 600 18px var(--sl-mono); margin-left: 4px; color: var(--sl-gold); }
+.sl-v-data .sl-v-size { color: var(--sl-blue); }
+.sl-graph {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--sl-border);
+  background: linear-gradient(#0a101a, #080e17);
+}
+.sl-graph canvas { cursor: ew-resize; }
+@media (max-width: 790px) and (min-height: 501px) {
+  .sl-v-date { font-size: 13px; gap: 6px; top: 12px; }
+  .sl-v-dist { top: 43px; font-size: 11px; }
+  .sl-v-data { gap: 3px; bottom: 10px; align-items: center; flex-direction: column; font-size: 12px; }
+  .sl-v-data b { font-size: 15px; }
+}
+@media (max-width: 700px) and (max-height: 670px), (max-height: 350px) {
+  .sl-v-dist { display: none; }
+}
+@media (max-height: 500px), (min-width: 701px) and (max-height: 660px) {
+  [data-lab="venus-phases"] .sl-stage { --v-side: 1; grid-template-rows: minmax(0, 1fr) 32%; }
+  .sl-v-date { top: 14px; left: 12px; font-size: 13px; gap: 6px; }
+  .sl-v-date b { width: 20px; height: 20px; }
+  .sl-v-dist { top: 41px; left: 12px; font-size: 11px; }
+  .sl-v-data { gap: 3px; align-items: flex-start; left: 12px; bottom: 14px; flex-direction: column; font-size: 11px; }
+  .sl-v-data b { font-size: 14px; margin-left: 2px; }
+}

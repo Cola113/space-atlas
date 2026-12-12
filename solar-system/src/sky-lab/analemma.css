@@ -1,0 +1,50 @@
+[data-lab="analemma"] .sl-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-lab="analemma"] .sl-options { min-width: min(42vw, 430px); }
+[data-lab="analemma"] .sl-options label { white-space: nowrap; font-size: 13px; color: var(--sl-soft); }
+[data-lab="analemma"] .sl-options strong { margin-left: 5px; font: 600 17px var(--sl-mono); color: var(--sl-accent); }
+#sky-lab-dialog #sl-clock { flex: 1; min-width: 70px; margin: 0 9px; }
+#sky-lab-dialog [data-time] { flex: none; padding: 0 10px; }
+@media (max-width: 930px) {
+  #sky-lab-dialog [data-time]:not([data-time="720"]) { display: none; }
+}
+.sl-sun { --sky-color: #a6dfff; }
+.sl-sun + .sl-sun { --sky-color: #ffb57d; }
+.sl-sun > div {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: 5px;
+  pointer-events: none;
+  color: #c9d6e6;
+  font-size: 13px;
+  text-shadow: 0 1px 3px #07101f52;
+}
+.sl-sun b { color: #fffcf7; font-weight: 500; font-size: 16px; }
+.sl-s-place, .sl-s-metrics { left: var(--sl-pad); }
+.sl-s-epoch, .sl-s-summary { right: var(--sl-pad); text-align: right; }
+.sl-s-place, .sl-s-epoch { top: 20px; }
+.sl-s-metrics, .sl-s-summary { bottom: 20px; }
+.sl-s-place strong { font-size: 20px; color: var(--sky-color); line-height: 1.2; }
+.sl-s-summary b { color: var(--sky-color); font-weight: 600; }
+@media (max-width: 700px) and (min-height: 501px), (max-width: 930px) and (orientation: portrait) {
+  [data-lab="analemma"] .sl-stage { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 630px), (max-width: 700px) and (min-height: 501px), (max-width: 930px) and (orientation: portrait) {
+  .sl-sun { --sun-side: 1; }
+  .sl-sun > div { left: 61%; right: 4px; gap: 1px; font-size: 11px; transform: translateY(-50%); text-align: left; }
+  .sl-s-place { top: 15%; }
+  .sl-s-epoch { top: 38%; }
+  .sl-sun .sl-s-metrics { top: 61%; bottom: auto; }
+  .sl-sun .sl-s-summary { top: 84%; bottom: auto; }
+  .sl-s-place strong { font-size: 16px; }
+  .sl-sun b { font-size: 13px; }
+  .sl-s-count { font-size: 10px; }
+  [data-lab="analemma"] .sl-options label { font-size: 12px; }
+  [data-lab="analemma"] .sl-options strong { font-size: 15px; }
+}
+@media (max-height: 630px) and (max-width: 700px) {
+  .sl-sun .sl-s-place { display: flex; align-items: baseline; gap: 5px; top: 12%; }
+  .sl-s-epoch { top: 34%; }
+  .sl-s-count { display: none; }
+  .sl-sun .sl-s-summary { top: 86%; }
+}

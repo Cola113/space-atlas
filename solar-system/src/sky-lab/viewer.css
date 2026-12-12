@@ -1,0 +1,228 @@
+/* Shared shell. All resources, including these rules, are loaded by the
+   experiment entry points only. The original scene stays untouched below. */
+#sky-lab-dialog {
+  --sl-border: rgba(169, 191, 218, .17);
+  --sl-ink: #f3f6fb;
+  --sl-soft: #b1bdcd;
+  --sl-muted: #93a3b9;
+  --sl-gold: #ffc586;
+  --sl-blue: #8fc9ff;
+  --sl-accent: var(--sl-gold);
+  --sl-pad: clamp(16px, 2.2vw, 32px);
+  --sl-mono: var(--nasa-font-mono, ui-monospace, Consolas, monospace);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-width: none;
+  max-height: none;
+  width: min(1200px, calc(100vw - 48px));
+  height: min(770px, calc(100dvh - 48px));
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: 0;
+  background: #080e19;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--nasa-radius-lg, 12px);
+  color: var(--sl-ink);
+  font: 14px/1.45 var(--nasa-font-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  box-shadow: 0 16px 80px #0009;
+}
+#sky-lab-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#sky-lab-dialog::backdrop { background: rgba(0, 4, 12, .81); }
+#sky-lab-dialog :is(h2, h3, p) { margin: 0; }
+#sky-lab-dialog [hidden] { display: none !important; }
+#sky-lab-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--sl-soft);
+  border-radius: 7px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+#sky-lab-dialog button:disabled { opacity: .36; cursor: default; }
+#sky-lab-dialog button:not(:disabled):hover { background: #cedfff13; color: white; }
+#sky-lab-dialog button:focus-visible, #sky-lab-dialog input:focus-visible {
+  outline: 2px solid var(--sl-blue);
+  outline-offset: -2px;
+}
+#sky-lab-dialog button svg { stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#sky-lab-dialog input[type=range]:focus-visible { outline-offset: -7px; border-radius: 10px; }
+#sky-lab-dialog button[aria-pressed="true"] { color: var(--sl-accent); background: #f8daad10; }
+#sky-lab-dialog .sl-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px var(--sl-pad);
+  border-bottom: 1px solid var(--sl-border);
+}
+.sl-heading { margin-right: auto; }
+.sl-heading > span { font: 11px/1.2 var(--sl-mono); color: var(--sl-accent); letter-spacing: .13em; }
+#sky-lab-dialog h2 { font-size: clamp(19px, 2vw, 25px); font-weight: 600; line-height: 1.35; }
+#sky-lab-dialog .sl-close { padding: 0; border: 1px solid var(--sl-border); }
+#sky-lab-dialog .sl-close svg { width: 20px; height: 20px; }
+.sl-main, .sl-stage { min-width: 0; min-height: 0; display: grid; }
+.sl-main { grid-template-rows: minmax(0, 1fr) auto; }
+.sl-stage { background: #040912; overflow: hidden; }
+.sl-sheet { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
+.sl-sheet canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.sl-sheet canvas:active { cursor: grabbing; }
+.sl-cap {
+  position: absolute;
+  z-index: 1;
+  left: var(--sl-pad);
+  top: 18px;
+  color: var(--sl-ink);
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.sl-cap small { display: block; color: var(--sl-muted); font-size: 12px; font-weight: 400; margin-top: 4px; }
+.sl-deck {
+  display: grid;
+  position: relative;
+  grid-template-columns: 145px minmax(0, 1fr) auto;
+  grid-template-areas: "hint hint options" "now timeline playback";
+  align-items: center;
+  gap: 10px 26px;
+  padding: 14px var(--sl-pad) 19px;
+  border-top: 1px solid var(--sl-border);
+  background: linear-gradient(110deg, #0e1828, #0a101c);
+}
+.sl-now { grid-area: now; display: grid; gap: 2px; }
+.sl-now strong { font: 600 20px/1.3 var(--sl-mono); }
+.sl-now small { color: var(--sl-soft); font-size: 12px; }
+.sl-hint { grid-area: hint; display: flex; align-items: center; min-height: 3.4em; color: var(--sl-soft); font-size: 14px; line-height: 1.7; }
+.sl-hint b { color: var(--sl-accent); font-weight: 600; }
+.sl-options { grid-area: options; display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+#sky-lab-dialog .sl-options button { border: 1px solid var(--sl-border); }
+.sl-scrub { grid-area: timeline; display: grid; min-width: 0; }
+.sl-track { position: relative; display: grid; align-items: center; min-width: 0; }
+.sl-track i {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 11px;
+  top: calc(50% - 5px);
+  background: #b2c6dc99;
+  pointer-events: none;
+}
+.sl-limits {
+  font: 11px/1 var(--sl-mono);
+  color: var(--sl-muted);
+  display: flex;
+  justify-content: space-between;
+  margin-top: -5px;
+  pointer-events: none;
+}
+#sky-lab-dialog input[type=range] {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  cursor: ew-resize;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  touch-action: none;
+  min-width: 0;
+  accent-color: var(--sl-accent);
+}
+#sky-lab-dialog input[type=range]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9px;
+  background: linear-gradient(to right, var(--sl-accent) var(--fill), #405065 var(--fill));
+}
+#sky-lab-dialog input[type=range]::-moz-range-track {
+  height: 4px;
+  border-radius: 9px;
+  background: linear-gradient(to right, var(--sl-accent) var(--fill), #405065 var(--fill));
+}
+#sky-lab-dialog input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #f7faff;
+  box-shadow: 0 0 0 5px #ffffff1a, 0 1px 5px #0006;
+}
+.sl-transport { grid-area: playback; justify-self: end; display: flex; align-items: center; gap: 3px; }
+#sky-lab-dialog .sl-transport button { padding: 0; border-radius: 50%; }
+#sky-lab-dialog .sl-transport .sl-play { background: var(--sl-ink); color: #0b1321; }
+#sky-lab-dialog .sl-play svg { fill: currentColor; stroke: none; width: 22px; height: 22px; }
+#sl-notes { overflow: auto; overscroll-behavior: contain; padding: 24px var(--sl-pad); outline: none; }
+#sl-notes > div { max-width: 680px; margin: auto; }
+#sl-notes h3 { margin: 18px 0 6px; font-size: 18px; font-weight: 600; }
+#sl-notes p { color: var(--sl-soft); font-size: 14px; line-height: 1.95; }
+#sl-notes .sl-references { display: flex; gap: 8px 24px; flex-wrap: wrap; margin: 18px 0; }
+.sl-references a { display: inline-flex; align-items: center; min-height: 44px; color: var(--sl-blue); }
+#sl-notes .sl-return { border: 1px solid var(--sl-border); }
+
+@media (max-width: 930px), (max-height: 570px) {
+  #sky-lab-dialog { --sl-pad: 15px; width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+  #sky-lab-dialog .sl-head { padding: 9px var(--sl-pad); gap: 6px; }
+  .sl-cap { top: 12px; font-size: 14px; }
+  .sl-cap small { margin-top: 2px; font-size: 11px; }
+  .sl-heading > span { font-size: 10px; }
+  .sl-deck { grid-template-columns: 126px minmax(0, 1fr) auto; padding: 8px var(--sl-pad) 12px; gap: 6px 15px; }
+  .sl-options { gap: 6px; }
+  .sl-hint { font-size: 13px; line-height: 1.55; min-height: 3.1em; }
+  .sl-now strong { font-size: 17px; }
+  #sky-lab-dialog button { font-size: 12px; padding: 0 9px; }
+}
+@media (max-width: 700px) and (min-height: 501px) {
+  #sky-lab-dialog { --sl-pad: 14px; }
+  #sky-lab-dialog .sl-head { padding-top: max(8px, env(safe-area-inset-top)); }
+  .sl-deck {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "hint hint" "options options" "timeline timeline" "now playback";
+    gap: 6px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .sl-hint { font-size: 13px; }
+  .sl-options { justify-content: space-between; }
+  .sl-options > button { flex: 1; }
+  .sl-scrub { margin: -5px 5px 1px; }
+  .sl-now strong { font-size: 18px; }
+  .sl-heading > span { font-size: 9px; }
+  #sky-lab-dialog .sl-info { padding: 0 5px; }
+}
+@media (max-height: 500px) {
+  #sky-lab-dialog { --sl-pad: 10px; }
+  #sky-lab-dialog .sl-head { padding: 1px max(var(--sl-pad), env(safe-area-inset-right)) 1px max(var(--sl-pad), env(safe-area-inset-left)); }
+  .sl-heading { display: flex; gap: 12px; align-items: center; }
+  .sl-heading > span { order: 2; font-size: 9px; }
+  #sky-lab-dialog h2 { font-size: 17px; }
+  #sky-lab-dialog .sl-close { border: 0; }
+  .sl-cap { font-size: 12px; top: 7px; }
+  .sl-cap small { font-size: 10px; }
+  .sl-hint { font-size: 12px; line-height: 1.4; min-height: 2.8em; }
+  .sl-deck { grid-template-columns: 112px minmax(0, 1fr) auto; padding: 3px var(--sl-pad) max(4px, env(safe-area-inset-bottom)); gap: 1px 10px; }
+  #sky-lab-dialog .sl-options button { padding: 0 7px; font-size: 12px; }
+  .sl-now { gap: 0; }
+  .sl-now strong { font-size: 16px; }
+  .sl-now small { font-size: 11px; }
+  .sl-limits { font-size: 10px; margin-top: -9px; }
+  .sl-scrub { margin-top: -6px; }
+}
+@media (max-width: 560px) {
+  .sl-heading > span { display: none; }
+  #sky-lab-dialog h2 { font-size: 17px; }
+}
