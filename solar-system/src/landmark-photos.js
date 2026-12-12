@@ -2,7 +2,11 @@ let catalogPromise;
 
 // The data stays in a separate Vite chunk until a gallery or photo query is opened.
 export function loadLandmarkPhotoCatalog() {
-  catalogPromise ??= import('./landmark-photos-data.json', { with: { type: 'json' } })
+  // Vite serves JSON as a JS module in the browser. Native Node needs the
+  // JSON import attribute when reading the catalog directly from disk.
+  catalogPromise ??= (import.meta.env?.DEV
+    ? import('./landmark-photos-data.json')
+    : import('./landmark-photos-data.json', { with: { type: 'json' } }))
     .then(({ default: { groups, targets } }) => ({
       groups,
       targets: targets.map(target => {

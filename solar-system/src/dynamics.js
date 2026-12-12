@@ -7,6 +7,7 @@ import { OCCATOR, EUROPA_PLUME, candidatePlumeStage, createVolatileScatter, occa
 import { physicalData } from './physical-scale.js';
 import { createOverviewRingOpticalDepth, RING_INNER, RING_OUTER, RING_SURGE_SCALE_RAD } from './ring-optics.js';
 import { EARTH_NIGHT_GLSL } from './earth-night.js';
+import { EARTH_CLOUD_GLSL, EARTH_STORM_UV } from './earth-clouds.js';
 import { RING_PHOTOMETRY_GLSL, RING_DISPLAY_LEVEL } from './ring-photometry.js';
 import { createRingDisplayUniforms, RING_DISPLAY_GLSL } from './ring-display.js';
 import { createMarsPolarUniforms, updateMarsPolarUniforms, patchMarsPolar } from './mars-polar.js';
@@ -82,7 +83,7 @@ export const activityProfiles = {
   },
   earth: {
     title: "云层演变、雷暴与地磁极光",
-    text: "云团逐渐聚集、消散，旋涡组织起弯曲云带；暗面除城市夜光外，围绕 IGRF 地磁两极（约 80.9°N、72.8°W）还悬有偏向磁午夜一侧的三维氧绿/高空氧红极光卵。雷暴与极光亚暴强弱为程序示意，不代表实时空间天气或 Kp 预报。",
+    text: "低纬云带向西、中纬云带向东漂移，厚云投下更深的阴影。夜侧可见城市灯光，以及围绕 IGRF 地磁两极、偏向磁午夜的氧绿与高空氧红极光卵。云流、雷暴与极光亚暴为程序示意，不代表实时天气或 Kp 预报。",
     trigger: "模拟雷暴",
     idle: "云层与极光卵",
     active: "旋涡雷暴与极光亚暴",
@@ -233,10 +234,11 @@ const sampleGlobeGlsl = /* glsl */ `
 `;
 
 const flowCycleGlsl = /* glsl */ `
-  vec3 flowCycle() {
+  vec3 flowCycle(float offset) {
     // The resetting sample has zero weight and zero weight derivative.
-    return vec3((vec2(uFlowPhase, fract(uFlowPhase + .5)) - .5) * ${FLOW_PERIOD.toFixed(1)},
-      .5 - .5 * cos(uFlowPhase * 6.2831853));
+    float phase = fract(uFlowPhase + offset);
+    return vec3((vec2(phase, fract(phase + .5)) - .5) * ${FLOW_PERIOD.toFixed(1)},
+      .5 - .5 * cos(phase * 6.2831853));
   }
 `;
 
@@ -265,62 +267,6 @@ const earthNightBlockGlsl = /* glsl */ `
   uniform float uNightEnabled;
 `;
 
-const earthCloudBlockGlsl = /* glsl */ `
-  uniform vec3 uSurfaceSun;
-  uniform mat3 uSurfaceToCloud;
-  uniform sampler2D uCloudTexture;
-  uniform sampler2D uObservedCloudPrevious;
-  uniform sampler2D uObservedCloudNext;
-  uniform float uObservedClouds;
-  uniform float uObservedCloudAvailable;
-  uniform float uObservedCloudBlend;
-  uniform float uCloudAvailable;
-  uniform float uCloudVisible;
-  uniform float uShadowEnabled;
-  float stormCloud(vec2 uv, vec2 center, float time) {
-    vec2 d = uv - center;
-    d.x = fract(d.x + .5) - .5;
-    d *= vec2(2.0, 1.0);
-    vec2 q = d / .046;
-    float r = length(q);
-    float bend = 2.4 * exp(-r * .85) - time * .20;
-    vec2 flow = mat2(cos(bend), -sin(bend), sin(bend), cos(bend)) * q;
-    float billow = weatherNoise(vec3(flow * 3.0 + vec2(17.0,9.0), time * .035));
-    float fine = snoise(vec3(flow * 11.0 + vec2(3.0,4.0), time * .06));
-    float arms = .5 + .5 * sin(atan(q.y,q.x) * 2.0 + r * 5.0 - time * .4 + billow * .85);
-    float edge = 1.0 - smoothstep(.55, 1.28, r + billow * .12);
-    float eye = smoothstep(.06, .17, r);
-    return smoothstep(-.20, .50, arms * .28 + billow * .7 + fine * .18)
-      * edge * eye;
-  }
-  vec2 directionUv(vec3 p) {
-    p = normalize(p);
-    return vec2(fract(atan(p.z,-p.x) / 6.2831853 + 1.0), .5 + asin(clamp(p.y,-1.0,1.0)) / 3.14159265);
-  }
-  float earthCloudDensity(vec2 uv, vec3 direction) {
-    if (uObservedClouds > .5) {
-      if (uObservedCloudAvailable < .5) return 0.0;
-      vec4 previous = sampleGlobe(uObservedCloudPrevious, uv);
-      vec4 next = sampleGlobe(uObservedCloudNext, uv);
-      float blend = smoothstep(0.0, 1.0, uObservedCloudBlend);
-      return mix(previous.g * previous.a, next.g * next.a, blend);
-    }
-    float a = uActivityEnabled * uActivityDetail;
-    float t = uActivityTime;
-    vec3 cloudP = direction * 13.0;
-    float evolving = weatherNoise(cloudP + uWeatherOffset);
-    if (uCloudAvailable < .5) return smoothstep(.18,.65,evolving) * .4;
-    vec2 cloudUv = uv;
-    cloudUv += a * vec2(evolving, snoise(cloudP * 1.7 - uWeatherOffset)) * .003;
-    vec3 cycle = flowCycle();
-    vec2 wind = vec2(a * sin(uv.y * 14.0) * .0017, 0.0);
-    float mapped = mix(sampleGlobe(uCloudTexture, cloudUv + wind * cycle.y).g,
-      sampleGlobe(uCloudTexture, cloudUv + wind * cycle.x).g, cycle.z);
-    float vapor = smoothstep(.05,.80,mapped + a * evolving * .15);
-    vapor = max(vapor, stormCloud(uv,vec2(.773,.45),t) * a * (.24 + uActivityEvent * .74));
-    return mix(mapped,vapor,a);
-  }
-`;
 
 const ringShadowUniformsGlsl = /* glsl */ `
   uniform sampler2D uRingOpticalDepth;
@@ -369,7 +315,7 @@ function fragmentHeaderFor(key) {
   if (isEarth || isTitan) parts.push(flowCycleGlsl);
   if (isTitan) parts.push(vortexUvGlsl);
   if (isEarthSurface) parts.push(earthNightBlockGlsl);
-  if (isEarth) parts.push(earthCloudBlockGlsl);
+  if (isEarth) parts.push(EARTH_CLOUD_GLSL);
   if (isSaturnShadow) parts.push(ringShadowUniformsGlsl);
   if (isRingSurface) parts.push(ringPhotometryBlockGlsl, ringSurfaceVaryings);
   if (isSaturnShadow) parts.push(saturnShadowFunctions);
@@ -523,7 +469,7 @@ function gasMap(id) {
       float stormDistance = length(stormDelta / vec2(${settings.size.join(",")}));
       float stormMask = 1.0 - smoothstep(.7, 1.8, stormDistance);
       float turbulence = weatherNoise(vActivityDir * vec3(4.0,32.0,4.0) + uWeatherOffset);
-      vec3 cycle = flowCycle();
+      vec3 cycle = flowCycle(0.0);
       vec2 wind = vec2(flowAmount * ${num(settings.drift)} * jet * poleFade * (1.0 - stormMask), 0.0);
       flowUv.y += flowAmount * ${num(settings.warp)} * turbulence * poleFade;
       float swirl = flowAmount * ${num(settings.swirl)} * (1.0 + uActivityEvent * .35);
@@ -644,12 +590,16 @@ function attachEarthClouds(record) {
     map_fragment: "diffuseColor.rgb *= vec3(.96, .98, 1.0);",
     alphamap_fragment: /* glsl */ `
       vec3 cloudDir = normalize(vActivityDir);
-      float cloudDensity = earthCloudDensity(vActivityUv, cloudDir);
-      diffuseColor.a *= cloudDensity;
+      vec2 cloudUv = directionUv(cloudDir);
+      float cloudDensity = earthCloudDensity(cloudUv, cloudDir);
+      // A grazing view cuts a longer path through thin cloud. Bound the
+      // enhancement near the limb so gaps in the deck remain visible.
+      float grazing = 1.0 - smoothstep(.0, .65, dot(normalize(vViewPosition), normalize(vNormal)));
+      diffuseColor.a *= cloudDensity * (1.0 + .48 * grazing * (1.0 - cloudDensity) * (1.0 - uObservedClouds));
     `,
     emissivemap_fragment: /* glsl */ `
       #include <emissivemap_fragment>
-      vec2 thunderDelta = (vActivityUv - vec2(.785,.458)) * vec2(2.0,1.0);
+      vec2 thunderDelta = earthStormDelta(cloudUv) - vec2(.014, .006);
       float thunderArea = exp(-dot(thunderDelta,thunderDelta) * 3700.0);
       float flash = pow(max(sin(uActivityTime * 4.7),0.0), 18.0);
       totalEmissiveRadiance += vec3(.48,.65,1.0) * thunderArea * flash
@@ -658,16 +608,14 @@ function attachEarthClouds(record) {
     lights_fragment_end: /* glsl */ `
       #include <lights_fragment_end>
       vec3 cloudSun = normalize(uSurfaceToCloud * uSurfaceSun);
-      float cloudSunDot = dot(cloudDir, cloudSun);
+      vec3 stretch = vec3(1.0, 1.0 / uBodyPolarRatio, 1.0);
+      float cloudSunDot = dot(normalize(cloudDir * stretch), cloudSun);
       // Gentle sunward cloud-top relief so dense polar/Antarctic decks show billow depth
       // instead of reading as a flat bright slab.
-      vec3 sunTan = cloudSun - cloudDir * cloudSunDot;
-      float sunTanLen = length(sunTan);
-      vec3 stepVec = sunTanLen > 1e-4 ? (sunTan / sunTanLen) : vec3(0.0);
-      vec3 sunwardDir = normalize(cloudDir + stepVec * 0.0042);
-      vec2 uvShift = directionUv(sunwardDir) - directionUv(cloudDir);
-      uvShift.x = fract(uvShift.x + 0.5) - 0.5;
-      float densitySunward = earthCloudDensity(vActivityUv + uvShift, sunwardDir);
+      vec3 sunRay = normalize(cloudSun * stretch);
+      vec3 sunTan = sunRay - cloudDir * dot(cloudDir, sunRay);
+      vec3 sunwardDir = normalize(cloudDir + sunTan * mix(.0052, .0026, max(0.0, cloudSunDot)));
+      float densitySunward = earthCloudDensity(directionUv(sunwardDir), sunwardDir);
       float relief = clamp((cloudDensity - densitySunward) * 2.4, -0.34, 0.34);
       float lowSunFactor = 1.0 - smoothstep(0.05, 0.72, max(cloudSunDot, 0.0));
       float reliefShade = 1.0 + relief * (0.24 + 0.38 * lowSunFactor);
@@ -697,15 +645,13 @@ function attachEarthSurface(record) {
     `,
     lights_fragment_end: /* glsl */ `
       #include <lights_fragment_end>
-      vec3 ground = normalize(vActivityDir);
-      // Intersect the sunward ray with the rotating cloud shell.
-      float sunDot = dot(ground,uSurfaceSun);
-      float travel = -sunDot + sqrt(sunDot * sunDot + 1.012 * 1.012 - 1.0);
-      vec3 cloudDirection = normalize(uSurfaceToCloud * (ground + uSurfaceSun * travel));
-      float density = earthCloudDensity(directionUv(cloudDirection),cloudDirection);
-      float transmission = 1.0 - density * .64 * uCloudVisible * uShadowEnabled;
-      reflectedLight.directDiffuse *= transmission;
-      reflectedLight.directSpecular *= transmission;
+      if (uCloudVisible > .5 && uShadowEnabled > .5) {
+        vec3 cloudDirection = earthCloudRay(vActivityDir, uSurfaceSun);
+        float density = earthCloudDensity(directionUv(cloudDirection), cloudDirection);
+        float transmission = 1.0 - density * mix(.18, .55, density);
+        reflectedLight.directDiffuse *= transmission;
+        reflectedLight.directSpecular *= transmission;
+      }
     `,
   });
 }
@@ -1765,7 +1711,7 @@ export function createDynamics(objects, { defer = false } = {}) {
               : marsDustStormOrigin(record.eventCount, record.lastMarsLs ?? 255, record.uniforms.uSurfaceSun.value).uv)
           : {
               venus: [0.22, 0.55],
-              earth: [0.773, 0.45],
+              earth: EARTH_STORM_UV,
               mars: [0.225, 0.46],
               jupiter: [0.366, 0.383],
               uranus: [0.24, 0.72],

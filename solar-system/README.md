@@ -25,9 +25,19 @@ npm run dev
 
 `node scripts/verify-solar-loading.mjs` 检查四种屏幕、高 DPI、延迟全部后台资源、目标切换、请求优先级、节点/日期/镜头保持和预览超时重试。`ATLAS_URL` 指向生产预览时，`node scripts/measure-startup.mjs` 用空缓存、10 Mbit/s、40 ms 延迟测量三次；结果写入本地 `test-results/`。实际验收状态与其余改造见 [实施记录](../IMPLEMENTATION_STATUS.md)。
 
-## 地球卫星云层（第一版）
+## 地球云层
 
-选中地球后默认进入“卫星观测”，可在云层模式菜单切回“动态模拟”。观测模式采用 [EUMETSAT 全球红外拼接产品](https://user.eumetsat.int/catalogue/EO:EUM:DAT:0330)（CC BY 4.0），不是天气预报或零延迟直播。
+首次选中地球默认使用“动态模拟”，之后可恢复上次选择。在“天体资料与活动”里切换云层模式。
+
+### 轨道视角的动态模拟
+
+- [云层着色器](src/earth-clouds.js) 把 Solar System Scope 的 `2k_earth_clouds.jpg` 灰度值作为覆盖掩膜。云带大致流向参考 [NOAA 全球环流](https://www.noaa.gov/jetstream/global/global-atmospheric-circulations)，低纬与极区偏西，中纬偏东，在南北纬约 30°、60° 平滑过渡。印度洋南部的演示旋涡采用[南半球气旋的顺时针旋向](https://www.weather.gov/jkl/education)。位置、流速和活动周期为示意，无法据此还原指定日期的天气。
+- 用活动时钟驱动两组错开半周期的纹理采样，各地交接相位取决于球面方向。随风移动的多尺度噪声主要改变云缘，远景省略无法分辨的细节。模拟和观测共用的云壳沿地球实测轴比缩放到地表的 1.0025 倍。地表向太阳投射射线，与同一个云壳求交，按交点的云密度衰减直射光。云壳高度、云顶明暗、斜视增厚和投影深浅均为渲染近似，未求解三维云水分布。
+- 本地 GPU 验收用 `node scripts/verify-earth-clouds.mjs`，通过 `ATLAS_URL` 指向预览服务。该检查覆盖桌面、手机竖屏、短横屏的云层与投影开关、暂停和恢复。冒纳凯阿着陆云海使用独立全景图层。
+
+### 卫星观测
+
+观测模式采用 [EUMETSAT 全球红外拼接产品](https://user.eumetsat.int/catalogue/EO:EUM:DAT:0330)（CC BY 4.0），不是天气预报或零延迟直播。
 
 - 数据源通常每 3 小时一帧；本地 Node 服务启动时读取缓存并检查更新，之后每小时检查一次，失败后每 15 分钟重试。页面每分钟查询本地状态，手动刷新也合并请求并限频。
 - 观测时间来自卫星服务的 WMS 时间维度，表示拼接图的标称时刻，组成它的各卫星像素不保证同时采集。界面以 UTC+8 显示；超过 6 小时标记过期。下载时间不会替代观测时间。
