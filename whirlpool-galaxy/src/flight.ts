@@ -1,5 +1,5 @@
 import { createElement, Pause, Play, RotateCcw } from 'lucide';
-import { createRenderer } from './flight-renderer';
+import { createRenderer, type Guide } from './flight-renderer';
 import { stepDifferential, tracerPair } from './flight-motion';
 import { basis, differentialPose, FAR, focusPose, NEAR, project, type Focus, type Pose } from './flight-view';
 import { bindCamera } from './flight-input';
@@ -63,7 +63,7 @@ function trace(canvas: HTMLCanvasElement, view: ReturnType<typeof basis>, progre
   return { outer: draw('outer', '外圈', '#94efff'), inner: draw('inner', '内圈', '#ffe7ac') };
 }
 
-export function createFlight(guide: ImageBitmap, onClose: (error: boolean) => void) {
+export function createFlight(guide: Guide, onClose: (error: boolean) => void) {
   const item = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById('flight' + id) as T;
   const dialog = item<HTMLDialogElement>('');
   const canvas = item<HTMLCanvasElement>('-canvas');

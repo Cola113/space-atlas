@@ -48,3 +48,17 @@ for (let j = 0; j < height; j++) {
 const result = await sharp(out, { raw: { width, height, channels: 4 } })
   .webp({ lossless: true, effort: 5 }).toFile(path('field.webp'));
 console.log('M51 guide:', result.width, result.height, result.size, 'bytes');
+
+// A coarse, independent prior for the broad stellar population. Collapse
+// the blurred image (sigma 18 at width 1600) to one scalar before decimating.
+// Relative levels only: no display colours, distance or inferred mass.
+const envelope = Buffer.alloc(width * height);
+for (let i = 0; i < envelope.length; i++) {
+  const x = i % width, z = Math.floor(i / width);
+  const edge = smooth(Math.min(x, z, width - x, height - z) / 129);
+  const luma = .21 * broad[3 * i] + .72 * broad[3 * i + 1] + .07 * broad[3 * i + 2];
+  envelope[i] = Math.round(255 * clamp((luma - 13) / 204) * edge);
+}
+const continuum = await sharp(envelope, { raw: { width, height, channels: 1 } })
+  .resize(400, 278, { fit: 'fill' }).webp({ lossless: true, effort: 5 }).toFile(path('continuum.webp'));
+console.log('M51 continuum:', continuum.width, continuum.height, continuum.size, 'bytes');

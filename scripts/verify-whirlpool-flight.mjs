@@ -50,7 +50,7 @@ async function inspect(width, height) {
   await page.waitForFunction(() => window.whirlpoolAtlas?.snapshot().ready);
   const initial = (await snapshot()).camera;
   if (width !== 320) {
-    assert.ok(!requests.some(path => /\/assets\/flight-|\/field\.webp/.test(path)), '3D guide and code are lazy');
+    assert.ok(!requests.some(path => /\/assets\/flight-|\/(?:field|continuum)\.webp/.test(path)), '3D guide and code are lazy');
     await hit('#fly');
   }
   await page.waitForFunction(() => window.whirlpoolAtlas.snapshot().flight?.frames > 0);
@@ -185,16 +185,18 @@ async function inspect(width, height) {
 try {
   for (const [width, height] of [[1440, 900], [390, 844], [640, 360], [568, 320], [320, 568]]) await inspect(width, height);
 
-  const retry = await browser.newPage();
-  await retry.route('**/field.webp', route => route.abort(), { times: 1 });
-  await retry.goto(url);
-  await retry.click('#fly');
-  await retry.waitForFunction(() => !document.querySelector('#fly').hasAttribute('aria-busy'));
-  assert.equal(await retry.isVisible('#flight'), false);
-  assert.equal(await retry.isVisible('#notice'), true);
-  await retry.click('#fly');
-  await retry.waitForFunction(() => window.whirlpoolAtlas.snapshot().flight?.frames > 0);
-  await retry.close();
+  for (const file of ['field.webp', 'continuum.webp']) {
+    const retry = await browser.newPage();
+    await retry.route('**/' + file, route => route.abort(), { times: 1 });
+    await retry.goto(url);
+    await retry.click('#fly');
+    await retry.waitForFunction(() => !document.querySelector('#fly').hasAttribute('aria-busy'));
+    assert.equal(await retry.isVisible('#flight'), false);
+    assert.equal(await retry.isVisible('#notice'), true);
+    await retry.click('#fly');
+    await retry.waitForFunction(() => window.whirlpoolAtlas.snapshot().flight?.frames > 0);
+    await retry.close();
+  }
 
   const fallback = await browser.newPage();
   await fallback.addInitScript(() => {

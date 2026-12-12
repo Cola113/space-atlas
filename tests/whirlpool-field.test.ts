@@ -44,6 +44,23 @@ test('M51 guides retain independent dust, H II and blue cluster concentrations a
   assert.ok(Math.abs((LANDMARKS.companion.y - ORIGIN[1]) * WORLD_HEIGHT - COMPANION[2]) < .001);
 });
 
+test('M51 extended starlight is a coarse single-channel guide for both volumes', async () => {
+  const bytes = readFileSync(new URL('continuum.webp', path));
+  const file = files['continuum.webp'];
+  assert.equal(file.source, 'heic0506a');
+  assert.equal(file.bytes, bytes.length);
+  assert.equal(file.sha256, createHash('sha256').update(bytes).digest('hex'));
+  const { data, info: { width, height } } = await sharp(bytes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([width, height], [400, 278]);
+  for (let i = 0; i < data.length; i += 3) {
+    assert.ok(data[i] === data[i + 1] && data[i] === data[i + 2], 'Not an RGB colour map');
+  }
+  const at = (x: number, y: number) => data[3 * (Math.floor(x * width) + Math.floor(y * height) * width)];
+  assert.ok(at(ORIGIN[0], ORIGIN[1]) > 220);
+  assert.ok(at(LANDMARKS.companion.x, LANDMARKS.companion.y) > 220);
+  assert.ok(at(.86, .31) > at(.9, .84) + 60);
+});
+
 test('M51 low and high detail share samples on both sides of the disk and in the companion volume', () => {
   const { stars } = createField(data, width, height);
   assert.equal(stars.length, STAR_COUNT * 7);

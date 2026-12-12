@@ -66,6 +66,19 @@
     "limits": "The panorama and the detail pair have different footprints and nearly opposite orientations. Only the two detail views are registered to each other. These are 2D presentation images, not photometric data or a map of individual distances."
   },
   "files": {
+    "continuum.webp": {
+      "source": "heic0506a",
+      "input": "overview.webp",
+      "process": "scripts/build-whirlpool-guide.mjs",
+      "type": "Low-pass scalar prior for stellar envelopes; not an image plane or a measured mass distribution",
+      "channels": ["relative brightness (single level repeated in RGB)"],
+      "sigmaAtWidth1600": 18,
+      "width": 400,
+      "height": 278,
+      "lossless": true,
+      "bytes": 19302,
+      "sha256": "8fb3c81d9d484250dcd2c93379ede438e519ac7f6b3989f1f75863c405e95bd2"
+    },
     "field.webp": {
       "source": "heic0506a",
       "input": "overview.webp",

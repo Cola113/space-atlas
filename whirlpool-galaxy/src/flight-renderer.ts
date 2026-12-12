@@ -10,11 +10,28 @@ const presets = [
 
 // The data map, unlike the Hubble panorama, is only requested after the
 // user opens the spatial view. Neither paper-thin layer nor RGB backdrop.
-export async function loadGuide(): Promise<ImageBitmap> {
-  const response = await fetch('/whirlpool-galaxy/field.webp');
+async function readBlob(path: string) {
+  const response = await fetch(path);
   if (!response.ok) throw new Error('M51 guide unavailable');
-  return createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' });
+  return response.blob();
 }
+
+export async function loadGuide() {
+  const [a, b] = await Promise.all([
+    readBlob('/whirlpool-galaxy/field.webp'),
+    readBlob('/whirlpool-galaxy/continuum.webp'),
+  ]);
+  const field = await createImageBitmap(a, { colorSpaceConversion: 'none' });
+  try {
+    const continuum = await createImageBitmap(b, { colorSpaceConversion: 'none' });
+    return { field, continuum, close() { field.close(); continuum.close(); } };
+  } catch (error) {
+    field.close();
+    throw error;
+  }
+}
+
+export type Guide = Awaited<ReturnType<typeof loadGuide>>;
 
 function readGuide(guide: ImageBitmap) {
   const canvas = document.createElement('canvas');
@@ -25,7 +42,7 @@ function readGuide(guide: ImageBitmap) {
   return context.getImageData(0, 0, canvas.width, canvas.height).data;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, guide: ImageBitmap) {
+export function createRenderer(canvas: HTMLCanvasElement, { field: guide, continuum }: Guide) {
   const context = canvas.getContext('webgl2', { alpha: false, depth: false, antialias: false });
   if (!context) throw new Error('WebGL 2 unavailable');
   const gl = context;
@@ -53,6 +70,7 @@ export function createRenderer(canvas: HTMLCanvasElement, guide: ImageBitmap) {
     const uniform = (name: string) => gl.getUniformLocation(object, name);
     gl.uniform1i(uniform('uGuide'), 0);
     gl.uniform1i(uniform('uNoise'), 1);
+    gl.uniform1i(uniform('uContinuum'), 2);
     return { object, eye: uniform('uEye'), forward: uniform('uForward'), up: uniform('uUp'),
       right: uniform('uRight'), lens: uniform('uLens'), steps: uniform('uSteps'), scale: uniform('uScale') };
   }
@@ -81,6 +99,11 @@ export function createRenderer(canvas: HTMLCanvasElement, guide: ImageBitmap) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     texture(gl.TEXTURE1, gl.TEXTURE_3D, gl.REPEAT);
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
+    texture(gl.TEXTURE2, gl.TEXTURE_2D, gl.CLAMP_TO_EDGE);
+    const levels = readGuide(continuum);
+    const scalar = new Uint8Array(continuum.width * continuum.height);
+    for (let i = 0; i < scalar.length; i++) scalar[i] = levels[i * 4];
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, continuum.width, continuum.height, 0, gl.RED, gl.UNSIGNED_BYTE, scalar);
     const buffer = gl.createBuffer();
     cleanup.push(() => gl.deleteBuffer(buffer));
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
