@@ -37,6 +37,16 @@ a:hover { color: white; }
   justify-content: space-between; pointer-events: none;
 }
 .top-actions { pointer-events: auto; }
+#fly { background: #dfebfb; color: #0b1426; border-color: transparent; }
+#fly:enabled:hover { background: white; }
+#fly[aria-busy="true"] { cursor: wait; opacity: .7; }
+@media (max-width: 570px) {
+  #scene-switcher .space-atlas-title small, .top-actions span { display: none; }
+  .top-actions #info svg, .top-actions #share svg { display: block; }
+}
+@media (max-width: 420px) {
+  #fly svg { display: none; }
+}
 .top-actions button, .dock, #brief, dialog, #notice, #fatal {
   box-shadow: var(--nasa-highlight), var(--nasa-shadow);
   backdrop-filter: blur(var(--nasa-blur)); -webkit-backdrop-filter: blur(var(--nasa-blur));

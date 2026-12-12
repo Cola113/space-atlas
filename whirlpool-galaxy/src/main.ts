@@ -1,6 +1,6 @@
 import '../../platform/tokens.css';
 import './style.css';
-import { createElement, Share2, Info, Minus, Plus, Scan, Crosshair, Columns2, X, ChevronsLeftRight } from 'lucide';
+import { createElement, Share2, Orbit, Pause, RotateCcw, Info, Minus, Plus, Scan, Crosshair, Columns2, X, ChevronsLeftRight } from 'lucide';
 import { mountNavigation } from '../../platform/navigation';
 import { mountSceneLoader } from '../../platform/loader';
 import { readSession, rememberScene } from '../../platform/session';
@@ -17,7 +17,7 @@ const context = canvas.getContext('2d', { alpha: false })!;
 const brief = element('brief');
 const sources = element<HTMLDialogElement>('sources');
 const pair = comparison(() => { landmark = undefined; requestRender(); });
-const icons = { share: Share2, info: Info, minus: Minus, plus: Plus, reset: Scan, pins: Crosshair, compare: Columns2, close: X, drag: ChevronsLeftRight };
+const icons = { flight: Orbit, pause: Pause, restart: RotateCcw, share: Share2, info: Info, minus: Minus, plus: Plus, reset: Scan, pins: Crosshair, compare: Columns2, close: X, drag: ChevronsLeftRight };
 for (const slot of document.querySelectorAll<HTMLElement>('[data-icon]')) {
   const icon = createElement(icons[slot.dataset.icon as keyof typeof icons]);
   icon.setAttribute('aria-hidden', 'true');
@@ -41,9 +41,10 @@ let image = new Image();
 let high: 'idle' | 'pending' | 'ready' | 'failed' = 'idle';
 let ready = false, frames = 0, raf = 0, noticeTimer = 0;
 let width = 0, height = 0;
+let flight: ReturnType<typeof import('./flight').createFlight> | undefined;
 const state = (): WhirlpoolShare => ({ kind: id, camera: { ...camera }, landmark, pins, split: pair.split });
 Object.assign(window, { whirlpoolAtlas: { snapshot: () => ({
-  ...state(), ready, frames, highResolution: high === 'ready', detailReady: pair.ready,
+  ...state(), ready, frames, highResolution: high === 'ready', detailReady: pair.ready, flight: flight?.snapshot(),
 }) } });
 
 function notice(text: string) {
@@ -187,6 +188,26 @@ element('zoom-in').addEventListener('click', () => adjust(0, 0, 1.5));
 element('zoom-out').addEventListener('click', () => adjust(0, 0, 1 / 1.5));
 element('pins').addEventListener('click', () => { pins = !pins; navigate(camera); });
 element('compare').addEventListener('click', () => select('dust'));
+const fly = element('fly');
+fly.addEventListener('click', async () => {
+  if (!ready || fly.hasAttribute('aria-busy')) return;
+  fly.setAttribute('aria-busy', 'true');
+  notice('正在准备旋臂飞越…');
+  try {
+    const { createFlight } = await import('./flight');
+    element('notice').hidden = true;
+    if (!document.querySelector('dialog[open], :popover-open')) {
+      flight = createFlight(error => {
+        flight = undefined;
+        if (error) notice('当前设备无法运行三维飞越，已返回实拍。');
+      });
+    }
+  } catch {
+    notice('三维飞越暂不可用，可继续查看实拍。');
+  } finally {
+    fly.removeAttribute('aria-busy');
+  }
+});
 element('info').addEventListener('click', () => sources.showModal());
 element('close-info').addEventListener('click', () => sources.close());
 element('close-brief').addEventListener('click', closeBrief);
@@ -260,5 +281,5 @@ async function start() {
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', requestRender);
 element('retry-preview').addEventListener('click', () => location.reload());
-if (import.meta.hot) import.meta.hot.dispose(() => { loader.dispose(); detachNavigation(); });
+if (import.meta.hot) import.meta.hot.dispose(() => { flight?.close(); loader.dispose(); detachNavigation(); });
 void start();
