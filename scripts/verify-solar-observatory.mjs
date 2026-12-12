@@ -10,6 +10,7 @@ const configurations = [
   ["portrait", 390, 844, true],
   ["short", 640, 360, false],
 ];
+const requested = (process.env.ATLAS_LAB_IDS || "").split(",").map(value=>value.trim()).filter(Boolean);
 const browser = await launchBrowser();
 try {
   await mkdir(output, { recursive: true });
@@ -62,6 +63,34 @@ try {
     // Only the catalogue itself should be loaded here, not a mission payload.
     assert.ok(!requests.some(url=>/(?:mars-samples|cassini-e21|saturn-rings|mars-echo|venus-phases|eclipse-2027|sky-lab)/i.test(url)), requests.join("\n"));
     console.log(id + " picker, filter, paused clock, focus & lazy requests passed");
+    if (requested.length) {
+      // Stop the shared clock before switching experiments. Their own model
+      // clocks may move, but the saved orbital view must not.
+      await page.locator("#play-toggle").click();
+      const before = await page.evaluate(() => {
+        const {date, selected, playing} = window.solarAtlas.snapshot();
+        return {date, selected, playing};
+      });
+      assert.equal(before.playing,false);
+      await trigger.click();
+      await dialog.waitFor();
+      for (const experiment of requested) {
+        await dialog.locator('[data-experiment="'+experiment+'"]').click();
+        await dialog.waitFor({ state:"hidden", timeout:45000 });
+        await page.waitForFunction(() => Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
+          .some(el => el.id !== 'observatory-dialog' && el.getBoundingClientRect().width > 80), null, { timeout:45000 });
+        await page.screenshot({ path:join(output,id+"-"+experiment+".png"), animations:"disabled" });
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ timeout:25000 });
+        const after = await page.evaluate(() => {
+          const {date, selected, playing} = window.solarAtlas.snapshot();
+          return {date, selected, playing};
+        });
+        assert.deepEqual(after,before,experiment+" mutated the shared state");
+      }
+      await dialog.getByRole("button",{name:"关闭观测实验室"}).click();
+      assert.deepEqual(errors, []);
+    }
     await context.close();
   }
 } finally { await browser.close(); }
