@@ -215,6 +215,7 @@ export const landmarks = {
 };
 
 export function landmarkFrame(feature, body, dynamicAnchor = () => null, shadows = true) {
+  if (body.shapeReady === false) return null;
   body.mesh.updateWorldMatrix(true, false);
   let anchor;
   if (feature.dynamic === 'ring-shadow') {
@@ -242,6 +243,7 @@ export function landmarkFrame(feature, body, dynamicAnchor = () => null, shadows
 }
 
 export function landingFrame(site, body) {
+  if (body.shapeReady === false) return null;
   body.mesh.updateWorldMatrix(true, false);
   const direction = uvDirection(geographic(site.latitude, site.longitude));
   const local = body.plateMesh && site.observerRadiusKm

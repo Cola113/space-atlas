@@ -58,6 +58,32 @@ test('cache deduplicates requests, prefetches adjacent years and never fabricate
   store.dispose();
 });
 
+test('a selected year can overtake a saturated overview without failing the overview', async () => {
+  const starts = [];
+  let release;
+  const barrier = new Promise(resolve => { release = resolve; });
+  const store = new EphemerisStore({ fetcher: async (path, { signal, priority }) => {
+    const system = path.split('/')[2];
+    starts.push([system, priority]);
+    if (priority === 'low') await Promise.race([barrier, new Promise((_, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true }))]);
+    return { ok: true, arrayBuffer: () => readYear(system, 2026) };
+  } });
+  const date = new Date('2026-05-05');
+  const overview = store.ensure(date, ['pluto', 'ceres', 'uranus'], { prefetch: false, background: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(starts, [['pluto', 'low'], ['ceres', 'low']]);
+  await store.ensure(date, ['uranus'], { prefetch: false });
+  assert.deepEqual(starts[2], ['uranus', 'high']);
+  assert.equal(store.require('uranus', date).year, 2026);
+  release();
+  await overview;
+  assert.equal(store.require('ceres', date).year, 2026);
+  assert.equal(store.failures.size, 0);
+  assert.equal(store.cache.size, 3);
+  store.dispose();
+});
+
 test('failed, truncated or wrong-year data is retryable and never poisons the cache', async () => {
   const bytes = await readYear('saturn', 1971);
   const responses = [

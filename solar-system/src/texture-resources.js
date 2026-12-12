@@ -7,25 +7,29 @@ export const firstScreenTextures = [
   ['venus', '2k_venus_atmosphere.jpg'], ['earth', '2k_earth_daymap.jpg'],
   ['mars', '2k_mars.jpg'], ['jupiter', '2k_jupiter.jpg'],
   ['saturn', '2k_saturn.jpg'], ['uranus', '2k_uranus.jpg'], ['neptune', '2k_neptune.jpg'],
-  ['earth-clouds', '2k_earth_clouds.jpg'], ['saturn-ring', '2k_saturn_ring_alpha.png'],
+  ['earth-clouds', '2k_earth_clouds.jpg'],
 ].map(([id, key]) => ({ id, key, file: `previews/${id}.webp` }));
 export const firstScreenIds = new Set(firstScreenTextures.slice(0, 9).map(item => item.id));
 
+// Leave family maps (80) in the ordinary queue. The selected world's own
+// maps can claim a slot even if both background downloads are stalled.
+const foregroundPriority = 85;
+
 export function createTextureResources(configure) {
-  const queue = new ResourceQueue(4);
+  const queue = new ResourceQueue(4, { foregroundPriority });
   const thumbQueue = new ResourceQueue(4);
   const textures = new Set();
   const textureKeys = new WeakMap();
   const urls = new Set();
   let disposed = false;
-  async function blob(url, signal) {
-    const response = await fetch(url, { signal });
+  async function blob(url, signal, priority = 'auto') {
+    const response = await fetch(url, { signal, priority });
     if (!response.ok) throw new Error(`Resource HTTP ${response.status}`);
     return response.blob();
   }
   function texture(url, { priority = 0, timeout = 15000, longitude = true, color = true, preempt = false, fallbacks = [] } = {}) {
-    async function decode(source, signal) {
-      const imageUrl = URL.createObjectURL(await blob(source, signal));
+    async function decode(source, signal, priority) {
+      const imageUrl = URL.createObjectURL(await blob(source, signal, priority));
       const image = new Image();
       const abort = () => { image.src = ''; };
       signal.addEventListener('abort', abort, { once: true });
@@ -45,13 +49,15 @@ export function createTextureResources(configure) {
         URL.revokeObjectURL(imageUrl);
       }
     }
-    return queue.run(url, async signal => {
+    return queue.run(url, async (signal, admittedPriority) => {
+      // Jobs are often queued on startup, well before the user picks a body.
+      const fetchPriority = admittedPriority >= foregroundPriority ? 'high' : admittedPriority <= 0 ? 'low' : 'auto';
       let failure;
       for (const source of [url, ...fallbacks]) {
         const attempt = fallbacks.length
           ? AbortSignal.any([signal, AbortSignal.timeout(Math.floor(timeout / (fallbacks.length + 1)))])
           : signal;
-        try { return await decode(source, attempt); }
+        try { return await decode(source, attempt, fetchPriority); }
         catch (error) { signal.throwIfAborted(); failure = error; }
       }
       throw failure;

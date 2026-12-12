@@ -799,6 +799,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       sky=createSurfaceSky({scene,renderer,site,groundMaterial:dome.material,signal:events.signal,provider,initialFrame:frame,
         createProminences:showSolarActivity?createSolarProminences:undefined,
         onCatalogueReady:invalidateSky,
+        onShapeError:()=>{notice('部分天体的外形数据未加载，已暂时隐藏。');invalidate();},
         onCatalogueError:()=>{notice('完整星表暂未加载，已显示主要亮星。');invalidate();}});
       finishSurfaceLoading = () => {
         const apply = (pending, update) => {

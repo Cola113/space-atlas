@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const base = process.env.ATLAS_URL || 'http://127.0.0.1:5190';
 const label = process.env.MEASURE_LABEL || 'current';
 const runs = Number(process.env.MEASURE_RUNS || 3);
+const measureSelection = process.env.MEASURE_SELECTION === '1';
 const output = new URL('../test-results/performance/', import.meta.url);
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -45,9 +46,33 @@ try {
       snapshot: window.solarAtlas.snapshot(),
       textures: performance.getEntriesByType('resource').filter(r => r.name.includes('/textures/')).map(r => ({ path: new URL(r.name).pathname, bytes: r.encodedBodySize, start: r.startTime, end: r.responseEnd })),
     };});
+    if (measureSelection) {
+      // Miranda starts without an overview texture and needs a dated ephemeris.
+      // Measure the click, actual resource start and the rendered map separately.
+      await page.evaluate(() => {
+        document.addEventListener('click', event => {
+          if (event.target.closest('.planet-choice[data-body="miranda"]')) window.selectionStart = performance.now();
+        }, true);
+      });
+      await page.locator('#catalog-filter').selectOption('system:uranus');
+      await page.locator('.planet-choice[data-body="miranda"]').click();
+      const selection = await page.waitForFunction(() => {
+        const state = window.solarAtlas.snapshot();
+        const body = state.bodies.find(item => item.id === 'miranda');
+        if (!window.selectionStart || state.selected !== body.id) return;
+        const elapsed = performance.now() - window.selectionStart;
+        if (body.textureWidth >= 1920) window.mapAppliedMs ??= elapsed;
+        if (!window.mapAppliedMs || !body.physicalAvailable || !body.inView || state.flight || state.ephemeris.blocked) return;
+        const map = performance.getEntriesByType('resource').find(r => r.name.endsWith('/miranda-1920.webp'));
+        return { body: body.id, requestMs: map ? map.startTime - window.selectionStart : null,
+          appliedMs: window.mapAppliedMs, settledMs: elapsed, width: body.textureWidth };
+      }, null, { timeout: 60000 });
+      result.selection = await selection.jsonValue();
+    }
     if (errors.length) throw new Error(errors.join('\n'));
     results.push(result);
-    console.log(JSON.stringify({ run, readyMs: result.readyMs, textures: result.textures.length, bytes: result.textures.reduce((s, r) => s + r.bytes, 0) }));
+    console.log(JSON.stringify({ run, interactiveMs: result.observed.interactiveMs, selection: result.selection,
+      textures: result.textures.length, bytes: result.textures.reduce((s, r) => s + r.bytes, 0) }));
     await page.screenshot({ path: fileURLToPath(new URL(label + '-' + run + '.png', output)) });
     await context.close();
   }

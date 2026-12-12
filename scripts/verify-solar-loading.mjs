@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { bodies } from '../solar-system/src/data.js';
 import { highTextureCandidates } from '../solar-system/src/texture-variants.js';
+import { firstScreenTextures } from '../solar-system/src/texture-resources.js';
 
 const base = process.env.ATLAS_URL || 'http://127.0.0.1:5191';
 const output = new URL('../test-results/solar-loading/', import.meta.url);
@@ -32,7 +33,9 @@ async function instrumentation(page) {
     window.resourceStarts = [];
     const original = window.fetch;
     window.fetch = function(input, options) {
-      window.resourceStarts.push({ url: String(input), start: performance.now() });
+      const request = { url: String(input), start: performance.now(), priority: options?.priority };
+      options?.signal?.addEventListener('abort', () => { request.aborted = true; }, { once: true });
+      window.resourceStarts.push(request);
       return original.call(this, input, options);
     };
   });
@@ -47,7 +50,7 @@ try {
     await instrumentation(page);
     let releaseBackground = false;
     // Keep every background texture and sky resource unavailable. Readiness
-    // must depend only on the 11 previews, even on a high-DPI small screen.
+    // must depend only on the main globe and cloud previews, even on high DPI.
     await page.route(/\/solar-system\/(textures|sky)\//, async route => {
       if (route.request().url().includes('/textures/previews/') || releaseBackground) return route.continue();
       held.push(route);
@@ -60,8 +63,9 @@ try {
       assert.equal(initial.snapshot.playing, false);
       assert.equal(initial.snapshot.bodies.length, bodies.length);
       const beforeFrame = initial.starts.filter(item => item.start < initial.snapshot.loading.firstFrameAt && item.url.includes('/textures/'));
-      assert.equal(beforeFrame.length, 11);
-      assert.ok(beforeFrame.every(item => item.url.includes('/previews/')));
+      assert.deepEqual(beforeFrame.map(item => item.url).sort(),
+        firstScreenTextures.map(item => '/solar-system/textures/' + item.file).sort());
+      assert.ok(!initial.starts.some(item => item.start < initial.snapshot.loading.firstFrameAt && item.url.includes('/assets/shape-')));
       assert.ok(initial.snapshot.loading.queue.active <= 2);
       assert.ok(initial.snapshot.loading.queue.peak <= 4);
       assert.equal(initial.snapshot.starfield.mode, 'bright-stars');
@@ -86,16 +90,21 @@ try {
       assert.equal(preview.playing, false);
       await capture(page, name + '-sky-preview');
 
-      // A new selection gets priority over the original background sequence;
-      // a second target can be selected while that first selection is loading.
+      // Keep BOTH background slots blocked throughout the two selections.
+      // The first target must start, then yield to the next without a release.
+      const firstKey = '/solar-system/textures/' + bodyKey('charon');
+      const targetKey = '/solar-system/textures/' + bodyKey('miranda');
       await choose(page, 'charon', 'system:pluto');
+      await page.waitForFunction(url => window.resourceStarts.some(item => item.url === url), firstKey, { timeout: 5000 });
       await choose(page, 'miranda', 'system:uranus');
+      await page.waitForFunction(url => window.resourceStarts.some(item => item.url === url), targetKey, { timeout: 5000 });
       const pending = await page.evaluate(() => window.solarAtlas.snapshot());
       assert.equal(pending.selected, 'miranda');
-      const queued = pending.loading.queue.queued;
-      const targetKey = '/solar-system/textures/' + bodyKey('miranda');
-      assert.equal(queued.find(item => item.key === targetKey)?.priority, 90);
-      assert.equal(queued.find(item => item.key.endsWith(bodyKey('charon')))?.priority, 0);
+      assert.equal(pending.loading.queue.active, 2);
+      assert.ok(!pending.loading.queue.queued.some(item => item.key === targetKey));
+      const focusedRequests = await page.evaluate(keys => window.resourceStarts.filter(item => keys.includes(item.url)), [firstKey, targetKey]);
+      assert.deepEqual(focusedRequests.map(item => [item.url, item.priority]), [[firstKey, 'high'], [targetKey, 'high']]);
+      assert.equal(focusedRequests[0].aborted, true, 'the obsolete target should yield to the latest click');
       await page.waitForFunction(() => {const s=window.solarAtlas.snapshot();return !s.flight&&!s.ephemeris.blocked&&s.bodies.find(b=>b.id==='miranda').physicalAvailable;}, null, { timeout: 45000 });
       const stable = await page.evaluate(() => window.solarAtlas.snapshot());
       const body = stable.bodies.find(item => item.id === 'miranda');
@@ -104,10 +113,10 @@ try {
       assert.match(await page.locator('#resolution-status').textContent(), /正在加载/);
       assert.match(await page.locator('#planet-english').textContent(), /细节加载中/);
       await capture(page, name + '-selected-loading');
-      releaseBackground = true;
-      const startsBeforeRelease = await page.evaluate(() => window.resourceStarts.length);
-      await Promise.all(held.splice(0).map(route => route.continue().catch(() => {})));
-      await page.waitForFunction(() => window.solarAtlas.snapshot().bodies.find(item => item.id === 'miranda').textureWidth >= 1900, null, { timeout: 60000 });
+      const targetIndex = held.findIndex(route => new URL(route.request().url()).pathname === targetKey);
+      assert.ok(targetIndex >= 0, 'selected map should start before background resumes');
+      await held.splice(targetIndex, 1)[0].continue();
+      await page.waitForFunction(() => window.solarAtlas.snapshot().bodies.find(item => item.id === 'miranda').textureWidth >= 1900, null, { timeout: 10000 });
       const loaded = await page.evaluate(() => window.solarAtlas.snapshot());
       assert.equal(loaded.selected, 'miranda');
       assert.equal(loaded.date, stable.date);
@@ -124,8 +133,11 @@ try {
       }
       assert.equal(loaded.loading.queue.concurrency, 2);
       assert.equal(loaded.failedTextures.length, 0);
-      const admitted = await page.evaluate(index => window.resourceStarts.slice(index).filter(item => item.url.includes('/textures/') && !item.url.includes('/thumbnails/')), startsBeforeRelease);
-      assert.equal(admitted[0]?.url, targetKey, 'next free request slot must serve the last selected body');
+      assert.equal(loaded.starfield.galaxyReady, false);
+      const highUrl = '/solar-system/textures/' + highTextureCandidates(bodies.find(body => body.id === 'miranda').high)[0];
+      await page.waitForFunction(url => window.resourceStarts.some(item => item.url === url && item.priority === 'high'), highUrl, { timeout: 5000 });
+      releaseBackground = true;
+      await Promise.all(held.splice(0).map(route => route.continue().catch(() => {})));
       await page.waitForFunction(() => window.solarAtlas.snapshot().starfield.galaxyReady);
       const sky = await page.evaluate(() => window.solarAtlas.snapshot().starfield);
       assert.equal(sky.previewWidth, 0);
@@ -137,7 +149,7 @@ try {
       assert.equal(new Set(thumbnails).size, thumbnails.length, 'visible thumbnail requests were duplicated');
       assert.deepEqual(errors, []);
       report.push({ name, viewport: { width, height, dpr }, firstFrameAt: initial.snapshot.loading.firstFrameAt,
-        beforeFrame, queue: { peak: loaded.loading.queue.peak, backgroundConcurrency: loaded.loading.queue.concurrency },
+        beforeFrame, focusedRequests, queue: { peak: loaded.loading.queue.peak, backgroundConcurrency: loaded.loading.queue.concurrency },
         skyWidths: [preview.starfield.previewWidth, sky.galaxyWidth],
         stableDate: loaded.date, stableMeshCount: loaded.bodies.length, thumbnails });
       console.log(JSON.stringify({ name, status: 'passed', firstFrameAt: initial.snapshot.loading.firstFrameAt }));
@@ -146,6 +158,52 @@ try {
         state: await page.evaluate(() => ({ snapshot: window.solarAtlas?.snapshot(), text: document.body.innerText, starts: window.resourceStarts })).catch(() => null) }, null, 2));
       await page.screenshot({ path: fileURLToPath(new URL(name + '-failure.png', output)) }).catch(() => {});
       throw error;
+    } finally { await context.close(); }
+  }
+
+  // Production splits the shape buffers. Hold the two initial transfers and
+  // fail Phobos once: no pin should attach to the temporary outline.
+  if (report.some(item => item.name === 'desktop')) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const page = await context.newPage(), held = [], errors = [];
+    let fail = true, release = false;
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/assets/shape-*.json', route => {
+      if (route.request().url().includes('/shape-phobos-'))
+        return fail ? route.fulfill({ status: 503, body: '' }) : route.continue();
+      if (release) return route.continue();
+      held.push(route);
+    });
+    try {
+      await page.goto(base + '/solar-system/', { waitUntil: 'domcontentloaded' });
+      await ready(page);
+      if (await page.locator('script[src*="/assets/solar-system-"]').count()) {
+        await page.waitForFunction(() => window.solarAtlas.snapshot().loading.backgroundStarted);
+        await choose(page, 'phobos', 'system:mars');
+        await page.waitForFunction(() => window.solarAtlas.snapshot().failedTextures.some(key => key.includes('/shape-phobos-')));
+        const failed = await page.evaluate(() => window.solarAtlas.snapshot());
+        assert.ok(held.length >= 2);
+        const body = failed.bodies.find(item => item.id === 'phobos');
+        assert.equal(body.shapeReady, false);
+        assert.equal(failed.landmarks.landing.length, 2);
+        assert.ok(failed.landmarks.landing.every(pin => !pin.visible && !pin.exposed));
+        fail = false;
+        await page.locator('#resource-retry').click();
+        await page.waitForFunction(() => {
+          const state = window.solarAtlas.snapshot();
+          return !state.ephemeris.blocked && state.bodies.find(item => item.id === 'phobos').shapeReady;
+        });
+        release = true;
+        await Promise.all(held.map(route => route.continue().catch(() => {})));
+        await page.waitForFunction(() => window.solarAtlas.snapshot().bodies.every(item => item.shapeReady));
+        const loaded = await page.evaluate(() => window.solarAtlas.snapshot());
+        assert.equal(loaded.bodies.find(item => item.id === 'phobos').meshId, body.meshId);
+        assert.deepEqual(loaded.failedTextures, []);
+        assert.deepEqual(errors, []);
+        await capture(page, 'phobos-shape-recovered');
+        report.push({ name: 'shape-priority-and-retry', stableMesh: body.meshId });
+        console.log('selected Phobos shape bypassed blocked transfers, recovered after retry');
+      }
     } finally { await context.close(); }
   }
 

@@ -30,6 +30,65 @@ test('resource queue limits concurrency, shares requests, and prioritizes a newl
   queue.dispose();
 });
 
+test('the latest focus takes one busy slot, then yielded jobs resume with their original subscribers', async () => {
+  const queue = new ResourceQueue(2, { foregroundPriority: 85 });
+  const starts = [], aborted = [], releases = new Map();
+  const request = (key, priority) => queue.run(key, (signal, admittedPriority) => new Promise((resolve, reject) => {
+    starts.push([key, admittedPriority]);
+    releases.set(key, () => resolve(key));
+    signal.addEventListener('abort', () => { aborted.push(key); reject(signal.reason); });
+  }), { priority });
+  const tasks = [request('sky', 20), request('background', 0), request('a', 0), request('b', 0)];
+  await turn();
+  queue.setPaused(true);
+  queue.reprioritize('a', 95);
+  tasks.push(request('family', 80));
+  await turn();
+  assert.deepEqual(aborted, []);
+  queue.setPaused(false);
+  await turn();
+  assert.deepEqual(aborted, ['background']);
+  assert.deepEqual(starts.at(-1), ['a', 95]);
+  queue.setPaused(true);
+  queue.reprioritize('a', 0);
+  queue.reprioritize('b', 95);
+  tasks.push(request('detail', 85));
+  queue.setPaused(false);
+  await turn();
+  assert.deepEqual(aborted, ['background', 'a']);
+  assert.deepEqual(starts.at(-1), ['b', 95]);
+  assert.equal(request('b', 0), tasks[3]);
+  for (const key of ['b', 'detail', 'family', 'background', 'a', 'sky']) {
+    releases.get(key)();
+    await turn();
+  }
+  assert.deepEqual(await Promise.all(tasks), ['sky', 'background', 'a', 'b', 'family', 'detail']);
+  assert.deepEqual(starts.slice(4), [['detail', 85], ['family', 80], ['background', 0], ['a', 0]]);
+  assert.equal(queue.snapshot().peak, 2);
+  queue.dispose();
+});
+
+test('a focus window admits promoted work without starting more background transfers', async () => {
+  const queue = new ResourceQueue(2, { foregroundPriority: 85 });
+  const starts = [];
+  queue.setMinimumPriority(95);
+  const background = queue.run('background', () => starts.push('background'));
+  const selected = queue.run('selected', () => starts.push('selected'));
+  const high = queue.run('high', () => starts.push('high'), { priority: 85 });
+  queue.reprioritize('selected', 95);
+  await selected;
+  await turn();
+  assert.deepEqual(starts, ['selected']);
+  queue.setPaused(true);
+  queue.setMinimumPriority(-Infinity);
+  await turn();
+  assert.deepEqual(starts, ['selected']);
+  queue.setPaused(false);
+  await Promise.all([high, background]);
+  assert.deepEqual(starts, ['selected', 'high', 'background']);
+  queue.dispose();
+});
+
 test('timeout aborts a hanging fetch, frees a slot, and allows an explicit retry', async () => {
   const queue = new ResourceQueue(1);
   let aborted = false;

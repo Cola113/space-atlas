@@ -1,6 +1,7 @@
 import { physicalDefinitions } from './physics/definitions.js';
 import expeditionShapes from './physics/expedition-shapes.json';
 import irregularShapes from './physics/irregular-shapes.json';
+import { ResourceQueue } from './resource-queue.js';
 
 // Display shapes and prose only. Motion definitions live in physics/body-definitions.json
 // and the astronomical providers; shape ratios never change physical radii.
@@ -53,3 +54,28 @@ export const bodyModels = {
   hiiaka: { ...measuredShapes.hiiaka, spinNote: '独立自转约 9.68 小时；尺寸与轮廓采用 2025 年发表的掩星模型，地貌仍为艺术示意' },
   dysnomia: { spinNote: '采用与公转同步的自转示意' },
 };
+
+// Source imports have the full buffers. Published builds split them by body,
+// sharing one model object between the orbit mesh, markers and surface sky.
+export const shapeQueue = new ResourceQueue(2, { foregroundPriority: 85 });
+
+export function shapeDataUrl(body) {
+  return body?.radialShape?.dataUrl || body?.plateMesh?.dataUrl;
+}
+
+export async function loadBodyShape(body, priority) {
+  const url = shapeDataUrl(body);
+  if (!url) return;
+  const shape = body.radialShape || body.plateMesh;
+  const data = await shapeQueue.run(url, async (signal, admittedPriority) => {
+    const response = await fetch(url, { signal, priority: admittedPriority >= 85 ? 'high' : 'low' });
+    if (!response.ok) throw new Error(`Shape HTTP ${response.status}`);
+    const payload = await response.json();
+    if (body.radialShape ? !payload.radiiU16 : !payload.positionsI16 || !payload.indicesU16)
+      throw new Error('Incomplete body shape');
+    return payload;
+  }, { priority });
+  Object.assign(shape, data);
+  delete shape.dataUrl;
+  shapeQueue.forget(url);
+}
