@@ -1,9 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Vector3 } from 'three';
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
+import { Matrix3, Vector3 } from 'three';
 import { Vector, Ecliptic, MakeTime } from 'astronomy-engine';
 import { skyRotation, equatorialDirection, galacticUv, starAppearance, skyExposure, DISPLAY_LONGITUDE_OFFSET } from '../src/sky-coordinates.js';
+import { createStarfield, galaxySources } from '../src/starfield.js';
+
+test('Galactic map tiers respect the second context, compact screens and hardware limits', () => {
+  const paths = overrides => galaxySources({ maxTextureSize:8192, height:900, ...overrides })
+    .map(url => url.split('-').pop());
+  assert.deepEqual(paths({}), ['8k.webp','4k.webp','2k.webp','diffuse.webp']);
+  assert.equal(paths({ surface:true })[0], '4k.webp');
+  assert.equal(paths({ height:720 })[0], '4k.webp');
+  assert.equal(paths({ compact:true })[0], '2k.webp');
+  assert.equal(paths({ maxTextureSize:4096 })[0], '4k.webp');
+  assert.deepEqual(paths({ maxTextureSize:1024 }), ['diffuse.webp']);
+});
+
+test('shipped Galactic tiers match the reviewed 2:1 maps and close across longitude', async () => {
+  const base = new URL('../../public/solar-system/sky/', import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL('gaia-refinement.json', base), 'utf8'));
+  assert.deepEqual(manifest.outputs.map(item => item.width), [8192,4096,2048]);
+  for (const {name, width, height, sha256} of manifest.outputs) {
+    const bytes = readFileSync(new URL(name, base));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), sha256);
+    const {data, info} = await sharp(bytes).raw().toBuffer({resolveWithObject:true});
+    assert.deepEqual([info.width, info.height, info.channels], [width, width/2, 3]);
+    let delta = 0;
+    for (let y = 0; y < height; ++y) for (let c = 0; c < 3; ++c) {
+      const left = y * width * 3 + c;
+      delta += Math.abs(data[left] - data[left + (width - 1) * 3]);
+    }
+    assert.ok(delta / (height * 3) < 3, name);
+  }
+});
+
+test('horizon stars and diffuse sky share the local rotation, exposure and visibility', () => {
+  const sky = createStarfield({ getPixelRatio: () => 1.5 }, { autoStart:false, surface:true });
+  const rotation = new Matrix3().set(0,1,0, 0,0,1, 1,0,0);
+  sky.updateSurface(rotation, 0);
+  assert.equal(sky.group.visible, false);
+  sky.updateSurface(rotation, 1.25);
+  assert.equal(sky.group.visible, true);
+  for (const {material} of sky.group.children) {
+    assert.deepEqual(material.uniforms.uSkyRotation.value.toArray(), rotation.toArray());
+    assert.equal(material.uniforms.uExposure.value, 1.25);
+    assert.equal(material.depthWrite, false);
+  }
+  assert.equal(sky.snapshot().count, 96);
+  sky.dispose();
+});
 
 test('catalogue directions use the same dated ecliptic orientation as the planets, without mirroring', () => {
   for (const iso of ['2000-01-01T12:00:00Z', '2026-09-09T00:00:00Z', '2100-06-21T00:00:00Z']) {

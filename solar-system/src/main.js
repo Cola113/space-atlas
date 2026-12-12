@@ -3829,7 +3829,7 @@ function updateLabels() {
 function brightSkyOccupancy() {
   let occupancy = 0;
   for (const body of objects.values()) {
-    if (!body.root.visible || body.parent) continue;
+    if (!body.root.visible || (body.parent && body.id !== state.selected)) continue;
     const view = body.root.position.clone().applyMatrix4(camera.matrixWorldInverse);
     if (view.z >= -body.radius) continue;
     const radius = body.radius * height / (-2 * view.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
@@ -3838,7 +3838,11 @@ function brightSkyOccupancy() {
     const x = (center.x + 1) * width / 2, y = (1 - center.y) * height / 2;
     const visibleWidth = Math.max(0, Math.min(width, x + radius) - Math.max(0, x - radius));
     const visibleHeight = Math.max(0, Math.min(height, y + radius) - Math.max(0, y - radius));
-    const phase = body.id === "sun" ? 1 : 0.5 + 0.5 * body.sunDirection
+    if (!visibleWidth || !visibleHeight) continue;
+    // Screen-space exposure heuristic only. Give the luminous solar disc more
+    // weight than a sunlit surface, but not when hidden behind a foreground body.
+    if (body.id === "sun" && occludedByBody(body.root.position, camera.position, objects.values(), body.id)) continue;
+    const phase = body.id === "sun" ? 10 : 0.5 + 0.5 * body.sunDirection
       .dot(camera.position.clone().sub(body.root.position).normalize());
     occupancy += visibleWidth * visibleHeight * Math.PI / 4 / (width * height) * phase;
   }
