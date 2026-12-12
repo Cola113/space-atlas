@@ -186,6 +186,9 @@ const DEFERRED_OVERVIEW_WEATHER_ORDER = ['saturn', 'jupiter', 'mars', 'venus', '
 const DEFERRED_OVERVIEW_WEATHER_SET = new Set(DEFERRED_OVERVIEW_WEATHER_ORDER);
 const surfaceShaderJobs = new Map();
 let orbitFrame = 0;
+let observationLab = null;
+let observationLabOpening = false;
+let observationLabActive = false;
 let firstFrameAt = null;
 let interactiveAt = null;
 let renderedFrames = 0;
@@ -441,6 +444,7 @@ function disposeScene() {
     window.removeEventListener('online', onlineRetryHandler);
     onlineRetryHandler = null;
   }
+  observationLab?.dispose();
   sceneLoader?.dispose();
   observationGate?.dispose(); physicalState.dispose();
   thumbnailObserver?.disconnect();
@@ -2166,7 +2170,7 @@ function arrivalOffset(body) {
 }
 
 function infoDialogOpen() {
-  return photoGallery?.isOpen || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
+  return observationLabActive || photoGallery?.isOpen || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
 }
 function closeSettings() {
   for (const id of ['display-settings','observation-settings','time-settings']) {
@@ -2831,6 +2835,56 @@ function renderMomentsDialog() {
   setMomentsGroup(activeMomentGroup);
 }
 
+async function openSolarObservatory(source) {
+  if (!state.ready || disposed || surfaceView || landingBusy || observationLabOpening || observationLabActive) return;
+  observationLabOpening = true;
+  source?.setAttribute("aria-busy", "true");
+  try {
+    if (!observationLab) {
+      const { createObservatory } = await import("./observatory.js");
+      if (disposed || surfaceView || landingBusy) return;
+      observationLab = createObservatory({
+        onActive(active) {
+          observationLabActive = active;
+          if (active) {
+            cancelAnimationFrame(orbitFrame); orbitFrame = 0;
+          } else {
+            lastFrame = performance.now();
+            requestOrbitFrame();
+          }
+        },
+        solar: Object.freeze({
+          snapshot: () => ({ date: state.date, selected: state.selected }),
+          async openSurface(siteId) {
+            // Explicit handoff out of the lab only for its existing archive site.
+            if (siteId !== "mars-three-forks" || disposed) return;
+            const site = resolveLandingSite(siteId);
+            if (!site?.date) return;
+            observationLab.close();
+            await applyCelestialMoment({ bodyId: "mars", siteId, date: site.date,
+              category: "surface", title: "三岔口 · 毅力号", playing: false });
+          },
+        }),
+      });
+    }
+    if ($("moments-dialog").open) {
+      momentsOpener = null;
+      $("moments-dialog").close();
+      source = $("topbar-observatory");
+    }
+    closeSettings();
+    observationLab.open({ source });
+  } catch (error) {
+    console.error("opening observatory", error);
+    toast("观测实验室未能加载，请稍后重试。");
+  } finally {
+    observationLabOpening = false;
+    // Restore both possible entry buttons after a source handoff.
+    $("topbar-observatory").removeAttribute("aria-busy");
+    $("moments-observatory").removeAttribute("aria-busy");
+  }
+}
+
 function openMomentsDialog(opener) {
   if (!state.ready) return;
   momentsOpener = opener || null;
@@ -3245,6 +3299,9 @@ function bindEvents() {
     if (state.ready) setAtlas(!state.atlas);
   });
   $("explore-earth").addEventListener("click", () => selectBody("earth"));
+  for (const id of ["topbar-observatory", "moments-observatory"]) {
+    $(id).addEventListener("click", () => void openSolarObservatory($(id)));
+  }
   $("explore-moments").addEventListener("click", () => openMomentsDialog($("explore-moments")));
   $("topbar-moments").addEventListener("click", () => openMomentsDialog($("topbar-moments")));
   $("moments-button").addEventListener("click", () => openMomentsDialog($("display-settings").querySelector("summary")));
@@ -3925,13 +3982,13 @@ function brightSkyOccupancy() {
 }
 
 function requestOrbitFrame() {
-  if (!orbitFrame && state.ready && shadersReady && !disposed && !contextLost && !document.hidden && !surfaceView && !landingBusy)
+  if (!orbitFrame && state.ready && shadersReady && !disposed && !contextLost && !document.hidden && !surfaceView && !landingBusy && !observationLabActive)
     orbitFrame = requestAnimationFrame(animate);
 }
 
 function animate(now) {
   orbitFrame = 0;
-  if (!shadersReady || contextLost || document.hidden || surfaceView || landingBusy || disposed) return;
+  if (!shadersReady || contextLost || document.hidden || surfaceView || landingBusy || disposed || observationLabActive) return;
   try {
   const elapsed = Math.max(0, now - (lastFrame || now));
   const dt = Math.min(elapsed / 1000, 0.05);

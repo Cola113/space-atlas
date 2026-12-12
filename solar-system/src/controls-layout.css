@@ -2137,3 +2137,12 @@ dialog::backdrop {
   border: 1.5px solid #8ea8c6;
   transform: rotate(45deg);
 }
+
+/* The promoted lab remains one compact glyph in the crowded mobile topbar;
+   the full label also remains reachable in the recommended-moments dialog. */
+#app .view-switch .solar-observatory-trigger { color:#c2f0de; }
+#app .view-switch .solar-observatory-trigger:hover { color:#fff; }
+@media(max-width:580px) {
+  #app .view-switch .solar-observatory-trigger { min-width:36px; padding-inline:6px; }
+  #app .view-switch .solar-observatory-trigger span { display:none; }
+}

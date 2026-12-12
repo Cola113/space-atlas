@@ -48,6 +48,7 @@
           <button id="atlas-tab" aria-pressed="false">
             <i data-lucide="gallery-horizontal-end"></i><span>天体图鉴</span>
           </button>
+          <button id="topbar-observatory" class="moments-nav-button solar-observatory-trigger" type="button" aria-haspopup="dialog" aria-label="观测实验室"><i data-lucide="orbit"></i><span>实验室</span></button>
           <button id="topbar-moments" class="moments-nav-button" type="button" aria-haspopup="dialog" aria-controls="moments-dialog" aria-label="推荐观测时刻">
             <i data-lucide="sparkles"></i><span>推荐奇观</span><span class="nav-beacon" aria-hidden="true"></span>
           </button>
@@ -496,7 +497,7 @@
         <div class="moments-controls">
           <div class="moments-tabs" id="moments-tabs" role="tablist" aria-label="推荐时刻分类"></div>
           <div class="moments-live-bar">
-            <span class="moments-live-hint">星历实算 · 随机探索</span>
+            <button id="moments-observatory" type="button" class="moments-live-button solar-observatory-trigger" aria-haspopup="dialog"><i data-lucide="orbit"></i><span>观测实验室 · 10 项</span></button>
             <button type="button" id="random-moment-button" class="moments-live-button">
               <i data-lucide="shuffle"></i><span>随机到达一处</span>
             </button>
