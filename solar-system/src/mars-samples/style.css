@@ -1,0 +1,301 @@
+.tf-depot {
+  --ink:#f7f6f3; --soft:#b6bcc6; --edge:#ffffff24; --gold:#ffc88a;
+  --mono:var(--nasa-font-mono,Consolas,monospace);
+  --side:clamp(310px,28vw,430px); --pad:clamp(18px,2.1vw,36px);
+  position:fixed; inset:0; width:100%; height:100dvh; max-width:none; max-height:none;
+  padding:0; margin:0; border:0; border-radius:0; background:#090c11; color:var(--ink);
+  font:14px/1.45 var(--nasa-font-sans,"Microsoft YaHei",sans-serif);
+  color-scheme:dark; box-sizing:border-box; overflow:hidden;
+}
+.tf-depot::backdrop {background:#05070b; backdrop-filter:none}
+.tf-depot[open] {
+  display:grid; grid-template-columns:minmax(0,1fr) var(--side);
+  grid-template-rows:auto minmax(0,1fr) auto; grid-template-areas:"head head" "map card" "foot foot";
+}
+.tf-depot * {box-sizing:border-box}
+.tf-depot [hidden] {display:none!important}
+.tf-depot :is(h1,h2,p,figure) {margin:0}
+.tf-depot button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  border:0; margin:0; padding:0; border-radius:6px; font:inherit; font-size:13px;
+  background:none; color:inherit; cursor:pointer; touch-action:manipulation;
+}
+.tf-depot button:disabled {opacity:.38; cursor:default}
+.tf-depot :is(button,input,a):focus-visible {outline:2px solid white; outline-offset:2px}
+.tf-depot button>svg {width:19px; height:19px; flex:none}
+.tf-depot .tf-icon {width:41px; height:41px}
+.tf-header {
+  grid-area:head; display:flex; gap:15px; align-items:center; padding: max(12px,env(safe-area-inset-top)) var(--pad) 12px;
+  border-bottom:1px solid var(--edge); background:#080b10;
+}
+.tf-header h1 {font-size:19px; font-weight:600; white-space:nowrap}
+.tf-mission {display:flex; align-items:center; gap:5px; color:var(--soft); font-size:13px}
+.tf-mission b,.tf-depot small {font:500 11px/1.5 var(--mono); letter-spacing:.06em}
+.tf-mission b {margin-left:12px; color:#8d97a7; border-left:1px solid var(--edge); padding-left:18px; letter-spacing:.17em}
+.tf-depot .tf-source {margin-left:auto; padding:9px; color:var(--soft)}
+.tf-depot :is(.tf-back,.tf-next,.tf-prev) {border:1px solid var(--edge)}
+
+.tf-map {grid-area:map; position:relative; overflow:hidden; background:#151419; isolation:isolate; user-select:none; -webkit-user-select:none}
+.tf-viewport {position:absolute; inset:0; touch-action:none; cursor:grab; overflow:clip; outline-offset:-4px}
+.tf-viewport:focus-visible {outline:2px solid white}
+.tf-viewport:active {cursor:grabbing}
+.tf-sheet {position:absolute; left:0; top:0; transform-origin:0 0; pointer-events:none}
+.tf-sheet img,.tf-sheet svg,.tf-sheet::after {position:absolute; inset:0; width:100%; height:100%}
+.tf-sheet img {display:block; color:transparent}
+.tf-depot[data-layer="route"] .tf-sheet {
+  mask-image:linear-gradient(to right,transparent,#000 8%,#000 92%,transparent),
+    linear-gradient(transparent,#000 8%,#000 92%,transparent); mask-composite:intersect;
+}
+.tf-depot[data-layer="route"] .tf-sheet img {filter:contrast(3.8) brightness(.48) sepia(.65) hue-rotate(-12deg) saturate(1.8)}
+.tf-depot[data-layer="route"] .tf-sheet::after {
+  content:''; background:linear-gradient(#fff2d916 .45px,transparent .45px),
+    linear-gradient(90deg,#fff2d916 .45px,transparent .45px); background-size:40px 40px;
+}
+.tf-sheet svg {overflow:visible; z-index:1}
+.tf-sheet polyline {fill:none; stroke:#fff3e6a6; stroke-width:var(--tf-stroke); stroke-dasharray:var(--tf-dash); stroke-linecap:round; stroke-linejoin:round}
+.tf-sheet polyline.is-done {stroke:var(--gold); stroke-dasharray:none}
+.tf-map::after {content:''; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at 50% 46%,transparent 24%,#11100f33 64%,#0b0b0fa1),
+    linear-gradient(transparent 79%,#090b1094)}
+.tf-map :is(.tf-legend,.tf-mode,.tf-north,.tf-tools,.tf-map-status) {position:absolute; z-index:5}
+.tf-legend {
+  bottom:18px; left:var(--pad); display:flex; align-items:center; gap:22px;
+  font-size:12px; color:#fff; text-shadow:0 1px 3px #000; pointer-events:none;
+}
+.tf-scale {position:relative; display:block; text-align:center; font:12px var(--mono); white-space:nowrap; padding-bottom:5px; border-bottom:1px solid}
+.tf-scale::before,.tf-scale::after {content:''; position:absolute; width:1px; height:5px; bottom:0; background:white}
+.tf-scale::before {left:0} .tf-scale::after {right:0}
+.tf-guide {display:flex; align-items:center; gap:8px}
+.tf-guide i,.tf-rover {
+  border:2px solid var(--gold); width:14px; height:14px; border-radius:50%;
+  background:#ffb85d; box-shadow:inset 0 0 0 3px #23150d,0 0 0 2px #16110f80;
+}
+.tf-rover {
+  position:absolute; transform:translate(-50%,-50%); width:16px; height:16px; pointer-events:none; z-index:2;
+  box-shadow:inset 0 0 0 3px #23150d,0 0 0 4px #ffbd6e4a,0 0 18px #ef8822;
+}
+.tf-guide span {width:1px; height:12px; margin:0 4px; background:#fff6}
+.tf-mode,.tf-tools {display:flex; background:#0e1015df; backdrop-filter:blur(13px); box-shadow:0 3px 14px #0707082e; border:1px solid var(--edge); border-radius:9px; padding:3px}
+.tf-mode {top:20px; left:var(--pad)}
+.tf-mode button {font-size:13px; height:35px; min-width:64px; padding:0 13px; color:#cad0da}
+.tf-mode button[aria-pressed="true"] {background:#f5f4f1; color:#17181d; font-weight:600}
+.tf-position {
+  position:absolute; right:calc(var(--pad) + 56px); top:23px; z-index:1; pointer-events:none;
+  text-align:right; color:#e7e1df; font-size:11px; text-shadow:0 1px 4px #000a;
+}
+.tf-position b {display:block; color:#fff; font:13px var(--mono); margin-top:4px}
+.tf-north {top:25px; right:var(--pad); display:grid; justify-items:center; gap:4px; width:42px; font:13px var(--mono)}
+.tf-north svg {width:15px; height:20px}
+.tf-tools {bottom:18px; right:var(--pad); flex-direction:column}
+.tf-tools button+button {border-top:1px solid #ffffff21; border-radius:0}
+.tf-map-status {
+  top:20px; left:50%; transform:translateX(-50%); background:#171a20; padding:10px; font-size:12px;
+  border:1px solid var(--edge); border-radius:6px; pointer-events:none;
+}
+.tf-depot .tf-pin {
+  position:absolute; width:var(--pin-size); height:var(--pin-size);
+  transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));
+  z-index:1; touch-action:none; border-radius:50%;
+}
+.tf-pin::before,.tf-pin::after {content:''; position:absolute; background:#e5e4df}
+.tf-pin::before {top:50%; left:50%; width:var(--arm); height:1px; transform-origin:left; transform:rotate(var(--turn))}
+.tf-pin::after {
+  top:calc(50% - var(--dy) - 3px); left:calc(50% - var(--dx) - 3px);
+  width:6px; height:6px; border-radius:50%; box-shadow:0 0 0 1px #0e1117;
+}
+.tf-pin span {
+  font:500 13px var(--mono); display:grid; place-items:center; position:relative; width:100%; height:100%;
+  color:#ebe8e3; background:#252327bf; border-radius:50%; border:1px dashed #d4cdc6bd;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .tf-pin span {transition:background-color .15s ease,border-color .15s ease}
+}
+.tf-pin.is-done span {color:#fff; border:1px solid #e7dfd6bf; background:#13151b; box-shadow:0 2px 6px #0005}
+.tf-pin[aria-pressed="true"] span {font-weight:bold; background:var(--gold); border-color:var(--gold); color:#241106; box-shadow:0 0 0 4px #ffcb9045}
+.tf-depot[data-layer="tube"] :is(.tf-sheet svg,.tf-rover,.tf-north,.tf-scale,.tf-guide,.tf-position,.tf-pin span),
+.tf-depot[data-layer="tube"] .tf-pin::before, .tf-depot[data-layer="tube"] .tf-pin::after,
+.tf-depot[data-layer="route"] .tf-guide-tube {display:none}
+.tf-depot[data-layer="tube"] .tf-pin {transform:translate(-50%,-50%)}
+.tf-depot[data-layer="tube"] .tf-pin[aria-pressed="true"] {box-shadow:0 0 0 4px var(--gold),0 0 0 6px #2e1004; z-index:2}
+
+.tf-card {
+  grid-area:card; min-height:0; padding:var(--pad); display:flex; flex-direction:column; justify-content:center;
+  gap:clamp(18px,3.2vh,33px); background:linear-gradient(145deg,#15171d,#0b0e14 68%); border-left:1px solid var(--edge);
+}
+.tf-record {display:grid; gap:clamp(14px,2.4vh,25px)}
+.tf-title small {display:block; color:var(--gold); font-size:12px; font-weight:600; letter-spacing:.09em}
+.tf-title h2 {margin-top:3px; color:white; font-size:clamp(24px,2.4vw,39px); font-weight:500; line-height:1.16}
+.tf-depot .tf-photo,.tf-more figure {
+  display:block; position:relative; width:100%; aspect-ratio:47/29; overflow:hidden; border-radius:8px; background:#231f1c;
+}
+.tf-photo img,.tf-more img {display:block; width:100%; height:100%; object-fit:cover}
+.tf-photo em,.tf-more em {position:absolute; inset:0; display:grid; place-items:center; font-style:normal; color:#e3cdb4; font-size:12px}
+.tf-photo span,.tf-more figcaption {
+  display:flex; justify-content:space-between; align-items:center; position:absolute; left:0; right:0; bottom:0;
+  background:linear-gradient(transparent,#130d08c4); padding:24px 12px 10px; font-size:12px; color:#fff;
+}
+.tf-photo svg {width:16px; height:16px}
+.tf-note {min-height:3lh}
+.tf-note,.tf-more p {color:#c7cbd4; line-height:1.8; font-size:14px}
+.tf-facts {display:flex; justify-content:space-between; gap:12px; border-top:1px solid var(--edge); padding-top:16px}
+.tf-facts small {display:block; color:var(--soft)}
+.tf-facts b {display:flex; align-items:center; gap:4px; margin-top:5px; font:14px var(--mono); white-space:nowrap}
+.tf-facts svg {width:17px; height:17px; color:var(--gold)}
+.tf-depot .tf-ground {padding:12px; background:#ffffff09; border:1px solid var(--edge); color:#f6f4f2}
+.tf-ground span {font:12px var(--mono); color:var(--gold)}
+.tf-depot .tf-ground svg {width:14px; height:14px}
+
+.tf-footer {
+  grid-area:foot; display:flex; align-items:center; gap:21px; border-top:1px solid var(--edge);
+  background:#090c11; padding:18px var(--pad) max(18px,env(safe-area-inset-bottom));
+}
+.tf-current {width:228px}
+.tf-current strong {font-size:29px; line-height:1.2; font-weight:500; font-variant-numeric:tabular-nums; color:var(--gold)}
+.tf-current span {display:block; font-size:13px; margin-top:4px; color:var(--soft)}
+.tf-time {position:relative; flex:1; min-width:0; height:52px; --thumb:16px}
+.tf-rail {position:absolute; left:8px; right:8px; height:3px; top:19px; background:#52565e}
+.tf-rail div {height:100%; background:var(--gold)}
+.tf-rail i {position:absolute; top:50%; transform:translate(-50%,-50%); width:8px; height:8px; border-radius:50%; background:#a3a6ac; box-shadow:0 0 0 2px #0a0d11}
+.tf-rail i.is-done {background:var(--gold)}
+.tf-time input {appearance:none; background:transparent; width:100%; margin:0; position:absolute; inset:0; height:41px; cursor:ew-resize; touch-action:none}
+.tf-time input::-webkit-slider-thumb {appearance:none; width:var(--thumb); height:var(--thumb); background:white; box-shadow:0 0 0 5px #ffc88a44; border-radius:50%}
+.tf-time input::-moz-range-thumb {width:var(--thumb); height:var(--thumb); background:white; box-shadow:0 0 0 5px #ffc88a44; border:0; border-radius:50%}
+.tf-captions {display:flex; justify-content:space-between; position:absolute; left:0; right:0; bottom:0; font:12px var(--mono); color:var(--soft); pointer-events:none}
+.tf-more {
+  position:fixed; max-width:min(526px,calc(100vw - 26px)); width:100%; padding:26px; max-height:88dvh;
+  color:var(--ink); background:#0e1118; border:1px solid var(--edge); border-radius:12px; overscroll-behavior:contain;
+}
+.tf-more::backdrop {background:#020305aa; backdrop-filter:blur(9px)}
+.tf-more[open] {display:flex; flex-direction:column; overflow:hidden; padding:0}
+.tf-more header {display:flex; align-items:center; gap:12px; justify-content:space-between; padding:12px 18px 12px 24px; border-bottom:1px solid var(--edge)}
+.tf-more .tf-dismiss {background:#1b1f27; flex:none}
+.tf-more>div {overflow-y:auto; padding:12px 24px 16px; overscroll-behavior:contain}
+.tf-more h2 {font-size:21px}
+.tf-more h3 {font-size:16px; margin:22px 0 10px}
+.tf-more p {margin:12px 0}
+.tf-more a {color:var(--gold)}
+@media(hover:hover) {
+  .tf-depot :is(.tf-icon,.tf-ground,.tf-source):not(:disabled):hover {background:#ffffff19}
+  .tf-depot .tf-pin:hover span {border-color:#fff; box-shadow:0 0 0 3px #fff6}
+  .tf-depot .tf-photo:hover {outline:1px solid #fff8}
+}
+
+
+@media(max-height:770px) {
+  .tf-depot {--pad:18px; --side:clamp(282px,28vw,344px)}
+  .tf-header {padding-block:8px}
+  .tf-record,.tf-card {gap:14px}
+  .tf-title h2 {font-size:24px}
+  .tf-footer {padding-block:12px}
+  .tf-note {font-size:13px; line-height:1.6}
+  .tf-facts {padding-top:12px}
+}
+@media(max-width:920px) {
+  .tf-depot {--pad:14px; --side:270px}
+  .tf-header {gap:9px}
+  .tf-mission b,.tf-position {display:none}
+  .tf-current {width:186px}
+  .tf-current strong {font-size:25px}
+  .tf-current span {font-size:12px}
+  .tf-footer {gap:12px}
+  .tf-title h2 {font-size:23px}
+  .tf-facts b {font-size:12px}
+  .tf-note {font-size:13px}
+  .tf-mode {top:13px}
+  .tf-north {top:14px}
+  .tf-tools,.tf-legend {bottom:12px}
+  .tf-tools .tf-icon {width:35px; height:36px}
+}
+@media(min-width:601px) and (max-height:660px) {
+  .tf-depot {--pad:14px; --side:clamp(230px,31vw,280px)}
+  .tf-record,.tf-card {gap:9px}
+  .tf-facts {padding-top:7px}
+  .tf-facts b {font-size:12px}
+  .tf-header {padding-block:7px}
+  .tf-depot .tf-ground {padding:8px; font-size:12px}
+  .tf-footer {padding-block:8px}
+}
+@media(min-width:501px) and (max-height:528px) {
+  .tf-depot {--pad:10px; --side:clamp(220px,35vw,270px)}
+  .tf-header {padding-block:4px}
+  .tf-header h1 {font-size:16px}
+  .tf-card {gap:7px}
+  .tf-record {grid-template-columns:42% 1fr; align-items:center; gap:8px}
+  .tf-title {grid-column:2}
+  .tf-title h2 {font-size:17px; overflow-wrap:anywhere}
+  .tf-title small {font-size:10px; letter-spacing:0}
+  .tf-card .tf-photo {grid-column:1; grid-row:1; aspect-ratio:1.3}
+  .tf-photo span {font-size:0; padding:3px; justify-content:flex-end}
+  .tf-photo svg {width:13px; height:13px}
+  .tf-note,.tf-card .tf-facts {grid-column:1/-1}
+  .tf-note {font-size:12px; line-height:1.5}
+  .tf-card .tf-facts {display:none}
+  .tf-mode {top:8px}
+  .tf-north {top:9px}
+  .tf-mode button {height:27px; min-width:51px; font-size:12px; padding:0 9px}
+  .tf-tools .tf-icon {width:31px;height:32px}
+  .tf-map .tf-legend {gap:12px; font-size:11px}
+  .tf-map-status {top:48px; width:max-content; max-width:90%}
+  .tf-depot :is(.tf-back,.tf-prev,.tf-next) {width:35px;height:35px}
+  .tf-footer {padding-block:4px}
+  .tf-current strong {font-size:21px}
+  .tf-legend,.tf-tools {bottom:8px}
+  .tf-depot .tf-ground {padding:6px}
+  .tf-current {width:177px}
+  .tf-time {height:47px}
+  .tf-captions {font-size:10px}
+}
+@media(max-width:500px),(max-width:600px) and (min-height:529px),(max-width:740px) and (orientation:portrait) {
+  .tf-depot {--pad:14px}
+  .tf-depot[open] {
+    grid-template-columns:100%; grid-template-rows:auto minmax(0,1fr) auto auto;
+    grid-template-areas:"head" "map" "card" "foot";
+  }
+  .tf-header {padding:max(7px,env(safe-area-inset-top)) var(--pad) 7px}
+  .tf-header h1 {font-size:17px}
+  .tf-header .tf-mission {display:none}
+  .tf-mode button {height:32px; min-width:54px; padding:0 10px; font-size:12px}
+  .tf-legend {font-size:11px; gap:15px}
+  .tf-guide {gap:6px}
+  .tf-north {top:17px}
+  .tf-map-status {top:54px; width:max-content}
+  .tf-card {border-left:none; border-top:1px solid var(--edge); padding:14px; gap:12px}
+  .tf-record {grid-template-columns:37% minmax(0,1fr); gap:8px 14px; align-items:center}
+  .tf-depot .tf-photo {grid-column:1; grid-row:1/3; aspect-ratio:1.22}
+  .tf-photo span {font-size:10px; padding:13px 7px 6px}
+  .tf-photo svg {width:13px; height:13px}
+  .tf-title small {font-size:11px}
+  .tf-title::before {content:attr(data-drop); float:right; color:var(--soft); font:11px/1.5 var(--mono)}
+  .tf-title h2 {font-size:21px}
+  .tf-note {font-size:12px; line-height:1.56}
+  .tf-card .tf-facts {display:none}
+  .tf-depot .tf-ground {font-size:13px; padding:9px; width:100%}
+  .tf-footer {display:grid; grid-template-columns:auto 1fr auto; gap:1px 10px; padding:10px var(--pad) max(12px,env(safe-area-inset-bottom))}
+  .tf-current {display:flex; justify-content:space-between; align-items:center; grid-column:1/-1; width:auto}
+  .tf-current strong {font-size:21px}
+  .tf-current span {margin:0}
+  .tf-captions {font-size:10px}
+  .tf-time {height:48px}
+  .tf-more header {padding:8px 12px 8px 16px}
+  .tf-more h2 {font-size:18px}
+  .tf-more>div {padding:8px 16px}
+  .tf-more p {font-size:13px}
+}
+@media(max-width:500px) and (max-height:680px),(min-width:501px) and (max-width:600px) and (min-height:529px) and (max-height:680px) {
+  .tf-depot {--pad:10px}
+  .tf-header {padding-block:4px}
+  .tf-card {padding:10px; gap:8px}
+  .tf-record {grid-template-columns:min(35%,134px) 1fr; gap:4px 10px}
+  .tf-title h2 {font-size:17px}
+  .tf-title small {letter-spacing:0}
+  .tf-note {line-height:1.4}
+  .tf-depot .tf-ground {padding:6px}
+  .tf-footer {padding:7px var(--pad) max(7px,env(safe-area-inset-bottom))}
+  .tf-time {height:45px}
+  .tf-legend {gap:9px; bottom:9px}
+  .tf-guide {gap:4px}
+  .tf-mode {top:8px}
+  .tf-mode button {height:28px}
+  .tf-tools .tf-icon {width:31px; height:32px}
+  .tf-depot .tf-icon:is(.tf-next,.tf-prev,.tf-back) {width:35px;height:35px}
+}
