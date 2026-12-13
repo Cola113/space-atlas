@@ -60,14 +60,12 @@
   border:1px solid #415266; background:#142131; color:#e4f0fa;
 }
 #sky-lab-dialog .sl-laps button[aria-pressed=true] {border-color:#ffbf82; background:#30271f; color:#ffcc8f}
-#sky-lab-dialog .sl-laps button svg {width:54px; height:26px; stroke:none}
 #sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-play {min-width:50px; min-height:50px; background:#ffc182}
 #sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-cap {font-size:15px; color:#e8f3ff}
 #sky-lab-dialog[data-lab="mars-loop"] .sl-head:has(.sl-info[aria-expanded=true]) .lab-more-toggle {display:none}
 @media(max-width:700px),(max-height:500px) {
   #sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-deck {padding-block:6px max(7px,env(safe-area-inset-bottom)); gap:9px}
   #sky-lab-dialog .sl-laps button {height:58px; gap:3px; font-size:13px}
-  #sky-lab-dialog .sl-laps button svg {height:22px; width:48px}
   #sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-cap {font-size:13px}
 }
 @media(max-width:700px) and (min-height:501px),(max-width:930px) and (orientation:portrait),(max-width:460px) {
@@ -78,3 +76,50 @@
   #sky-lab-dialog[data-lab="mars-loop"] .sl-heading > span {display:none}
   #sky-lab-dialog .sl-laps button {height:50px; border-radius:10px; gap:1px}
 }
+
+/* Cause first, then what we see. Keep the full chart in the instrument. */
+[data-lab="mars-loop"]:not([data-tools]) .sl-stage {
+  grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:1fr;
+  gap:clamp(8px,1.15vw,20px); padding:clamp(8px,1.6vw,24px); background:#070d17;
+}
+[data-lab="mars-loop"]:not([data-tools]) .sl-orbit {order:-1}
+[data-lab="mars-loop"]:not([data-tools]) .sl-sheet {
+  border:1px solid #93a8c33d; border-radius:20px;
+}
+[data-lab="mars-loop"]:not([data-tools]) .sl-sheet::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(#02071473,transparent 19%,transparent 74%,#08101eeb);
+}
+#sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-magnify {display:none}
+[data-lab="mars-loop"] .sl-motion {
+  position:absolute; pointer-events:none; z-index:1; bottom:clamp(13px,2.6vh,35px);
+  left:0; width:100%; text-align:center;
+  font-size:clamp(17px,1.8vw,29px); font-weight:600; text-shadow:0 1px 6px #04070f;
+}
+[data-lab="mars-loop"] .sl-laps i {
+  width:57px; height:26px; display:block; position:relative; pointer-events:none;
+}
+[data-lab="mars-loop"] .sl-laps i::before,[data-lab="mars-loop"] .sl-laps i::after {
+  content:""; position:absolute; width:16px; height:16px;
+  background:center / cover url(/solar-system/textures/thumbnails/mars.webp);
+  left:calc(50% - 8px); top:-1px;
+}
+[data-lab="mars-loop"] .sl-laps i::after {
+  left:calc(var(--earth-x) - 9px); top:auto; bottom:-4px; width:18px; height:18px;
+  background-image:url(/solar-system/textures/thumbnails/earth.webp);
+}
+@media(max-width:700px) and (min-height:501px),(max-width:930px) and (orientation:portrait),(max-width:460px) {
+  [data-lab="mars-loop"]:not([data-tools]) .sl-stage {
+    grid-template-columns:1fr; grid-template-rows:repeat(2,minmax(0,1fr));
+    padding:10px 13px; gap:10px;
+  }
+  [data-lab="mars-loop"] .sl-motion {bottom:13px}
+  [data-lab="mars-loop"] .sl-laps i {transform:scale(.83)}
+}
+@media(max-height:500px),(max-height:640px) and (max-width:460px) {
+  [data-lab="mars-loop"]:not([data-tools]) .sl-stage {padding:5px 10px}
+  [data-lab="mars-loop"]:not([data-tools]) .sl-sheet {border-radius:12px}
+  [data-lab="mars-loop"] .sl-motion {bottom:8px; font-size:14px}
+  [data-lab="mars-loop"] .sl-laps i {transform:scale(.73)}
+}
+#sky-lab-dialog[data-lab="mars-loop"] button {touch-action:manipulation}

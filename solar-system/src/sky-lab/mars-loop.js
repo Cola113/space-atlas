@@ -3,6 +3,7 @@ import { starAppearance } from '../sky-coordinates.js';
 import { marsLoop, MARS_END, dayUTC, starPosition } from './planets.js';
 import { createViewer, drag, nearest } from './viewer.js';
 import { surface, path, line, arrow, circle, shine, label, aim } from './graphics.js';
+import { loadGlobes, orbitalRace, earthView, passControl } from './mars-pass.js';
 import './mars-loop.css';
 
 const direct = '#9bd6ff', retro = '#ffb478';
@@ -14,7 +15,7 @@ function projectStars(rows) {
     .map(s => ({ ...s, ...starAppearance(s.magnitude, s.colourIndex) })).reverse();
 }
 
-function sky(canvas, model, index, stars, zoom, detailed) {
+function sky(canvas, model, index, stars, zoom) {
   const { ctx, w, h } = surface(canvas);
   const { days, first, last } = model;
   const individual = days[index];
@@ -39,7 +40,7 @@ function sky(canvas, model, index, stars, zoom, detailed) {
   }
   // Tick values are anchored to the grid in both the full and the
   // enlarged field, so a zoom is never mistaken for more retrograde motion.
-  for (let lon = 85; detailed && lon <= 150; lon += 5) {
+  for (let lon = 85; lon <= 150; lon += 5) {
     const x = project({ lon, lat: 0 }).x;
     if (x < 23 || x > w - 23 || (tight && lon % 10)) continue;
     if (h > 255) {
@@ -54,7 +55,7 @@ function sky(canvas, model, index, stars, zoom, detailed) {
     const r = .6 + 1.58 * Math.pow(star.brightness, .62);
     if (star.brightness > .08) shine(ctx, x, y, 8 * r, `rgb(${rgb} / ${star.brightness * .56})`);
     circle(ctx, x, y, r, `rgb(${rgb} / ${Math.min(1, .55 + star.brightness)})`);
-    if (detailed && starNames.has(star.id) && y > (tight ? 35 : 65) && x + 65 < w && (x + 140 < w || y > 62)) {
+    if (starNames.has(star.id) && y > (tight ? 35 : 65) && x + 65 < w && (x + 140 < w || y > 62)) {
       label(ctx, starNames.get(star.id), x + 9, y, '#c8d7e8', tight ? 10 : 12, 'left');
     }
   }
@@ -73,7 +74,7 @@ function sky(canvas, model, index, stars, zoom, detailed) {
   pts.forEach(({ x, y }, i) => {
     if (i % 7 === 0 && i <= index) circle(ctx, x, y, tight ? 1.5 : 2.2, i >= i1 && i <= i2 ? '#ffe2c8' : '#d2edff');
   });
-  if (detailed) for (const [id, note, side] of [[i1, '12 月 · 转西', -1], [i2, '2 月 · 转东', 1]]) {
+  for (const [id, note, side] of [[i1, '12 月 · 转西', -1], [i2, '2 月 · 转东', 1]]) {
     const p = pts[id];
     const width = tight ? 57 : 75;
     const x = Math.min(w - width / 2 - 6, Math.max(width / 2 + 6, p.x + side * (tight ? 24 : 40)));
@@ -93,17 +94,6 @@ function sky(canvas, model, index, stars, zoom, detailed) {
   circle(ctx, x, y, tight ? 9 : 13, '#ffbc8c9c', 1);
   aim(ctx, x, y, tight ? 10 : 14, '#ffd5ac');
 
-  if (!detailed) {
-    // The map points east to the left; use the measured longitude rate
-    // rather than the screen-space orientation of the heliocentric orbit.
-    const turning = index === i1 || index === i2;
-    const west = individual.rate < 0;
-    const tint = west ? retro : direct;
-    const xx = Math.max(47, Math.min(w - 47, x));
-    const yy = Math.max(50, y - (tight ? 35 : 48));
-    label(ctx, turning ? '转向' : west ? '向西退 →' : '← 向东走', xx, yy, tint, tight ? 14 : 18);
-    return pts;
-  }
   const inset = tight ? 14 : 27, legendY = h - (tight ? 16 : 26);
   label(ctx, '← 东', inset, legendY, '#adbbce', 12, 'left');
   label(ctx, '西 →', w - inset, legendY, '#adbbce', 12, 'right');
@@ -114,7 +104,7 @@ function sky(canvas, model, index, stars, zoom, detailed) {
   return pts;
 }
 
-function orbit(canvas, model, index, stops) {
+function orbit(canvas, model, index) {
   const { ctx, w, h } = surface(canvas);
   const compact = h < 315 || w < 340, side = !!getComputedStyle(canvas).getPropertyValue('--orbit-side');
   const cx = side ? w * .31 : w / 2, cy = side ? h * .5 : h * .48;
@@ -150,13 +140,6 @@ function orbit(canvas, model, index, stops) {
     }
   }
 
-  // These are snap targets on the actual orbit, not additional planets.
-  for (const stop of stops) {
-    const point = earths[stop];
-    if (Math.hypot(point.x - earth.x, point.y - earth.y) < 15) continue;
-    circle(ctx, point.x, point.y, compact ? 6 : 8, '#0b1c30');
-    circle(ctx, point.x, point.y, compact ? 6 : 8, direct, 1.6);
-  }
   const ox = mars.x - earth.x, oy = mars.y - earth.y, len = Math.hypot(ox, oy);
   const tip = { x: mars.x + ox * scale * .38 / len, y: mars.y + oy * scale * .38 / len };
   line(ctx, earth.x, earth.y, mars.x, mars.y, '#fff5d6', compact ? 1.2 : 1.7);
@@ -167,7 +150,7 @@ function orbit(canvas, model, index, stops) {
   circle(ctx, cx, cy, sunRadius * .75, '#fff1b9');
   if (!compact) label(ctx, '太阳', cx, cy + sunRadius + 15, '#ddcdb9', 11);
   for (const [p, name, color, offset] of [[earth, '地球', direct, 1], [mars, '火星', retro, -1]]) {
-    const r = stops.length ? (compact ? 6 : 9) : (compact ? 4 : 6);
+    const r = compact ? 4 : 6;
     shine(ctx, p.x, p.y, 3.7 * r, color + '9d');
     circle(ctx, p.x, p.y, r, color);
     if (p === earth) circle(ctx, p.x, p.y, 1.85 * r, direct + '90', 1.2);
@@ -186,25 +169,29 @@ export function openMarsLoop(options) {
   const model = marsLoop();
   const { first, opposition, last, days } = model;
   const events = [first, opposition, last].map(s => Math.round(s.day));
+  const stops = [events[0] - 30, events[1] + 14, events[2] + 30];
   const view = createViewer(options, {
     id: 'mars-loop', title: '火星逆行', eyebrow: 'MARS  /  2024–25',
-    label: '火星逆行日期', max: MARS_END, initial: events[1], duration: 19000,
+    label: '火星逆行日期', max: MARS_END, initial: stops[0], duration: 19000,
     start: date(0), end: date(MARS_END), ticks: events, hint: '',
     options: ['开始逆行', '火星冲日', '恢复顺行'].map((name, i) =>
       `<button type="button" data-day="${events[i]}">${name}</button>`).join(''),
     stage: `
       <section class="sl-sheet sl-map">
         <canvas role="img" aria-label="火星在恒星间的地心轨迹，可沿线拖动选日期"></canvas>
-        <div class="sl-cap"><span class="sl-technical">地心星图</span><span class="sl-simple">从地球看火星</span><small>黄道北向上 · 每 7 天一点</small></div>
+        <div class="sl-cap"><span class="sl-technical">地心星图</span><span class="sl-simple">从地球看</span><small>黄道北向上 · 每 7 天一点</small></div>
+        <b class="sl-simple sl-motion"></b>
         <button type="button" class="sl-magnify" aria-pressed="false">放大回环</button>
       </section>
       <section class="sl-sheet sl-orbit">
         <canvas role="img" aria-label="日心黄道俯视图，沿地球内圈轨道拖动可以改变日期"></canvas>
-        <div class="sl-cap"><span class="sl-technical">日心俯视</span><span class="sl-simple">从上方看</span><small>拖动内圈的地球</small></div>
+        <div class="sl-cap"><span class="sl-technical">日心俯视</span><span class="sl-simple">从太空看</span><small>拖动内圈的地球</small></div>
+        <b class="sl-simple sl-motion"></b>
         <div class="sl-vector"><b></b><span></span><span></span></div>
       </section>`,
     notes: `<h3>火星没有掉头</h3>
-      <p>两颗行星始终同向绕日。地球在内圈跑得快，赶超前后，我们朝火星看的方向暂时向西扫过恒星。拖动内圈地球，看浅色视线与星图中的火星怎样同步变化。实线记录已经走过的路，虚线预告后续轨迹。</p>
+      <p>两颗行星始终同向绕日。地球在内圈跑得快，赶超前后，我们朝火星看的方向暂时向西扫过恒星。浅色光束是从地球看向火星的方向，北河二和北河三是用来对比的固定星星。拖动地球或火星可回到不同的日期。点任一行星可重演下一段。</p>
+      <p>两幅图取同一天。默认只显示经过的短弧和方向，地球、太阳、火星放大作图标，不表示实际大小、光照或当天地貌。按钮按每日星历向前回放，重复点击可重看这一段。「更多」中，实线记录已经走过的路，虚线预告后续轨迹。</p>
       <h3>两个转折点相隔约 ${Math.round(last.day - first.day)} 天</h3>
       <p>由地心黄经速度变号找两次“留”，本次黄经从 ${first.lon.toFixed(2)}° 回退到 ${last.lon.toFixed(2)}°，约 ${(first.lon - last.lon).toFixed(2)}°。按最接近的 UTC 零点标记日期。留只代表黄经暂时不变，黄纬仍在变化。冲日指太阳和火星的地心黄经相差约 180°，不要求三者严格共线。</p>
       <h3>投影与实拍对照</h3>
@@ -219,25 +206,25 @@ export function openMarsLoop(options) {
   $('.sl-info').insertAdjacentHTML('beforebegin',
     '<button type="button" class="lab-more-toggle" aria-expanded="false">更多</button>');
   const tools = $('.lab-more-toggle');
+  const globes = loadGlobes(view);
+  const race = passControl(view, dialog, stops);
+  const fieldNote = $('.sl-map .sl-motion'), orbitNote = $('.sl-orbit .sl-motion');
   tools.addEventListener('click', () => {
+    race.cancel(true);
     const expanded = dialog.toggleAttribute('data-tools');
     tools.setAttribute('aria-expanded', String(expanded));
     tools.textContent = expanded ? '收起' : '更多';
     view.update();
   });
-  const stops = [events[0] - 30, events[1], events[2] + 30];
+
   const labels = ['追赶', '超车', '超过后'];
   $('.sl-deck').insertAdjacentHTML('afterbegin',
     '<div class="sl-laps" role="group" aria-label="地球赶超火星"></div>');
   const laps = stops.map((day, i) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 54 26">
-      <path d="M3 6H51M3 20H51" stroke="#8eabca" stroke-opacity=".5" stroke-dasharray="2 3"/>
-      <circle cx="27" cy="6" r="5" fill="${retro}"/>
-      <circle cx="${10+i*17}" cy="20" r="5" fill="${direct}"/>
-    </svg>${labels[i]}`;
-    b.addEventListener('click', () => view.seek(day));
+    b.innerHTML = `<i aria-hidden="true" style="--earth-x:${72-i*30}%"></i>${labels[i]}`;
+    b.addEventListener('click', () => race.go(day));
     $('.sl-laps').append(b);
     return b;
   });
@@ -250,26 +237,67 @@ export function openMarsLoop(options) {
     magnify.setAttribute('aria-pressed', String(zoom));
     view.update();
   });
-  drag(skyCanvas, (x, y) => view.seek(nearest(skyPoints, x, y, view.selected)));
-  drag(orbitCanvas, (x, y, _w, _h, down) => {
-    const snap = down && !dialog.hasAttribute('data-tools') && stops.find(day => {
-      const p = earthPoints[day];
-      return p && Math.hypot(p.x - x, p.y - y) < 18;
+  let tracks = null, skyDisc = null;
+  function scrub(canvas) {
+    const orbit = canvas === orbitCanvas;
+    let touch, active;
+    drag(canvas, (x, y, _w, _h, down) => {
+      if (dialog.hasAttribute('data-tools')) {
+        touch = null;
+        view.seek(nearest(orbit ? earthPoints : skyPoints, x, y, view.selected));
+        return;
+      }
+      if (down) {
+        race.cancel();
+        view.stop();
+        active = orbit ? earthPoints : skyPoints;
+        if (!tracks || !skyDisc) return;
+        const here = row => Math.hypot(row[view.selected].x - x, row[view.selected].y - y);
+        if (orbit && here(tracks.marses) < tracks.radius + 10 && here(tracks.marses) < here(earthPoints)) {
+          active = tracks.marses;
+        }
+        const size = orbit ? tracks.radius : skyDisc.radius;
+        touch = here(active) < size + 8 ? { x, y } : null;
+      }
+      if (touch && Math.hypot(x - touch.x, y - touch.y) < 5) return;
+      touch = null;
+      if (active?.length) view.seek(nearest(active, x, y, view.selected));
     });
-    view.seek(snap || nearest(earthPoints, x, y, view.selected));
-  });
+    canvas.addEventListener('pointerup', e => {
+      if (e.isPrimary && e.button === 0 && touch) race.go(stops.find(d => d > view.selected) ?? stops[0]);
+      touch = null;
+    });
+    canvas.addEventListener('lostpointercapture', () => { touch = null; });
+  }
+  scrub(skyCanvas);
+  scrub(orbitCanvas);
 
   function draw(index) {
     const sample = days[index];
     const detailed = dialog.hasAttribute('data-tools');
-    dialog.dataset.labPlayState = String(index);
-    skyPoints = sky(skyCanvas, model, index, stars, zoom, detailed);
-    earthPoints = orbit(orbitCanvas, model, index, detailed ? [] : stops);
-    laps.forEach((b,i) => {
-      b.setAttribute('aria-pressed', String(stops[i] === index));
-      b.classList.toggle('lab-play-target', stops[i] !== index);
-    });
+    const active = race.target ?? index;
+    dialog.dataset.labPlayState = String(active);
+    dialog.dataset.lapFrame = String(index);
     const turning = events[0] === index || events[2] === index;
+    if (detailed) {
+      skyPoints = sky(skyCanvas, model, index, stars, zoom);
+      earthPoints = orbit(orbitCanvas, model, index);
+    } else {
+      tracks = orbitalRace(orbitCanvas, model, index, globes);
+      skyDisc = earthView(skyCanvas, model, index, globes, stars, starNames);
+      earthPoints = tracks.earths;
+      skyPoints = skyDisc.points;
+      const passing = sample.rate < 0;
+      const field = turning ? '火星看起来要转弯了' : passing ? '火星看起来在倒退 →' : index > events[2] ? '← 火星又往前走了' : '← 火星往前走';
+      const raceNote = index < events[0] ? '地球在内圈追赶火星' : index <= events[2] ? '地球正从内圈超车' : '地球已经超过火星';
+      if (fieldNote.textContent !== field) fieldNote.textContent = field;
+      if (orbitNote.textContent !== raceNote) orbitNote.textContent = raceNote;
+      fieldNote.style.color = passing ? retro : direct;
+    }
+    laps.forEach((b,i) => {
+      b.setAttribute('aria-pressed', String(stops[i] === active));
+      b.classList.toggle('lab-play-target', stops[i] !== active);
+    });
     const phase = turning ? '留附近' : sample.rate < 0 ? '逆行 · 向西' : '顺行 · 向东';
     $('.sl-vector b').textContent = phase;
     $('.sl-vector b').style.color = sample.rate < 0 ? retro : direct;
