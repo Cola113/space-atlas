@@ -3,7 +3,7 @@ import {clamp, mapFrames, metersPerPixel, route, samples} from './mission.js';
 export const assetRoot = '/solar-system/three-forks/';
 // Only the numbered labels move away from the projected positions. The ends
 // of the hairlines and the moving gold ring are always on the actual track.
-const offsets = [[-23,-17],[-22,21],[-7,26],[-25,-22],[13,27],[-2,-22],[30,9],[4,-23],[28,10],[-24,-12]];
+const offsets = [[-30,-20],[-26,26],[-16,32],[-24,-24],[8,32],[-4,-30],[31,11],[0,-25],[30,12],[-27,-11]];
 
 export function mountMap(root, listen, select) {
   const $ = sel=>root.querySelector(sel);
@@ -93,6 +93,7 @@ export function mountMap(root, listen, select) {
     $('.tf-position b').textContent=`${lat.toFixed(5)}° N　${lon.toFixed(5)}° E`;
     tracks.forEach((el,i)=>el.classList.toggle('is-done',steps[i].sol<=day.sol));
     pins.forEach((pin,i)=>{
+      pin.classList.toggle('lab-play-target',day.sample!==samples[i]);
       pin.classList.toggle('is-done',samples[i].sol<=day.sol);
       pin.setAttribute('aria-pressed',String(day.sample===samples[i]));
     });

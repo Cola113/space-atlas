@@ -1,4 +1,3 @@
-import { createLabGuide } from '../lab-guide.js';
 import { createSurfaceView } from '../surface/SurfaceView.js';
 import { resolveLandingSite, surfaceFrame, horizonAngles } from '../surface/geometry.js';
 import { ECLIPSE_EPOCH, ECLIPSE_INTERVAL, ECLIPSE_SITES, eclipseBearing, exposedSun } from './phobos-geometry.js';
@@ -47,6 +46,19 @@ function gradeLimb(material) {
   `);
 }
 
+// A straight limb across a circular thumbnail conveys visible *area*,
+// not flux. Invert the circular-segment area; never feed this glyph
+// back to the oblate-Mars eclipse or the camera.
+function coveredHeight(fraction) {
+  let low = -1, high = 1;
+  for (let i = 0; i < 13; i++) {
+    const h = (low + high) / 2;
+    const area = (Math.acos(h) - h * Math.sqrt(1 - h*h)) / Math.PI;
+    if (area < fraction) high = h; else low = h;
+  }
+  return (50 + 25*(low + high)).toFixed(2) + '%';
+}
+
 function eclipseObservation() {
   let draw = () => {};
   let state = null;
@@ -67,6 +79,8 @@ function eclipseObservation() {
       $('.surface-location p').textContent = '地表重绘 · 扁球遮挡模拟，非精密预报';
       $('.surface-location').insertAdjacentHTML('beforeend', '<div class="pe-phase"></div>');
       $('.surface-header').insertAdjacentHTML('beforeend', `
+        <span class="pe-title">火卫一日食<small>模拟</small></span>
+        <button type="button" class="lab-more-toggle" aria-expanded="false">更多</button>
         <div class="pe-lens">
           <button type="button" data-pe="sky">看全景</button>
           <button type="button" data-pe="focus">对准日缘</button>
@@ -77,7 +91,7 @@ function eclipseObservation() {
           <h3>同一秒，两处天光</h3>
           <p>从火卫一的两个落点看，火星的边缘相对太阳略有偏移。311°E 先看见第一线阳光，60°E 约晚 ${offset} 秒。两处从初露到完全露出各约 26 秒。</p>
           <p>两条色带是太阳部分露出的时间段。切换落点会暂停在同一时刻，点时间回到 00:39:00。可在天空拖动、滚轮或双指缩放，点「对准日缘」重新取景。</p>
-          <p>百分比为太阳圆面未被火星遮住的面积，不是亮度。使用 JPL MAR099 火卫一星历、火星日心位置与 IAU 极轴，按火星扁球轮廓投影。观察点按火卫一平均球面，未计地形起伏、折射、光行时和像差。降低了大气辉光曝光，暖色微尘与蓝色高层雾做了分色增强。不是实拍或秒级预报。</p>
+          <p>1 号站在 311°E，2 号站在 60°E。小太阳按露出面积示意，以直边代替火星弧线。百分比为太阳圆面未被火星遮住的面积，不是亮度。使用 JPL MAR099 火卫一星历、火星日心位置与 IAU 极轴，按火星扁球轮廓投影。观察点按火卫一平均球面，未计地形起伏、折射、光行时和像差。降低了大气辉光曝光，暖色微尘与蓝色高层雾做了分色增强。不是实拍或秒级预报。</p>
           <p class="surface-links"><a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/" target="_blank" rel="noreferrer">JPL 卫星星历 ↗</a><a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc" target="_blank" rel="noreferrer">NAIF 火星形状 ↗</a></p>
         </div>`);
       $('.surface-footer').insertAdjacentHTML('beforeend', `
@@ -89,12 +103,14 @@ function eclipseObservation() {
           </div>
           <div class="pe-sites" role="group" aria-label="同一时刻换站">
             ${stations.map((site,i) => `<button type="button" data-pe-site="${site.siteId}" aria-pressed="${!i}">
-              <span><b>${site.longitude}°E</b><span class="pe-name">${site.title.split(' · ')[1]}</span></span>
+              <i class="pe-sun" aria-hidden="true"></i>
+              <span class="pe-number">${i+1} 号站</span>
+              <span class="pe-coordinates"><b>${site.longitude}°E</b><span class="pe-name">${site.title.split(' · ')[1]}</span></span>
               <strong></strong>
             </button>`).join('')}
           </div>
           <div class="pe-time">
-            <button type="button" data-pe="anchor" title="回到 00:39:00" aria-label="回到 00:39:00 UTC"><time></time><span>UTC ↺</span></button>
+            <button type="button" data-pe="anchor" title="回到 00:39:00" aria-label="回到 00:39:00 UTC"><time></time><span>UTC ↺</span><svg class="pe-return" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
             <div class="pe-track">
               ${contacts.map(([lo,hi]) => `<i aria-hidden="true" style="left:${(lo-start)/(end-start)*100}%;width:${(hi-lo)/(end-start)*100}%"></i>`).join('')}
               <input aria-label="双站日食时间" type="range" min="-45" max="45" step="1" value="0">
@@ -114,7 +130,7 @@ function eclipseObservation() {
         const angles = eclipseBearing(f);
         // Camera only. Leave more space below the limb on short screens.
         const short = innerHeight <= 500;
-        look(angles.azimuth, angles.altitude - (short ? 0.3 : 0.17), short ? 28 : 32);
+        look(angles.azimuth, angles.altitude - (short ? 0.24 : 0.14), short ? 35 : 40);
       };
       const pause = () => { clock.playing = false; clock.suspend(); };
       const seek = t => {
@@ -123,8 +139,13 @@ function eclipseObservation() {
         clock.setTime(Math.min(end, Math.max(start, t)));
         redraw();
       };
-      const guide = createLabGuide($('.pe-lens'), '同一秒，哪边先见光？',
-        () => buttons[1 - current].click());
+      const tools = $('.lab-more-toggle');
+      listen(tools, 'click', () => {
+        const open = root.toggleAttribute('data-tools');
+        tools.setAttribute('aria-expanded', String(open));
+        tools.textContent = open ? '收起' : '更多';
+        redraw();
+      });
       const currentFrame = () => surfaceFrame(stations[current], new Date(clock.time), provider);
       listen($('[data-pe="focus"]'), 'click', () => focus(currentFrame()));
       listen($('[data-pe="sky"]'), 'click', () => {
@@ -145,7 +166,8 @@ function eclipseObservation() {
         redraw();
       });
       buttons.forEach((button, index) => listen(button, 'click', async () => {
-        if (busy || index === current) return;
+        if (busy) return;
+        if (index === current) { focus(currentFrame()); return; }
         pause();
         busy = true;
         for (const control of $('.pe-console').querySelectorAll('button,input')) control.disabled = true;
@@ -159,7 +181,7 @@ function eclipseObservation() {
         } finally {
           busy = false;
           for (const control of $('.pe-console').querySelectorAll('button,input')) control.disabled = false;
-          if (!document.activeElement?.classList.contains('lab-guide-action')) button.focus({ preventScroll: true });
+          button.focus({ preventScroll: true });
           redraw();
         }
       }));
@@ -174,20 +196,24 @@ function eclipseObservation() {
         // The async surface loader focuses its exit control when it lands.
         // Match the other labs on keyboard launch, only on the first frame.
         if (!state && $('.surface-exit').matches(':focus-visible')) {
-          $('.lab-guide-action').focus({ preventScroll: true });
+          buttons[1-current].focus({ preventScroll: true });
+        }
+        if (current !== state?.current) {
+          root.dataset.labPlayState = stations[current].siteId;
+          buttons.forEach((button, i) => button.classList.toggle('lab-play-target', current !== i));
         }
         state = { contacts, fractions, time: epoch, current };
         buttons.forEach((button, i) => {
           const label = exposedLabel(fractions[i]);
           button.setAttribute('aria-pressed', String(current === i));
           const value = button.querySelector('strong');
-          if (value.textContent !== label) value.textContent = label;
+          if (value.textContent !== label) {
+            value.textContent = label;
+            button.querySelector('.pe-sun').style.setProperty('--covered', coveredHeight(fractions[i]));
+          }
         });
         const other = 1 - current;
         const exposed = fractions[current], peer = fractions[other];
-        guide('去 ' + stations[other].longitude + '°E', current
-          ? `60°E 比 311°E 晚约 ${offset} 秒见光。`
-          : '换个落点，时间停在同一秒。');
         const remain = Math.max(1, Math.round((contacts[current][0] - epoch) / 1000));
         const status = exposed === 0 ? `再过约 ${remain} 秒见光`
           : exposed === 1 ? '太阳已完全露出' : peer === 0 ? `${stations[other].longitude}°E 仍在全食`

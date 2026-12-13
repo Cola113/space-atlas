@@ -1,4 +1,3 @@
-import { createLabGuide } from '../lab-guide.js';
 import { brightStars } from '../sky-data/bright-stars.js';
 import { starAppearance } from '../sky-coordinates.js';
 import { marsLoop, MARS_END, dayUTC, starPosition } from './planets.js';
@@ -15,7 +14,7 @@ function projectStars(rows) {
     .map(s => ({ ...s, ...starAppearance(s.magnitude, s.colourIndex) })).reverse();
 }
 
-function sky(canvas, model, index, stars, zoom) {
+function sky(canvas, model, index, stars, zoom, detailed) {
   const { ctx, w, h } = surface(canvas);
   const { days, first, last } = model;
   const individual = days[index];
@@ -40,7 +39,7 @@ function sky(canvas, model, index, stars, zoom) {
   }
   // Tick values are anchored to the grid in both the full and the
   // enlarged field, so a zoom is never mistaken for more retrograde motion.
-  for (let lon = 85; lon <= 150; lon += 5) {
+  for (let lon = 85; detailed && lon <= 150; lon += 5) {
     const x = project({ lon, lat: 0 }).x;
     if (x < 23 || x > w - 23 || (tight && lon % 10)) continue;
     if (h > 255) {
@@ -55,7 +54,7 @@ function sky(canvas, model, index, stars, zoom) {
     const r = .6 + 1.58 * Math.pow(star.brightness, .62);
     if (star.brightness > .08) shine(ctx, x, y, 8 * r, `rgb(${rgb} / ${star.brightness * .56})`);
     circle(ctx, x, y, r, `rgb(${rgb} / ${Math.min(1, .55 + star.brightness)})`);
-    if (starNames.has(star.id) && y > (tight ? 35 : 65) && x + 65 < w && (x + 140 < w || y > 62)) {
+    if (detailed && starNames.has(star.id) && y > (tight ? 35 : 65) && x + 65 < w && (x + 140 < w || y > 62)) {
       label(ctx, starNames.get(star.id), x + 9, y, '#c8d7e8', tight ? 10 : 12, 'left');
     }
   }
@@ -74,7 +73,7 @@ function sky(canvas, model, index, stars, zoom) {
   pts.forEach(({ x, y }, i) => {
     if (i % 7 === 0 && i <= index) circle(ctx, x, y, tight ? 1.5 : 2.2, i >= i1 && i <= i2 ? '#ffe2c8' : '#d2edff');
   });
-  for (const [id, note, side] of [[i1, '12 月 · 转西', -1], [i2, '2 月 · 转东', 1]]) {
+  if (detailed) for (const [id, note, side] of [[i1, '12 月 · 转西', -1], [i2, '2 月 · 转东', 1]]) {
     const p = pts[id];
     const width = tight ? 57 : 75;
     const x = Math.min(w - width / 2 - 6, Math.max(width / 2 + 6, p.x + side * (tight ? 24 : 40)));
@@ -94,6 +93,17 @@ function sky(canvas, model, index, stars, zoom) {
   circle(ctx, x, y, tight ? 9 : 13, '#ffbc8c9c', 1);
   aim(ctx, x, y, tight ? 10 : 14, '#ffd5ac');
 
+  if (!detailed) {
+    // The map points east to the left; use the measured longitude rate
+    // rather than the screen-space orientation of the heliocentric orbit.
+    const turning = index === i1 || index === i2;
+    const west = individual.rate < 0;
+    const tint = west ? retro : direct;
+    const xx = Math.max(47, Math.min(w - 47, x));
+    const yy = Math.max(50, y - (tight ? 35 : 48));
+    label(ctx, turning ? '转向' : west ? '向西退 →' : '← 向东走', xx, yy, tint, tight ? 14 : 18);
+    return pts;
+  }
   const inset = tight ? 14 : 27, legendY = h - (tight ? 16 : 26);
   label(ctx, '← 东', inset, legendY, '#adbbce', 12, 'left');
   label(ctx, '西 →', w - inset, legendY, '#adbbce', 12, 'right');
@@ -104,7 +114,7 @@ function sky(canvas, model, index, stars, zoom) {
   return pts;
 }
 
-function orbit(canvas, model, index) {
+function orbit(canvas, model, index, stops) {
   const { ctx, w, h } = surface(canvas);
   const compact = h < 315 || w < 340, side = !!getComputedStyle(canvas).getPropertyValue('--orbit-side');
   const cx = side ? w * .31 : w / 2, cy = side ? h * .5 : h * .48;
@@ -140,6 +150,13 @@ function orbit(canvas, model, index) {
     }
   }
 
+  // These are snap targets on the actual orbit, not additional planets.
+  for (const stop of stops) {
+    const point = earths[stop];
+    if (Math.hypot(point.x - earth.x, point.y - earth.y) < 15) continue;
+    circle(ctx, point.x, point.y, compact ? 6 : 8, '#0b1c30');
+    circle(ctx, point.x, point.y, compact ? 6 : 8, direct, 1.6);
+  }
   const ox = mars.x - earth.x, oy = mars.y - earth.y, len = Math.hypot(ox, oy);
   const tip = { x: mars.x + ox * scale * .38 / len, y: mars.y + oy * scale * .38 / len };
   line(ctx, earth.x, earth.y, mars.x, mars.y, '#fff5d6', compact ? 1.2 : 1.7);
@@ -150,7 +167,7 @@ function orbit(canvas, model, index) {
   circle(ctx, cx, cy, sunRadius * .75, '#fff1b9');
   if (!compact) label(ctx, '太阳', cx, cy + sunRadius + 15, '#ddcdb9', 11);
   for (const [p, name, color, offset] of [[earth, '地球', direct, 1], [mars, '火星', retro, -1]]) {
-    const r = compact ? 4 : 6;
+    const r = stops.length ? (compact ? 6 : 9) : (compact ? 4 : 6);
     shine(ctx, p.x, p.y, 3.7 * r, color + '9d');
     circle(ctx, p.x, p.y, r, color);
     if (p === earth) circle(ctx, p.x, p.y, 1.85 * r, direct + '90', 1.2);
@@ -170,7 +187,7 @@ export function openMarsLoop(options) {
   const { first, opposition, last, days } = model;
   const events = [first, opposition, last].map(s => Math.round(s.day));
   const view = createViewer(options, {
-    id: 'mars-loop', title: '亲手画火星逆行', eyebrow: 'MARS  /  2024–25',
+    id: 'mars-loop', title: '火星逆行', eyebrow: 'MARS  /  2024–25',
     label: '火星逆行日期', max: MARS_END, initial: events[1], duration: 19000,
     start: date(0), end: date(MARS_END), ticks: events, hint: '',
     options: ['开始逆行', '火星冲日', '恢复顺行'].map((name, i) =>
@@ -178,12 +195,12 @@ export function openMarsLoop(options) {
     stage: `
       <section class="sl-sheet sl-map">
         <canvas role="img" aria-label="火星在恒星间的地心轨迹，可沿线拖动选日期"></canvas>
-        <div class="sl-cap">地心星图<small>黄道北向上 · 每 7 天一点</small></div>
+        <div class="sl-cap"><span class="sl-technical">地心星图</span><span class="sl-simple">从地球看火星</span><small>黄道北向上 · 每 7 天一点</small></div>
         <button type="button" class="sl-magnify" aria-pressed="false">放大回环</button>
       </section>
       <section class="sl-sheet sl-orbit">
         <canvas role="img" aria-label="日心黄道俯视图，沿地球内圈轨道拖动可以改变日期"></canvas>
-        <div class="sl-cap">日心俯视<small>拖动内圈的地球</small></div>
+        <div class="sl-cap"><span class="sl-technical">日心俯视</span><span class="sl-simple">从上方看</span><small>拖动内圈的地球</small></div>
         <div class="sl-vector"><b></b><span></span><span></span></div>
       </section>`,
     notes: `<h3>火星没有掉头</h3>
@@ -198,9 +215,31 @@ export function openMarsLoop(options) {
   const { $ } = view;
   const skyCanvas = $('.sl-map canvas'), orbitCanvas = $('.sl-orbit canvas');
   const magnify = $('.sl-magnify');
-  const guide = createLabGuide($('.sl-info'), '火星真的掉头了吗？', () => {
-    // Compare two unambiguous parts of the path, not a stationary date.
-    view.seek(days[view.selected].rate < 0 ? events[0] - 28 : events[1]);
+  const dialog = $('.sl-head').closest('dialog');
+  $('.sl-info').insertAdjacentHTML('beforebegin',
+    '<button type="button" class="lab-more-toggle" aria-expanded="false">更多</button>');
+  const tools = $('.lab-more-toggle');
+  tools.addEventListener('click', () => {
+    const expanded = dialog.toggleAttribute('data-tools');
+    tools.setAttribute('aria-expanded', String(expanded));
+    tools.textContent = expanded ? '收起' : '更多';
+    view.update();
+  });
+  const stops = [events[0] - 30, events[1], events[2] + 30];
+  const labels = ['追赶', '超车', '超过后'];
+  $('.sl-deck').insertAdjacentHTML('afterbegin',
+    '<div class="sl-laps" role="group" aria-label="地球赶超火星"></div>');
+  const laps = stops.map((day, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 54 26">
+      <path d="M3 6H51M3 20H51" stroke="#8eabca" stroke-opacity=".5" stroke-dasharray="2 3"/>
+      <circle cx="27" cy="6" r="5" fill="${retro}"/>
+      <circle cx="${10+i*17}" cy="20" r="5" fill="${direct}"/>
+    </svg>${labels[i]}`;
+    b.addEventListener('click', () => view.seek(day));
+    $('.sl-laps').append(b);
+    return b;
   });
   let stars = projectStars(brightStars), zoom = false, skyPoints = [], earthPoints = [];
   const buttons = events.map(day => $(`[data-day="${day}"]`));
@@ -212,24 +251,33 @@ export function openMarsLoop(options) {
     view.update();
   });
   drag(skyCanvas, (x, y) => view.seek(nearest(skyPoints, x, y, view.selected)));
-  drag(orbitCanvas, (x, y) => view.seek(nearest(earthPoints, x, y, view.selected)));
+  drag(orbitCanvas, (x, y, _w, _h, down) => {
+    const snap = down && !dialog.hasAttribute('data-tools') && stops.find(day => {
+      const p = earthPoints[day];
+      return p && Math.hypot(p.x - x, p.y - y) < 18;
+    });
+    view.seek(snap || nearest(earthPoints, x, y, view.selected));
+  });
 
   function draw(index) {
     const sample = days[index];
-    skyPoints = sky(skyCanvas, model, index, stars, zoom);
-    earthPoints = orbit(orbitCanvas, model, index);
+    const detailed = dialog.hasAttribute('data-tools');
+    dialog.dataset.labPlayState = String(index);
+    skyPoints = sky(skyCanvas, model, index, stars, zoom, detailed);
+    earthPoints = orbit(orbitCanvas, model, index, detailed ? [] : stops);
+    laps.forEach((b,i) => {
+      b.setAttribute('aria-pressed', String(stops[i] === index));
+      b.classList.toggle('lab-play-target', stops[i] !== index);
+    });
     const turning = events[0] === index || events[2] === index;
     const phase = turning ? '留附近' : sample.rate < 0 ? '逆行 · 向西' : '顺行 · 向东';
-    guide(sample.rate < 0 ? '看超车前' : '看地球超车', turning
-      ? '就在这里，星图上的火星转向了。'
-      : sample.rate < 0 ? '地球超车时，火星看起来往西退。' : '看蓝线，火星正向东走。');
     $('.sl-vector b').textContent = phase;
     $('.sl-vector b').style.color = sample.rate < 0 ? retro : direct;
     $('.sl-vector span').textContent = `地心黄经 ${sample.lon.toFixed(2)}°`;
     $('.sl-vector span + span').textContent = `地火相距 ${Math.round(sample.distanceKm / 1e4)} 万公里`;
-    $('.sl-hint').textContent = index < events[0] ? '地球正从内圈追赶火星。沿着星图轨迹拖动，看它何时转向。'
+    $('.sl-hint').textContent = index < events[0] ? '地球在内圈追赶火星，火星在星空中向东移动。'
       : index === events[0] ? '第一次“留”附近，火星的地心黄经从增加转为减小。'
-      : index === events[1] ? '拖动内圈的地球。当地球超车，火星在星空中往哪边走？'
+      : index === events[1] ? '地球赶超火星，火星看起来正在向西退。'
       : index < events[2] ? '火星正从恒星前向西退，两颗行星却仍然同向绕日。'
       : index === events[2] ? '第二次“留”附近，黄经回退了 ' + (first.lon - last.lon).toFixed(2) + '°，火星转向东。'
       : '地球已经超过火星。火星恢复向东移动，勾出一个回环。';

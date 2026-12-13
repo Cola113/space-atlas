@@ -1,4 +1,3 @@
-import { createLabGuide } from '../lab-guide.js';
 import { createIcons, X, Info, Sun, Plus, Minus, RotateCcw, Play, Pause, Focus, Satellite, Orbit, Waves, Crosshair, Eclipse } from 'lucide';
 import { loadCassiniE21, cassiniStateAt } from './cassini-e21.js';
 import { nearestReading, windowAt, utcLabel } from './cassini-geometry.js';
@@ -14,18 +13,22 @@ const mark = `
   <header class="e21-head">
     <div class="e21-title">
       <div class="e21-micro"><b></b> CASSINI <em>/</em> E-21 <em>/</em> 2015.10.28</div>
-      <h1 id="e21-title">土卫二<span> · </span>穿越冰羽</h1>
-      <p>南极冬夜 <span>·</span> 模拟镜头</p>
+      <h1 id="e21-title">飞过冰泉</h1>
+      <p>土卫二南极 <span>·</span> 模拟镜头</p>
     </div>
     <div class="e21-options">
+      <button class="e21-tools lab-more-toggle" aria-expanded="false">更多</button>
       <button class="e21-aid" aria-label="暗面提亮" title="暗面提亮" aria-pressed="true"><i data-lucide="sun"></i><span>暗面提亮</span></button>
       <button class="e21-plume" aria-label="喷流示意" title="喷流示意" aria-pressed="true"><i data-lucide="waves"></i><span>喷流示意</span></button>
       <button class="e21-info" aria-label="操作与数据来源" title="操作与数据来源"><i data-lucide="info"></i></button>
       <button class="e21-exit" aria-label="退出飞越" title="退出飞越"><i data-lucide="x"></i></button>
     </div>
   </header>
-  <div class="e21-marker" aria-hidden="true" hidden>
+  <div class="e21-marker" hidden>
     <i></i><b></b><span>CASSINI</span>
+    <button class="e21-probe" title="跟随卡西尼号" aria-label="跟随卡西尼号" aria-pressed="false">
+      <i data-lucide="satellite"></i><small>采样计数</small><strong></strong>
+    </button>
   </div>
   <button class="e21-alert" hidden></button>
   <div class="e21-view-tools">
@@ -55,6 +58,14 @@ const mark = `
         <select class="e21-rate" aria-label="播放倍率"><option value=".25">¼×</option><option value="1" selected>1×</option><option value="5">5×</option><option value="15">15×</option></select>
         <button class="e21-near" title="回到最近点"><i data-lucide="focus"></i>最近点</button>
       </div>
+      <div class="e21-encounter" role="group" aria-label="卡西尼号飞越">
+        ${['飞近','穿过冰泉','飞远'].map((label,i)=>`<button data-fly="${i}">
+          <svg viewBox="0 0 64 24" aria-hidden="true">
+            <path d="M2 18L62 6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M19 0a15 10 0 0 0 28 0" fill="#7793ad"/>
+            <circle cx="${9+i*23}" cy="${16.5-i*4.6}" r="4.5" fill="currentColor" stroke="#0c2034" stroke-width="1.5"/>
+          </svg>${label}</button>`).join('')}
+      </div>
       <div class="e21-cameras" role="group" aria-label="镜头">
         <button data-view="pole"><i data-lucide="orbit"></i>南极</button>
         <button data-view="follow"><i data-lucide="satellite"></i>跟随</button>
@@ -74,7 +85,7 @@ const mark = `
       <p>蓝圈标出时间最接近的采样，金色菱形表示当前时刻。点右侧读数可跳到蓝圈，也可以用左右键逐笔查看。</p>
       <p>每一点是质谱仪 INMS 在 CSN 模式下、质荷比 18 的一笔 C2 原始计数。样点间没有数据，不能从读数直接认定成分、气体浓度或喷发强度。</p>
       <h3>轨迹与示意的边界</h3>
-      <p>位置、太阳和土星方向取自任务后重建的 SPICE 轨迹，未加光行时修正。高度是到任务三轴参考椭球的最短距离，不是离山峰的高度；速度取相对土卫二的惯性速率。画面未使用机载相机或姿态数据，光点只标位置，不按比例显示飞船。</p>
+      <p>位置、太阳和土星方向取自任务后重建的 SPICE 轨迹，未加光行时修正。高度是到任务三轴参考椭球的最短距离，不是离山峰的高度；速度取相对土卫二的惯性速率。画面未使用机载相机或姿态数据，光点只标位置，飞船图标只用来切换镜头，不按比例显示。</p>
       <p>冰羽参照八处历史喷口的位置和方向，颗粒、扩散、速度和亮度为演示，不反映当天哪一处正在喷发。冰壳沿用卡西尼号多波段彩色拼接图，局部阴影随图保留。星点取自 HYG 星表，银河底色为图鉴绘制。</p>
       <nav aria-label="原始资料"></nav>
     </div>
@@ -87,6 +98,7 @@ function initTimeline(strip,data,signal,seek) {
   function refresh(detail) {
     [left,right]=windowAt(data,detail);
     width=strip.clientWidth;
+    if (!width) return;
     height=svg.clientHeight;
     const base=height-7, fraction=t=>(t-left)/(right-left);
     const x=t=>fraction(t)*width;
@@ -114,6 +126,7 @@ function initTimeline(strip,data,signal,seek) {
     strip.setAttribute('aria-valuemax',String((right-data.startMs)/1000));
   }
   function update(utcMs,reading) {
+    if (!width) return;
     const p=dots.find(sample=>sample.utcMs===reading.utcMs);
     if(ring){
       ring.setAttribute('opacity',p?1:0);
@@ -225,6 +238,7 @@ export async function openCassini({signal:caller,onClose}={}) {
   }
   function setView(mode){
     rig.reset(mode);
+    $('probe').setAttribute('aria-pressed',String(mode==='follow'));
     $('hint').textContent=mode==='follow'?'拖动画面旋转 · 拖动时间尺调时':'拖动画面旋转 · 拖动轨迹调时';
     for (const button of root.querySelectorAll('[data-view]'))
       button.setAttribute('aria-pressed',String(button.dataset.view===mode));
@@ -233,9 +247,19 @@ export async function openCassini({signal:caller,onClose}={}) {
   function updateClock() {
     const state=cassiniStateAt(data,utcMs);
     reading=nearestReading(data.samples,utcMs);
-    compare(utcMs===peak.utcMs?'看最近点':'看最高读数', utcMs===peak.utcMs
-      ? `最高计数 ${peak.c2}，比最近点${peak.utcMs<data.closestMs?'早':'晚'}约 ${offset} 秒。`
-      : '蓝点越高，仪器计数越多。');
+    if (root.dataset.labPlayState!==String(utcMs)) {
+      root.dataset.labPlayState=String(utcMs);
+      const count=$('probe').querySelector('strong');
+      if (count.textContent!==String(reading.c2)) {
+        count.textContent=reading.c2;
+        $('probe').setAttribute('aria-label','跟随卡西尼号，采样计数 '+reading.c2);
+      }
+      stops.forEach(({button,sample})=>{
+        const selected=sample===reading;
+        button.setAttribute('aria-pressed',String(selected));
+        button.classList.toggle('lab-play-target',!selected);
+      });
+    }
     $('time').querySelector('time').textContent=utcLabel(utcMs,bounds?.width>=880?3:1);
     $('alt').querySelector('strong').textContent=state.altitudeKm.toFixed(1);
     $('speed').querySelector('strong').textContent=state.speedKmS.toFixed(2);
@@ -266,8 +290,9 @@ export async function openCassini({signal:caller,onClose}={}) {
     symbol.hidden=!onScreen;
     if(onScreen){
       symbol.style.transform=`translate3d(${x}px,${y}px,0)`;
-      symbol.classList.toggle('left',x>bounds.toolsLeft-97);
-      symbol.classList.toggle('above',y>bounds.bottom-49);
+      const compact=!root.hasAttribute('data-tools');
+      symbol.classList.toggle('left',x>bounds.toolsLeft-(compact?140:97));
+      symbol.classList.toggle('above',y>bounds.bottom-(compact?64:49));
     }
     $('locate').hidden=onScreen;
     $('locate').querySelector('span').textContent=visible?'探测器在画面外 · 跟随':'探测器不可见 · 跟随';
@@ -282,7 +307,7 @@ export async function openCassini({signal:caller,onClose}={}) {
     const top=$('head').getBoundingClientRect().bottom;
     const bottom=$('desk').getBoundingClientRect().top;
     const safe=Math.max(80,bottom-top);
-    const tools=$('view-tools').getBoundingClientRect();
+    const tools=root.hasAttribute('data-tools') ? $('view-tools').getBoundingClientRect() : {left:width,top:0,bottom:0};
     bounds={width,height,top,bottom,toolsLeft:tools.left,toolsTop:tools.top,toolsBottom:tools.bottom};
     scene?.resize(width,height,width*.5,top+safe*.5);
     rig.resize(width,height,safe,Math.max(58,width-tools.left+10));
@@ -302,12 +327,16 @@ export async function openCassini({signal:caller,onClose}={}) {
   }
   const timeline=initTimeline(strip,data,signal,seek);
   const peak=data.samples.reduce((a,b)=>a.c2>=b.c2?a:b);
-  const offset=Math.round(Math.abs(data.closestMs-peak.utcMs)/1000);
-  const compare=createLabGuide($('options'),'穿过冰泉，哪一刻读数最高？',()=>{
-    const showPeak=utcMs!==peak.utcMs;
-    seek(showPeak?peak.utcMs:data.closestMs);
-    setDetail(showPeak);
-    setView(showPeak?'follow':'pole');
+  // Three actual INMS observations, each with its own position along
+  // the SPICE trajectory. Don't interpolate gaps in the counts.
+  const stops=[-18000,0,18000].map((offset,i)=>{
+    const button=root.querySelector(`[data-fly="${i}"]`);
+    const sample=nearestReading(data.samples,peak.utcMs+offset);
+    button.addEventListener('click',()=>{
+      seek(sample.utcMs);
+      setView('pole');
+    },{signal});
+    return {button,sample};
   });
   const click=(name,handler)=>$(name).addEventListener('click',handler,{signal});
   const sources=[...data.sources,
@@ -320,6 +349,14 @@ export async function openCassini({signal:caller,onClose}={}) {
   root.addEventListener('close',close,{signal});
   caller?.addEventListener('abort',dispose,{once:true,signal});
   click('exit',close);
+  click('probe',()=>setView(rig.mode==='follow'?'pole':'follow'));
+  function showTools(open) {
+    root.toggleAttribute('data-tools',open);
+    $('tools').setAttribute('aria-expanded',String(open));
+    $('tools').textContent=open?'收起':'更多';
+    resize();
+  }
+  click('tools',()=>showTools(!root.hasAttribute('data-tools')));
   click('info',()=>{play(false);guide.showModal();});
   guide.querySelector('button').addEventListener('click',()=>guide.close(),{signal});
   guide.addEventListener('close',resize,{signal});
@@ -360,6 +397,8 @@ export async function openCassini({signal:caller,onClose}={}) {
     for(const button of root.querySelectorAll('.e21-aid,.e21-plume,.e21-play,.e21-rate,.e21-cameras button'))
       button.disabled=true;
     $('hint').textContent='拖动时间尺调时';
+    $('tools').hidden=true;
+    showTools(true);
     $('error').hidden=false;
     $('error').querySelector('strong').textContent='三维画面暂时不可用';
     $('error').querySelector('span').textContent='仍可拖动时间尺查看采样。请检查 WebGL 2。';

@@ -304,3 +304,45 @@
   .tf-header .tf-mission {display:none}
   .tf-header .tf-source {flex:none}
 }
+
+/* The numbered rover stops and their WATSON photos are the primary view.
+   The same map, selected stop and camera persist when viewing the log. */
+.tf-header .lab-more-toggle {margin-left:auto; min-width:54px; min-height:44px; padding:0 10px; border:1px solid var(--edge); background:#191e26}
+.tf-header .tf-source {margin-left:0; min-height:44px}
+.tf-discovery,.tf-browse {display:none}
+.tf-depot:not([data-tools]) :is(.tf-mission,.tf-title,.tf-note,.tf-record .tf-facts,.tf-footer,.tf-north,.tf-position,.tf-scale,.tf-tools,.tf-mode,.tf-ground span) {display:none}
+.tf-depot:not([data-tools]) .tf-pin {width:44px;height:44px}
+.tf-depot:not([data-tools]) .tf-pin span {width:38px;height:38px; font-size:16px; font-weight:650; border:1px solid #ffffffa8}
+.tf-depot:not([data-tools]) .tf-discovery {display:flex; gap:12px; align-items:center; font-size:clamp(21px,2vw,30px)}
+.tf-discovery span {display:grid; place-items:center; border-radius:50%; width:42px; height:42px; background:var(--gold); color:#241106; font:700 20px var(--mono)}
+.tf-depot:not([data-tools]) .tf-browse {display:flex; gap:6px; align-items:center; justify-content:space-between; font-size:14px; color:#e8ded4}
+.tf-browse button {border:1px solid #ffffff38; background:#ffffff0d; height:46px; min-width:48px; border-radius:10px}
+.tf-browse button:hover {background:#ffffff23}
+.tf-depot:not([data-tools]) .tf-photo {border-radius:14px; border:1px solid #ffffff26}
+.tf-depot:not([data-tools]) .tf-ground {min-height:44px; color:var(--gold)}
+.tf-depot:not([data-tools]) .tf-legend {pointer-events:none}
+.tf-depot:not([data-tools]) .tf-legend .tf-guide {padding:6px 10px; background:#17131ccd; border-radius:9px}
+@media(max-width:680px),(max-height:520px) {
+  .tf-header .tf-source {padding:0; min-width:44px}
+  .tf-header .tf-source span {display:none}
+  .tf-depot:not([data-tools]) .tf-pin span {width:34px; height:34px; font-size:14px}
+  .tf-depot:not([data-tools]) .tf-discovery {font-size:18px; gap:8px}
+  .tf-discovery span {width:30px; height:30px; font-size:16px}
+  .tf-browse button {min-width:44px; height:44px}
+  .tf-depot:not([data-tools]) .tf-browse {font-size:12px}
+}
+@media(max-width:500px),(max-width:600px) and (min-height:529px),(max-width:740px) and (orientation:portrait) {
+  .tf-depot:not([data-tools]) .tf-record {grid-template-columns:42% 1fr; align-items:center}
+  .tf-depot:not([data-tools]) .tf-photo {grid-column:1; grid-row:1/3}
+}
+@media(min-width:501px) and (max-height:528px) {
+  .tf-depot:not([data-tools]) {--side:clamp(166px,32vw,230px)}
+  .tf-depot:not([data-tools]) .tf-record {display:flex; flex-direction:column; gap:5px; align-items:stretch}
+  .tf-depot:not([data-tools]) .tf-photo {aspect-ratio:auto; height:clamp(90px,32dvh,160px)}
+  .tf-depot:not([data-tools]) .tf-photo span {font-size:11px; justify-content:space-between; padding:6px 8px}
+  .tf-depot:not([data-tools]) .tf-legend {bottom:2px}
+}
+@media(max-width:360px) {
+  .tf-depot:not([data-tools]) .tf-record {grid-template-columns:38% 1fr; gap:4px 10px}
+  .tf-header {gap:5px}
+}

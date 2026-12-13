@@ -45,3 +45,36 @@
   .sl-vector span + span { display: none; }
   .sl-orbit .sl-cap small { display: none; }
 }
+
+/* Keep this shell local to Mars; the other sky experiments have their
+   own instruments. The orbit remains draggable in both modes. */
+#sky-lab-dialog[data-lab="mars-loop"] .lab-more-toggle {border:1px solid var(--sl-border)}
+[data-lab="mars-loop"][data-tools] :is(.sl-laps,.sl-simple),
+[data-lab="mars-loop"]:not([data-tools]) :is(.sl-technical,.sl-cap small,.sl-hint,.sl-options,.sl-now,.sl-scrub,.sl-vector,.sl-back,.sl-next,.sl-heading>span) {display:none!important}
+#sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-deck {
+  display:flex; align-items:center; justify-content:center; gap:12px; padding-block:14px max(14px,env(safe-area-inset-bottom));
+}
+.sl-laps {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); flex:0 1 415px; gap:8px}
+#sky-lab-dialog .sl-laps button {
+  display:flex; flex-direction:column; gap:5px; height:70px; font-size:15px; font-weight:600; border-radius:14px;
+  border:1px solid #415266; background:#142131; color:#e4f0fa;
+}
+#sky-lab-dialog .sl-laps button[aria-pressed=true] {border-color:#ffbf82; background:#30271f; color:#ffcc8f}
+#sky-lab-dialog .sl-laps button svg {width:54px; height:26px; stroke:none}
+#sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-play {min-width:50px; min-height:50px; background:#ffc182}
+#sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-cap {font-size:15px; color:#e8f3ff}
+#sky-lab-dialog[data-lab="mars-loop"] .sl-head:has(.sl-info[aria-expanded=true]) .lab-more-toggle {display:none}
+@media(max-width:700px),(max-height:500px) {
+  #sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-deck {padding-block:6px max(7px,env(safe-area-inset-bottom)); gap:9px}
+  #sky-lab-dialog .sl-laps button {height:58px; gap:3px; font-size:13px}
+  #sky-lab-dialog .sl-laps button svg {height:22px; width:48px}
+  #sky-lab-dialog[data-lab="mars-loop"]:not([data-tools]) .sl-cap {font-size:13px}
+}
+@media(max-width:700px) and (min-height:501px),(max-width:930px) and (orientation:portrait),(max-width:460px) {
+  [data-lab="mars-loop"]:not([data-tools]) .sl-orbit {--orbit-side:initial}
+  [data-lab="mars-loop"]:not([data-tools]) .sl-orbit .sl-cap {left:var(--sl-pad); top:12px}
+}
+@media(max-height:500px) {
+  #sky-lab-dialog[data-lab="mars-loop"] .sl-heading > span {display:none}
+  #sky-lab-dialog .sl-laps button {height:50px; border-radius:10px; gap:1px}
+}

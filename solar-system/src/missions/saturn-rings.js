@@ -1,4 +1,3 @@
-import { createLabGuide } from '../lab-guide.js';
 import './saturn-rings.css';
 import {
   INITIAL, INNER, OUTER, SPAN, MAX_ZOOM, PRESETS, SOURCE,
@@ -21,16 +20,21 @@ const html = `
     </div>
     <header class="oc-head">
       <div>
-        <div class="oc-eyebrow">CASSINI <em>/</em> UVIS <span>掩星模拟</span></div>
+        <div class="oc-eyebrow"><b>CASSINI <em>/</em> UVIS </b><span>掩星模拟</span></div>
         <h2 id="oc-title">星光穿过土星环</h2>
         <p>横拖星点穿过环带，竖拖改变仰角</p>
       </div>
       <div class="oc-actions">
+        <button type="button" class="lab-more-toggle" data-action="tools" aria-expanded="false">更多</button>
         <button type="button" data-action="info" aria-label="原理与数据" title="原理与数据">${info}</button>
         <button type="button" data-action="reset" aria-label="恢复初始视图" title="恢复初始视图">${reset}</button>
         <button type="button" data-action="close" aria-label="退出土星环实验" title="退出">${close}</button>
       </div>
     </header>
+    <div class="oc-choices">
+      <button type="button" data-ring="B 环" aria-label="环带 · B 环"><i aria-hidden="true"></i>环带</button>
+      <button type="button" data-ring="恩克缝" aria-label="缝隙 · 恩克缝"><i aria-hidden="true"></i>缝隙</button>
+    </div>
     <div class="oc-readout">
       <div class="oc-light"><strong></strong><em>%</em><span>星光透过率</span></div>
       <div class="oc-metrics"><b></b><span></span></div>
@@ -86,11 +90,10 @@ export function openSaturnRings({ signal, onClose }) {
   const listen = (node,event,fn) => node.addEventListener(event,fn,{signal:ctl.signal});
   let state = { ...INITIAL }, view, raf=0, dirty=true, frames=0, draws=0, observer;
   const previous = document.activeElement;
-  const bRing=PRESETS.find(p=>p.label==='B 环');
-  const gap=PRESETS.find(p=>p.label==='恩克缝');
-  const guide=createLabGuide(q('.oc-actions'),'哪道环能藏住星星？',()=>{
-    const p=state.radius===bRing.radius?gap:bRing;
-    set(sampleDomain({...state,radius:p.radius},p.zoom));
+  const choices=[...d.querySelectorAll('[data-ring]')].map(button=>{
+    const {radius}=PRESETS.find(p=>p.label===button.dataset.ring);
+    listen(button,'click',()=>set(sampleDomain({...state,radius},1)));
+    return {button,radius};
   });
   const schedule = () => {
     if (!raf && !ctl.signal.aborted) raf=requestAnimationFrame(paint);
@@ -122,11 +125,20 @@ export function openSaturnRings({ signal, onClose }) {
     const axis=frame(state,width,height);
     const star=readStar(radius,elevation);
     const t=star.transmission;
-    const atRing=radius===bRing.radius;
-    guide(atRing?'移到恩克缝':'试试 B 环',
-      atRing || radius===gap.radius
-        ? `${star.name}透过了${percent(t).replace('<','不到 ').replace('>','超过 ')}% 的星光。`
-        : '横拖星点，看穿过环带的星光。');
+    d.dataset.labPlayState=String(radius);
+    d.style.setProperty('--light',t*100+'%');
+    d.toggleAttribute('data-zoomed',zoom>1);
+    for (const choice of choices) {
+      const {button}=choice;
+      button.classList.toggle('lab-play-target',radius!==choice.radius);
+      button.setAttribute('aria-pressed',String(radius===choice.radius));
+      if (dirty) {
+        const x=axis.xAt(choice.radius);
+        button.style.left=x+'px';
+        button.style.top=axis.yAt(x)+'px';
+        button.style.setProperty('--star',String(Math.sqrt(readStar(choice.radius,elevation).transmission)));
+      }
+    }
     const dpr=Math.min(window.devicePixelRatio || 1,2,Math.sqrt(2500000/(width*height)));
     if (dirty) {
       dirty=false;
@@ -139,7 +151,7 @@ export function openSaturnRings({ signal, onClose }) {
         }
       }
       if (!view) drawStrip(canvas,state,axis,width,height,dpr);
-      drawChart(plot,state,dpr);
+      if (plot.clientWidth) drawChart(plot,state,dpr);
       q('.oc-scale output').textContent = Number(zoom.toFixed(zoom < 10 ? 1 : 0))+'×';
       q('[data-action="out"]').disabled=zoom<=1;
       q('[data-action="in"]').disabled=zoom>=MAX_ZOOM;
@@ -163,6 +175,7 @@ export function openSaturnRings({ signal, onClose }) {
     line.style.left=chartX(state,plot.clientWidth)+'px';
     line.firstElementChild.style.top=(100-100*t)+'%';
     q('.oc-light strong').textContent=percent(t);
+    q('.oc-light span').textContent=d.hasAttribute('data-tools') ? '星光透过率' : star.name+' · 透过的星光';
     q('.oc-metrics b').textContent=star.name+' · '+km(radius)+' km';
     q('.oc-metrics span').textContent='光学厚度 '+star.depth.toFixed(3)+' · '+star.note;
     q('.oc-metrics span').toggleAttribute('data-limit',star.note!=='实测剖面');
@@ -211,6 +224,13 @@ export function openSaturnRings({ signal, onClose }) {
         case 'close': exit(); break;
         case 'reset': set({ ...INITIAL }); break;
         case 'info': help.showModal(); break;
+        case 'tools': {
+          const open=d.toggleAttribute('data-tools');
+          button.setAttribute('aria-expanded',String(open));
+          button.textContent=open?'收起':'更多';
+          refresh();
+          break;
+        }
       }
     });
     listen(theta,'input',()=>set({ ...state,elevation:theta.valueAsNumber }));

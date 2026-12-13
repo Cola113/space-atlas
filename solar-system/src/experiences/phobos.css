@@ -125,7 +125,6 @@
 }
 
 .phobos-eclipse .surface-mode[hidden] { display:none; }
-.phobos-eclipse .lab-guide { text-shadow:0 1px 6px #030913; }
 .phobos-eclipse .surface-location { top:calc(var(--surface-header-bottom, 66px) + 38px); }
 @media (max-width:760px), (max-height:650px) {
   .phobos-eclipse .surface-location { top:calc(var(--surface-header-bottom, 66px) + 12px); }
@@ -148,4 +147,55 @@
   .phobos-eclipse .surface-location { top:calc(var(--surface-header-bottom, 92px) + 5px); }
   .phobos-eclipse .surface-location h1 { margin:4px 0; padding-bottom:3px; font-size:21px; }
   .phobos-eclipse .pe-phase { margin-top:4px; font-size:13px; }
+}
+
+.phobos-eclipse .pe-title {font-weight:650; font-size:18px; white-space:nowrap}
+.phobos-eclipse .pe-title small {margin-left:8px; font-size:11px; color:#b4c7dd; font-weight:400}
+.phobos-eclipse .lab-more-toggle {margin-left:auto; min-height:44px; font-size:13px}
+.phobos-eclipse .surface-header .surface-exit {margin-right:0}
+.phobos-eclipse .pe-sites .pe-number,.phobos-eclipse .pe-return,.phobos-eclipse .pe-sun,
+.phobos-eclipse[data-tools] .pe-title {display:none}
+.phobos-eclipse:not([data-tools]) :is(.surface-location,.pe-lens,.pe-line,.pe-sites .pe-coordinates,[data-pe=anchor] :is(time,span),[data-pe=next],[data-pe=back]) {display:none}
+.phobos-eclipse:not([data-tools]) .pe-console {width:min(500px,100%); gap:8px}
+.phobos-eclipse:not([data-tools]) .pe-sites button {
+  display:flex; justify-content:start; gap:12px; padding:11px 16px; border-radius:14px;
+  border-color:#adcce34d; background:linear-gradient(120deg,#142032ee,#080e17f5);
+}
+.phobos-eclipse:not([data-tools]) .pe-sites button[aria-pressed=true] {
+  border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink);
+  background:color-mix(in srgb,#090e18 85%,var(--ink));
+}
+.phobos-eclipse:not([data-tools]) .pe-sites .pe-number {display:block; font-size:16px; color:#eff7ff; font-weight:600}
+.phobos-eclipse:not([data-tools]) .pe-sites strong {margin-left:auto; font-size:16px}
+.phobos-eclipse:not([data-tools]) .pe-sun {
+  display:block; position:relative; width:46px; height:46px; flex:none; border-radius:50%;
+  background:#050810; box-shadow:0 0 0 1px #ffbf7159; overflow:hidden;
+}
+.phobos-eclipse .pe-sun::before {
+  content:""; position:absolute; inset:0; border-radius:50%; background:radial-gradient(#fffada,#ffda61 72%,#ff8823);
+  clip-path:inset(0 0 var(--covered,100%) 0);
+}
+.phobos-eclipse .pe-sites button+button .pe-sun::before {clip-path:inset(var(--covered,100%) 0 0 0)}
+.phobos-eclipse:not([data-tools]) .pe-time {
+  display:grid; grid-template-columns:48px minmax(0,1fr) auto; align-items:center; gap:17px;
+}
+.phobos-eclipse:not([data-tools]) .pe-track {grid-column:2; grid-row:1}
+.phobos-eclipse:not([data-tools]) .pe-time [data-pe=anchor] {display:flex; width:46px; padding:0; justify-content:center}
+.phobos-eclipse:not([data-tools]) .pe-return {display:block; width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8}
+.phobos-eclipse:not([data-tools]) .pe-time [data-pe=play] {
+  width:auto; padding:0 16px; background:#f7d693; border-color:#f7d693; color:#131820; font:600 14px var(--nasa-font-sans,sans-serif);
+}
+.phobos-eclipse:not([data-tools]) [data-pe=play]::before {content:""; width:11px; height:14px; border-left:4px solid; border-right:4px solid; box-sizing:border-box}
+.phobos-eclipse:not([data-tools]) [data-pe=play][aria-pressed=false]::before {border:none; background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%)}
+@media(max-width:500px),(max-height:500px) {
+  .phobos-eclipse:not([data-tools]) .pe-sites button {gap:8px; padding:9px}
+  .phobos-eclipse:not([data-tools]) .pe-sites :is(.pe-number,strong) {font-size:14px}
+  .phobos-eclipse:not([data-tools]) .pe-sun {width:36px;height:36px}
+}
+@media(max-width:365px) {
+  .phobos-eclipse:not([data-tools]) .pe-sites button {gap:6px; padding:6px}
+  .phobos-eclipse:not([data-tools]) .pe-sites :is(.pe-number,strong) {font-size:13px}
+  .phobos-eclipse:not([data-tools]) .pe-sun {width:31px;height:31px}
+  .phobos-eclipse .surface-header {gap:4px}
+  .phobos-eclipse .surface-header button {padding-inline:7px}
 }

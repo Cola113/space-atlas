@@ -305,25 +305,66 @@
   .oc-angle output { font-size: 14px; }
 }
 
-.oc-head .lab-guide {
-  align-self:flex-start; background:#091323d9; border:1px solid #9bc3e736;
-  border-radius:12px; padding:9px 11px; backdrop-filter:blur(8px);
+.oc-actions .lab-more-toggle {width:56px; border-radius:12px; font-size:13px}
+.oc-head .oc-actions button {height:44px; min-width:44px}
+.oc-lab[data-tools] .oc-choices,
+.oc-lab:not([data-tools]) :is(.oc-panel,.oc-angle,.oc-head p,.oc-metrics,.oc-eyebrow b,[data-action=reset]) {display:none}
+.oc-lab:not([data-tools]) .oc-eyebrow span {margin:0}
+.oc-lab:not([data-tools]) .oc-readout {bottom:max(7vh,env(safe-area-inset-bottom)); left:var(--oc-side)}
+.oc-lab:not([data-tools]) .oc-light {grid-template-columns:max-content 1fr; font-size:clamp(38px,5vw,68px); gap:6px 3px}
+.oc-lab:not([data-tools]) .oc-light span {font-size:14px; color:#e0f3ff}
+.oc-lab:not([data-tools]) .oc-light::after {
+  content:""; grid-column:span 2; height:7px; min-width:156px; border-radius:8px;
+  background:linear-gradient(to right,#9ce2ff var(--light),#fff3 var(--light));
 }
-@media (max-width:760px) {
-  .oc-head .lab-guide { margin-top:6px; padding:5px 8px; }
-  .oc-head p { display:none; }
+.oc-choices {position:absolute; inset:0; z-index:2; pointer-events:none; --stem:clamp(39px,7vh,76px)}
+.oc-choices button {
+  position:absolute; transform:translate(-50%,var(--stem)); display:flex; justify-content:center; align-items:center;
+  gap:7px; height:46px; width:92px; pointer-events:auto; border:1px solid #d3e9ffc9; border-radius:24px;
+  background:#071021e8; color:#eaf7ff; font-weight:600; box-shadow:0 3px 12px #050a144d;
 }
-@media (max-height:500px) and (min-width:540px) {
-  .oc-head .oc-eyebrow, .oc-head p { display:none; }
-  .oc-head .lab-guide { padding:3px 6px; margin:0 8px; }
-  .oc-head h2 { font-size:17px; margin-top:10px; }
+.oc-choices button[aria-pressed=true] {border-color:#fcd283; color:#ffda96; box-shadow:0 0 0 2px #ffda966e}
+.oc-choices button:enabled:is(:hover,:active) {background:#234264}
+.oc-choices button::before, .oc-choices button::after {
+  content:""; position:absolute; bottom:100%; left:50%; height:var(--stem); width:1px; background:#ffffffc2;
+  box-shadow:0 0 3px #0008; pointer-events:none;
 }
-
-.oc-head > div:first-child { flex-shrink:0; }
-.oc-head { column-gap:10px; }
-@media (max-width:760px) {
-  .oc-head { column-gap:0; }
+.oc-choices button::after {
+  bottom:calc(100% + var(--stem) - 4px); width:8px; height:8px; border-radius:50%;
+  margin-left:-3.5px; border:1px solid #fff; background:#0c1626;
 }
-@media (max-width:630px) and (max-height:500px) {
-  .oc-head h2 { font-size:15px; }
+.oc-choices button[aria-pressed=true]::after {display:none}
+.oc-choices button[aria-pressed=true]::before {height:calc(var(--stem) - 25px)}
+.oc-choices i {
+  width:20px; height:20px; background:#c6edff; opacity:calc(.25 + .75*var(--star));
+  clip-path:polygon(50% 0,61% 36%,96% 50%,61% 64%,50% 100%,39% 64%,4% 50%,39% 36%);
+}
+@media (min-height:501px) {
+  .oc-choices button+button {transform:translate(-50%,calc(-100% - var(--stem)))}
+  .oc-choices button+button::before {top:100%; bottom:auto}
+  .oc-choices button+button::after {top:calc(100% + var(--stem) - 4px); bottom:auto}
+}
+.oc-lab[data-zoomed] .oc-choices {
+  top:auto; left:auto; bottom:max(7vh,env(safe-area-inset-bottom)); right:var(--oc-side); display:flex; gap:8px;
+}
+.oc-lab[data-zoomed] .oc-choices button {position:static; transform:none}
+.oc-lab[data-zoomed] .oc-choices button::before,.oc-lab[data-zoomed] .oc-choices button::after {display:none}
+@media (max-width:550px) {
+  .oc-head h2 {font-size:18px}
+  .oc-head p {display:none}
+  .oc-lab .oc-choices button {width:80px; font-size:13px; gap:4px}
+  .oc-lab[data-zoomed] .oc-choices {flex-direction:column}
+  .oc-eyebrow {font-size:10px; letter-spacing:.05em}
+  .oc-actions .lab-more-toggle {width:46px}
+  .oc-actions {gap:4px}
+}
+@media (max-width:365px) {
+  .oc-lab[data-tools] .oc-head h2 {font-size:15px; white-space:nowrap}
+  .oc-lab[data-tools] .oc-head .oc-actions button {min-width:40px; width:40px}
+  .oc-lab[data-tools] .oc-eyebrow span {display:none}
+}
+@media (max-height:500px) {
+  .oc-lab:not([data-tools]) .oc-readout {bottom:14px}
+  .oc-lab:not([data-tools]) .oc-light {font-size:34px}
+  .oc-lab[data-tools] .oc-head .oc-actions button {height:40px; min-width:40px}
 }

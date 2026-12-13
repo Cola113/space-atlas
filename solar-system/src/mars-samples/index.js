@@ -1,4 +1,3 @@
-import { createLabGuide } from '../lab-guide.js';
 import {atSol, firstSol, lastSol, samples} from './mission.js';
 import {assetRoot, mountMap} from './map.js';
 import './style.css';
@@ -31,8 +30,9 @@ const sources = `
 const markup = `
   <header class="tf-header">
     <button type="button" class="tf-back tf-icon" aria-label="退出样本库" autofocus>${back}</button>
-    <h1 id="tf-title">火星三岔口样本库</h1>
+    <h1 id="tf-title">火星样本库</h1>
     <span class="tf-mission">杰泽罗陨坑 · 毅力号<b>PERSEVERANCE</b></span>
+    <button type="button" class="lab-more-toggle" aria-expanded="false">更多</button>
     <button type="button" class="tf-source">${info}<span>资料</span></button>
   </header>
   <section class="tf-map" aria-label="三岔口地图">
@@ -61,13 +61,19 @@ const markup = `
   <article class="tf-card" aria-label="最近一次留样">
     <div class="tf-record">
       <div class="tf-title"><small></small><h2></h2></div>
+      <div class="tf-discovery" aria-live="polite"><span></span><b></b></div>
       <button type="button" class="tf-photo" aria-label="放大 WATSON 实拍并查看投管记录">
-        <span>WATSON 实拍 ${expand}</span>
+        <span>实拍 ${expand}</span>
       </button>
+      <div class="tf-browse">
+        <button aria-label="上一支样本" type="button">${prev}</button>
+        <span></span>
+        <button aria-label="下一支样本" type="button">${next}</button>
+      </div>
       <p class="tf-note"></p>
       <div class="tf-facts"></div>
     </div>
-    <button type="button" class="tf-ground">从地面回望样本库 <span>Sol 693</span>${open}</button>
+    <button type="button" class="tf-ground">去火星地面 <span>Sol 693</span>${open}</button>
   </article>
   <footer class="tf-footer">
     <div class="tf-current"><strong></strong><span role="status"></span></div>
@@ -126,8 +132,14 @@ export function openMarsSamples({signal, onClose, solar}={}) {
   document.body.append(root);
   root.showModal();
 
-  const guide=createLabGuide($('.tf-source'),'毅力号在哪里放下样本管？',
-    ()=>select(samples[day.sample.number % samples.length].sol));
+  const tools=$('.lab-more-toggle');
+  listen(tools,'click',()=>{
+    const open=root.toggleAttribute('data-tools');
+    tools.setAttribute('aria-expanded',String(open));
+    tools.textContent=open?'收起':'更多';
+  });
+  listen($('.tf-browse button:first-child'),'click',()=>select(samples.at(day.sample.number-2).sol));
+  listen($('.tf-browse button:last-child'),'click',()=>select(samples[day.sample.number%samples.length].sol));
   const map=mountMap(root,listen,select);
   function select(sol) {
     const before=day;
@@ -146,8 +158,10 @@ export function openMarsSamples({signal, onClose, solar}={}) {
     $('.tf-next').disabled=day.sol===lastSol;
     $('.tf-next').setAttribute('aria-label',sample===samples.at(-1)?'前往回望日':'下一支');
     if (before?.sample===sample) return;
-    guide(sample===samples.at(-1)?'看第 1 支':'看下一支',
-      `第 ${sample.number} 支：${sample.kind}。点照片放大。`);
+    root.dataset.labPlayState=String(sample.number);
+    $('.tf-discovery span').textContent=sample.number;
+    $('.tf-discovery b').textContent=sample.kind;
+    $('.tf-browse span').textContent=`${sample.number} / ${samples.length}`;
     $('.tf-title small').textContent=`${String(sample.number).padStart(2,'0')} / 10　${sample.kind}`;
     $('.tf-title h2').textContent=sample.name;
     $('.tf-note').textContent=sample.note;
