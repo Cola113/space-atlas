@@ -118,7 +118,7 @@
   font-size: 17px; font-weight: 600; pointer-events: none;
 }
 [data-lab="venus-phases"][data-more="false"] .sl-v-date { top: 22px; }
-@media (orientation: portrait) and (min-height: 580px) {
+@media (orientation: portrait) and (min-height: 480px) {
   [data-lab="venus-phases"][data-more="false"] .sl-stage {
     grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr));
   }
@@ -132,10 +132,59 @@
   [data-lab="venus-phases"][data-more="false"] .sl-v-date { top: 14px; }
   [data-lab="venus-phases"][data-more="false"] .sl-venus { --v-reserve: 98; }
 }
-@media (max-width: 460px) and (max-height: 579px) {
+@media (max-width: 460px) and (max-height: 479px) {
   [data-lab="venus-phases"][data-more="false"] .sl-v-date { display: none; }
   .sl-v-change { right: 50%; transform: translateX(50%); white-space: nowrap; }
 }
 @media (max-width: 370px) {
   #sky-lab-dialog[data-lab="venus-phases"] h2 { font-size: 16px; }
+}
+
+/* Couple the live orbital view to a fixed-magnification eyepiece. */
+#sky-lab-dialog[data-lab="venus-phases"][data-more="true"] .sl-v-save,
+#sky-lab-dialog[data-lab="venus-phases"][data-more="false"] .sl-venus[aria-pressed="true"]::after,
+#sky-lab-dialog[data-lab="venus-phases"][data-more="false"][data-compare="false"] .sl-v-date { display:none; }
+#sky-lab-dialog[data-lab="venus-phases"][data-more="false"] .sl-deck {
+  grid-template-areas: "save timeline playback"; grid-template-columns:auto minmax(0,1fr) auto; gap:12px;
+}
+#sky-lab-dialog[data-lab="venus-phases"][data-more="false"] .sl-v-save {
+  grid-area:save; background:#ffce8e; color:#221203; font-weight:600; border-radius:12px; font-size:15px;
+}
+#sky-lab-dialog[data-lab="venus-phases"][data-more="false"] .sl-v-save:hover { background:#ffe6c5; }
+[data-lab="venus-phases"][data-more="false"] .sl-venus canvas { cursor:ew-resize; }
+[data-lab="venus-phases"][data-more="false"] .sl-v-change {
+  top:14px; left:15px; right:auto; transform:none; font-weight:600; letter-spacing:.05em; font-size:16px;
+  color:#edf4fc; background:#030a15bb; border-radius:26px; border-color:#c4ddf138;
+}
+[data-lab="venus-phases"][data-more="false"] .sl-v-date { left:auto; right:19px; top:22px; }
+[data-lab="venus-phases"][data-more="false"] .sl-v-distance {
+  font-size:16px; line-height:1.35; position:absolute; bottom:17px; color:#edf4fd;
+}
+[data-lab="venus-phases"][data-more="false"][data-compare="false"] .sl-venus:first-child .sl-v-distance {
+  text-align:left; left:22px; color:#ffdb9d; font-size:15px; width:auto;
+}
+[data-lab="venus-phases"][data-more="false"][data-compare="false"] .sl-venus:first-child .sl-v-distance::before { content:'‹ '; }
+[data-lab="venus-phases"][data-more="false"][data-compare="false"] .sl-venus:first-child .sl-v-distance::after { content:' ›'; }
+@media (max-width:650px), (max-height:580px) {
+  [data-lab="venus-phases"][data-more="false"] .sl-v-change {
+    top:8px; left:8px; font-size:13px; padding:4px 9px;
+  }
+  [data-lab="venus-phases"][data-more="false"] .sl-v-date { right:12px; top:14px; }
+  [data-lab="venus-phases"][data-more="false"] .sl-v-distance { bottom:8px; font-size:14px; }
+  [data-lab="venus-phases"][data-more="false"][data-compare="false"] .sl-venus:first-child .sl-v-distance {
+    left:12px; font-size:13px;
+  }
+  #sky-lab-dialog[data-lab="venus-phases"][data-more="false"] .sl-deck { gap:4px; }
+  #sky-lab-dialog[data-lab="venus-phases"][data-more="false"] .sl-v-save { padding:0 8px; gap:4px; font-size:14px; }
+}
+@media (max-height:620px) {
+  [data-lab="venus-phases"][data-more="false"][data-compare="false"] .sl-venus:first-child .sl-v-change {
+    left:auto; right:8px;
+  }
+}
+@media (max-width:400px) {
+  [data-lab="venus-phases"][data-more="false"] .sl-limits { display:none; }
+}
+@media (max-width:365px) {
+  #sky-lab-dialog[data-lab="venus-phases"][data-more="false"] .sl-v-save svg { display:none; }
 }
