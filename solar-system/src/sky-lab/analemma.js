@@ -1,4 +1,5 @@
 import { addMoreButton } from '../lab-play-ui.js';
+import { makeFilm, exposureDay, prints } from './analemma-film.js';
 import { sunPath } from './sun-path.js';
 import { createViewer, drag, nearest } from './viewer.js';
 import { surface, path, line, label, circle, shine, aim } from './graphics.js';
@@ -108,7 +109,8 @@ function makeSky(panel) {
 
 function panel(id, title, location) {
   return `<section class="sl-sheet sl-sun" data-sky="${id}">
-    <canvas role="img" aria-label="${location}的太阳日行迹，沿线拖动可以改变日期"></canvas>
+    <canvas role="img" aria-label="${location}的太阳日行迹，点按叠印下一组，左右拖动可改变日期"></canvas>
+    <span class="sl-viewfinder" aria-hidden="true"></span>
     <div class="sl-s-place">
       <img src="/solar-system/textures/thumbnails/${id}.webp" alt="">
       <strong>${title}</strong><span>${location}</span><b class="sl-s-day"></b>
@@ -134,17 +136,26 @@ export function openAnalemma(options) {
   let minutes = 720;
   let tracks = [], layout = [];
   const view = createViewer(options, {
-    id: 'analemma', title: '太阳写下的一年', eyebrow: 'ANALEMMA  /  EARTH + MARS',
-    label: '两颗行星各自的一年进度', initial: 159, max: final, duration: 21000,
+    id: 'analemma', title: '每天同一刻拍太阳', eyebrow: 'ANALEMMA  /  EARTH + MARS',
+    label: '两颗行星各自的一年进度', initial: exposureDay(8), max: final, duration: 10400,
     start: '年初', end: '年末', ticks: [167, 334, 501], previous: '前一个火星日', next: '后一个火星日',
     hint: '',
     options: `<label for="sl-clock">当地平太阳时 <strong>12:00</strong></label>
       <input type="range" min="240" max="1200" step="15" value="720" id="sl-clock" aria-label="两地固定的平太阳时">
       ${sunButton(360, '清晨', 10, 17)}
       ${sunButton(720, '正午', 17, 10)}
-      ${sunButton(1080, '傍晚', 24, 17)}`,
+      ${sunButton(1080, '傍晚', 24, 17)}
+      <button type="button" class="sl-shoot lab-play-target">
+        <svg width="24" height="23" viewBox="0 0 24 23" aria-hidden="true" stroke-width="1.6">
+          <path d="M2 7Q2 5 4 5H7L9 2H15L17 5H20Q22 5 22 7V18Q22 20 20 20H4Q2 20 2 18Z"/>
+          <circle cx="12" cy="12.5" r="4.7"/><path d="M18 8h.5"/>
+        </svg><span>再拍一组</span>
+      </button>`,
     stage: panel('earth', '地球', '冒纳凯阿') + panel('mars', '火星', '盖迪兹谷'),
-    notes: `<h3>为什么一边是 8，一边像水滴？</h3>
+    notes: `<h3>每天同一时刻拍太阳 · 多次曝光模拟</h3>
+      <p>相机固定，日期在变。两张底片各自将一年分成 32 段，叠放在每个间隔点拍到的太阳。点画面可再拍四分之一年，左右拖动可以倒带。较亮的太阳表示当前一天。太阳大小与光晕为示意。</p>
+      <p>底部是方位提示用的地貌拼景，不是该日实拍、实际视场或当地地平线。复用图鉴的地球冒纳凯阿艺术重建和火星好奇号 PIA26410 拼接地表（原全景底部含补绘）。天色、尘雾、云层由程序绘制。展开更多可检查完整投影和真实取样。</p>
+      <h3>为什么一边是 8，一边像水滴？</h3>
       <p>在同一个地点，每天固定一个钟点，记下太阳中心在天空中的位置。自转轴倾斜带来季节变化，加上行星沿椭圆轨道时快时慢，日晷会走在平均时钟之前或之后。地球留下不对称的 8 字；火星轨道更扁，快慢差别更明显，日行迹像一滴水。试着把钟点往清晨拖。</p>
       <h3>两只行星钟</h3>
       <p>两地都固定当地平太阳时（LMST），不是随着日晷走的真太阳时。冒纳凯阿 19.82°N、155.47°W 的夏威夷标准时 HST 约比当地平太阳时快 22 分钟。盖迪兹谷 4.85°S、137.41°E 依 NASA Mars24 换算，火星 1 个平太阳日约等于地球 24 小时 39 分 35 秒。均时差就是日晷与平均时钟的读数差，正值表示日晷快，按各自行星的分钟计。</p>
@@ -158,7 +169,20 @@ export function openAnalemma(options) {
   const { $ } = view;
   const hours = $('#sl-clock');
   const dialog = $('.sl-head').closest('dialog');
-  addMoreButton($('.sl-info'), view.signal, view.update);
+  const more = addMoreButton($('.sl-info'), view.signal, view.update);
+  const shutter = $('.sl-shoot');
+  const shoot = () => {
+    const day = view.selected;
+    const next = day === final ? 0 : Math.min(final, exposureDay(8 * (1 + Math.floor(day * prints / (final * 8) + .01))));
+    view.seek(next);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const el of dialog.querySelectorAll('.sl-viewfinder')) {
+        el.animate([{ opacity: 1, transform: 'scale(.97)' }, { opacity: 0, transform: 'scale(1)' }],
+          { duration: 330, easing: 'ease-out' });
+      }
+    }
+  };
+  shutter.addEventListener('click', shoot);
   function setHour(value) {
     minutes = value;
     view.stop();
@@ -169,18 +193,35 @@ export function openAnalemma(options) {
   for (const btn of presets) btn.addEventListener('click', () => setHour(Number(btn.dataset.time)));
   const renderers = ids.map((id, i) => {
     const el = $(`[data-sky="${id}"]`);
-    drag(el.querySelector('canvas'), (x, y) => {
+    const canvas = el.querySelector('canvas');
+    const film = makeFilm(el, id, view);
+    const chart = makeSky(el);
+    let gesture = null;
+    drag(canvas, (x, y, w, h, start) => {
       const data = layout[i];
+      if (!more()) {
+        if (start) { view.stop(); gesture = { x, y, day: view.selected, moved: false }; return; }
+        if (!gesture || (!gesture.moved && Math.hypot(x - gesture.x, y - gesture.y) < 5)) return;
+        gesture.moved = true;
+        view.seek(gesture.day + final * (x - gesture.x) / (w * .8));
+        return;
+      }
       const day = nearest(data.points, x, y, data.index);
       if (day >= 0) view.seek(day * final / (data.points.length - 1));
     });
-    return makeSky(el);
+    canvas.addEventListener('pointerup', e => {
+      if (e.isPrimary && !more() && gesture && !gesture.moved) shoot();
+      gesture = null;
+    });
+    canvas.addEventListener('lostpointercapture', () => { gesture = null; });
+    return (...args) => more() ? chart(...args) : film(...args);
   });
 
   function draw(index) {
     const at = i => Math.round(index / final * (tracks[i].samples.length - 1));
     if (tracks[0]?.minutes !== minutes) tracks = ids.map(id => sunPath(id, minutes));
-    layout = renderers.map((render, i) => render(tracks[i], at(i)));
+    layout = renderers.map((render, i) => render(tracks[i], at(i), index));
+    shutter.querySelector('span').textContent = index === final ? '从头拍' : '再拍一组';
     hours.value = String(minutes);
     hours.style.setProperty('--fill', `${(minutes - 240) / 960 * 100}%`);
     hours.setAttribute('aria-valuetext', clock(minutes));
