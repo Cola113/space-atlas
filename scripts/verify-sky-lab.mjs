@@ -166,8 +166,9 @@ async function exercise(view, width, height, touch) {
       assert.equal(await root.locator('[data-disc="B"] time').innerText(), fixed);
       assert.equal(await root.locator('[data-disc="A"]').getAttribute('aria-pressed'), 'true');
     } else {
+      const initialDay = await range.inputValue();
       await drag('[data-sky="mars"] canvas', [.4, .4], [.3, .14]);
-      assert.notEqual(await range.inputValue(), '159');
+      assert.notEqual(await range.inputValue(), initialDay);
       await drag('#sl-clock', [.5, .5], [.16, .5]);
       assert.ok(Number(await root.locator('#sl-clock').inputValue()) < 430);
       await root.locator('#sl-clock').press('Home');
