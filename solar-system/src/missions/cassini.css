@@ -425,6 +425,7 @@
   border-radius:11px; border-color:#f7cb80ac; background:#0c1523ef; color:var(--gold);
   box-shadow:0 3px 18px #0006; pointer-events:auto;
 }
+#cassini-e21 .e21-probe[aria-pressed=true] {background:#112338; border-color:#96d9ffbf}
 #cassini-e21 .e21-probe svg {grid-row:span 2; width:24px; height:24px}
 #cassini-e21 .e21-probe small {font-size:11px; color:#e7f6ff}
 #cassini-e21 .e21-probe strong {font-size:17px; line-height:1.1}
