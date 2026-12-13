@@ -37,7 +37,7 @@ const mark = `
   <button class="e21-locate" hidden><i data-lucide="crosshair"></i><span></span></button>
   <aside class="e21-error" role="status"><strong>还原飞越轨迹…</strong><span></span></aside>
   <footer class="e21-desk">
-    <p class="e21-caption" role="status"></p>
+    <p class="e21-caption"></p>
     <div class="e21-stats">
       <div class="e21-time"><small>飞越时刻 · UTC</small><time></time></div>
       <div class="e21-alt"><small>参考面高度</small><strong></strong> <em>km</em></div>
@@ -290,9 +290,10 @@ export async function openCassini({signal:caller,onClose}={}) {
     if(root.dataset.labPlayState!==choice)root.dataset.labPlayState=choice;
     const direction=playing?Math.sign(Number($('rate').value)):0;
     const t=(utcMs-data.closestMs)/1000;
+    const height='高度约 '+Math.round(state.altitudeKm)+' 千米';
     const caption=!plume?'喷流已隐藏，可在「更多」里重新打开':
-      t< -5?'冰粒和水汽从南极的冰缝里喷向太空':
-      t<7?'飞船穿过冰泉，仪器采集喷出的气体':'科学家在这次采集的气体里发现了氢气';
+      t< -5?height+' · 接近南极冰泉':
+      t<7?height+' · 穿过喷流采集气体':'这次采集的气体里有氢气';
     if($('caption').textContent!==caption)$('caption').textContent=caption;
     const buttons=[['back',-1,utcMs<=approach,'倒放'],['forward',1,utcMs>=departure,'穿过冰泉']];
     for(const [name,dir,atEnd,label] of buttons){
@@ -495,3 +496,5 @@ export async function openCassini({signal:caller,onClose}={}) {
   }catch(error){dispose();throw error;}
   return {dispose,snapshot};
 }
+
+export { observation } from '../observing/cassini.js';

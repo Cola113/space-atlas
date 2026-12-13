@@ -115,6 +115,7 @@ try {
     const initial = await atlas();
     await hit('#topbar-observatory');
     await hit(entry);
+    await hit('.ob-tools');
     await page.locator('.echo-stage[data-ready="true"]').waitFor();
     assert.equal(await clock(), 'idle:0.000');
     for (const {world, contrast, warmth} of await dialog.evaluate(inspectDiscs)) {
@@ -132,6 +133,7 @@ try {
     await shot('send');
     await page.locator('.echo-transmit[data-action="skip"]').waitFor();
     assert.equal(await clock(), 'paused:2.710');
+    assert.equal(await page.locator(mars + ' .echo-state > span > span').innerText(), '去程 0.50%');
     assert.equal(await phase(moon), 'returned');
     assert.equal(await phase(mars), 'outbound');
     assert.ok(await page.locator('[data-post="moon"]').isHidden());
@@ -167,6 +169,7 @@ try {
     await hit('.echo-warp');
     await page.locator('.echo-transmit[data-action="replay"]').waitFor();
     assert.match(await clock(), /^done:1079\./);
+    assert.equal(await dialog.locator('h2').innerText(), '火星晚了 17 分 57 秒');
     assert.equal(await dialog.locator('.echo-letter:visible').count(), 0);
     await shot('done');
 
@@ -197,13 +200,16 @@ try {
     await slider.press('Home');
     await hit(moon);
     await hit('#mars-echo [data-dismiss]');
+    await hit('.ob-exit');
     await page.locator(entry).waitFor();
     assert.deepEqual(await atlas(), initial);
     await hit(entry);
+    await hit('.ob-tools');
     await dialog.waitFor();
     assert.equal(await clock(), 'idle:0.000');
     await hit('.echo-transmit');
     await page.keyboard.press('Escape');
+    await hit('.ob-exit');
     await page.locator(entry).waitFor();
     await hit('.observatory-close');
     assert.deepEqual(await atlas(), initial);

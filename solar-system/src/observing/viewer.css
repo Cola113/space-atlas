@@ -1,0 +1,109 @@
+dialog#atlas-observation {
+  --edge:clamp(22px,4vw,82px); --ink:#faf9f5; --accent:#ffe0a2;
+  --f-mono:var(--nasa-font-mono,ui-monospace,monospace);
+  position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none;
+  margin:0; padding:0; border:0; border-radius:0; background:#020306; color:var(--ink);
+  font:15px/1.45 var(--nasa-font-sans,sans-serif); overflow:hidden; isolation:isolate;
+  font-variant-numeric:tabular-nums; outline:none; touch-action:none;
+}
+#atlas-observation::backdrop { background:#000; }
+#atlas-observation[hidden],#atlas-observation [hidden] { display:none!important; }
+#atlas-observation .ob-screen,.ob-mask { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.ob-screen { cursor:ew-resize; touch-action:none; }
+.ob-mask { background:linear-gradient(#01040899,transparent 19%,transparent 57%,#01040844 69%,#010408b5 86%,#010408df 100%); pointer-events:none; }
+.ob-top,.ob-footer {
+  position:absolute; left:max(var(--edge),env(safe-area-inset-left)); right:max(var(--edge),env(safe-area-inset-right));
+  text-shadow:0 1px 8px #000,0 2px 28px #0008; pointer-events:none;
+}
+.ob-top {top:max(3vh,env(safe-area-inset-top));display:flex;align-items:center;gap:12px}
+.ob-top div {margin-right:auto}
+#atlas-observation .ob-top h2 {font-size:clamp(18px,1.7vw,29px);font-weight:560;letter-spacing:.05em;margin:2px 0 0;line-height:1.25}
+.ob-top small {display:flex;align-items:center;gap:9px;color:#e5e5e6;letter-spacing:.1em;font:11px var(--f-mono)}
+.ob-top small::before {content:"";background:var(--nasa-signal,#fc432a);width:20px;height:2px}
+#atlas-observation button {
+  background:#060b134f; backdrop-filter:blur(14px); border:1px solid #ebf4ff3d; color:inherit;
+  font:inherit; border-radius:100px; min-width:44px;height:44px; padding:0 17px; gap:8px;
+  display:inline-flex;align-items:center;justify-content:center;white-space:nowrap; cursor:pointer;
+  pointer-events:auto; -webkit-tap-highlight-color:transparent;
+}
+#atlas-observation button svg {width:20px;height:20px}
+#atlas-observation button:is(.ob-exit,.ob-clean,.ob-play) {padding:0;width:44px;flex-shrink:0}
+#atlas-observation button.ob-exit {margin-right:6px}
+#atlas-observation button:hover {background:#ffffff2c}
+#atlas-observation :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+#atlas-observation .ob-play {background:var(--ink);color:#080e14}
+#atlas-observation .ob-play:hover {background:var(--accent)}
+#atlas-observation .ob-play[aria-pressed="false"] svg {fill:currentColor}
+.ob-footer {bottom:max(3vh,calc(env(safe-area-inset-bottom) + 10px));}
+.ob-reading,.ob-deck,.ob-shots {display:flex;align-items:center}
+.ob-reading {justify-content:space-between;gap:12px;margin-bottom:21px;align-items:flex-end}
+.ob-reading b {display:block;font-size:clamp(22px,2.45vw,42px);line-height:1.28;font-weight:550;letter-spacing:.035em}
+.ob-reading span {display:block;color:#ebeef3;margin-top:7px;font-size:clamp(14px,1.14vw,18px);text-wrap:pretty}
+.ob-deck {gap:clamp(14px,2vw,35px)}
+.ob-shots {gap:5px}
+#atlas-observation .ob-shots button {padding:0 14px;font-size:14px;border:1px solid transparent}
+#atlas-observation .ob-shots [aria-pressed="true"] {color:var(--accent);border-color:#ffd28a88;background:#4d3e2866}
+.ob-deck input {
+  pointer-events:auto; flex:1;min-width:80px;height:44px;appearance:none;cursor:ew-resize;
+  background:linear-gradient(to right,var(--accent) var(--run),#ffffff50 var(--run)) center/100% 2px no-repeat;
+  margin:0; touch-action:none;
+}
+.ob-deck input::-webkit-slider-thumb {appearance:none;background:white;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 4px #fff2}
+.ob-deck input::-moz-range-thumb {background:white;width:12px;height:12px;border:0;border-radius:50%}
+.ob-deck output {font:14px var(--f-mono);color:#ffecce;letter-spacing:.025em;white-space:nowrap}
+.ob-credit {color:#c6ccd5;letter-spacing:.03em;font-size:12px;margin-top:12px;line-height:1.4}
+.ob-status {position:absolute;top:40%;width:100%;text-align:center;pointer-events:none;font-size:14px;text-shadow:0 2px 8px black}
+#atlas-observation[data-clean] :is(.ob-top,.ob-footer,.ob-mask) {visibility:hidden}
+@media (max-width:850px) {
+  dialog#atlas-observation {--edge:18px}
+  .ob-deck {gap:10px}
+  .ob-top {gap:7px}
+  #atlas-observation .ob-shots button {padding:0 9px;font-size:13px}
+  .ob-deck output {font-size:12px}
+  #atlas-observation button {font-size:13px;padding:0 11px}
+}
+@media (max-width:685px) and (orientation:portrait), (max-width:549px) {
+  .ob-top small {font-size:9px;gap:6px;letter-spacing:0}
+  .ob-top small::before {width:10px}
+  #atlas-observation .ob-top button {margin:0}
+  #atlas-observation .ob-top h2 {font-size:16px;letter-spacing:.01em}
+  #atlas-observation .ob-tools svg {display:none}
+  .ob-deck {display:grid;grid-template-columns:44px minmax(0,1fr) 94px;gap:3px 10px}
+  .ob-deck output {justify-self:end}
+  .ob-deck input {width:100%;box-sizing:border-box}
+  .ob-shots {grid-column:2/-1;justify-content:space-between}
+  #atlas-observation .ob-shots button {flex:1;padding-inline:5px}
+  .ob-deck input {grid-column:1/3}
+  .ob-reading {display:block;margin-bottom:13px}
+  .ob-reading span {margin-top:4px;font-size:13px}
+  .ob-credit {margin-top:0;font-size:10px}
+  #atlas-observation button.ob-switch {font-size:12px;padding-inline:12px}
+  .ob-switch {position:absolute;right:0;bottom:calc(100% + 6px)}
+  .ob-top {gap:6px}
+  .ob-top div {min-width:0}
+  .ob-top small {display:block;white-space:normal}
+  .ob-top small::before {display:inline-block;margin-right:5px;vertical-align:middle}
+  .ob-mask {background:linear-gradient(#010408a6,transparent 18%,transparent 51%,#010408b0 75%,#010408ed)}
+}
+@media (max-height:540px) and (min-width:550px) {
+  dialog#atlas-observation {--edge:12px}
+  .ob-top {top:max(6px,env(safe-area-inset-top))}
+  .ob-top small {font-size:9px}
+  .ob-footer {bottom:max(5px,env(safe-area-inset-bottom))}
+  .ob-mask {background:linear-gradient(#010408b0,transparent 24%,transparent 49%,#010408ad 76%,#010408ed)}
+  .ob-reading {margin:0 0 2px;align-items:center}
+  .ob-reading b {font-size:17px}
+  .ob-reading span {font-size:12px;margin:0}
+  #atlas-observation button.ob-switch {font-size:12px; padding-inline:9px}
+  .ob-deck {gap:7px}
+  .ob-credit {font-size:10px;margin:2px 0 0}
+  #atlas-observation .ob-shots button {font-size:12px;padding-inline:7px}
+  .ob-shots {gap:2px}
+  .ob-deck output {font-size:11px}
+}
+@media (max-width:370px) {
+  dialog#atlas-observation {--edge:10px}
+  .ob-top {gap:4px}
+  #atlas-observation .ob-top h2 {font-size:14px}
+  #atlas-observation .ob-shots button {font-size:12px;padding-inline:2px}
+}

@@ -116,6 +116,29 @@ function guideStar(ctx, x, y, size, color) {
   circle(ctx, x, y, size * .21, '#fffcec');
 }
 
+// Preserve the actual projected trail through both stationary dates.
+// Dots are seven UTC days apart. The recent wake above is only for orbits.
+function skyTrail(ctx, points, index, first, last, radius) {
+  const weight = clamp(radius * .09, 1.6, 2.6);
+  for (const [start, stop, color] of [[0, first, blue], [first, last, orange], [last, index, blue]]) {
+    const end = Math.min(stop, index);
+    if (end <= start) break;
+    path(ctx, points.slice(start, end + 1), color + 'c7', weight);
+    for (let i = Math.ceil(start / 7) * 7; i < end; i += 7) {
+      circle(ctx, points[i].x, points[i].y, weight * 1.13, color);
+    }
+    const mid = Math.round((start + end) / 2);
+    const p = points[mid];
+    if (mid > start && Math.hypot(p.x - points[end].x, p.y - points[end].y) > radius + 7)
+      arrow(ctx, points[mid - 1], p, color, weight * 2.6);
+    if (end === first || end === last) {
+      const {x, y} = points[end];
+      circle(ctx, x, y, weight * 2.4, '#111722');
+      circle(ctx, x, y, weight * 2.4, '#fff8ed', 1.5);
+    }
+  }
+}
+
 // Keep field stars still when stepping through the dates. The same two
 // HYG stars serve as visual landmarks in the simple and detailed views.
 export function earthView(canvas, model, index, globes, stars, starNames) {
@@ -124,9 +147,9 @@ export function earthView(canvas, model, index, globes, stars, starNames) {
   const scale = Math.min(w / 43, h / 19);
   const project = s => ({ x: w * .5 - scale * (s.lon - 115.7), y: h * .58 - scale * (s.lat - 2.25) });
   const points = model.days.map(project), current = points[index];
-  const r = clamp(Math.min(w * .052, h * .094), 9, 44);
+  const r = clamp(Math.min(w * .034, h * .068), 8, 30);
   const night = ctx.createRadialGradient(w * .5, h * 1.12, 0, w * .5, h * 1.12, Math.max(1, h, w * .84) * 1.2);
-  night.addColorStop(0, '#235689'); night.addColorStop(.38, '#102445'); night.addColorStop(1, '#02050e');
+  night.addColorStop(0, '#122b43'); night.addColorStop(.38, '#0a1625'); night.addColorStop(1, '#02050e');
   ctx.fillStyle = night; ctx.fillRect(0, 0, w, h);
   for (const star of stars) {
     const { x, y } = project(star);
@@ -143,9 +166,8 @@ export function earthView(canvas, model, index, globes, stars, starNames) {
       circle(ctx, x, y, radius, `rgb(${rgb} / ${Math.min(1, .62 + star.brightness)})`);
     }
   }
-  const ink = model.days[index].rate < 0 ? orange : blue;
   const first = Math.round(model.first.day), last = Math.round(model.last.day);
-  wake(ctx, points, index, ink, r, index < first ? 0 : index < last ? first : last);
+  skyTrail(ctx, points, index, first, last, r);
   body(ctx, globes.mars, current, r, orange);
   return { points, radius: r };
 }

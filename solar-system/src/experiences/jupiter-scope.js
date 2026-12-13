@@ -152,7 +152,7 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
     const p = v.clone().project(camera);
     return { x: (1 + p.x) * width / 2, y: (1 - p.y) * height / 2 };
   }
-  function draw(epoch, now) {
+  function draw(epoch, now, shot) {
     if (turnStart) {
       const t = THREE.MathUtils.clamp((now - turnStart) / 840, 0, 1);
       mix = from + (Number(sun) - from) * (t * t * (3 - 2 * t));
@@ -165,6 +165,16 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
         camera.up.copy(sample.jupiter.orientation.north);
         align();
       }
+    }
+    if (shot) {
+      controls.enabled = false;
+      controls.maxZoom = 18;
+      const ray = sample.toEarth;
+      const m = sample.members.find(body => body.id === shot.id);
+      const target = m.centre.clone();
+      if (m.shadowCentre) target.lerp(m.shadowCentre, shot.shadow);
+      target.addScaledVector(ray, -target.dot(ray)).multiplyScalar(shot.focus);
+      aim(ray, target, shot.zoom);
     }
     parent.mesh.quaternion.copy(sample.rotation);
     for (const m of sample.members) {

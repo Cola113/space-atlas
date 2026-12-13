@@ -41,6 +41,7 @@ export async function verifyLab(id, entry, run) {
       } else {
         await press('#topbar-observatory');
         await press('[data-experiment="' + id + '"]');
+        await press('.ob-tools');
       }
       const shot = suffix => page.screenshot({ path: resolve(out, name + '-' + suffix + '.png'), scale: 'css', animations: 'disabled' });
       const checkControls = async selector => {
@@ -81,6 +82,7 @@ export async function verifyLab(id, entry, run) {
       try {
         await run({ page, press, shot, checkControls, dragZoom, name, width, height });
         if (!isolated) {
+          await press('.ob-exit');
           await page.waitForSelector('#observatory-dialog[open]');
           await page.keyboard.press('Escape');
           await page.waitForSelector('#observatory-dialog[open]', { state: 'detached' });

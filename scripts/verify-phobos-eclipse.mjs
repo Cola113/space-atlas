@@ -37,13 +37,14 @@ await verifyLab('phobos', 'openPhobosEclipse', async ({ page, press, shot, check
   }));
   await shot('dual');
   const [sun, night] = await areas();
+  assert.match(await page.locator('.pe-window strong').first().textContent(), /^日面露出 \d+%$/);
   assert.ok(sun > 40 && night < sun * .14, name + ': dual first light ' + [sun, night]);
   await press('.pe-jumps button:first-child');
-  await page.waitForFunction(() => [...document.querySelectorAll('.pe-window strong')].every(x => x.textContent.includes('藏')));
+  await page.waitForFunction(() => [...document.querySelectorAll('.pe-window strong')].every(x => x.textContent === '火星完全遮住太阳'));
   await shot('dual-dark');
   assert.ok((await areas()).every(a => a < sun * .14), name + ': dual totality');
   await press('.pe-jumps button:last-child');
-  await page.waitForFunction(() => [...document.querySelectorAll('.pe-window strong')].every(x => x.textContent.includes('全出来')));
+  await page.waitForFunction(() => [...document.querySelectorAll('.pe-window strong')].every(x => x.textContent === '日面全部露出'));
   await shot('dual-clear');
   const clear = await areas();
   assert.ok(clear.every(a => a > sun * 2), name + ': dual clear ' + [sun, night, ...clear]);

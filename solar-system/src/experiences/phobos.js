@@ -80,7 +80,7 @@ function eclipseObservation() {
       $('.surface-location p').textContent = '地表重绘 · 扁球遮挡模拟，非精密预报';
       $('.surface-location').insertAdjacentHTML('beforeend', '<div class="pe-phase"></div>');
       $('.surface-header').insertAdjacentHTML('beforeend', `
-        <span class="pe-title">火卫一日食<small>同一秒 · 双站模拟</small></span>
+        <span class="pe-title">火卫一看火星遮日<small>2 号站晚约 ${offset} 秒见光 · 模拟</small></span>
         <button type="button" class="lab-more-toggle" aria-expanded="false">到站看</button>
         <div class="pe-lens">
           <button type="button" data-pe="sky">看全景</button>
@@ -91,7 +91,7 @@ function eclipseObservation() {
         <div class="pe-story">
           <h3>同一秒，两处天光</h3>
           <p>从火卫一的两个落点看，火星的边缘相对太阳略有偏移。311°E 先看见第一线阳光，60°E 约晚 ${offset} 秒。两处从初露到完全露出各约 26 秒。</p>
-          <p>双窗共用同一时刻。上缘、下缘各自朝向正上或正下取景，虚线仅标出被挡住的太阳轮廓。为方便比较，两个窗口一起变焦，火星边缘的倾角、光晕和色彩为增强示意。点画面切换阶段，左右拖动可对照同一秒；「到站看」进入可自由转向、缩放的原地观测。</p>
+          <p>双窗共用同一时刻。上缘、下缘各自朝向正上或正下取景，虚线仅标出被挡住的太阳轮廓。日面外观取自 <a href="https://sdo.gsfc.nasa.gov/assets/img/browse/2024/04/08/20240408_184038_4096_HMII.jpg" target="_blank" rel="noreferrer">NASA / SDO 2024 年 4 月 8 日 HMI 影像</a>，经裁切和暖色映射，黑子位置不代表模拟当天。为方便比较，两个窗口一起变焦，火星边缘的倾角、光晕和色彩为增强示意。点画面切换阶段，左右拖动可对照同一秒；「到站看」进入可自由转向、缩放的原地观测。</p>
           <p>两条色带是太阳部分露出的时间段。切换落点会暂停在同一时刻，点时间回到 00:39:00。可在天空拖动、滚轮或双指缩放，点「对准日缘」重新取景。</p>
           <p>1 号站在 311°E，2 号站在 60°E。小太阳按露出面积示意，以直边代替火星弧线。百分比为太阳圆面未被火星遮住的面积，不是亮度。使用 JPL MAR099 火卫一星历、火星日心位置与 IAU 极轴，按火星扁球轮廓投影。观察点按火卫一平均球面，未计地形起伏、折射、光行时和像差。降低了大气辉光曝光，暖色微尘与蓝色高层雾做了分色增强。不是实拍或秒级预报。</p>
           <p class="surface-links"><a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/" target="_blank" rel="noreferrer">JPL 卫星星历 ↗</a><a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc" target="_blank" rel="noreferrer">NAIF 火星形状 ↗</a></p>
@@ -253,3 +253,5 @@ export function openPhobosEclipse({ signal, onClose }) {
   signal?.addEventListener('abort', dispose, { once: true });
   return { dispose, snapshot: view.snapshot };
 }
+
+export { observation } from '../observing/phobos.js';

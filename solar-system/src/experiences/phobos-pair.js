@@ -6,15 +6,15 @@ import { projectedLimb, ECLIPSE_EPOCH, ECLIPSE_INTERVAL } from './phobos-geometr
 function background(ctx, w, h, y, r, strength) {
   const grad = ctx.createLinearGradient(0,y-Math.max(h,5*r),0,y);
   grad.addColorStop(0,'#01040b');
-  grad.addColorStop(.62,'#080e1c');
-  grad.addColorStop(.91,'#193456');
-  grad.addColorStop(.988,'#627ba2');
+  grad.addColorStop(.62,'#040811');
+  grad.addColorStop(.91,'#0b192a');
+  grad.addColorStop(.988,'#465e78');
   grad.addColorStop(1,'#b27052');
   ctx.fillStyle = grad;
   ctx.fillRect(-w,-2*h,2*w,4*h);
   if (strength>0) {
     const glow=ctx.createRadialGradient(0,0,.65*r,0,0,2.9*r);
-    glow.addColorStop(0,'#ffcf78a8');glow.addColorStop(.36,'#e7803459');glow.addColorStop(1,'#ea682500');
+    glow.addColorStop(0,'#ffe5b591');glow.addColorStop(.36,'#de946633');glow.addColorStop(1,'#ea682500');
     ctx.save();ctx.globalAlpha=strength;ctx.globalCompositeOperation='lighter';
     ctx.fillStyle=glow;ctx.fillRect(-3*r,-3*r,6*r,6*r);ctx.restore();
   }
@@ -28,9 +28,7 @@ function photosphere(ctx,r,texture) {
   bloom.addColorStop(.94,'#ffc045');bloom.addColorStop(1,'#ff8131');
   ctx.fillStyle=bloom;ctx.fillRect(-r,-r,r*2,r*2);
   if (texture.complete && texture.naturalWidth) {
-    ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.61;
-    const m=texture.naturalHeight;
-    ctx.drawImage(texture,m*.5,0,m,m,-r,-r,r*2,r*2);
+    ctx.drawImage(texture,-r,-r,r*2,r*2);
   }
   ctx.restore();
 }
@@ -69,7 +67,7 @@ function paint(canvas,texture,limb,index,fraction,field) {
   // The entire lower side belongs to Mars. Keep its nightside distinct
   // from the fictitious dotted outline denoting the hidden photosphere.
   const night=ctx.createLinearGradient(0,y,0,y+h*.34);
-  night.addColorStop(0,'#3b1e1b');night.addColorStop(.2,'#1d1215');
+  night.addColorStop(0,'#241614');night.addColorStop(.2,'#1d1215');
   night.addColorStop(1,'#09090f');
   ctx.fillStyle=night;ctx.fill(disk);
   ctx.save();ctx.clip(disk);
@@ -80,19 +78,20 @@ function paint(canvas,texture,limb,index,fraction,field) {
   ctx.restore();
   const edge=ctx.createLinearGradient(-w*.6,0,w*.6,0);
   edge.addColorStop(0,'#a5644b80');edge.addColorStop(.5,'#ffc071');edge.addColorStop(1,'#a5644b80');
-  ctx.save();ctx.strokeStyle=edge;ctx.lineWidth=1.6;ctx.shadowBlur=8*dpr;ctx.shadowColor='#ff6b29';
+  ctx.save();ctx.strokeStyle=edge;ctx.lineWidth=.9;ctx.shadowBlur=6*dpr;ctx.shadowColor='#ffb274';
   ctx.stroke(outline);ctx.restore();
   if(fraction>0 && fraction<1) {
     const flash=Math.sin(Math.PI*fraction)**.55;
     const ray=ctx.createRadialGradient(0,0,0,0,0,1);
     ray.addColorStop(0,'#fffbea');ray.addColorStop(.2,'#ffe7a6ad');ray.addColorStop(1,'#ff962000');
     ctx.save();ctx.translate(0,y);ctx.scale(r*2.45,Math.max(5,r*.16));
-    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=flash*.76;
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=flash*.49;
     ctx.fillStyle=ray;ctx.fillRect(-1,-1,2,2);ctx.restore();
   }
 }
 
-const label=value=>value===0?'太阳藏在火星后面':value<.25?'太阳刚露头':value<.67?'太阳露出来了':value<1?'快出来了':'太阳全出来了';
+const label=value=>value===0?'火星完全遮住太阳':value===1?'日面全部露出':
+  '日面露出 '+(value<.01?'<1':value>.99?'>99':Math.round(value*100))+'%';
 
 export function mountPair(root,contacts,clock,seek,redraw,listen) {
   const pair=document.createElement('section');
@@ -135,8 +134,8 @@ export function mountPair(root,contacts,clock,seek,redraw,listen) {
   });
   for (const key of ['pointercancel','lostpointercapture']) listen(pair,key,()=>{pointer=null;});
   const texture = new Image();
-  listen(texture,'load',redraw);
-  texture.src='/solar-system/textures/previews/sun.webp';
+  listen(texture,'load',()=>{ pair.dataset.texture='ready'; redraw(); });
+  texture.src='/solar-system/eclipse/photosphere.webp';
   const windows=[...pair.children];
   let lastTime,lastSize;
   return (frames,fractions,time)=>{

@@ -38,7 +38,7 @@ const html = `
     </div>
     <button type="button" class="oc-lens">
       <span class="oc-loupe"><canvas width="480" height="480" aria-hidden="true"></canvas></span>
-      <span class="oc-cause"><small>环里的冰块 · 放大示意</small><b></b></span>
+      <span class="oc-cause"><small>冰块放大示意</small><b></b><span></span></span>
     </button>
     <div class="oc-readout">
       <div class="oc-light"><strong></strong><em>%</em><span>星光透过率</span></div>
@@ -108,7 +108,7 @@ export function openSaturnRings({ signal, onClose }) {
     });
     return {button,radius};
   });
-  const lens=q('.oc-lens'), lensCaption=q('.oc-cause b');
+  const lens=q('.oc-lens'), lensCaption=q('.oc-cause b'), lensReading=q('.oc-cause span');
   const illustrate=createIceLens(lens.querySelector('canvas'));
   // Selecting the magnified view compares the current position with
   // whichever of the two presets gives the stronger visual contrast.
@@ -149,10 +149,12 @@ export function openSaturnRings({ signal, onClose }) {
     d.dataset.labPlayState=String(radius);
     if (!d.hasAttribute('data-tools')) {
       illustrate(t,radius);
-      const caption=t<.02?'星光被挡住了':t<.5?'透过一点星光':t<.9?'星光从冰块间透出':'星光穿过缝隙';
+      const caption=t<.02?'几乎全被挡住':'星光穿过冰隙';
+      const amount='透光率 '+percent(t)+'%';
+      if (lensReading.textContent!==amount) lensReading.textContent=amount;
       if (lensCaption.textContent!==caption) {
         lensCaption.textContent=caption;
-        lens.setAttribute('aria-label',caption+'，点按对比另一处的冰块（放大示意）');
+        lens.setAttribute('aria-label',caption+'，拖动恒星或点按对比另一处的冰块（放大示意）');
       }
     }
     d.toggleAttribute('data-zoomed',zoom>1);
@@ -283,3 +285,5 @@ export function openSaturnRings({ signal, onClose }) {
     }),
   };
 }
+
+export { observation } from '../observing/rings.js';

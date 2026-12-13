@@ -136,8 +136,8 @@ export function openAnalemma(options) {
   let minutes = 720;
   let tracks = [], layout = [];
   const view = createViewer(options, {
-    id: 'analemma', title: '每天同一刻拍太阳', eyebrow: 'ANALEMMA  /  EARTH + MARS',
-    label: '两颗行星各自的一年进度', initial: exposureDay(8), max: final, duration: 10400,
+    id: 'analemma', title: '同一时刻拍一年', eyebrow: 'ANALEMMA  /  EARTH + MARS',
+    label: '两颗行星各自的一年进度', initial: exposureDay(prints * .75), max: final, duration: 10400,
     start: '年初', end: '年末', ticks: [167, 334, 501], previous: '前一个火星日', next: '后一个火星日',
     hint: '',
     options: `<label for="sl-clock">当地平太阳时 <strong>12:00</strong></label>
@@ -149,12 +149,12 @@ export function openAnalemma(options) {
         <svg width="24" height="23" viewBox="0 0 24 23" aria-hidden="true" stroke-width="1.6">
           <path d="M2 7Q2 5 4 5H7L9 2H15L17 5H20Q22 5 22 7V18Q22 20 20 20H4Q2 20 2 18Z"/>
           <circle cx="12" cy="12.5" r="4.7"/><path d="M18 8h.5"/>
-        </svg><span>再拍一组</span>
+        </svg><span>拍完一年</span>
       </button>`,
     stage: panel('earth', '地球', '冒纳凯阿') + panel('mars', '火星', '盖迪兹谷'),
     notes: `<h3>每天同一时刻拍太阳 · 多次曝光模拟</h3>
-      <p>相机固定，日期在变。两张底片各自将一年分成 32 段，叠放在每个间隔点拍到的太阳。点画面可再拍四分之一年，左右拖动可以倒带。较亮的太阳表示当前一天。太阳大小与光晕为示意。</p>
-      <p>底部是方位提示用的地貌拼景，不是该日实拍、实际视场或当地地平线。复用图鉴的地球冒纳凯阿艺术重建和火星好奇号 PIA26410 拼接地表（原全景底部含补绘）。天色、尘雾、云层由程序绘制。展开更多可检查完整投影和真实取样。</p>
+      <p>相机固定，日期在变。两张底片各自将一年分成 64 段，叠放在每个间隔点拍到的太阳。点画面可再拍四分之一年，左右拖动可以倒带。较亮的太阳表示当前一天。太阳大小与光晕为示意。</p>
+      <p>底部是方位提示用的地貌拼景，不是该日实拍、实际视场或当地地平线。复用图鉴的地球冒纳凯阿艺术重建和火星好奇号 PIA26410 拼接地表（原全景底部含补绘）。山脊和云海取自图鉴全景，天色和尘雾由程序绘制。展开更多可检查完整投影和真实取样。</p>
       <h3>为什么一边是 8，一边像水滴？</h3>
       <p>在同一个地点，每天固定一个钟点，记下太阳中心在天空中的位置。自转轴倾斜带来季节变化，加上行星沿椭圆轨道时快时慢，日晷会走在平均时钟之前或之后。地球留下不对称的 8 字；火星轨道更扁，快慢差别更明显，日行迹像一滴水。试着把钟点往清晨拖。</p>
       <h3>两只行星钟</h3>
@@ -171,9 +171,10 @@ export function openAnalemma(options) {
   const dialog = $('.sl-head').closest('dialog');
   const more = addMoreButton($('.sl-info'), view.signal, view.update);
   const shutter = $('.sl-shoot');
-  const shoot = () => {
+  const shoot = (complete = false) => {
     const day = view.selected;
-    const next = day === final ? 0 : Math.min(final, exposureDay(8 * (1 + Math.floor(day * prints / (final * 8) + .01))));
+    const next = day === final ? 0 : complete ? final
+      : [1, 2, 3, 4].map(q => exposureDay(q * prints / 4)).find(x => x > day);
     view.seek(next);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const el of dialog.querySelectorAll('.sl-viewfinder')) {
@@ -182,7 +183,7 @@ export function openAnalemma(options) {
       }
     }
   };
-  shutter.addEventListener('click', shoot);
+  shutter.addEventListener('click', () => shoot(true));
   function setHour(value) {
     minutes = value;
     view.stop();
@@ -221,7 +222,7 @@ export function openAnalemma(options) {
     const at = i => Math.round(index / final * (tracks[i].samples.length - 1));
     if (tracks[0]?.minutes !== minutes) tracks = ids.map(id => sunPath(id, minutes));
     layout = renderers.map((render, i) => render(tracks[i], at(i), index));
-    shutter.querySelector('span').textContent = index === final ? '从头拍' : '再拍一组';
+    shutter.querySelector('span').textContent = index === final ? '从头拍' : '拍完一年';
     hours.value = String(minutes);
     hours.style.setProperty('--fill', `${(minutes - 240) / 960 * 100}%`);
     hours.setAttribute('aria-valuetext', clock(minutes));
@@ -238,3 +239,5 @@ export function openAnalemma(options) {
     index, date: current.date.toISOString(), altitude: current.altitude, point, ground, scale, visible: tracks[i].visible,
   })) }));
 }
+
+export { observation } from '../observing/analemma.js';

@@ -1,7 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eclipseAt, localSky } from '../src/eclipse-2027/local-sky.js';
+import { coveredArea, eclipseAt, localSky } from '../src/eclipse-2027/local-sky.js';
 import { samples } from '../src/eclipse-2027/model.js';
+
+test('Solar area lost to the Moon matches disjoint, contained and intersecting discs', () => {
+  assert.equal(coveredArea(2, 1), 0);
+  assert.equal(coveredArea(0, 1.07), 1);
+  assert.equal(coveredArea(.1, .5), .25);
+  // Two unit circles one radius apart cut out two 120-degree sectors.
+  assert.ok(Math.abs(coveredArea(1, 1) - (2/3 - Math.sqrt(3)/(2*Math.PI))) < 1e-12);
+  for (const ratio of [1.065, 1.079]) {
+    let last = 1;
+    for (let i = 0; i <= 215; i++) {
+      const covered = coveredArea(i/100, ratio);
+      assert.ok(covered >= 0 && covered <= last);
+      last = covered;
+    }
+    assert.equal(last, 0);
+  }
+});
 
 // Independent central-line apparent diameter ratios, solar altitude and
 // azimuth from the columns not in path.json. Fred Espenak, NASA GSFC:
@@ -33,6 +50,7 @@ test('Each of 102 fixed observers agrees with the GSFC passage, but does not reu
     assert.ok(Math.abs((peak.track-i)*120) < 7);
     assert.ok(Math.abs((site.end-site.begin)/1000 - sample.seconds) < 5);
     assert.equal(peak.phase,'total');
+    assert.equal(peak.covered, 1);
     assert.ok(peak.distance < .003);
     assert.equal(localSky(site,300).phase,'cover');
     assert.equal(localSky(site,700).phase,'reveal');

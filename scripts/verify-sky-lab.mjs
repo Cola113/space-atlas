@@ -94,6 +94,7 @@ async function exercise(view, width, height, touch) {
       } else {
         if (!await page.locator('#observatory-dialog[open]').isVisible()) await click('#topbar-observatory');
         await click(`#observatory-dialog [data-experiment="${key}"]`);
+        await click('.ob-tools');
       }
       await root.waitFor({ state: 'visible' });
       await wait();
@@ -203,6 +204,7 @@ async function exercise(view, width, height, touch) {
     assert.deepEqual(await scene(page), frozen, lab + ': mutated orbit scene');
     if (touch) await click('.sl-close'); else await page.keyboard.press('Escape');
     await root.waitFor({ state: 'detached' });
+    if (!server) await click('.ob-exit');
     if (!server) await page.locator('#observatory-dialog[open]').waitFor({ state: 'visible' });
     if (server) {
       assert.equal(await page.evaluate(() => { window.trial.lab.dispose(); return window.trial.closed; }), 1);

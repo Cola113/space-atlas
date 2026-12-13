@@ -281,7 +281,7 @@ export function createEncounter(canvas,data,requestDraw,textureState,signal) {
     const craft=toView(state.position);
     const inView=!behindIce(camera.position,craft,data.radii);
     const pixelsPerKm=height*camera.projectionMatrix.elements[5]*.5/Math.max(1,camera.position.distanceTo(craft));
-    const size=Math.min(1.25,Math.min(width,height)*.020/pixelsPerKm);
+    const size=view.craftScale ?? Math.min(1.25,Math.min(width,height)*.020/pixelsPerKm);
     const inShadow=behindIce(craft,toView(state.sun),data.radii);
     const hasModel=orbiter.place(state,inView,size,light,!inShadow);
     const rotation=bodySkyRotation(date);

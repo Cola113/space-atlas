@@ -62,7 +62,7 @@ const markup = `
   </div>
   <details class="optics-note">
     <summary>真空光程估算 · 假定立即回信，不实际发送</summary>
-    <p>主场景用 A 的日期同时向月球和火星发信，信封代表无线电信号。两封信用同一只钟；月球回信到达时停表，可手动快进。时间条前 30% 放大月球往返，余下对应火星剩余光程。主场景的天体、光路、天线、日照、银河背景均为示意，不按比例。</p>
+    <p>主场景用 A 的日期同时向月球和火星发信，蓝色光点代表发出的无线电信号，金色光点是回信。两路信号共用一只钟；月球回信到达时停表，可手动快进。时间条前 30% 放大月球往返，余下对应火星剩余光程。主场景的天体、光路、天线、日照、银河背景均为示意，不按比例。</p>
     <p>取两个发射时刻（UTC）天体中心的几何距离，冻结位置，用距离除以真空光速 299,792.458 千米/秒。回信立即沿原路返回，往返时间是单程的两倍。比较不改变图鉴日期。</p>
     <p>未计入地面站、天体移动、遮挡、大气、设备处理或中继延迟。轨道数据采用图鉴共用的 Astronomy Engine 2.1.19，当前时刻可选范围为 1900 至 2100 年。这不是实际通信预测。</p>
     <p><a href="https://physics.nist.gov/cuu/Constants/Value/c.html" target="_blank" rel="noreferrer">NIST 光速</a> ·
@@ -258,3 +258,5 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
     }),
   };
 }
+
+export { observation } from '../observing/echo.js';

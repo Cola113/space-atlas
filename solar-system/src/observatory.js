@@ -1,4 +1,5 @@
 import "./observatory.css";
+import { observe } from "./observing/viewer.js";
 
 // These are lazy imports, including the catalogue itself (see main.js). Do not
 // eagerly preload experiment code, styles, source imagery or telemetry.
@@ -10,30 +11,33 @@ const modules = import.meta.glob([
 ]);
 
 const experiments = [
-  ["rings", "星星穿过土星环", "土星环", "./missions/saturn-rings.js", "openSaturnRings"],
-  ["echo", "给月球和火星发信号", "月球与火星", "./mars-echo/index.js", "openMarsEcho"],
-  ["samples", "找火星上的样本管", "毅力号样本管", "./mars-samples/index.js", "openMarsSamples"],
-  ["venus", "看金星变成月牙", "一圆一弯的金星", "./sky-lab/venus-phases.js", "openVenusPhases"],
-  ["jupiter", "找木星上的影子", "木星上的影子", "./experiences/jupiter.js", "openJupiterShadows"],
-  ["cassini", "飞过土卫二的冰泉", "土卫二冰泉", "./missions/cassini.js", "openCassini"],
-  ["phobos", "在火卫一看太阳露脸", "火卫一上露出一半的太阳", "./experiences/phobos.js", "openPhobosEclipse"],
-  ["mars-loop", "看火星掉头", "火星在星空里的回环", "./sky-lab/mars-loop.js", "openMarsLoop"],
-  ["earth-eclipse", "追着月影看日全食", "地球上的日全食路径", "./eclipse-2027/index.js", "openEclipse2027"],
-  ["analemma", "看太阳画出 8 字", "地球与火星的太阳轨迹", "./sky-lab/analemma.js", "openAnalemma"],
+  ["rings", "星星穿过土星环", "土星环", "./missions/saturn-rings.js", "openSaturnRings", "扫过环缝，哪儿最透光？"],
+  ["echo", "给月球和火星发信号", "月球与火星", "./mars-echo/index.js", "openMarsEcho", "同时发出，两地回信差多久？"],
+  ["samples", "找火星上的样本管", "毅力号样本管", "./mars-samples/index.js", "openMarsSamples", "空气管和岩芯管，里面差在哪？"],
+  ["venus", "看金星变成月牙", "一圆一弯的金星", "./sky-lab/venus-phases.js", "openVenusPhases", "为什么越弯，看起来越大？"],
+  ["jupiter", "找木星上的影子", "木星上的影子", "./experiences/jupiter.js", "openJupiterShadows", "哪一道黑影属于木卫一？"],
+  ["cassini", "飞过土卫二的冰泉", "土卫二冰泉", "./missions/cassini.js", "openCassini", "穿过冰雾时，飞船离地多高？"],
+  ["phobos", "在火卫一看日食", "火卫一上露出一半的太阳", "./experiences/phobos.js", "openPhobosEclipse", "同一秒，两座站都能见光吗？"],
+  ["mars-loop", "看火星掉头", "火星在星空里的回环", "./sky-lab/mars-loop.js", "openMarsLoop", "地球超车时，火星真倒退了？"],
+  ["earth-eclipse", "追着月影看日全食", "长焦镜头下的日全食", "./eclipse-2027/index.js", "openEclipse2027", "换个地点，太阳何时重现？"],
+  ["analemma", "看太阳画出 8 字", "地球与火星的太阳轨迹", "./sky-lab/analemma.js", "openAnalemma", "在火星拍一年，轨迹也一样吗？"],
 ];
 
-function card([id, title, fallback]) {
+function card([id, title, fallback, , , question]) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "observatory-card";
   button.dataset.experiment = id;
   button.innerHTML = '<span class="observatory-preview" aria-hidden="true">' +
     '<img alt="" width="384" height="216" loading="lazy" decoding="async"></span>' +
-    '<strong></strong><span class="observatory-arrow" aria-hidden="true">›</span>';
+    '<span class="observatory-copy"><strong></strong><span></span></span>';
   const image = button.querySelector("img");
   image.addEventListener("error", () => { image.replaceWith(fallback); }, { once: true });
   image.src = "/solar-system/observatory-thumbs/" + id + ".webp";
   button.querySelector("strong").textContent = title;
+  button.querySelector(".observatory-copy span").textContent = question;
+  button.setAttribute("aria-label", title);
+  button.setAttribute("aria-description", question);
   return button;
 }
 
@@ -114,16 +118,14 @@ export function createObservatory({ onActive, solar } = {}) {
       if (dialog.open) dialog.close("launch");
       request.phase = "experiment";
       if (typeof module[entry] !== "function") throw new Error("Missing observatory entry: " + entry);
-      const result = await module[entry]({
-        signal: request.abort.signal, onClose: () => end(request, { back: true }), solar,
+      const result = observe({
+        id, title, create: module.observation, signal:request.abort.signal,
+        onClose: () => end(request, { back:true }),
+        openTools: (restore,signal) => module[entry]({signal,onClose:restore,solar}),
       });
       if (pending !== request) { result?.dispose?.(); return; }
       request.instance = result;
-      if (fromKeyboard) {
-        const input = [...document.querySelectorAll('dialog[open] .lab-play-target, [role="dialog"][aria-modal="true"] .lab-play-target')]
-          .find(el => el.checkVisibility() && !el.matches(':disabled,[aria-pressed="true"],[aria-selected="true"]'));
-        input?.focus({ preventScroll: true });
-      }
+      if (fromKeyboard) document.querySelector("#atlas-observation .ob-play")?.focus({preventScroll:true});
       if (!result || typeof result.dispose !== "function") throw new Error("Missing observatory disposer: " + entry);
     } catch (cause) {
       if (pending !== request) return;
