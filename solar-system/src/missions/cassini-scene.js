@@ -11,6 +11,7 @@ import { createRingSurfaceMaterial } from '../ring-photometry.js';
 import { cassiniStateAt } from './cassini-e21.js';
 import { toView, behindIce } from './cassini-geometry.js';
 import { createIceCurtains } from './cassini-plume.js';
+import { createOrbiter } from './cassini-orbiter.js';
 
 const V = THREE.Vector3;
 
@@ -54,6 +55,7 @@ function iceMoon(radii, compact) {
         // An optional cool display lift, independent of the Sun direction.
         float lift=(.004+.155*aid)*(1.-smoothstep(0.,.38,cosine));
         vec3 ambient=base*lift*vec3(.42,.65,1.);
+        ambient+=aid*base*vec3(.12,.19,.29)*pow(1.-min(mu,1.),3.);
         vec3 ice=direct+ambient;
         ice=ice/(1.+.58*ice);
         gl_FragColor=vec4(ice,1.);
@@ -161,6 +163,7 @@ export function createEncounter(canvas,data,requestDraw,textureState,signal) {
   skyScene.background=new THREE.Color('#010309');
   skyScene.add(sky.group,globe,sun,new THREE.AmbientLight(0x394969,.08));
   scene.add(moon,track,plumes);
+  const orbiter=createOrbiter(scene,signal,requestDraw);
   let disposed=false, lastMap=0, highRequested=false;
   const loader=new THREE.TextureLoader();
   async function iceMap(path,size) {
@@ -245,7 +248,7 @@ export function createEncounter(canvas,data,requestDraw,textureState,signal) {
     }
     return result;
   }
-  function draw(state,view,aid,showPlume){
+  function draw(state,view,aid,showPlume,showPath){
     const date=new Date(state.utcMs);
     const seconds=(state.utcMs-data.startMs)/1000;
     if(view.detail && lastMap===2 && !highRequested && !compact && !navigator.connection?.saveData){
@@ -254,6 +257,7 @@ export function createEncounter(canvas,data,requestDraw,textureState,signal) {
       if(high) void iceMap('/solar-system/textures/'+high,4);
     }
     camera.position.copy(view.eye);
+    camera.up.copy(view.up);
     camera.lookAt(view.center);
     camera.updateMatrixWorld();
     const atSaturn=toView(state.sun).sub(toView(state.saturn));
@@ -269,8 +273,17 @@ export function createEncounter(canvas,data,requestDraw,textureState,signal) {
     p.sun.value.copy(light);
     p.aid.value=Number(aid);
     p.time.value=seconds;
+    const relative=view.mode==='follow' ? 1 : view.mode==='crossing' ? .4 : 0;
+    p.motion.value.copy(toView(state.velocity)).multiplyScalar(relative);
     plumes.visible=showPlume;
+    track.visible=showPath;
     track.material.uniforms.when.value=seconds;
+    const craft=toView(state.position);
+    const inView=!behindIce(camera.position,craft,data.radii);
+    const pixelsPerKm=height*camera.projectionMatrix.elements[5]*.5/Math.max(1,camera.position.distanceTo(craft));
+    const size=Math.min(1.25,Math.min(width,height)*.020/pixelsPerKm);
+    const inShadow=behindIce(craft,toView(state.sun),data.radii);
+    const hasModel=orbiter.place(state,inView,size,light,!inShadow);
     const rotation=bodySkyRotation(date);
     sky.updateSurface(rotation,.74);
     const saturn=bodyOrientation('saturn',date);
@@ -289,21 +302,27 @@ export function createEncounter(canvas,data,requestDraw,textureState,signal) {
     renderer.clearDepth();
     camera.near=.8;camera.far=75000;camera.updateProjectionMatrix();
     renderer.render(scene,camera);
-    return project(toView(state.position));
+    return {...project(craft),hasModel,radius:size*16*pixelsPerKm};
   }
   function dispose(){
     if(disposed)return;
     disposed=true;
+    orbiter.dispose();
     sky.dispose();
     moon.material.uniforms.albedo.value?.dispose();
     globe.material.map?.dispose();
     depthMap?.dispose();
-    for (const object of [moon,track,globe,ring,plumes]){
+    for (const object of [moon,track,globe,ring,plumes,...plumes.children]){
       object.geometry.dispose();
       object.material.dispose();
     }
     renderer.dispose();
     if(!renderer.getContext().isContextLost()) renderer.forceContextLoss();
   }
-  return {resize,draw,pick,loadIce,dispose,get saturnMaps(){return Boolean(depthMap && globe.material.map);}};
+  return {
+    resize,draw,pick,loadIce,dispose,loadCraft:orbiter.load,
+    get craftFailed(){return orbiter.failed;},
+    get pathVisible(){return track.visible;},
+    get saturnMaps(){return Boolean(depthMap && globe.material.map);},
+  };
 }

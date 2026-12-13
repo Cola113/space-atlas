@@ -1,20 +1,24 @@
 import { Vector3, MathUtils } from 'three';
+import { cassiniStateAt } from './cassini-e21.js';
 import { toView } from './cassini-geometry.js';
 
 const span = 2*Math.tan(19*Math.PI/180);
 const home = {
   pole: {az:-2.36,el:-.41},
-  follow: {az:-.7,el:-.43},
+  crossing: {az:.34,el:-.16},
+  follow: {az:.62,el:-.19},
   wide: {az:-.31,el:-.60},
 };
 
 // Free orbit with a movable target. "Follow" translates the pivot, never
 // follows a guessed attitude or a pre-recorded camera movement.
-export function missionCamera(ends) {
+export function missionCamera(ends,closest) {
   let mode='pole', az, el, distance, zoom=1, pixelHeight=1;
   const pan=new Vector3();
+  const pivot=closest ? toView(closest) : new Vector3();
+  let travel=1;
   let wideHome=home.wide, saturnHome={az:-1.72,el:-.095};
-  const base={pole:1100,wide:4600,follow:280};
+  const base={pole:1100,wide:4600,follow:280,crossing:300};
   function resize(width,height,safeHeight,horizontalMargin=58){
     pixelHeight=height;
     const available=Math.max(120,Math.min(width*.90,safeHeight*.91));
@@ -30,7 +34,7 @@ export function missionCamera(ends) {
     const next=width<safeHeight?{az:-.95,el:-.82}:home.wide;
     if(mode==='wide' && az===wideHome.az && el===wideHome.el) ({az,el}=next);
     wideHome=next;
-    const axes=basis(next.az,next.el);
+    const axes=basis(next.az,next.el,false);
     const roomX=width*.5-horizontalMargin, roomY=safeHeight*.5-23;
     const focal=height/span;
     base.wide = Math.max(1100, ...ends.map(position=>{
@@ -39,7 +43,9 @@ export function missionCamera(ends) {
         Math.abs(axes.right.dot(delta))/Math.max(60,roomX),
         Math.abs(axes.up.dot(delta))/Math.max(45,roomY));
     }));
-    base.follow = 175*height/(span*available);
+    base.crossing=135*height/(span*available);
+    base.follow=84*height/(span*available);
+    travel=Math.min(.84,(width<safeHeight ? .00225 : .00268)*width*span*base.crossing/height);
     distance=base[mode]/zoom;
   }
   function reset(next=mode) {
@@ -50,17 +56,20 @@ export function missionCamera(ends) {
     pan.set(0,0,0);
   }
   reset();
+  const southUp=()=>mode==='crossing'||mode==='follow';
   function orbit(dx,dy) {
-    az-=dx*.00535;
-    el=MathUtils.clamp(el+dy*.00535,-1.56,1.56);
+    const sign=southUp()?-1:1;
+    az-=sign*dx*.00535;
+    el=MathUtils.clamp(el+sign*dy*.00535,-1.56,1.56);
   }
   function dolly(multiplier) {
     distance=MathUtils.clamp(distance/multiplier,mode==='follow'?16:48,Math.max(18000,base[mode]*2));
     zoom=base[mode]/distance;
   }
-  function basis(a=az,e=el) {
+  function basis(a=az,e=el,flipped=southUp()) {
     const outward=new Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e));
     const right=new Vector3(Math.cos(a),0,-Math.sin(a));
+    if(flipped)right.negate();
     return {outward,right,up:outward.clone().cross(right)};
   }
   function shift(dx,dy) {
@@ -70,10 +79,21 @@ export function missionCamera(ends) {
     pan.clampLength(0,mode==='wide'?2000:mode==='follow'?800:550);
   }
   function view(position) {
-    const center=mode==='follow'?toView(position):new Vector3(0,mode==='wide'?-110:-65,0);
+    const craft=toView(position);
+    const center=mode==='follow'?craft.clone():new Vector3(0,mode==='wide'?-110:-65,0);
+    let reach=distance;
+    if(mode==='crossing') {
+      // A soft tracking camera lets the ship move through the frame. Follow
+      // distant parts of the six-minute path too, without a sudden cut.
+      const delta=craft.clone().sub(pivot);
+      const near=1-MathUtils.smoothstep(delta.length(),12,123);
+      reach*=1.16-.39*near;
+      center.copy(craft).addScaledVector(delta.clampLength(0,124),-travel);
+      center.y+=3;
+    }
     center.add(pan);
-    const {outward}=basis();
-    const eye=center.clone().addScaledVector(outward,distance);
+    const {outward,up}=basis();
+    const eye=center.clone().addScaledVector(outward,reach);
     // Protect the camera near plane. Keep the geometric position and data
     // of the craft intact even when the user orbits to its far side.
     if (eye.length()<262) {
@@ -85,15 +105,55 @@ export function missionCamera(ends) {
       const stop=excess>0 ? -dot-reach : -dot+reach;
       eye.copy(center).addScaledVector(outward,Math.max(.001,stop));
     }
-    return {center,eye,detail:mode==='follow' || zoom>=1.24};
+    return {center,eye,up,mode,detail:southUp() || zoom>=1.24};
+  }
+  // Project against the camera that would exist at that instant. Using the
+  // current camera for every point makes the ship slip out from under a finger
+  // as the tracking camera pans and dollies.
+  function onScreen(position) {
+    const {center,eye,up}=view(position);
+    const forward=center.sub(eye).normalize();
+    const right=forward.clone().cross(up);
+    const fromEye=toView(position).sub(eye);
+    const factor=pixelHeight/(span*Math.max(1,forward.dot(fromEye)));
+    return {x:right.dot(fromEye)*factor,y:-up.dot(fromEye)*factor};
   }
   function snapshot() { return {mode,az,el,zoom,distance,pan:pan.toArray()}; }
-  return {resize,reset,orbit,dolly,shift,view,snapshot,get mode(){return mode;}};
+  return {resize,reset,orbit,dolly,shift,view,onScreen,snapshot,get mode(){return mode;}};
 }
 
-export function attachGestures(pad,rig,scene,seek,invalidate,signal) {
+// In a close-up the craft is pinned to the centre; there a horizontal scrub
+// moves the ice past it instead. The same fallback works when looking directly
+// down the flight path or after scrubbing far outside the close encounter.
+export function grabFlight(rig,data,utcMs,start,end,width) {
+  const scrub=dx=>MathUtils.clamp(utcMs+dx*(end-start)/(.52*width),Math.min(start,utcMs),Math.max(end,utcMs));
+  if (rig.mode!=='crossing' || utcMs<start || utcMs>end)return scrub;
+  const point=t=>rig.onScreen(cassiniStateAt(data,t).position);
+  const anchor=point(utcMs);
+  const path=[];
+  for(let t=start;t<=end;t+=250) path.push({...point(t),time:t});
+  const first=path[0],last=path.at(-1);
+  if(Math.hypot(first.x-last.x,first.y-last.y)<width*.08)return scrub;
+  return (dx,dy)=>{
+    const x=anchor.x+dx,y=anchor.y+dy;
+    let nearest=Infinity,time=utcMs;
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i];
+      const vx=b.x-a.x,vy=b.y-a.y;
+      const k=MathUtils.clamp(((x-a.x)*vx+(y-a.y)*vy)/(vx*vx+vy*vy || 1),0,1);
+      const dist=(x-a.x-k*vx)**2+(y-a.y-k*vy)**2;
+      if(dist<nearest) {
+        nearest=dist;
+        time=a.time+(b.time-a.time)*k;
+      }
+    }
+    return time;
+  };
+}
+
+export function attachGestures(pad,rig,scene,seek,invalidate,signal,grab) {
   const pointers=new Map();
-  let last=null, drag='';
+  let last=null, drag='',held=null;
   function read(){
     const [a,b]=pointers.values();
     if(!a) return null;
@@ -106,10 +166,18 @@ export function attachGestures(pad,rig,scene,seek,invalidate,signal) {
     pad.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,locate(e));
     last=read();
+    held=null;
     if (pointers.size===2 || e.button!==0 || e.shiftKey) drag='pan';
     else {
-      const hit=rig.mode==='follow'?null:scene.pick(last.x,last.y);
-      drag=hit && hit.distance<(e.pointerType==='touch'?14:9)?'seek':'orbit';
+      const contact=grab(last.x,last.y);
+      if(contact){
+        held={...last,...contact,moved:false};
+        drag='craft';
+      } else {
+        // The fine orbit track is only drawn inside the expanded panel.
+        const hit=rig.mode==='follow' || !scene.pathVisible ? null : scene.pick(last.x,last.y);
+        drag=hit && hit.distance<(e.pointerType==='touch'?14:9)?'seek':'orbit';
+      }
     }
     pad.dataset.drag=drag;
   },{signal});
@@ -118,7 +186,11 @@ export function attachGestures(pad,rig,scene,seek,invalidate,signal) {
     pointers.set(e.pointerId,locate(e));
     const next=read();
     const dx=next.x-last.x, dy=next.y-last.y;
-    if (drag==='seek') {
+    if (held) {
+      const x=next.x-held.x,y=next.y-held.y;
+      if(Math.hypot(x,y)>4)held.moved=true;
+      if(held.moved)seek(held.at(x,y));
+    } else if (drag==='seek') {
       const hit=scene.pick(next.x,next.y);
       if(hit) seek(hit.time);
     } else if (drag==='pan') {
@@ -130,6 +202,11 @@ export function attachGestures(pad,rig,scene,seek,invalidate,signal) {
   },{signal});
   function finish(e) {
     if(!pointers.delete(e.pointerId)) return;
+    if(held && e.type==='pointerup') {
+      if(held.moved)seek(held.at(e.clientX-held.x,e.clientY-held.y));
+      else held.tap();
+    }
+    held=null;
     if(e.type==='pointerup' && drag==='seek') {
       const hit=scene.pick(e.clientX,e.clientY);
       if(hit) seek(hit.time);
@@ -141,7 +218,7 @@ export function attachGestures(pad,rig,scene,seek,invalidate,signal) {
   for(const event of ['pointerup','pointercancel','lostpointercapture'])
     pad.addEventListener(event,finish,{signal});
   function clear(){
-    pointers.clear();last=null;drag='';
+    pointers.clear();last=null;drag='';held=null;
     pad.dataset.drag='';
   }
   window.addEventListener('blur',clear,{signal});

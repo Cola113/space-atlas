@@ -63,6 +63,10 @@ async function fixture([label,width,height],opts={}) {
     if(origin!=='http://cassini.test')return route.abort();
     requests.push(pathname);
     if(pathname==='/') return route.fulfill({body:html,contentType:'text/html;charset=UTF-8'});
+    if(pathname.endsWith('.bin') && bundle.has(pathname)){
+      if(opts.failCraft)return route.abort();
+      return route.fulfill({body:Buffer.from(bundle.get(pathname)),contentType:'application/octet-stream'});
+    }
     if(bundle.has(pathname))return route.fulfill({body:bundle.get(pathname),
       contentType:pathname.endsWith('.css')?'text/css':'text/javascript'});
     if(opts.failIce && pathname.endsWith('2k_enceladus.jpg'))return route.abort();
@@ -78,7 +82,7 @@ async function fixture([label,width,height],opts={}) {
   });
   await page.goto('http://cassini.test/');
   await page.waitForFunction(()=>window.launch);
-  assert.ok(!requests.some(q=>q.match(/textures|sky/)));
+  assert.ok(!requests.some(q=>q.match(/textures|sky|cassini-b.*\.bin/)));
   await page.evaluate(()=>window.launch());
   await page.waitForLoadState('networkidle');
   const snapshot=()=>page.evaluate(()=>window.mission.snapshot());
@@ -93,7 +97,9 @@ async function fixture([label,width,height],opts={}) {
   await painted();
   if(!opts.noGL){
     assert.equal(await page.locator('.e21-strip').isVisible(),false);
-    await shot('play');
+    assert.equal(await page.locator('.e21-reading').isVisible(),false);
+    if(!opts.failCraft)await page.waitForFunction(()=>window.mission.snapshot().marker?.hasModel);
+    await shot(opts.failIce?'missing-ice':opts.failCraft?'missing-orbiter':'play');
     await button('.lab-more-toggle');
     await painted();
   }
@@ -131,13 +137,30 @@ async function exercise(size){
   const [label,width,height]=size;
   const {page,snapshot,shot,painted,click,camera,errors,requests,touch}=await fixture(size);
   await shot('open');
+  const initial=await snapshot();
+  assert.equal(initial.mode,'crossing');
+  assert.equal(initial.utcMs,Date.parse('2015-10-28T15:22:29.541Z'));
+  assert.ok(initial.marker.hasModel && initial.marker.radius>12 && !initial.playing);
+  await click('tools');await painted();
+  const from=await snapshot();
+  assert.ok(await page.locator('.e21-handle').isVisible());
+  await drag(page,touch,from.marker,{x:width*.5,y:from.marker.y});
+  await painted();
+  const inPlume=await snapshot();
+  assert.ok(!inPlume.playing && Math.abs(inPlume.utcMs-initial.utcMs-12000)<700,'direct drag into plume');
+  assert.ok(inPlume.marker.x>from.marker.x+width*.1 && inPlume.marker.radius>from.marker.radius,'ship crosses, camera moves closer');
+  await shot('in-plume');
+  await drag(page,touch,inPlume.marker,from.marker);
+  await painted();
+  assert.ok(Math.abs((await snapshot()).utcMs-initial.utcMs)<300,'reverse drag');
+  await click('tools');await click('near');await painted();
   const first=await snapshot();
   assert.equal(first.utcMs,Date.parse('2015-10-28T15:22:41.541Z'));
   assert.equal(first.altitudeKm.toFixed(1),'48.7');
   assert.equal(first.reading.c2,36);
   assert.ok(first.marker.visible && first.utcMs===first.reading.utcMs+988);
   assert.equal(await page.locator('.e21-strip svg circle:not(.e21-sample)').count(),121);
-  assert.equal(await page.locator('.e21-marker i').isVisible(),true);
+  assert.equal(await page.locator('.e21-marker>i').isVisible(),false);
   const layout=await page.evaluate(()=>{
     const root=document.querySelector('#cassini-e21');
     return [...root.querySelectorAll('button,select,.e21-strip')].filter(e=>{
@@ -161,7 +184,7 @@ async function exercise(size){
   assert.ok(different(image,await surface())>width,'lit ice');
   if(label==='pc')await shot('night');
   await click('aid');await click('plume');
-  assert.ok(!requests.some(x=>x.includes('4k_enceladus')));
+  assert.equal(requests.filter(x=>x.includes('4k_enceladus')).length,touch?0:1);
   await camera('follow'); await painted();
   if(!touch) await page.waitForFunction(()=>window.mission.snapshot().resolution===4);
   await shot('follow');
@@ -171,20 +194,21 @@ async function exercise(size){
   await slider.press('End'); await painted();
   const end=await snapshot();
   assert.equal(end.utcMs,Date.parse('2015-10-28T15:25:42Z'));
-  assert.ok(await page.locator('.e21-marker i').isVisible());
+  assert.ok(await page.locator('.e21-marker>i').isVisible());
   await slider.press('Home');await painted();
   const start=await snapshot();
   assert.equal(start.utcMs,end.utcMs-360000);
-  assert.ok(await page.locator('.e21-marker i').isVisible());
+  assert.ok(await page.locator('.e21-marker>i').isVisible());
   await drag(page,touch,start.marker,end.marker);await painted();
   assert.ok(Math.abs((await snapshot()).utcMs-end.utcMs)<2500,'trajectory hit test');
   await click('near'); await painted();
   assert.equal((await snapshot()).utcMs,first.utcMs,'first tap after scrub');
   await camera('pole');await painted();
+  const pole=await snapshot(),poleImage=await surface();
   const anchor={x:Math.round(width*.35),y:Math.round(top+.26*(bottom-top))};
   await drag(page,touch,anchor,{x:anchor.x+65,y:anchor.y+32});await painted();
-  assert.notEqual((await snapshot()).az,first.az,'real orbit gesture');
-  assert.ok(different(image,await surface())>width,'real orbit pixels');
+  assert.notEqual((await snapshot()).az,pole.az,'real orbit gesture');
+  assert.ok(different(poleImage,await surface())>width,'real orbit pixels');
   await drag(page,touch,anchor,{x:anchor.x+23,y:anchor.y+17},true);
   if(!touch){
     await page.mouse.move(anchor.x,anchor.y);
@@ -228,16 +252,24 @@ async function exercise(size){
   await click('tools'); await painted();
   await click('probe'); await painted();
   assert.equal((await snapshot()).mode,'follow');
-  for (const i of [0,1,2]) {
-    const stop=page.locator('[data-fly="'+i+'"]');
-    if(touch) await stop.tap(); else await stop.click();
-    await painted();
-    const s=await snapshot();
-    assert.equal(s.mode,'pole');
-    assert.equal(s.utcMs,s.reading.utcMs);
-    assert.equal(await page.locator('.e21-probe strong').textContent(),String(s.reading.c2));
-    assert.equal(await stop.getAttribute('aria-pressed'),'true');
-  }
+  await click('probe');await painted();
+  assert.equal((await snapshot()).mode,'crossing');
+  await click('forward');
+  await page.waitForFunction(t=>window.mission.snapshot().utcMs>t+600,first.utcMs);
+  const next=await snapshot();
+  assert.ok(next.playing && next.utcMs<first.utcMs+14000,'continuous fly-through, not an endpoint cut');
+  await click('back');
+  await page.waitForFunction(t=>window.mission.snapshot().utcMs<t-100,next.utcMs);
+  await click('back');await painted();
+  const paused=await snapshot();
+  assert.equal(paused.playing,false);
+  await click('tools');await click('tools');
+  assert.equal((await snapshot()).utcMs,paused.utcMs,'preserve flight while using controls');
+  const point=paused.marker;
+  if(touch)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
+  await page.waitForFunction(()=>window.mission.snapshot().playing);
+  await click('forward');await painted();
+  assert.equal((await snapshot()).playing,false);
   await click('exit');await painted();
   assert.ok(await page.evaluate(()=>window.closedCount===1 && !!document.querySelector('#origin:focus') &&
     !document.querySelector('#cassini-e21') && document.body.style.overflow===''));
@@ -278,6 +310,18 @@ async function recovery(){
   assert.deepEqual(errors,[]);
   await page.close();
 
+  const modelFlags={failCraft:true};
+  const fallback=await fixture(sizes[2],modelFlags);
+  assert.equal((await fallback.snapshot()).marker.hasModel,false);
+  assert.ok(await fallback.page.locator('.e21-alert').isVisible());
+  modelFlags.failCraft=false;
+  await fallback.click('alert');
+  await fallback.page.waitForFunction(()=>window.mission.snapshot().marker.hasModel);
+  assert.equal(await fallback.page.locator('.e21-alert').isVisible(),false);
+  assert.deepEqual(fallback.errors,[]);
+  await fallback.click('exit');
+  await fallback.page.close();
+
   const noGL=await fixture(sizes[1],{noGL:true});
   assert.equal((await noGL.snapshot()).rendered,0);
   await noGL.shot('nogl');
@@ -286,7 +330,7 @@ async function recovery(){
   await noGL.click('exit');
   assert.deepEqual(noGL.errors,[]);
   await noGL.page.close();
-  console.log('map retry/context loss/abort/reopen/no WebGL pass');
+  console.log('map + model retry/context loss/abort/reopen/no WebGL pass');
 }
 
 try {

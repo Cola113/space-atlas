@@ -1,20 +1,20 @@
-import { createIcons, X, Info, Sun, Plus, Minus, RotateCcw, Play, Pause, Focus, Satellite, Orbit, Waves, Crosshair, Eclipse } from 'lucide';
+import { createIcons, X, Info, Sun, Plus, Minus, RotateCcw, Play, Pause, MoveHorizontal, Rewind, Focus, Satellite, Orbit, Waves, Crosshair, Eclipse } from 'lucide';
 import { loadCassiniE21, cassiniStateAt } from './cassini-e21.js';
 import { nearestReading, windowAt, utcLabel } from './cassini-geometry.js';
-import { attachGestures, missionCamera } from './cassini-camera.js';
+import { attachGestures, grabFlight, missionCamera } from './cassini-camera.js';
 import { createEncounter } from './cassini-scene.js';
 import './cassini.css';
 
-const icons={X,Info,Sun,Plus,Minus,RotateCcw,Play,Pause,Focus,Satellite,Orbit,Waves,Crosshair,Eclipse};
+const icons={X,Info,Sun,Plus,Minus,RotateCcw,Play,Pause,MoveHorizontal,Rewind,Focus,Satellite,Orbit,Waves,Crosshair,Eclipse};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const mark = `
   <canvas class="e21-sky" aria-hidden="true"></canvas>
-  <div class="e21-pad" tabindex="0" role="application" aria-label="绕行观察。方向键旋转，按住 Shift 平移，加减号变焦，Home 重置"></div>
+  <div class="e21-pad" tabindex="0" role="application" aria-label="拖动卡西尼号控制飞越，空格播放或暂停。方向键旋转，按住 Shift 平移，加减号变焦，Home 重置"></div>
   <header class="e21-head">
     <div class="e21-title">
       <div class="e21-micro"><b></b> CASSINI <em>/</em> E-21 <em>/</em> 2015.10.28</div>
-      <h1 id="e21-title">飞过冰泉</h1>
-      <p>土卫二南极 <span>·</span> 模拟镜头</p>
+      <h1 id="e21-title">飞过土卫二的冰泉</h1>
+      <p>卡西尼号放大示意 <span>·</span> 模拟镜头</p>
     </div>
     <div class="e21-options">
       <button class="e21-tools lab-more-toggle" aria-expanded="false">更多</button>
@@ -25,10 +25,8 @@ const mark = `
     </div>
   </header>
   <div class="e21-marker" hidden>
-    <i></i><b></b><span>CASSINI</span>
-    <button class="e21-probe" title="跟随卡西尼号" aria-label="跟随卡西尼号" aria-pressed="false">
-      <i data-lucide="satellite"></i><small>采样计数</small><strong></strong>
-    </button>
+    <i></i>
+    <span class="e21-handle" aria-hidden="true"><i data-lucide="move-horizontal"></i>拖动飞船</span>
   </div>
   <button class="e21-alert" hidden></button>
   <div class="e21-view-tools">
@@ -39,6 +37,7 @@ const mark = `
   <button class="e21-locate" hidden><i data-lucide="crosshair"></i><span></span></button>
   <aside class="e21-error" role="status"><strong>还原飞越轨迹…</strong><span></span></aside>
   <footer class="e21-desk">
+    <p class="e21-caption" role="status"></p>
     <div class="e21-stats">
       <div class="e21-time"><small>飞越时刻 · UTC</small><time></time></div>
       <div class="e21-alt"><small>参考面高度</small><strong></strong> <em>km</em></div>
@@ -55,18 +54,16 @@ const mark = `
     <div class="e21-actions">
       <div class="e21-playback">
         <button class="e21-play" aria-label="播放"><i data-lucide="play"></i><i data-lucide="pause"></i></button>
-        <select class="e21-rate" aria-label="播放倍率"><option value=".25">¼×</option><option value="1" selected>1×</option><option value="5">5×</option><option value="15">15×</option></select>
+        <select class="e21-rate" aria-label="播放倍率"><option value="-4">−4×</option><option value=".25">¼×</option><option value="1" selected>1×</option><option value="4">4×</option><option value="5">5×</option><option value="15">15×</option></select>
         <button class="e21-near" title="回到最近点"><i data-lucide="focus"></i>最近点</button>
       </div>
       <div class="e21-encounter" role="group" aria-label="卡西尼号飞越">
-        ${['飞近','穿过冰泉','飞远'].map((label,i)=>`<button data-fly="${i}">
-          <svg viewBox="0 0 64 24" aria-hidden="true">
-            <path d="M2 18L62 6" fill="none" stroke="currentColor" stroke-width="1.4"/>
-            <path d="M19 0a15 10 0 0 0 28 0" fill="#7793ad"/>
-            <circle cx="${9+i*23}" cy="${16.5-i*4.6}" r="4.5" fill="currentColor" stroke="#0c2034" stroke-width="1.5"/>
-          </svg>${label}</button>`).join('')}
+        <button class="e21-back lab-play-target" data-fly="0"><i data-lucide="rewind"></i><i data-lucide="pause"></i><span>倒放</span></button>
+        <button class="e21-forward lab-play-target" data-fly="1"><i data-lucide="play"></i><i data-lucide="pause"></i><span>穿过冰泉</span></button>
+        <button class="e21-probe" aria-pressed="false"><i data-lucide="satellite"></i><span>跟着飞</span></button>
       </div>
       <div class="e21-cameras" role="group" aria-label="镜头">
+        <button data-view="crossing"><i data-lucide="waves"></i>冰泉</button>
         <button data-view="pole"><i data-lucide="orbit"></i>南极</button>
         <button data-view="follow"><i data-lucide="satellite"></i>跟随</button>
         <button data-view="saturn" title="土星同框"><i data-lucide="eclipse"></i>土星</button>
@@ -79,13 +76,16 @@ const mark = `
     <header><h2 id="e21-info-title">怎样看这次飞越</h2><button aria-label="关闭说明" autofocus><i data-lucide="x"></i></button></header>
     <div class="e21-notes">
       <p>2015 年 10 月 28 日，卡西尼号穿过土卫二南极的冰粒与水汽。此时南极正值冬夜，打开「暗面提亮」可辨认冰壳，不会改变太阳照射方向。</p>
-      <h3>从最近点开始</h3>
-      <p>拖动时间尺，或在非跟随镜头中沿轨迹拖动。金线是已飞过的路段，虚线是后续轨迹。点「跟随」以探测器为中心转动，点「全程」看六分钟的完整路线。「土星」让你从模拟视角看土星与冰羽同框；从土卫二附近看，土星环几乎只有细细一线。单指或左键旋转，双指或右键平移，捏合或滚轮缩放。空格播放，时间尺上用方向键微调。</p>
+      <h3>拖动飞船，来回穿过冰泉</h3>
+      <p>点飞船或「穿过冰泉」向前飞，点「倒放」沿原路回看。近掠片段以四倍速度播放。也能直接拖动飞船，或点「跟着飞」换个角度。</p>
+      <p>在「更多」里拖动时间尺，或在非跟随镜头中沿轨迹拖动。金线是已飞过的路段，虚线是后续轨迹。点「跟随」以探测器为中心转动，点「全程」看六分钟的完整路线。「土星」让你从模拟视角看土星与冰羽同框；从土卫二附近看，土星环几乎只有细细一线。单指或左键旋转，双指或右键平移，捏合或滚轮缩放。空格播放，时间尺上用方向键微调。</p>
+      <h3>飞船为什么要穿过冰泉？</h3>
+      <p>这样就能直接采样，不必钻进冰壳。科学家在这次飞越采集的气体里发现了氢气。这是任务团队后来的分析结果，不是从下面这组读数推断出来的。</p>
       <h3>蓝点是独立采样，不连成线</h3>
       <p>蓝圈标出时间最接近的采样，金色菱形表示当前时刻。点右侧读数可跳到蓝圈，也可以用左右键逐笔查看。</p>
       <p>每一点是质谱仪 INMS 在 CSN 模式下、质荷比 18 的一笔 C2 原始计数。样点间没有数据，不能从读数直接认定成分、气体浓度或喷发强度。</p>
       <h3>轨迹与示意的边界</h3>
-      <p>位置、太阳和土星方向取自任务后重建的 SPICE 轨迹，未加光行时修正。高度是到任务三轴参考椭球的最短距离，不是离山峰的高度；速度取相对土卫二的惯性速率。画面未使用机载相机或姿态数据，光点只标位置，飞船图标只用来切换镜头，不按比例显示。</p>
+      <p>位置、太阳和土星方向取自任务后重建的 SPICE 轨迹，未加光行时修正。高度是到任务三轴参考椭球的最短距离，不是离山峰的高度；速度取相对土卫二的惯性速率。飞船模型取自 NASA 的卡西尼号 B 版，已与惠更斯号分离，未绘制隔热毯。机身和冰粒均放大显示，飞船姿态、配色、补光与镜头均为示意，并非实拍或姿态测量。</p>
       <p>冰羽参照八处历史喷口的位置和方向，颗粒、扩散、速度和亮度为演示，不反映当天哪一处正在喷发。冰壳沿用卡西尼号多波段彩色拼接图，局部阴影随图保留。星点取自 HYG 星表，银河底色为图鉴绘制。</p>
       <nav aria-label="原始资料"></nav>
     </div>
@@ -182,8 +182,10 @@ export async function openCassini({signal:caller,onClose}={}) {
   root.innerHTML=mark;
   createIcons({root,icons,attrs:{'aria-hidden':'true'}});
   const $=s=>root.querySelector('.e21-'+s);
-  const rig=missionCamera([data.startMs,data.endMs].map(t=>cassiniStateAt(data,t).position));
-  let utcMs=data.closestMs, playing=false, detail=false, aid=true, plume=true;
+  const rig=missionCamera([data.startMs,data.endMs].map(t=>cassiniStateAt(data,t).position),cassiniStateAt(data,data.closestMs).position);
+  const approach=data.closestMs-12000,departure=data.closestMs+14000;
+  let utcMs=approach,playing=false,detail=false,aid=true,plume=true;
+  let target=null,handled=false;
   let scene=null, rendered=0, last=null, task=0, marker=null, resolution=0;
   let bounds, reading=null, fraction=0;
   const guide=$('guide'), strip=$('strip');
@@ -211,14 +213,47 @@ export async function openCassini({signal:caller,onClose}={}) {
     dispose();
     onClose?.();
   }
-  function play(next) {
-    if(next && utcMs===data.endMs) utcMs=data.startMs;
+  function play(next,stop=null) {
+    if(next && stop===null){
+      const forward=Number($('rate').value)>0;
+      if(forward && utcMs===data.endMs)utcMs=data.startMs;
+      if(!forward && utcMs===data.startMs)utcMs=data.endMs;
+    }
     playing=next && Boolean(scene);
+    target=playing?stop:null;
     fraction=0;
     last=null;
     $('play').classList.toggle('playing',playing);
     $('play').setAttribute('aria-label',playing?'暂停':'播放');
     requestDraw();
+  }
+  function fly(direction) {
+    handled=true;
+    if(playing && Math.sign(Number($('rate').value))===direction) {
+      play(false);
+      return;
+    }
+    if(!['crossing','follow'].includes(rig.mode) || $('marker').hidden)setView('crossing');
+    $('rate').value=String(4*direction);
+    play(true,direction>0?departure:approach);
+  }
+  function toggleFlight() {
+    if(playing || root.hasAttribute('data-tools'))play(!playing);
+    else fly(utcMs>=departure?-1:1);
+  }
+  function grab(x,y) {
+    if(!marker || $('marker').hidden || !['crossing','follow'].includes(rig.mode))return null;
+    const distance=Math.hypot(x-marker.x,y-marker.y);
+    const handle=$('handle').getBoundingClientRect();
+    const onLabel=handle.width && x>=handle.left && x<=handle.right && y>=handle.top && y<=handle.bottom;
+    if(!onLabel && distance>Math.max(32,marker.radius*1.13))return null;
+    const wasPlaying=playing;
+    handled=true;
+    play(false);
+    return {
+      at:grabFlight(rig,data,utcMs,approach,departure,bounds.width),
+      tap:()=>{if(!wasPlaying)toggleFlight();},
+    };
   }
   function seek(when) {
     play(false);
@@ -239,6 +274,8 @@ export async function openCassini({signal:caller,onClose}={}) {
   function setView(mode){
     rig.reset(mode);
     $('probe').setAttribute('aria-pressed',String(mode==='follow'));
+    $('probe').querySelector('span').textContent=mode==='follow'?'看全景':'跟着飞';
+    root.dataset.camera=mode;
     $('hint').textContent=mode==='follow'?'拖动画面旋转 · 拖动时间尺调时':'拖动画面旋转 · 拖动轨迹调时';
     for (const button of root.querySelectorAll('[data-view]'))
       button.setAttribute('aria-pressed',String(button.dataset.view===mode));
@@ -247,18 +284,26 @@ export async function openCassini({signal:caller,onClose}={}) {
   function updateClock() {
     const state=cassiniStateAt(data,utcMs);
     reading=nearestReading(data.samples,utcMs);
-    if (root.dataset.labPlayState!==String(utcMs)) {
-      root.dataset.labPlayState=String(utcMs);
-      const count=$('probe').querySelector('strong');
-      if (count.textContent!==String(reading.c2)) {
-        count.textContent=reading.c2;
-        $('probe').setAttribute('aria-label','跟随卡西尼号，采样计数 '+reading.c2);
+    // Keep the chosen destination stable across expanding/collapsing the
+    // instruments while the separate simulation clock is still in motion.
+    const choice=String(target??utcMs);
+    if(root.dataset.labPlayState!==choice)root.dataset.labPlayState=choice;
+    const direction=playing?Math.sign(Number($('rate').value)):0;
+    const t=(utcMs-data.closestMs)/1000;
+    const caption=!plume?'喷流已隐藏，可在「更多」里重新打开':
+      t< -5?'冰粒和水汽从南极的冰缝里喷向太空':
+      t<7?'飞船穿过冰泉，仪器采集喷出的气体':'科学家在这次采集的气体里发现了氢气';
+    if($('caption').textContent!==caption)$('caption').textContent=caption;
+    const buttons=[['back',-1,utcMs<=approach,'倒放'],['forward',1,utcMs>=departure,'穿过冰泉']];
+    for(const [name,dir,atEnd,label] of buttons){
+      const button=$(name),active=direction===dir;
+      const text=active?'暂停':label;
+      const disabled=atEnd && !active;
+      if(button.disabled!==disabled)button.disabled=disabled;
+      if(button.getAttribute('aria-pressed')!==String(active)){
+        button.setAttribute('aria-pressed',String(active));
+        button.querySelector('span').textContent=text;
       }
-      stops.forEach(({button,sample})=>{
-        const selected=sample===reading;
-        button.setAttribute('aria-pressed',String(selected));
-        button.classList.toggle('lab-play-target',!selected);
-      });
     }
     $('time').querySelector('time').textContent=utcLabel(utcMs,bounds?.width>=880?3:1);
     $('alt').querySelector('strong').textContent=state.altitudeKm.toFixed(1);
@@ -275,13 +320,17 @@ export async function openCassini({signal:caller,onClose}={}) {
       const elapsed=Math.max(0,now-last);
       const step=elapsed*Number($('rate').value)+fraction;
       fraction=step-Math.floor(step);
-      utcMs=Math.min(data.endMs,utcMs+Math.floor(step));
-      if(utcMs===data.endMs)play(false);
+      const forward=Number($('rate').value)>0;
+      const end=target??(forward?data.endMs:data.startMs);
+      utcMs=(forward?Math.min:Math.max)(end,utcMs+Math.floor(step));
+      if(utcMs===end)play(false);
       adjustWindow();
     }
     last=now;
     const state=updateClock();
-    marker=scene.draw(state,rig.view(state.position),aid,plume);
+    marker=scene.draw(state,rig.view(state.position),aid,plume,root.hasAttribute('data-tools'));
+    if(root.dataset.orbiter!==String(marker.hasModel))root.dataset.orbiter=String(marker.hasModel);
+    refreshAlert();
     const {x,y,visible}=marker;
     const behindTools=x>bounds.toolsLeft-10 && y>bounds.toolsTop-10 && y<bounds.toolsBottom+10;
     const onScreen=visible && !behindTools && x>15 && x<bounds.width-15 &&
@@ -290,9 +339,16 @@ export async function openCassini({signal:caller,onClose}={}) {
     symbol.hidden=!onScreen;
     if(onScreen){
       symbol.style.transform=`translate3d(${x}px,${y}px,0)`;
-      const compact=!root.hasAttribute('data-tools');
-      symbol.classList.toggle('left',x>bounds.toolsLeft-(compact?140:97));
-      symbol.classList.toggle('above',y>bounds.bottom-(compact?64:49));
+      const offset=Math.round(marker.radius*1.1)+10;
+      const top=y+offset+31<bounds.bottom?offset:-offset-31;
+      const handle=$('handle');
+      handle.hidden=handled || playing || root.hasAttribute('data-tools') || !marker.hasModel
+        || rig.mode!=='crossing' || y+top<bounds.top;
+      symbol.classList.toggle('pin',!marker.hasModel || marker.radius<14);
+      if(!handle.hidden) {
+        handle.style.top=top+'px';
+        handle.style.left=(clamp(x,60,bounds.width-60)-x)+'px';
+      }
     }
     $('locate').hidden=onScreen;
     $('locate').querySelector('span').textContent=visible?'探测器在画面外 · 跟随':'探测器不可见 · 跟随';
@@ -315,10 +371,15 @@ export async function openCassini({signal:caller,onClose}={}) {
     updateClock();
     requestDraw();
   }
+  function refreshAlert() {
+    const alert=$('alert');
+    const message=scene?.craftFailed?'飞船模型未加载 · 重试':resolution<0?'冰面贴图未加载 · 重试':'';
+    if(alert.textContent!==message)alert.textContent=message;
+    alert.hidden=!message;
+  }
   function textureState(value) {
     resolution=value;
-    $('alert').textContent=value<0?'冰面贴图未加载 · 重试':'';
-    $('alert').hidden=value>=0;
+    refreshAlert();
   }
   function snapshot() {
     const {speedKmS,altitudeKm,position}=cassiniStateAt(data,utcMs);
@@ -326,20 +387,12 @@ export async function openCassini({signal:caller,onClose}={}) {
       speedKmS,position,...rig.snapshot(),bounds,saturnMaps:scene?.saturnMaps};
   }
   const timeline=initTimeline(strip,data,signal,seek);
-  const peak=data.samples.reduce((a,b)=>a.c2>=b.c2?a:b);
-  // Three actual INMS observations, each with its own position along
-  // the SPICE trajectory. Don't interpolate gaps in the counts.
-  const stops=[-18000,0,18000].map((offset,i)=>{
-    const button=root.querySelector(`[data-fly="${i}"]`);
-    const sample=nearestReading(data.samples,peak.utcMs+offset);
-    button.addEventListener('click',()=>{
-      seek(sample.utcMs);
-      setView('pole');
-    },{signal});
-    return {button,sample};
-  });
   const click=(name,handler)=>$(name).addEventListener('click',handler,{signal});
   const sources=[...data.sources,
+    {label:'这次飞越发现了什么',credit:'NASA/JPL · 2017',
+      url:'https://www.jpl.nasa.gov/news/nasa-missions-provide-new-insights-into-ocean-worlds-in-our-solar-system/'},
+    {label:'卡西尼号 B 版模型',credit:'Michael Oberle · NASA/JPL/Solar System Simulator',
+      url:'https://science.nasa.gov/3d-resources/cassini-huygens-b/'},
     {label:'冰壳拼图 PIA18435',credit:'NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute',
       url:'https://science.nasa.gov/photojournal/color-maps-of-enceladus-2014/'},
     {label:'喷口与方向',credit:'Tenishev 等，2014 · 表 2',url:'https://doi.org/10.1002/2014JE004700'}];
@@ -349,7 +402,10 @@ export async function openCassini({signal:caller,onClose}={}) {
   root.addEventListener('close',close,{signal});
   caller?.addEventListener('abort',dispose,{once:true,signal});
   click('exit',close);
-  click('probe',()=>setView(rig.mode==='follow'?'pole':'follow'));
+  click('probe',()=>{handled=true;setView(rig.mode==='follow'?'crossing':'follow');});
+  click('forward',()=>fly(1));
+  click('back',()=>fly(-1));
+  $('rate').addEventListener('change',()=>{target=null;requestDraw();},{signal});
   function showTools(open) {
     root.toggleAttribute('data-tools',open);
     $('tools').setAttribute('aria-expanded',String(open));
@@ -379,13 +435,21 @@ export async function openCassini({signal:caller,onClose}={}) {
   });
   click('aid',()=>{aid=!aid;$('aid').setAttribute('aria-pressed',String(aid));requestDraw();});
   click('plume',()=>{plume=!plume;$('plume').setAttribute('aria-pressed',String(plume));requestDraw();});
-  click('alert',()=>{textureState(0);scene?.loadIce();});
+  click('alert',()=>{
+    if(scene?.craftFailed) {
+      void scene.loadCraft();
+      refreshAlert();
+    } else {
+      textureState(0);
+      void scene?.loadIce();
+    }
+  });
   for (const button of root.querySelectorAll('[data-view]'))
     button.addEventListener('click',()=>setView(button.dataset.view),{signal});
   root.addEventListener('keydown',e=>{
     if(guide.open)return;
     if(e.key===' ' && !e.repeat && !e.target.closest('button,select')){
-      e.preventDefault(); play(!playing);
+      e.preventDefault(); toggleFlight();
     }
   },{signal});
   document.addEventListener('visibilitychange',()=>{last=null;if(!document.hidden)requestDraw();},{signal});
@@ -393,6 +457,7 @@ export async function openCassini({signal:caller,onClose}={}) {
   function failed() {
     play(false);
     scene?.dispose();scene=null;
+    if(!rendered)utcMs=data.closestMs;
     for(const name of ['view-tools','marker','locate','alert','pad','sky']) $(name).hidden=true;
     for(const button of root.querySelectorAll('.e21-aid,.e21-plume,.e21-play,.e21-rate,.e21-cameras button'))
       button.disabled=true;
@@ -408,7 +473,7 @@ export async function openCassini({signal:caller,onClose}={}) {
     document.body.append(root);
     root.showModal();
     root.focus({preventScroll:true});
-    setView('pole');
+    setView('crossing');
     updateClock();
     try {
       scene=createEncounter($('sky'),data,requestDraw,textureState,signal);
@@ -417,7 +482,7 @@ export async function openCassini({signal:caller,onClose}={}) {
       failed();
     }
     if(scene){
-      attachGestures($('pad'),rig,scene,seek,requestDraw,signal);
+      attachGestures($('pad'),rig,scene,seek,requestDraw,signal,grab);
       $('sky').addEventListener('webglcontextlost',failed,{signal,once:true});
       $('error').hidden=true;
     }

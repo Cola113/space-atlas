@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { cassiniStateAt, loadCassiniE21 } from '../src/missions/cassini-e21.js';
 import { JETS, toView, jetBasis, behindIce, nearestReading, windowAt, utcLabel } from '../src/missions/cassini-geometry.js';
-import { missionCamera } from '../src/missions/cassini-camera.js';
+import { missionCamera, grabFlight } from '../src/missions/cassini-camera.js';
 
 const data=await loadCassiniE21();
 const at=t=>cassiniStateAt(data,t);
@@ -76,4 +76,41 @@ test('E-21 free camera maintains independent focus and ice occlusion rather than
   assert.ok(rig.view(pass.position).center.equals(rig.view(step).center));
   rig.dolly(1e6);
   assert.ok(rig.view(pass.position).eye.length()>=261.99);
+});
+
+test('E-21 drags follow the projected craft, including camera motion and a reverse pass',()=>{
+  const start=data.closestMs-12000,end=data.closestMs+14000;
+  for(const [width,height,safe] of [[1440,900,670],[390,844,660],[640,360,227]]){
+    const rig=missionCamera(ends,pass.position);
+    rig.resize(width,height,safe);
+    rig.reset('crossing');
+    const camera=new PerspectiveCamera(38,width/height,.8,75000);
+    const screen=time=>{
+      const {position}=at(time);
+      const {eye,center,up}=rig.view(position);
+      assert.equal(behindIce(eye,toView(position),data.radii),false);
+      camera.position.copy(eye);
+      camera.up.copy(up);
+      camera.lookAt(center);
+      camera.updateMatrixWorld();
+      const point=toView(position).project(camera);
+      return {x:point.x*width/2,y:-point.y*height/2};
+    };
+    const a=screen(start),b=screen(end);
+    assert.ok(a.x< -width*.15 && b.x>width*.15);
+    const forward=grabFlight(rig,data,start,start,end,width);
+    const backward=grabFlight(rig,data,end,start,end,width);
+    let previous=-Infinity;
+    for(let time=start;time<end;time+=137){
+      const p=screen(time);
+      assert.ok(p.x>previous,'the ship must not double back in projection');
+      previous=p.x;
+      assert.ok(Math.abs(forward(p.x-a.x,p.y-a.y)-time)<2);
+      assert.ok(Math.abs(backward(p.x-b.x,p.y-b.y)-time)<2);
+    }
+    rig.reset('follow');
+    const scrub=grabFlight(rig,data,data.closestMs,start,end,width);
+    assert.equal(scrub(width,0),end);
+    assert.equal(scrub(-width,0),start);
+  }
 });
