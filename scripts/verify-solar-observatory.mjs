@@ -105,6 +105,8 @@ try {
         assert.equal(await page.locator(".lab-guide:visible").count(),0,experiment+" still shows the old guide");
         const state = page.locator("[data-lab-play-state]:visible");
         await state.waitFor({timeout:30000});
+        const more = state.locator(".lab-more-toggle:visible").first();
+        assert.equal(await more.getAttribute("aria-expanded"), "false", experiment + " opens on the full control panel");
         const selector = '.lab-play-target:not(:disabled):not([aria-pressed="true"]):not([aria-selected="true"])';
         async function play() {
           const targets=state.locator(selector + ":visible");
@@ -130,6 +132,12 @@ try {
         await play();
         await page.screenshot({ path:join(output,id+"-"+experiment+"-after.png"), animations:"disabled" });
         await play();
+        const chosen = await state.getAttribute("data-lab-play-state");
+        if (touch) await more.tap(); else await more.click();
+        assert.equal(await more.getAttribute("aria-expanded"), "true", experiment + " controls cannot be recovered");
+        if (touch) await more.tap(); else await more.click();
+        assert.equal(await more.getAttribute("aria-expanded"), "false");
+        assert.equal(await state.getAttribute("data-lab-play-state"), chosen, experiment + " lost the choice when using the More panel");
         await page.keyboard.press("Escape");
         await dialog.waitFor({ timeout:25000 });
         const after = await page.evaluate(() => {

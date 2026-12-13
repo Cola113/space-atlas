@@ -127,6 +127,10 @@ async function exercise(view, width, height, touch) {
     }
     await open();
     const frozen = await scene(page);
+    // The default view keeps model controls out of the way. Open the real
+    // advanced panel before checking the detailed measurements and gestures.
+    await click('#sky-lab-dialog .lab-more-toggle[aria-expanded="false"]');
+    await wait();
     if (server && lab === 'mars-loop') await page.waitForFunction(() => window.trial.lab.snapshot().stars > 1000);
     if (server && lab === 'venus-phases') await page.waitForFunction(() => window.trial.lab.snapshot().clouds);
     const initial = await capture();
