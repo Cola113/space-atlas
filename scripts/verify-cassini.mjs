@@ -91,6 +91,12 @@ async function fixture([label,width,height],opts={}) {
   if(opts.noGL) await page.waitForSelector('.e21-error');
   else await page.waitForFunction(()=>window.mission.snapshot().rendered>0 && window.mission.snapshot().resolution!==0);
   await painted();
+  if(!opts.noGL){
+    assert.equal(await page.locator('.e21-strip').isVisible(),false);
+    await shot('play');
+    await button('.lab-more-toggle');
+    await painted();
+  }
   return {page,snapshot,click,camera,shot,painted,errors,requests,touch};
 }
 
@@ -219,6 +225,19 @@ async function exercise(size){
   assert.ok(await page.locator('.e21-guide button').isVisible());
   await page.keyboard.press('Escape');await painted();
   assert.ok(await page.locator('#cassini-e21').isVisible());
+  await click('tools'); await painted();
+  await click('probe'); await painted();
+  assert.equal((await snapshot()).mode,'follow');
+  for (const i of [0,1,2]) {
+    const stop=page.locator('[data-fly="'+i+'"]');
+    if(touch) await stop.tap(); else await stop.click();
+    await painted();
+    const s=await snapshot();
+    assert.equal(s.mode,'pole');
+    assert.equal(s.utcMs,s.reading.utcMs);
+    assert.equal(await page.locator('.e21-probe strong').textContent(),String(s.reading.c2));
+    assert.equal(await stop.getAttribute('aria-pressed'),'true');
+  }
   await click('exit');await painted();
   assert.ok(await page.evaluate(()=>window.closedCount===1 && !!document.querySelector('#origin:focus') &&
     !document.querySelector('#cassini-e21') && document.body.style.overflow===''));

@@ -77,6 +77,10 @@ try {
     await capture('map');
     assert.deepEqual(requests.filter(s=>s.includes('three-forks')).map(x=>x.split('/').at(-1)).sort(),
       ['orbital.webp','watson-10.webp']);
+    await click(page.locator('.tf-pin').first());
+    assert.equal((await state()).station,1);
+    await click('.lab-more-toggle');
+    await page.waitForSelector('.tf-footer');
     for (const mode of ['route','tube']) {
       if (mode==='tube') {await click('[data-map="tube"]'); await capture('tubes');}
       assert.equal((await state()).mode,mode);
@@ -163,6 +167,7 @@ try {
     await click('#open');
     await page.waitForSelector('.tf-map-status');
     await page.waitForSelector('.tf-photo em');
+    await click('.lab-more-toggle');
     await click('[data-map="tube"]');
     await page.waitForFunction(()=>lab.snapshot().mode==='route');
     await click('.tf-prev');

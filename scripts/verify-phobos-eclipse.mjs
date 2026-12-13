@@ -12,9 +12,10 @@ await verifyLab('phobos', 'openPhobosEclipse', async ({ page, press, shot, check
   const camera = () => view.evaluate(el => [el.dataset.heading, el.dataset.pitch, el.dataset.magnification]);
   const exposed = async suffix => {
     const buffer = await shot(suffix);
+    // Include the upper edge of the fully exposed disc at the closer framing.
     const { data } = await sharp(buffer).extract({
-      left: Math.floor(width / 2 - height * .13), top: Math.floor(height * (width < height ? .25 : .2)),
-      width: Math.floor(height * .26), height: Math.floor(height * .34),
+      left: Math.floor(width / 2 - height * .13), top: Math.floor(height * .17),
+      width: Math.floor(height * .26), height: Math.floor(height * .38),
     }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     let pixels = 0;
     for (let i = 0; i < data.length; i += 3)
@@ -36,6 +37,8 @@ await verifyLab('phobos', 'openPhobosEclipse', async ({ page, press, shot, check
   assert.equal(await canvas.evaluate(c => c === document.querySelector('.surface-canvas canvas')), true);
   const total = await exposed('totality');
   assert.ok(total < sliver * .03, name + ': unexpected light during totality: ' + total);
+  await press('.lab-more-toggle');
+  await checkControls('.phobos-eclipse button, .phobos-eclipse input');
   await press(action('next'));
   await waitTime('00:39:01');
   await press(action('back'));

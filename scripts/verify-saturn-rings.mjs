@@ -72,6 +72,13 @@ async function check(phone) {
     assert.ok(!urls.some(u=>/rings|ring-tau|saturn.jpg/.test(u)));
     await act('#launch');
     await page.waitForFunction(()=>window.lab?.snapshot().texture, null, {timeout:12000});
+    await shot(phone ? 'phone-play':'desktop-play');
+    await act('[data-ring="B 环"]');
+    assert.ok((await state()).transmission<.001);
+    await act('[data-ring="恩克缝"]');
+    assert.ok((await state()).transmission>.98);
+    await act('.lab-more-toggle');
+    await act('[data-action=reset]');
     await shot(phone ? 'phone':'desktop');
     const init=await state();
     assert.equal(init.view,'rings');
