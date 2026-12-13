@@ -1,6 +1,6 @@
 # 观测实验室
 
-在太阳系场景顶部点 **实验室**。十项体验各自按需加载：打开目录不会加载实验，浏览太阳系不会加载目录。实验自己的时间与主场景分离；关闭回到目录，关闭目录再继续原观测。毅力号的「回望地面」是例外，它明确切换到已有三岔口观测点。
+在太阳系场景顶部点 **实验室**，从十张图片选一项。首屏直接呈现实物、站点或可点的图形；每次点击改变真实的场景状态，而不是推进教程。详细参数、仪器记录和来源可在各自的工具或资料中找回。十项体验各自按需加载：打开目录不会加载实验，浏览太阳系不会加载目录或缩略图。实验自己的时间与主场景分离；关闭回到目录，关闭目录再继续原观测。毅力号的「回望地面」是例外，它明确切换到已有三岔口观测点。
 
 | 实验 | 控制与数据边界 |
 | --- | --- |
@@ -17,4 +17,4 @@
 
 验证使用实际 Windows Edge、独立浏览器上下文和桌面、触屏竖屏、短横屏视口。触屏是浏览器仿真，不等同于真机帧率。各实验保留独立专项验证与数据出处；统一入口另外验收切换、静态资源、焦点、日期和显示状态。
 
-本地检查：先运行 npm run build -- --manifest 并在回环地址启动生产预览。将 ATLAS_LAB_IDS 设为 cassini,phobos,rings,samples,mars-loop,jupiter,echo,earth-eclipse,venus,analemma 后运行 node scripts/verify-solar-observatory.mjs。脚本在可用时检查实际构建清单中的十个懒模块，而非仅匹配源文件名。
+本地检查：先运行 npm run build -- --manifest 并在回环地址启动生产预览。将 ATLAS_LAB_IDS 设为 cassini,phobos,rings,samples,mars-loop,jupiter,echo,earth-eclipse,venus,analemma 后运行 node scripts/verify-solar-observatory.mjs。脚本检查首屏的大目标、连续两次可玩互动、真实模型状态变化、缩略图解码、返回后恢复日期/焦点和构建清单中的十个懒模块。

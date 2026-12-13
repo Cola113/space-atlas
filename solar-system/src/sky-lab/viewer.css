@@ -248,7 +248,6 @@
   #sky-lab-dialog h2 { font-size: 17px; }
 }
 
-#sky-lab-dialog .sl-head:has(.sl-info[aria-expanded=true]) .lab-guide { display:none; }
 #sky-lab-dialog .sl-heading { flex-shrink:0; }
 @media (max-height:500px) and (min-width:540px) {
   #sky-lab-dialog .sl-head { gap:8px; }

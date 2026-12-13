@@ -43,10 +43,7 @@ try {
     const dialog = page.getByRole("dialog", { name:"观测实验室" });
     await dialog.waitFor();
     assert.equal(await dialog.locator(".observatory-card:visible").count(), 10);
-    assert.equal(await dialog.getByRole("button", {name:"全部",exact:true}).getAttribute("aria-pressed"), "true");
-    await dialog.getByRole("button", {name:"档案",exact:true}).click();
-    assert.equal(await dialog.locator(".observatory-card:visible").count(), 2);
-    await dialog.getByRole("button", {name:"全部",exact:true}).click();
+    assert.equal(await dialog.locator(".observatory-select,.observatory-summary").count(), 0, "Catalogue adds instructions instead of showing a simple set of choices");
     const thumbnails = dialog.locator(".observatory-card img");
     assert.equal(await thumbnails.count(), 10);
     for (const thumbnail of await thumbnails.all()) {
@@ -87,7 +84,7 @@ try {
     // Only the catalogue itself should be loaded here, not a mission payload.
     assert.ok(!requests.some(url => experimentAssets.includes(requestedPath(url))), "A built experiment chunk loaded when merely browsing the catalogue");
     assert.ok(!requests.some(url=>/(?:mars-samples|cassini-e21|saturn-rings|mars-echo|venus-phases|eclipse-2027|sky-lab)/i.test(url)), requests.join("\n"));
-    console.log(id + " picker, filter, paused clock, focus & lazy requests passed");
+    console.log(id + " picker, thumbnails, paused clock, focus & lazy requests passed");
     if (requested.length) {
       // Stop the shared clock before switching experiments. Their own model
       // clocks may move, but the saved orbital view must not.
@@ -105,29 +102,34 @@ try {
         await page.waitForFunction(() => Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
           .some(el => el.id !== 'observatory-dialog' && el.getBoundingClientRect().width > 80), null, { timeout:45000 });
         if (experiment === "jupiter") await page.locator('.jupiter-lab[data-ready="true"]').waitFor({ timeout:30000 });
-        const guide = page.locator(".lab-guide:visible");
-        const action = guide.locator(".lab-guide-action");
-        const result = guide.locator(".lab-guide-result");
-        await action.waitFor({timeout:30000});
-        assert.equal(await guide.count(), 1, experiment + " has no clear first step");
-        assert.ok((await guide.innerText()).trim().length > 10, experiment + " has no useful instruction");
-        assert.ok((await action.innerText()).trim().length > 1, experiment + " action is not named");
-        const fullyVisible = await action.evaluate(el => {
-          const b = el.getBoundingClientRect();
-          const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-          return b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1
-            && el.contains(document.elementFromPoint(cx,cy));
-        });
-        assert.ok(fullyVisible, experiment + " has no unobstructed first step on entry in " + id);
+        assert.equal(await page.locator(".lab-guide:visible").count(),0,experiment+" still shows the old guide");
+        const state = page.locator("[data-lab-play-state]:visible");
+        await state.waitFor({timeout:30000});
+        const selector = '.lab-play-target:not(:disabled):not([aria-pressed="true"]):not([aria-selected="true"])';
+        async function play() {
+          const targets=state.locator(selector + ":visible");
+          const positions=await targets.evaluateAll(els=>els.map(el=>{
+            const b=el.getBoundingClientRect(), cx=b.left+b.width/2, cy=b.top+b.height/2;
+            return b.width>=40 && b.height>=40 && b.left>=0 && b.top>=0 && b.right<=innerWidth+1 && b.bottom<=innerHeight+1
+              && el.contains(document.elementFromPoint(cx,cy));
+          }));
+          const index=positions.indexOf(true);
+          assert.ok(index>=0,experiment+" has no on-screen playable target in "+id);
+          const action=targets.nth(index);
+          const text=await action.evaluate(el=>el.getAttribute('aria-label') || el.innerText.trim() || el.getAttribute('title'));
+          assert.ok(text,experiment+" has an unnamed target");
+          const previous=await state.getAttribute("data-lab-play-state");
+          assert.ok(previous !== null && previous !== "",experiment+" has no initialized visual state");
+          if(touch) await action.tap(); else await action.click();
+          await page.waitForFunction(previous=>{
+            const s=[...document.querySelectorAll("[data-lab-play-state]")].find(el=>el.checkVisibility());
+            return s?.dataset.labPlayState && s.dataset.labPlayState!==previous;
+          },previous,{timeout:18000});
+        }
         await page.screenshot({ path:join(output,id+"-"+experiment+".png"), animations:"disabled" });
-        const beforeResult = await result.textContent();
-        if (touch) await action.tap(); else await action.click();
-        await result.waitFor({timeout:20000});
-        await page.waitForFunction(previous => {
-          const node = document.querySelector(".lab-guide-result");
-          return node?.textContent.trim() && node.textContent !== previous;
-        }, beforeResult, {timeout:25000});
+        await play();
         await page.screenshot({ path:join(output,id+"-"+experiment+"-after.png"), animations:"disabled" });
+        await play();
         await page.keyboard.press("Escape");
         await dialog.waitFor({ timeout:25000 });
         const after = await page.evaluate(() => {
@@ -138,7 +140,7 @@ try {
       }
       await dialog.getByRole("button",{name:"关闭观测实验室"}).click();
       assert.deepEqual(errors, []);
-      console.log(id + " guided first actions, result feedback & saved solar view passed for " + requested.length);
+      console.log(id + " two direct interactions & saved solar view passed for " + requested.length);
     }
     await context.close();
   }

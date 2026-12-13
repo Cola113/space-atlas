@@ -10,33 +10,30 @@ const modules = import.meta.glob([
 ]);
 
 const experiments = [
-  ["cassini", "穿过冰泉，哪一刻读数最高？", "顺着卡西尼号的航迹，找最高的蓝点。", "土卫二", "档案", "./missions/cassini.js", "openCassini"],
-  ["phobos", "太阳在哪儿先露头？", "同一秒换个站点，看太阳露出多少。", "火卫一", "星历", "./experiences/phobos.js", "openPhobosEclipse"],
-  ["rings", "哪道土星环能藏住星星？", "把星星移进环缝，看看亮度怎么变。", "土星", "实验", "./missions/saturn-rings.js", "openSaturnRings"],
-  ["samples", "毅力号把样本留在哪儿？", "点地图上的编号，看样本管实拍。", "火星", "档案", "./mars-samples/index.js", "openMarsSamples"],
-  ["mars-loop", "火星怎么倒着走了？", "拖动地球，看火星在星空里掉头。", "火星", "星历", "./sky-lab/mars-loop.js", "openMarsLoop"],
-  ["jupiter", "影子怎么比月亮还多？", "换个时刻，数一数木星上的黑点。", "木星", "星历", "./experiences/jupiter.js", "openJupiterShadows"],
-  ["echo", "发出信号，多久能收到回音？", "切换火星和月球，比较光往返的时间。", "地月 · 火星", "实验", "./mars-echo/index.js", "openMarsEcho"],
-  ["earth-eclipse", "在哪儿看日全食更久？", "沿 2027 年的预测食带，比较全食时长。", "地球", "预测", "./eclipse-2027/index.js", "openEclipse2027"],
-  ["venus", "金星也有阴晴圆缺？", "对照两天的金星，看亮弧怎么换边。", "金星", "星历", "./sky-lab/venus-phases.js", "openVenusPhases"],
-  ["analemma", "太阳一年能画出什么形状？", "换个钟点，对比地球的 8 字和火星的水滴。", "地球 · 火星", "星历", "./sky-lab/analemma.js", "openAnalemma"],
+  ["rings", "星星穿过土星环", "土星环", "./missions/saturn-rings.js", "openSaturnRings"],
+  ["echo", "给月球和火星发信号", "月球与火星", "./mars-echo/index.js", "openMarsEcho"],
+  ["samples", "找火星上的样本管", "毅力号样本管", "./mars-samples/index.js", "openMarsSamples"],
+  ["venus", "看金星变成月牙", "一圆一弯的金星", "./sky-lab/venus-phases.js", "openVenusPhases"],
+  ["jupiter", "找木星上的影子", "木星上的影子", "./experiences/jupiter.js", "openJupiterShadows"],
+  ["cassini", "飞过土卫二的冰泉", "土卫二冰泉", "./missions/cassini.js", "openCassini"],
+  ["phobos", "在火卫一看太阳露脸", "火卫一上露出一半的太阳", "./experiences/phobos.js", "openPhobosEclipse"],
+  ["mars-loop", "看火星掉头", "火星在星空里的回环", "./sky-lab/mars-loop.js", "openMarsLoop"],
+  ["earth-eclipse", "追着月影看日全食", "地球上的日全食路径", "./eclipse-2027/index.js", "openEclipse2027"],
+  ["analemma", "看太阳画出 8 字", "地球与火星的太阳轨迹", "./sky-lab/analemma.js", "openAnalemma"],
 ];
 
-function card([id, title, description, world, kind]) {
+function card([id, title, fallback]) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "observatory-card";
   button.dataset.experiment = id;
-  button.dataset.kind = kind;
   button.innerHTML = '<span class="observatory-preview" aria-hidden="true">' +
     '<img alt="" width="384" height="216" loading="lazy" decoding="async"></span>' +
-    '<span class="observatory-meta"></span><strong></strong><span class="observatory-summary"></span>';
+    '<strong></strong><span class="observatory-arrow" aria-hidden="true">›</span>';
   const image = button.querySelector("img");
-  image.addEventListener("error", () => { image.replaceWith(world); }, { once: true });
+  image.addEventListener("error", () => { image.replaceWith(fallback); }, { once: true });
   image.src = "/solar-system/observatory-thumbs/" + id + ".webp";
-  button.querySelector(".observatory-meta").textContent = world + " · " + kind;
   button.querySelector("strong").textContent = title;
-  button.querySelector(".observatory-summary").textContent = description;
   return button;
 }
 
@@ -45,39 +42,19 @@ export function createObservatory({ onActive, solar } = {}) {
   dialog.id = "observatory-dialog";
   dialog.setAttribute("aria-labelledby", "observatory-title");
   dialog.innerHTML = '<div class="observatory-body"><header class="observatory-header">' +
-    '<div><div class="observatory-eyebrow">SOLAR SYSTEM / FIELD LAB</div><h2 id="observatory-title">观测实验室</h2>' +
-    '<p>选个问题，点绿色按钮看变化，或自己动手调。</p></div>' +
+    '<h2 id="observatory-title">观测实验室</h2>' +
     '<button type="button" class="observatory-close" aria-label="关闭观测实验室">×</button></header>' +
-    '<div class="observatory-select" role="group" aria-label="按类别筛选"></div>' +
-    '<p class="observatory-status" role="status"></p><div class="observatory-list" tabindex="0" aria-label="实验列表"><div class="observatory-grid"></div>' +
-    '<footer>实测数据、几何计算与画面示意，会在各实验里分别标明。</footer></div></div>';
+    '<p class="observatory-status" role="status"></p><div class="observatory-list"><div class="observatory-grid"></div></div></div>';
   document.body.append(dialog);
-  const list = dialog.querySelector(".observatory-list");
   const grid = dialog.querySelector(".observatory-grid");
   const status = dialog.querySelector(".observatory-status");
-  const filterBox = dialog.querySelector(".observatory-select");
   const closeButton = dialog.querySelector(".observatory-close");
   let opener = null;
   let selected = null;
   let active = false;
   let destroyed = false;
   let pending = null;
-  let filter = "全部";
   const perId = new Map();
-  const filters = ["全部", "档案", "星历", "实验", "预测"];
-  for (const group of filters) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = group;
-    button.setAttribute("aria-pressed", String(group === filter));
-    button.addEventListener("click", () => {
-      filter = group;
-      list.scrollTop = 0;
-      for (const item of filterBox.children) item.setAttribute("aria-pressed", String(item.textContent === group));
-      for (const item of grid.children) item.hidden = group !== "全部" && item.dataset.kind !== group;
-    });
-    filterBox.append(button);
-  }
   experiments.forEach((entry) => {
     const button = card(entry);
     perId.set(entry[0], button);
@@ -120,7 +97,7 @@ export function createObservatory({ onActive, solar } = {}) {
     if (destroyed || pending) return;
     const definition = experiments.find((item) => item[0] === id);
     if (!definition) return;
-    const [, title, , , , path, entry] = definition;
+    const [, title, , path, entry] = definition;
     if (!modules[path]) {
       showPicker({ error: "这一项尚未加入当前测试包。", focus: id });
       return;
@@ -142,9 +119,11 @@ export function createObservatory({ onActive, solar } = {}) {
       });
       if (pending !== request) { result?.dispose?.(); return; }
       request.instance = result;
-      // A keyboard visitor can press Enter again to compare rather than
-      // landing on the exit button or tabbing through every toolbar.
-      if (fromKeyboard) document.querySelector("dialog[open] .lab-guide-action")?.focus({ preventScroll: true });
+      if (fromKeyboard) {
+        const input = [...document.querySelectorAll('dialog[open] .lab-play-target, [role="dialog"][aria-modal="true"] .lab-play-target')]
+          .find(el => el.checkVisibility() && !el.matches(':disabled,[aria-pressed="true"],[aria-selected="true"]'));
+        input?.focus({ preventScroll: true });
+      }
       if (!result || typeof result.dispose !== "function") throw new Error("Missing observatory disposer: " + entry);
     } catch (cause) {
       if (pending !== request) return;
