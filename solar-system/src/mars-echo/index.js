@@ -1,6 +1,7 @@
 import { addMoreButton } from '../lab-play-ui.js';
 import { createOpticsDialog, makePlayback } from '../optics/dialog.js';
 import { sampleEchoes, signalAt } from './model.js';
+import { createScene, sceneMarkup } from './scene.js';
 import './style.css';
 
 const targets = {
@@ -8,6 +9,7 @@ const targets = {
   moon: { name: '月球', speed: 0.5, comparison: 2.5, shortcut: '跳到 2.5 秒' },
 };
 const thumbnail = id => `/solar-system/textures/thumbnails/${id}.webp`;
+const sceneCaption = '光速模拟 · 距离不按比例';
 
 function lane(letter) {
   return `<section class="echo-line" data-leg="${letter}" aria-label="实验 ${letter}">
@@ -23,7 +25,7 @@ function lane(letter) {
           <i class="echo-pulse"></i>
         </div>
       </div>
-      <div class="echo-readout"><strong></strong><b class="echo-result"></b><span><img alt=""><small></small></span></div>
+      <div class="echo-readout"><strong></strong><span><img alt=""><small></small></span></div>
     </div>
     <div class="echo-stops">
       <button type="button" data-stop="arrival"><span></span><b></b></button>
@@ -33,12 +35,11 @@ function lane(letter) {
 }
 
 const markup = `
+  ${sceneMarkup}
   <div class="echo-layout">
     <div class="echo-config">
       <div role="group" aria-label="比较信号目的地">
-        ${['moon', 'mars'].map(id => `<button type="button" class="lab-play-target" data-target="${id}">
-          <img src="${thumbnail(id)}" alt=""><span><span class="echo-send">发往</span>${targets[id].name}</span>
-        </button>`).join('')}
+        ${['moon', 'mars'].map(id => `<button type="button" data-target="${id}">${targets[id].name}</button>`).join('')}
       </div>
       <button type="button" class="echo-date-toggle" aria-pressed="false">A 用当前模拟时刻</button>
     </div>
@@ -61,12 +62,14 @@ const markup = `
   </div>
   <details class="optics-note">
     <summary>真空光程估算 · 假定立即回信，不实际发送</summary>
+    <p>主场景用 A 的日期同时向月球和火星发信，信封代表无线电信号。两封信用同一只钟；月球回信到达时停表，可手动快进。时间条前 30% 放大月球往返，余下对应火星剩余光程。主场景的天体、光路、天线、日照、银河背景均为示意，不按比例。</p>
     <p>取两个发射时刻（UTC）天体中心的几何距离，冻结位置，用距离除以真空光速 299,792.458 千米/秒。回信立即沿原路返回，往返时间是单程的两倍。比较不改变图鉴日期。</p>
     <p>未计入地面站、天体移动、遮挡、大气、设备处理或中继延迟。轨道数据采用图鉴共用的 Astronomy Engine 2.1.19，当前时刻可选范围为 1900 至 2100 年。这不是实际通信预测。</p>
     <p><a href="https://physics.nist.gov/cuu/Constants/Value/c.html" target="_blank" rel="noreferrer">NIST 光速</a> ·
     <a href="https://science.nasa.gov/mars/mars-relay-network/" target="_blank" rel="noreferrer">NASA 火星中继网</a> ·
     <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons 校核</a> ·
-    <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope 纹理缩略图</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>）</p>
+    <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope 球面纹理与缩略图</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>，重新投影及调色），夜灯来自
+    <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noreferrer">NASA Black Marble 2016</a>，银河为图鉴艺术重建。</p>
   </details>`;
 
 function minutes(seconds) {
@@ -80,7 +83,7 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
   if (signal?.aborted) return { dispose() {} };
   const samples = sampleEchoes(solar?.snapshot?.().date);
   const { dialog, events, dispose } = createOpticsDialog({
-    id: 'mars-echo', title: '光速回信 · 模拟', eyebrow: 'LIGHT TIME   /   光速实验',
+    id: 'mars-echo', title: '谁先回信？', eyebrow: sceneCaption,
     content: markup, signal, onClose,
   });
   const $ = selector => dialog.querySelector(selector);
@@ -93,15 +96,55 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
     other: element.querySelector('.echo-readout small'),
     stops: [...element.querySelectorAll('[data-stop]')],
   }));
-  let target = 'mars', useSimulation = false, elapsed = 0, limit, playing = false;
+  let target = 'mars', useSimulation = false, elapsed = 0, limit, playing = false, fast = false;
+  const departure = () => useSimulation ? samples.simulation : samples.presets[0];
   const more = addMoreButton($('[data-dismiss]'), events.signal, () => {
-    renderPlayback(playing);
+    pause();
+    $('.optics-heading small').textContent = more() ? '两组中心距等比例' : sceneCaption;
+    if (more()) {
+      $('h2').textContent = '两次发信 · 模拟';
+      // Keep the exact scene clock even if a previous detail check had
+      // selected the three-second lunar scale.
+      if (target === 'moon' && elapsed > 3) {
+        target = 'mars';
+        configure(elapsed);
+      }
+    }
     seek(elapsed);
   });
-  const speed = () => more() ? targets[target].speed : target === 'mars' ? 240 : 1;
+  const speed = () => more() ? targets[target].speed : fast ? 180 : 1;
   const format = value => target === 'mars' ? minutes(value) : lunar(value);
+  const scene = createScene(dialog, events, {
+    transmit() {
+      if (playing) return pause();
+      if (elapsed >= departure().mars.returned) seek(0);
+      if (elapsed === departure().moon.returned) fast = true;
+      play.click();
+    },
+    warp() {
+      fast = !fast;
+      if (playing) renderPlayback(true);
+      else play.click();
+    },
+    pause: () => pause(),
+    seek(seconds) { pause(); seek(seconds); },
+    visit(id) {
+      if (!playing && !elapsed) return play.click();
+      pause();
+      const route = departure()[id];
+      seek(elapsed === route.arrival ? route.returned : route.arrival);
+    },
+  });
+  function paintScene() {
+    const entry = departure();
+    const phase = playing ? 'flying' : elapsed >= entry.mars.returned ? 'done' : elapsed > 0 ? 'paused' : 'idle';
+    dialog.dataset.labPlayState = phase + ':' + elapsed.toFixed(3);
+    scene({ entry, elapsed, playing, fast });
+  }
   function seek(seconds) {
-    elapsed = Math.min(limit, Math.max(0, seconds));
+    elapsed = Math.min(more() ? limit : departure().mars.returned, Math.max(0, seconds));
+    if (elapsed < departure().moon.returned) fast = false;
+    if (!more()) return paintScene();
     dialog.dataset.labPlayState = target + ':' + elapsed.toFixed(3);
     timer.value = elapsed;
     timer.setAttribute('aria-valuetext', format(elapsed));
@@ -112,15 +155,12 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
       element.dataset.phase = phase;
       path.style.setProperty('--where', position * 100 + '%');
       const eta = target === 'mars' && remaining < 1 ? '不到 1 秒' : format(remaining);
-      status.textContent = more() ? ({
+      status.textContent = ({
         start: '地球发出信号',
         outbound: '去程 · 再过 ' + eta + ' 抵达',
         arrived: targets[target].name + ' 收到，立即回信',
         returning: '回程 · 再过 ' + eta + ' 返回',
         returned: '地球已收到回信',
-      })[phase] : ({
-        start: '从地球出发', outbound: '飞向' + targets[target].name + ' →',
-        arrived: '到啦！', returning: '← 飞回地球', returned: '✓ 收到回信',
       })[phase];
       for (const button of stops) {
         button.setAttribute('aria-pressed', String(elapsed === route[button.dataset.stop]));
@@ -137,12 +177,23 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
 
   function renderPlayback(active) {
     playing = active;
+    if (!more()) return paintScene();
     if (playing && elapsed >= limit) seek(0);
     play.textContent = (playing ? '暂停' : '播放') + ' · ' + speed() + '×';
   }
   const pause = makePlayback({
     button: play, events, speed,
-    advance(dt) { seek(elapsed + dt); return elapsed < limit; },
+    advance(dt) {
+      // A frame timestamp can predate the click by a few milliseconds.
+      // At 180× that would rewind past the exact lunar handoff, cancelling
+      // fast-forward and sending the already delivered letter back out.
+      if (dt <= 0) return true;
+      if (more()) { seek(elapsed + dt); return elapsed < limit; }
+      const { moon, mars } = departure();
+      const stop = elapsed < moon.returned ? moon.returned : mars.returned;
+      seek(Math.min(stop, elapsed + dt));
+      return elapsed < stop;
+    },
     render: renderPlayback,
   });
 
@@ -155,7 +206,7 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
     for (const button of dialog.querySelectorAll('[data-target]')) {
       button.setAttribute('aria-pressed', String(target === button.dataset.target));
     }
-    const entries = [useSimulation ? samples.simulation : samples.presets[0], samples.presets[1]];
+    const entries = [departure(), samples.presets[1]];
     const maxKm = Math.max(...entries.map(entry => entry[target].km));
     limit = target === 'mars' ? Math.max(...entries.map(entry => entry.mars.returned)) : 3;
     timer.max = limit;
@@ -166,7 +217,6 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
       const entry = lane.entry = entries[i], route = entry[target];
       const stamp = formatUTC(entry.timestamp);
       element.querySelector('time').innerHTML = stamp.slice(0, 10) + '<span>' + stamp.slice(10) + '</span>';
-      element.querySelector('.echo-result').textContent = '往返 ' + format(route.returned);
       element.querySelector('.echo-km').textContent = '约 ' + (route.km / 1e4).toLocaleString('zh-CN', {
         maximumFractionDigits: target === 'mars' ? 0 : 1,
       }) + ' 万公里';
@@ -188,11 +238,7 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
   for (const button of dialog.querySelectorAll('[data-target]')) {
     button.addEventListener('click', () => {
       target = button.dataset.target;
-      if (more()) configure(targets[target].comparison);
-      else {
-        configure(0);
-        play.click();
-      }
+      configure(targets[target].comparison);
     }, events);
   }
   toggle.addEventListener('click', () => { useSimulation = !useSimulation; configure(elapsed); }, events);
@@ -200,11 +246,12 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
   timer.addEventListener('input', () => { pause(); seek(timer.valueAsNumber); }, events);
   compare.addEventListener('click', () => { pause(); seek(targets[target].comparison); }, events);
   $('.echo-reset').addEventListener('click', () => { pause(); seek(0); }, events);
-  configure(targets[target].comparison);
+  configure(0);
   return {
     dispose,
     snapshot: () => ({
-      target, elapsed, limit, playing, useSimulation,
+      target, elapsed, limit: more() ? limit : departure().mars.returned, playing, useSimulation,
+      delivery: Object.fromEntries(['moon', 'mars'].map(id => [id, signalAt(departure()[id], elapsed)])),
       lanes: lanes.map(({ entry }) => ({
         timestamp: entry.timestamp, ...entry[target], ...signalAt(entry[target], elapsed),
       })),

@@ -40,6 +40,20 @@ test('One stopwatch, two distinct outcomes, in both minutes and seconds', () => 
     assert.deepEqual(signalAt(route, elapsed), a);
   }
 });
+test('A simultaneous signal to Mars is still near Earth when the lunar response arrives', () => {
+  const { presets, simulation } = sampleEchoes(Date.UTC(2032, 3, 24, 11, 30));
+  for (const { moon, mars } of [...presets, simulation]) {
+    const outbound = signalAt(mars, moon.returned);
+    assert.equal(signalAt(moon, moon.returned).phase, 'returned');
+    assert.equal(outbound.phase, 'outbound');
+    // Measure distance traveled on the single clock, not the scaled diagram.
+    assert.ok(Math.abs(outbound.position * mars.km - 2 * moon.km) < 1e-6);
+    assert.ok(outbound.position < .01);
+    assert.equal(signalAt(mars, mars.arrival).phase, 'arrived');
+    assert.equal(signalAt(moon, mars.arrival).phase, 'returned');
+    assert.equal(signalAt(mars, mars.returned).phase, 'returned');
+  }
+});
 test('Simulated date is an optional fixed extra sample, never a substitute for a preset', () => {
   const t = Date.UTC(2032, 3, 24, 11, 30);
   const { simulation, presets } = sampleEchoes(t);
