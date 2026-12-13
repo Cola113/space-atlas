@@ -11,7 +11,7 @@ const [equatorial, , polar] = physicalDefinitions.bodies.mars.radius.semiAxesKm;
 // Phobos, a difference of a few km on Mars shifts the sliver by seconds.
 // Use the *same* oblate Mars and pole as the sky mesh in this close-up.
 // Coordinates (u,v) measure projected solar radii; +v points towards Mars.
-function projectedLimb(frame) {
+export function projectedLimb(frame) {
   const { Sun: sun, Mars: mars } = frame.targets;
   const pole = frame.local(mars.orientation.north);
   const rescale = v => v.clone().addScaledVector(pole, (equatorial / polar - 1) * v.dot(pole));

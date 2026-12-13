@@ -28,6 +28,29 @@ await verifyLab('phobos', 'openPhobosEclipse', async ({ page, press, shot, check
   await checkControls('.phobos-eclipse button, .phobos-eclipse input');
   assert.equal(await page.locator(station(311) + ' strong').textContent(), '11%');
   assert.equal(await page.locator(station(60) + ' strong').textContent(), '全遮');
+  const areas = () => page.locator('.pe-window canvas').evaluateAll(elems => elems.map(c => {
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let area = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i] > 238 && data[i + 1] > 168 && data[i + 2] < 168) area++;
+    return area;
+  }));
+  await shot('dual');
+  const [sun, night] = await areas();
+  assert.ok(sun > 40 && night < sun * .14, name + ': dual first light ' + [sun, night]);
+  await press('.pe-jumps button:first-child');
+  await page.waitForFunction(() => [...document.querySelectorAll('.pe-window strong')].every(x => x.textContent.includes('藏')));
+  await shot('dual-dark');
+  assert.ok((await areas()).every(a => a < sun * .14), name + ': dual totality');
+  await press('.pe-jumps button:last-child');
+  await page.waitForFunction(() => [...document.querySelectorAll('.pe-window strong')].every(x => x.textContent.includes('全出来')));
+  await shot('dual-clear');
+  const clear = await areas();
+  assert.ok(clear.every(a => a > sun * 2), name + ': dual clear ' + [sun, night, ...clear]);
+  await press('.pe-jumps button:nth-child(2)');
+  await waitTime('00:39:00');
+  await press('.lab-more-toggle');
+  await page.waitForTimeout(300);
   const canvas = await page.locator('.surface-canvas canvas').elementHandle();
   const sliver = await exposed('first-light');
   assert.ok(sliver > 40, name + ': first light missing');
@@ -37,7 +60,6 @@ await verifyLab('phobos', 'openPhobosEclipse', async ({ page, press, shot, check
   assert.equal(await canvas.evaluate(c => c === document.querySelector('.surface-canvas canvas')), true);
   const total = await exposed('totality');
   assert.ok(total < sliver * .03, name + ': unexpected light during totality: ' + total);
-  await press('.lab-more-toggle');
   await checkControls('.phobos-eclipse button, .phobos-eclipse input');
   await press(action('next'));
   await waitTime('00:39:01');

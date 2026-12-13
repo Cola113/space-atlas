@@ -156,26 +156,7 @@
 .phobos-eclipse .pe-sites .pe-number,.phobos-eclipse .pe-return,.phobos-eclipse .pe-sun,
 .phobos-eclipse[data-tools] .pe-title {display:none}
 .phobos-eclipse:not([data-tools]) :is(.surface-location,.pe-lens,.pe-line,.pe-sites .pe-coordinates,[data-pe=anchor] :is(time,span),[data-pe=next],[data-pe=back]) {display:none}
-.phobos-eclipse:not([data-tools]) .pe-console {width:min(500px,100%); gap:8px}
-.phobos-eclipse:not([data-tools]) .pe-sites button {
-  display:flex; justify-content:start; gap:12px; padding:11px 16px; border-radius:14px;
-  border-color:#adcce34d; background:linear-gradient(120deg,#142032ee,#080e17f5);
-}
-.phobos-eclipse:not([data-tools]) .pe-sites button[aria-pressed=true] {
-  border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink);
-  background:color-mix(in srgb,#090e18 85%,var(--ink));
-}
-.phobos-eclipse:not([data-tools]) .pe-sites .pe-number {display:block; font-size:16px; color:#eff7ff; font-weight:600}
-.phobos-eclipse:not([data-tools]) .pe-sites strong {margin-left:auto; font-size:16px}
-.phobos-eclipse:not([data-tools]) .pe-sun {
-  display:block; position:relative; width:46px; height:46px; flex:none; border-radius:50%;
-  background:#050810; box-shadow:0 0 0 1px #ffbf7159; overflow:hidden;
-}
-.phobos-eclipse .pe-sun::before {
-  content:""; position:absolute; inset:0; border-radius:50%; background:radial-gradient(#fffada,#ffda61 72%,#ff8823);
-  clip-path:inset(0 0 var(--covered,100%) 0);
-}
-.phobos-eclipse .pe-sites button+button .pe-sun::before {clip-path:inset(var(--covered,100%) 0 0 0)}
+.phobos-eclipse:not([data-tools]) .pe-console {width:min(540px,100%); gap:8px}
 .phobos-eclipse:not([data-tools]) .pe-time {
   display:grid; grid-template-columns:48px minmax(0,1fr) auto; align-items:center; gap:17px;
 }
@@ -187,15 +168,82 @@
 }
 .phobos-eclipse:not([data-tools]) [data-pe=play]::before {content:""; width:11px; height:14px; border-left:4px solid; border-right:4px solid; box-sizing:border-box}
 .phobos-eclipse:not([data-tools]) [data-pe=play][aria-pressed=false]::before {border:none; background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%)}
-@media(max-width:500px),(max-height:500px) {
-  .phobos-eclipse:not([data-tools]) .pe-sites button {gap:8px; padding:9px}
-  .phobos-eclipse:not([data-tools]) .pe-sites :is(.pe-number,strong) {font-size:14px}
-  .phobos-eclipse:not([data-tools]) .pe-sun {width:36px;height:36px}
+
+.phobos-eclipse:not([data-tools]) .pe-sites,.phobos-eclipse[data-tools] :is(.pe-pair,.pe-jumps) {display:none}
+.phobos-eclipse:not([data-tools]) .surface-vignette {
+  background:radial-gradient(ellipse at top,#111e30,#060a11 75%);
 }
-@media(max-width:365px) {
-  .phobos-eclipse:not([data-tools]) .pe-sites button {gap:6px; padding:6px}
-  .phobos-eclipse:not([data-tools]) .pe-sites :is(.pe-number,strong) {font-size:13px}
-  .phobos-eclipse:not([data-tools]) .pe-sun {width:31px;height:31px}
-  .phobos-eclipse .surface-header {gap:4px}
+.phobos-eclipse .pe-pair {
+  position:absolute; inset:calc(var(--surface-header-bottom,64px) + 22px) max(2.5vw,20px)
+    calc(var(--surface-footer-height,98px) + max(5vh,env(safe-area-inset-bottom)) + 16px);
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,1.2vw,22px);
+  user-select:none; touch-action:none; cursor:ew-resize;
+}
+.phobos-eclipse .pe-pair:active {cursor:grabbing}
+.phobos-eclipse .pe-window {
+  position:relative; overflow:hidden; border-radius:22px;
+  border:1px solid #abc6ef38; background:#08111f; --pe-accent:var(--pe-west);
+}
+.phobos-eclipse .pe-window+div {--pe-accent:var(--pe-east)}
+.phobos-eclipse .pe-window canvas {position:absolute; inset:0; width:100%; height:100%}
+.phobos-eclipse .pe-window::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(#0409187a,transparent 28%,transparent 70%,#030811cc);
+}
+.phobos-eclipse .pe-site-label,.phobos-eclipse .pe-window strong {
+  position:absolute; z-index:1; pointer-events:none; text-shadow:0 2px 8px #000;
+}
+.phobos-eclipse .pe-site-label {
+  left:clamp(14px,2vw,34px);top:clamp(16px,3vh,34px);
+  color:var(--pe-accent); font-weight:650; font-size:clamp(14px,1.4vw,22px);
+}
+.phobos-eclipse .pe-window strong {
+  bottom:clamp(12px,3vh,36px); left:0; width:100%; text-align:center;
+  font-size:clamp(17px,2vw,32px); font-weight:600;
+}
+.phobos-eclipse .pe-jumps {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px}
+.phobos-eclipse .pe-jumps button {
+  padding:4px 8px; min-height:48px; font-size:15px;
+  border:1px solid #92b7d545; border-radius:13px;
+  background:#111e2e; white-space:nowrap;
+}
+.phobos-eclipse .pe-jumps button[aria-pressed=true] {background:#35281e; color:#ffdc9d; border-color:#ffc578}
+.phobos-eclipse .pe-jumps button:hover {border-color:#d5eaff}
+.phobos-eclipse .pe-jumps i {
+  display:block; width:23px; height:23px; border-radius:50%; flex:none; background:#110d15;
+  box-shadow:0 0 0 1px #ffe3a6ab;
+}
+.phobos-eclipse .pe-jumps button:nth-child(2) i {background:linear-gradient(#ffda7f 36%,#110d15 37%)}
+.phobos-eclipse .pe-jumps button:last-child i {background:radial-gradient(#fff4c5,#ffad39);box-shadow:0 0 12px #ffb93170}
+@media (max-aspect-ratio: 4/5) {
+  .phobos-eclipse .pe-pair {
+    inset:calc(var(--surface-header-bottom,68px) + 10px) 14px
+       calc(var(--surface-footer-height,102px) + max(28px,env(safe-area-inset-bottom)));
+    grid-template-columns:1fr; grid-template-rows:1fr 1fr;
+  }
+  .phobos-eclipse .pe-window {border-radius:17px}
+}
+@media (max-width:570px) {
+  .phobos-eclipse .surface-header {gap:5px}
   .phobos-eclipse .surface-header button {padding-inline:7px}
+  .phobos-eclipse .pe-title {font-size:16px}
+  .phobos-eclipse .pe-title small {display:block; margin:0; font-size:10px}
+  .phobos-eclipse .pe-jumps button {font-size:14px; padding:4px; gap:6px; min-height:44px}
+  .phobos-eclipse .pe-jumps i {width:20px; height:20px}
+}
+@media (max-height:500px){
+  .phobos-eclipse .pe-pair {
+    inset:calc(var(--surface-header-bottom,50px) + 6px) 13px
+       calc(var(--surface-footer-height,95px) + max(11px,env(safe-area-inset-bottom)));
+  }
+  .phobos-eclipse .pe-window {border-radius:13px}
+  .phobos-eclipse .pe-window strong {font-size:14px; bottom:8px}
+  .phobos-eclipse .pe-site-label {font-size:13px; top:9px; left:12px}
+  .phobos-eclipse:not([data-tools]) .pe-console {gap:4px}
+  .phobos-eclipse .pe-jumps button {min-height:44px; font-size:14px}
+}
+@media (max-width:365px){
+  .phobos-eclipse .pe-jumps {gap:5px}
+  .phobos-eclipse .pe-jumps button {font-size:13px}
+  .phobos-eclipse .pe-jumps i {width:17px; height:17px}
 }
