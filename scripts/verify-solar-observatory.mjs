@@ -18,6 +18,7 @@ const experimentAssets = catalogue ? (catalogue.dynamicImports ?? []).flatMap(ke
 ].filter(Boolean)) : [];
 const lazyOnEntry = new Set([catalogue?.file, ...(catalogue?.css ?? []), ...experimentAssets].filter(Boolean));
 const requestedPath = (url) => new URL(url).pathname.replace(/^\/__atlas\/[0-9a-f]{40}\//, "").replace(/^\//, "");
+const isThumb = (url) => requestedPath(url).startsWith("solar-system/observatory-thumbs/");
 if (requested.length === 10 && manifest) assert.equal(catalogue?.dynamicImports?.length, 10);
 const browser = await launchBrowser();
 try {
@@ -32,6 +33,7 @@ try {
     await page.waitForFunction(() => window.solarAtlas?.snapshot().ready && document.getElementById("loading-screen").hidden, null, { timeout:90000 });
     assert.ok(!requests.some(url => /(?:observatory[-.]|mars-samples|cassini-e21|saturn-rings|mars-echo|venus-phases|eclipse-2027|sky-lab)/i.test(url)), 'Observatory loaded before opt-in');
     assert.ok(!requests.some(url => lazyOnEntry.has(requestedPath(url))), "A built observatory chunk was requested before opt-in");
+    assert.ok(!requests.some(isThumb), "An experiment thumbnail was requested before opt-in");
     const wasPlaying = await page.evaluate(() => window.solarAtlas.snapshot().playing);
     if (!wasPlaying) await page.locator("#play-toggle").click();
     await page.waitForFunction(() => window.solarAtlas.snapshot().playing);
@@ -45,6 +47,19 @@ try {
     await dialog.getByRole("button", {name:"档案",exact:true}).click();
     assert.equal(await dialog.locator(".observatory-card:visible").count(), 2);
     await dialog.getByRole("button", {name:"全部",exact:true}).click();
+    const thumbnails = dialog.locator(".observatory-card img");
+    assert.equal(await thumbnails.count(), 10);
+    for (const thumbnail of await thumbnails.all()) {
+      await thumbnail.scrollIntoViewIfNeeded();
+      const image = await thumbnail.evaluate(async (el) => {
+        await el.decode();
+        return {src: el.currentSrc, id: el.closest("[data-experiment]").dataset.experiment, w: el.naturalWidth, h: el.naturalHeight};
+      });
+      assert.equal(requestedPath(image.src), "solar-system/observatory-thumbs/" + image.id + ".webp");
+      assert.deepEqual([image.w, image.h], [384, 216]);
+    }
+    assert.equal(new Set(requests.filter(isThumb).map(requestedPath)).size, 10);
+    await dialog.locator(".observatory-list").evaluate(el => { el.scrollTop = 0; });
     await page.screenshot({ path:join(output,id+"-picker.png"), animations:"disabled" });
     const position = await dialog.evaluate(element => {
       const r=element.getBoundingClientRect();
@@ -90,7 +105,29 @@ try {
         await page.waitForFunction(() => Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
           .some(el => el.id !== 'observatory-dialog' && el.getBoundingClientRect().width > 80), null, { timeout:45000 });
         if (experiment === "jupiter") await page.locator('.jupiter-lab[data-ready="true"]').waitFor({ timeout:30000 });
+        const guide = page.locator(".lab-guide:visible");
+        const action = guide.locator(".lab-guide-action");
+        const result = guide.locator(".lab-guide-result");
+        await action.waitFor({timeout:30000});
+        assert.equal(await guide.count(), 1, experiment + " has no clear first step");
+        assert.ok((await guide.innerText()).trim().length > 10, experiment + " has no useful instruction");
+        assert.ok((await action.innerText()).trim().length > 1, experiment + " action is not named");
+        const fullyVisible = await action.evaluate(el => {
+          const b = el.getBoundingClientRect();
+          const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+          return b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1
+            && el.contains(document.elementFromPoint(cx,cy));
+        });
+        assert.ok(fullyVisible, experiment + " has no unobstructed first step on entry in " + id);
         await page.screenshot({ path:join(output,id+"-"+experiment+".png"), animations:"disabled" });
+        const beforeResult = await result.textContent();
+        if (touch) await action.tap(); else await action.click();
+        await result.waitFor({timeout:20000});
+        await page.waitForFunction(previous => {
+          const node = document.querySelector(".lab-guide-result");
+          return node?.textContent.trim() && node.textContent !== previous;
+        }, beforeResult, {timeout:25000});
+        await page.screenshot({ path:join(output,id+"-"+experiment+"-after.png"), animations:"disabled" });
         await page.keyboard.press("Escape");
         await dialog.waitFor({ timeout:25000 });
         const after = await page.evaluate(() => {
@@ -101,6 +138,7 @@ try {
       }
       await dialog.getByRole("button",{name:"关闭观测实验室"}).click();
       assert.deepEqual(errors, []);
+      console.log(id + " guided first actions, result feedback & saved solar view passed for " + requested.length);
     }
     await context.close();
   }
