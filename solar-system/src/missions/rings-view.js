@@ -86,6 +86,7 @@ vec3 sky(vec2 p) {
   return vec3(.0014,.0025,.005) + s * vec3(.64,.8,1.);
 }
 float mu0;
+uniform float uFlux;
 vec3 sun;
 vec4 ring(vec2 plane, float radius, float footprint, vec3 view) {
   if (radius < ${INNER}. || radius > ${OUTER}.) return vec4(0.);
@@ -145,6 +146,11 @@ void main() {
     if (xy.y * co / uMu < t) layer *= 1.-coverage;
   }
   vec3 color = bg*(1.-layer.a) + layer.rgb;
+  if (uFlux > 0.) {
+    float d = length(q);
+    float psf = 5.0*exp(-.14*d*d) + .68*exp(-.24*d) + .061*exp(-.047*d);
+    color += vec3(.82,.93,1.) * uFlux * psf;
+  }
   gl_FragColor = vec4(color,1.);
   #include <colorspace_fragment>
 }
@@ -164,7 +170,7 @@ export function createRingView(canvas, notify, signal) {
     uOptical: { value: optics.map }, uOffsets: { value: optics.offsets },
     uPlanet: { value: planet }, uHasMap: { value: false }, uPolar: { value: bodyModels.saturn.shape[1] },
     uSize: { value: new THREE.Vector2() }, uEdge: { value: new THREE.Vector2() },
-    uTilt: { value: 0 }, uKm: { value: 0 }, uMu: { value: 0 }, uLeft: { value: 0 },
+    uFlux: { value: 0 }, uTilt: { value: 0 }, uKm: { value: 0 }, uMu: { value: 0 }, uLeft: { value: 0 },
   };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2,2), new THREE.ShaderMaterial({
     uniforms, fragmentShader, depthTest: false, depthWrite: false,
@@ -200,6 +206,7 @@ export function createRingView(canvas, notify, signal) {
       uniforms.uTilt.value = axis.slope;
       uniforms.uKm.value = 1 / axis.scale;
       uniforms.uLeft.value = state.left;
+      uniforms.uFlux.value = state.emitter ?? 0;
       uniforms.uMu.value = sine(state.elevation);
       renderer.render(mesh,camera);
       return !failed;

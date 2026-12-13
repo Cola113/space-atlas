@@ -325,6 +325,7 @@
   box-shadow:0 0 0 5px #101c2cbb,0 3px 25px #000a,0 0 0 6px #d2f3ff35;
 }
 .oc-cause {display:grid; gap:4px}
+.oc-cause span {font-size:clamp(12px,1.2vw,16px); color:#ffdb98; font-variant-numeric:tabular-nums}
 .oc-cause small {font-size:12px; color:#c0d3e5; letter-spacing:.04em}
 .oc-cause b {font-weight:600; font-size:clamp(19px,1.7vw,28px); line-height:1.3}
 @media (max-aspect-ratio: 9/10) {

@@ -200,6 +200,8 @@ export function openMarsSamples({signal, onClose, solar}={}) {
     if (before?.sample===sample) return;
     root.dataset.labPlayState=String(sample.number);
     scene.update(sample);
+    const compareLabel=sample.name==='Roubion'?'对比岩芯':sample.number===7||sample.number===8?'对比沉积岩':'对比空气管';
+    $('.tf-compare').firstChild.textContent=compareLabel+' ';
     const {title,story}=portraits[sample.name];
     $('.tf-answer h2').textContent=title;
     $('.tf-answer p').textContent=story;
@@ -327,3 +329,5 @@ export function openMarsSamples({signal, onClose, solar}={}) {
   select(samples.find(s=>s.name==='Roubion').sol);
   return {dispose, snapshot:()=>({sol:day.sol, station:day.sample.number,drive:day.drive.drive,...(root.hasAttribute('data-tools')?map:scene).snapshot()})};
 }
+
+export { observation } from '../observing/samples.js';

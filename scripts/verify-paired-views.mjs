@@ -62,6 +62,7 @@ try {
     for (const lab of labs) {
       await gallery.locator('[data-experiment="' + lab + '"]').click();
       await gallery.waitFor({ state: 'hidden' });
+      await tap('.ob-tools');
       await state.waitFor();
       if (lab === 'jupiter') {
         const jl = '[data-ready="true"].jupiter-lab';
@@ -108,6 +109,7 @@ try {
         await shot('venus-pair');
         const date = page.locator('[data-disc="A"] time');
         const pinned = await date.innerText();
+        assert.match(await page.locator('[data-disc="B"] .sl-v-distance').textContent(), /视直径.*倍/);
         await swipe(live, .4, .2, async () => assert.ok(await day() > saved));
         assert.equal(await date.innerText(), pinned);
         await tap('[data-disc="A"]');
@@ -124,7 +126,13 @@ try {
         const a = await day();
         await tap('.sl-shoot');
         await page.waitForTimeout(150);
-        assert.ok(await day() > a);
+        assert.ok(a < 668);
+        assert.equal(await day(), 668);
+        assert.deepEqual(await page.locator('.sl-s-day').allTextContents(), ['正午 · 8 字形', '正午 · 水滴形']);
+        await tap('.sl-shoot');
+        assert.equal(await day(), 0);
+        await tap('[data-sky="earth"] canvas');
+        assert.equal(await day(), 167);
         await swipe('[data-sky="earth"] canvas', .12, .91, async () => assert.equal(await day(), 668));
         await shot('stack');
         await tap('[data-time="360"]');
@@ -142,6 +150,7 @@ try {
       await page.waitForTimeout(200);
       assert.equal(await state.getAttribute('data-lab-play-state'), prior, lab + ': lost view state');
       await page.keyboard.press('Escape');
+      await tap('.ob-exit');
       await gallery.waitFor();
       assert.deepEqual(await snapshot(), before, 'Changed solar view on closing ' + lab);
       assert.deepEqual(errors, []);

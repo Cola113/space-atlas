@@ -225,8 +225,8 @@
 #mars-echo[data-more="false"] :is(.echo-layout,.optics-note),
 #mars-echo[data-more="true"] .echo-story { display: none; }
 #mars-echo[data-more="false"] {
-  width: min(1120px, 96vw);
-  height: min(805px, 93dvh);
+  width: min(1520px, calc(100vw - 24px));
+  height: min(980px, calc(100dvh - 32px));
   background: #060d1c;
 }
 #mars-echo[data-more="false"] .optics-heading { padding-block: 12px; }
@@ -406,20 +406,37 @@
 .echo-world[data-phase="returned"] svg { display: block; }
 .echo-top-labels .echo-state { top: auto; bottom: calc(100% + 12px); gap: 4px; }
 .echo-letter {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  top: 0;
-  width: clamp(31px, 5.6vw, 58px);
-  line-height: 0;
-  pointer-events: none;
-  color: #67dafe;
-  filter: drop-shadow(0 1px 2px #0b2a4b) drop-shadow(0 0 8px #45bfffcc);
+  position:absolute;
+  z-index:2;
+  left:0;
+  top:0;
+  width:clamp(7px, .8vw, 11px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:#fff;
+  pointer-events:none;
+  color:#62caff;
+  box-shadow:0 0 5px 2px currentColor, 0 0 19px 7px currentColor;
 }
-.echo-letter[data-trip="reply"] {
-  color: #ffc466;
-  filter: drop-shadow(0 1px 3px #44180f) drop-shadow(0 0 8px #ffa23dec);
+.echo-letter::before, .echo-letter::after {
+  content:'';
+  position:absolute;
+  top:50%;
+  right:50%;
+  width:var(--path);
+  height:1px;
+  background:currentColor;
+  opacity:.35;
 }
+.echo-letter::after {
+  width:min(76px, var(--path));
+  height:3px;
+  top:calc(50% - 1.5px);
+  background:linear-gradient(90deg,transparent,currentColor 80%,#fff);
+  opacity:.95;
+  filter:drop-shadow(0 0 4px currentColor);
+}
+.echo-letter[data-trip="reply"] { color:#ffc466; }
 .echo-tools {
   display: flex;
   align-items: center;
@@ -484,7 +501,6 @@
   .echo-transmit > span { min-height: 38px; min-width: 120px; font-size: 14px; }
   .echo-stage:not(.echo-top-labels) .echo-state { top: calc(100% + 6px); gap: 3px; }
   .echo-tools { padding: 2px 12px; }
-  .echo-letter { width: 32px; }
 }
 @media (max-width: 360px) {
   #mars-echo[data-more="false"] .optics-heading h2 { font-size: 16px; }

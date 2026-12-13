@@ -50,6 +50,19 @@ export function eclipseAt(index) {
   return { index, observer, keys, peak, begin, end };
 }
 
+// Area of intersection in the SAME plane used for the two displayed discs,
+// normalized by the solar area. This is neither magnitude nor irradiance.
+export function coveredArea(distance, ratio) {
+  if (distance >= 1 + ratio) return 0;
+  if (distance <= Math.abs(1 - ratio)) return Math.min(1, ratio ** 2);
+  const segment = cosine => {
+    const theta = Math.acos(clamp(cosine, -1, 1));
+    return theta - Math.sin(theta) * Math.cos(theta);
+  };
+  const x = (distance ** 2 + 1 - ratio ** 2) / (2 * distance);
+  return clamp((segment(x) + ratio ** 2 * segment((distance - x) / ratio)) / Math.PI, 0, 1);
+}
+
 export function localSky(site, position) {
   const step = clamp(position, 0, 1000);
   const k = site.keys.findIndex(([p], i) => i > 0 && step <= p);
@@ -70,7 +83,7 @@ export function localSky(site, position) {
   const gap = distance + 1 - ratio;
   const phase = gap <= 0 ? 'total' : time < site.peak ? 'cover' : 'reveal';
   return {
-    time, altitude: sun.altitude, azimuth: sun.azimuth, ratio, distance, angle, gap, phase,
+    time, altitude: sun.altitude, azimuth: sun.azimuth, ratio, distance, angle, gap, phase, covered: coveredArea(distance, ratio),
     dx: distance * Math.cos(angle), dy: distance * Math.sin(angle),
     // Only within the published interval; never invent a path past its ends.
     track: (time.getTime() - firstSample) / 120000,

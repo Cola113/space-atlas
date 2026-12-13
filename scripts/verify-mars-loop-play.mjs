@@ -57,6 +57,7 @@ try {
       await page.waitForTimeout(touch ? 620 : 180);
     };
     await hit('#observatory-dialog [data-experiment="mars-loop"]');
+    await hit('.ob-tools');
     await lab.waitFor();
     await wait(49);
     await page.waitForTimeout(650);
@@ -114,6 +115,7 @@ try {
     assert.equal(await frame(), frozen);
     await hit('.sl-laps button:nth-child(2)');
     await page.keyboard.press('Escape');
+    await hit('.ob-exit');
     await picker.waitFor();
     assert.deepEqual(await scene(), before);
     console.log(id,'replay + gestures + instrument + pause + restore');

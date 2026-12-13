@@ -15,8 +15,8 @@
   margin: auto;
   max-width: none;
   max-height: none;
-  width: min(1200px, calc(100vw - 48px));
-  height: min(770px, calc(100dvh - 48px));
+  width: min(1520px, calc(100vw - 24px));
+  height: min(980px, calc(100dvh - 32px));
   overflow: hidden;
   overscroll-behavior: contain;
   padding: 0;

@@ -8,7 +8,7 @@ if (!/^[a-f0-9]{40}$/.test(revision ?? '')) {
 }
 
 const prefix = `/__atlas/${revision}`;
-const publicPaths = /(["'`]|url\()\/(?=(?:assets|ephemeris|surface|shared|licenses|landmarks)\/|solar-system\/(?:textures|sky|easter-eggs|three-forks|observatory-thumbs)(?=[/"'`])|(?:orion-nebula|whirlpool-galaxy)\/[\w-]+\.(?:json|webp))/g;
+const publicPaths = /(["'`]|url\()\/(?=(?:assets|ephemeris|surface|shared|licenses|landmarks)\/|solar-system\/(?:textures|sky|easter-eggs|three-forks|observatory-thumbs|eclipse)(?=[/"'`])|(?:orion-nebula|whirlpool-galaxy)\/[\w-]+\.(?:json|webp))/g;
 // Vite prepends `/` to these dependency paths when preloading dynamic imports.
 // Give the preload and the subsequent relative import the same release URL.
 const preloadPaths = /(["'])assets\/([\w.-]+\.(?:js|css))\1/g;

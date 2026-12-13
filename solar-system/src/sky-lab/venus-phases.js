@@ -4,7 +4,7 @@ import { bodyOrientation } from '../physics/orientation.js';
 import { dayNumber, dayUTC, VENUS_END, venusAt } from './planets.js';
 import { createViewer, drag } from './viewer.js';
 import { surface, line, path, label, circle, shine, aim } from './graphics.js';
-import { makeOverhead, stars } from './venus-view.js';
+import { makeOverhead } from './venus-view.js';
 import './venus-phases.css';
 
 const gold = '#ffd38c', ice = '#91ceff';
@@ -89,22 +89,16 @@ function makePanel(button) {
       cached = { image: disc(sample, pixels, clouds), day: sample.day, pixels, clouds };
     }
     const bg = ctx.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * .75);
-    bg.addColorStop(0, active ? '#192334' : '#101827'); bg.addColorStop(1, '#050912');
+    bg.addColorStop(0, detailed ? (active ? '#192334' : '#101827') : '#080b0f');
+    bg.addColorStop(1, detailed ? '#050912' : '#010203');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
     const maxR = 30 * scale;
     if (detailed) {
       for (let i = 1; i <= 3; i++) circle(ctx, x, y, maxR * i / 3, '#a6c9e11e', 1);
       aim(ctx, x, y, maxR + 3, '#b0c9e96b');
-    } else {
-      stars(ctx, w, h, 117);
-      const lens = ctx.createRadialGradient(x, y, 0, x, y, maxR * 1.14);
-      lens.addColorStop(0, '#0f1b2d'); lens.addColorStop(.9, '#091323');
-      lens.addColorStop(.995, '#253246'); lens.addColorStop(1, '#0b1624');
-      circle(ctx, x, y, maxR * 1.14, lens);
-      circle(ctx, x, y, maxR * 1.14, '#8abedb38', 1.5);
     }
     shine(ctx, x + sample.light.x * radius * .6, y + sample.light.y * radius * .6, 1.5 * radius, '#ffdab425');
-    circle(ctx, x, y, radius, '#050910');
+    circle(ctx, x, y, radius, detailed ? '#050910' : '#070a0f');
     ctx.save();
     ctx.imageSmoothingQuality = 'high';
     ctx.shadowColor = '#ffc58360'; ctx.shadowBlur = Math.max(4, radius * .16);
@@ -192,7 +186,7 @@ export function openVenusPhases(options) {
   const selected = [pairs[0].a, pairs[0].b];
   let active = 1, clouds, layout, paired = false;
   const view = createViewer(options, {
-    id: 'venus-phases', title: '金星变圆又变弯', eyebrow: 'VENUS  /  2024–25',
+    id: 'venus-phases', title: '金星越弯越大？', eyebrow: 'VENUS  /  2024–25',
     hint: '', label: '金星对照日期', max: VENUS_END, initial: selected[1], duration: 18000,
     start: date(0), end: date(VENUS_END), ticks: [dayNumber('2025-01-10'), dayNumber('2025-03-23')],
     options: pairs.map((p, i) => `<button type="button" data-pair="${i}">${p.label}</button>`).join(''),
@@ -211,7 +205,7 @@ export function openVenusPhases(options) {
       </section>`,
     notes: `<h3>同一颗金星，两种看法</h3>
       <p>拖动金星或望远镜里的亮面，就能翻动日期。俯视图跟着地球转，太阳和地球始终上下排列，图中三颗天体已放大，蓝色扇面表示从地球望向金星的方向，球面纹理和朝向仅帮助辨认。俯视图投影到黄道面，望远镜保留真实的三维方向，因此金星看似排成一线时也不等于发生凌日。</p>
-      <p>「留一张」会留下你正在看的金星，并切到另一个远近不同的日期。拖动未定格的金星可以继续比较；两张照片等倍率。画面来自星历模拟，不是现场摄影。</p>
+      <p>「等倍对比」会留下你正在看的金星，并切到另一个远近不同的日期。拖动未定格的金星可以继续比较；两张照片等倍率。画面来自星历模拟，不是现场摄影。</p>
       <h3>越靠近，为什么反而越弯？</h3>
       <p>点 A 或 B，再拖曲线或时间滑块，另一帧会留在原地。金星转到太阳与地球之间附近时离我们较近、看起来更大，向着我们的却主要是夜半球。切换“亮弧换边”，可看到它经过下合前后，太阳照亮了不同的一侧。</p>
       <h3>两幅图的角尺完全相同</h3>
@@ -233,7 +227,7 @@ export function openVenusPhases(options) {
   keep.className = 'sl-v-save';
   keep.type = 'button';
   keep.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.65">' +
-    '<rect x="2" y="5" width="20" height="16" rx="3"/><circle cx="12" cy="13" r="4.5"/><path d="M8 5V3h8v2"/></svg><span>留一张</span>';
+    '<rect x="2" y="5" width="20" height="16" rx="3"/><circle cx="12" cy="13" r="4.5"/><path d="M8 5V3h8v2"/></svg><span>等倍对比</span>';
   $('.sl-scrub').before(keep);
   keep.addEventListener('click', () => {
     paired = !paired;
@@ -292,7 +286,7 @@ export function openVenusPhases(options) {
     const detailed = more();
     const live = days[index];
     dialog.dataset.compare = String(paired);
-    keep.querySelector('span').textContent = paired ? '看位置' : '留一张';
+    keep.querySelector('span').textContent = paired ? '看位置' : '等倍对比';
     keep.setAttribute('aria-pressed', String(paired));
     layout = panels.map((paint, id) => {
       const btn = discs[id];
@@ -307,9 +301,12 @@ export function openVenusPhases(options) {
       const sample = days[selected[which]], other = days[selected[1 - which]];
       const phase = live.fraction < .06 ? '离地球很近，只露一弯细光'
         : live.fraction < .38 ? '离得近，又大又弯' : live.fraction < .6 ? '差不多一半亮' : '离得远，又小又圆';
+      const diameter = (sample.diameter / other.diameter).toFixed(2);
       const distance = Math.abs(sample.distanceKm / other.distanceKm - 1) < .01
         ? '距离差不多' : sample.distanceKm < other.distanceKm ? '离地球更近' : '离地球更远';
-      btn.querySelector('.sl-v-distance').textContent = paired ? distance : phase;
+      btn.querySelector('.sl-v-distance').textContent = paired
+        ? (id ? '视直径为定格时的 ' + diameter + ' 倍' : distance + ' · ' + sample.diameter.toFixed(1) + '″')
+        : phase;
       btn.querySelector('.sl-v-change').textContent = paired ? (id ? '换一天' : '已定格') : '从地球看';
       if (detailed) btn.removeAttribute('aria-label');
       else btn.setAttribute('aria-label', paired && !id ? '交换定格和当前的照片' : phase + '，拖动或点按换一天');
@@ -328,7 +325,9 @@ export function openVenusPhases(options) {
   const lab = view.open(draw, () => ({ active, layout, dates: selected.map(date), clouds: !!clouds,
     fractions: selected.map(i => days[i].fraction), diameters: selected.map(i => days[i].diameter) }));
   if (!view.signal.aborted) atmosphere(view.signal).then(data => {
-    if (data && !view.signal.aborted) { clouds = data; view.update(); }
+    if (data && !view.signal.aborted) { clouds = data; dialog.dataset.clouds = 'ready'; view.update(); }
   }).catch(() => { /* Analytic illumination still works with no image. */ });
   return lab;
 }
+
+export { observation } from '../observing/venus.js';

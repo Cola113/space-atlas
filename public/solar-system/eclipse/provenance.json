@@ -1,0 +1,46 @@
+{
+  "use": "2027 日全食模拟的历史观测纹理。遮挡位置及视径比由站心星历独立计算。两幅影像仅示意外观，不预报 2027 年日冕形态、黑子、日珥、亮度或方位。",
+  "processing": "scripts/build-eclipse-plates.mjs。只对 NASA 发布的原件进行取景、缩小、显示映射和 WebP 编码，未使用生成式补绘。",
+  "plates": [
+    {
+      "file": "eclipse-orig.jpg",
+      "texture": "corona.webp",
+      "credit": "NASA / Keegan Barber · Dallas, Texas · 2024-04-08 · NHQ202404080101",
+      "page": "https://science.nasa.gov/solar-system/skywatching/april-8-total-solar-eclipse-through-the-eyes-of-nasa/",
+      "url": "https://images-assets.nasa.gov/image/NHQ202404080101/NHQ202404080101~orig.jpg",
+      "sha256": "8f8eafe9196bcb23175dc39743b3963f6a5bf8df83af1c5868a6231826ea9db3",
+      "original": [
+        4786,
+        3191
+      ],
+      "crop": {
+        "left": 41,
+        "top": 19,
+        "width": 4680,
+        "height": 3080
+      },
+      "width": 2340,
+      "notes": "720 条径向亮度剖面估计原片月心约 (2381,1559)、月缘半径约 626 px。以月心取景。合成时用外侧 634 px 对齐模拟太阳半径，原片暗盘在光球内，近内缘由模拟遮挡裁去。原片中央 626×626 的盘内散射光仅在模拟月盘内单独叠加，未修改遮挡几何。保留照片朝向。"
+    },
+    {
+      "file": "hmi.jpg",
+      "texture": "photosphere.webp",
+      "credit": "NASA / SDO · HMI continuum · 2024-04-08",
+      "page": "https://sdo.gsfc.nasa.gov/data/",
+      "url": "https://sdo.gsfc.nasa.gov/assets/img/browse/2024/04/08/20240408_184038_4096_HMII.jpg",
+      "sha256": "e619b05f513e594c5318fc94ce63641928c51bacc15a35c4a98f22a375f0d29d",
+      "original": [
+        4096,
+        4096
+      ],
+      "crop": {
+        "left": 168,
+        "top": 168,
+        "width": 3760,
+        "height": 3760
+      },
+      "width": 1536,
+      "notes": "按盘心及边缘等比例取景，移除图外时间戳。灰阶连续谱按暖色滤镜映射。火卫一双站遮日也复用此纹理，日面方向和黑子未作模拟日期的天球配准。"
+    }
+  ]
+}

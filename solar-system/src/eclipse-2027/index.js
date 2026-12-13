@@ -12,7 +12,7 @@ const x = index => index / last * 100;
 const y = seconds => 100 - (seconds - 180) / 240 * 100;
 const line = samples.map((sample, index) => `${x(index)},${y(sample.seconds)}`).join(' ');
 // Each shortcut is a real sample on the centre line, not a local forecast.
-const stops = [['08:40', '大西洋', 'west'], ['10:00', '北非', 'dunes'], ['11:40', '印度洋', 'east']];
+const stops = [['08:40', '大西洋'], ['10:00', '北非'], ['11:40', '印度洋']];
 const timeline = `
   <div class="umbra-plot">
     <span class="umbra-scale" aria-hidden="true"><span>7 分</span><span>3 分</span></span>
@@ -35,8 +35,13 @@ const content = `
     <canvas role="img" aria-label="当地日食模拟"></canvas>
     <figcaption>
       <span class="umbra-here"></span><strong class="umbra-caption"></strong>
+      <time class="umbra-clock"></time>
     </figcaption>
-    <span class="umbra-gesture" aria-hidden="true">‹　左右拖动　›</span>
+    <div class="umbra-duration"></div>
+    <span class="umbra-cover"></span>
+    <button type="button" class="umbra-enlarge" aria-pressed="false">看特写</button>
+    <span class="umbra-fallback">影像未载入 · 简化示意</span>
+    <span class="umbra-gesture" aria-hidden="true">‹　拖动查看食相　›</span>
   </figure>
   <figure class="umbra-map">
     <canvas tabindex="0" aria-label="可旋转的日全食预测食带地球仪。点选食带或按左右键换时刻，加减键缩放，Home 键复位。"></canvas>
@@ -47,7 +52,7 @@ const content = `
       <span data-scale>1×</span>
     </div>
     <div class="umbra-loading" role="status">载入地球底图…</div>
-    <span class="umbra-pin">金圈是你的位置</span>
+    <span class="umbra-pin">金圈是观测点 · 点食带换位置</span>
     <figcaption>点食带选时刻 · 拖地球旋转 · 滚轮或双指缩放</figcaption>
   </figure>
   <section class="umbra-data" aria-label="全食带取样">
@@ -83,7 +88,7 @@ const content = `
 </div>
 <div class="umbra-credits">
   <span class="umbra-warning">逐点预测，非当地观测指引。请勿裸眼直视太阳。</span>
-  <span class="umbra-safety">日食模拟 · 地景示意　请勿裸眼直视太阳</span>
+  <span class="umbra-safety">2027 遮挡模拟 · NASA 2024 影像　请勿裸眼直视太阳</span>
   <a href="${forecast.source}" target="_blank" rel="noreferrer">${forecast.credit}</a>
 </div>
 <details class="optics-note">
@@ -91,7 +96,7 @@ const content = `
   <p>最长全食看的是月影遮住太阳多久，食甚看的是月影轴何时最靠近地心。NASA 这份预测中，最长全食在 10:00:21 UT，持续 6 分 23.2 秒；食甚在 10:06:37.7 UT，中心线全食持续 6 分 22.6 秒。</p>
   <p>月影从大西洋越过北非，进入印度洋。亮线代表已经过的中心线，虚线代表后续路径。球面和标记为位置示意，不是月影的精确形状。时长只对应中心线，不适用于北界、南界或附近城市。食带宽度来自原表，不按屏幕上的连线测量。</p>
   <p>“收起”回到所选时刻的中心线地点，不随月影移动，也不是北界或南界视角。在这个固定海平面位置，使用 Astronomy Engine 2.1.19 独立求当地日食接触和食甚时刻，按站心日月视位置和图鉴球面半径绘制，天顶朝上，不计大气折射和月缘地形。与上表的时标、历表、半径略有不同，两种模型的时刻和时长可能相差数秒。</p>
-  <p>天空和地景是示意合成，不是实拍或天气预报。日月同步放大，地平线与天体间距被压缩，日冕、天色和曝光为艺术表现。拖动条在全食附近放慢，首尾仅演示太阳中心高于地平线 0.35° 的部分。金圈标出固定位置，暗斑在原表时段内按中心线取样插值，大小和形状不代表实际影区。</p>
+  <p>长焦视野跟踪太阳，日月等倍放大。遮挡百分比按投影平面中两个圆盘的重叠面积占日面的比例计算，不能直接换算成亮度。日冕取自 2024 年 4 月 8 日<a href="https://science.nasa.gov/solar-system/skywatching/april-8-total-solar-eclipse-through-the-eyes-of-nasa/" target="_blank" rel="noreferrer">达拉斯日全食照片（NASA / Keegan Barber）</a>，日面取自同日<a href="https://sdo.gsfc.nasa.gov/assets/img/browse/2024/04/08/20240408_184038_4096_HMII.jpg" target="_blank" rel="noreferrer">NASA / SDO 的 HMI 连续谱观测</a>，经裁切、缩小、暖色映射与模拟曝光。黑子、日冕细节和影像朝向仅展示历史外观，无法预报 2027 年的模样。拖动条在全食附近放慢，首尾仅演示太阳中心高于地平线 0.35° 的部分。金圈标出固定位置，暗斑在原表时段内按中心线取样插值，大小和形状不代表实际影区。</p>
   <p>按 GSFC 表的 WGS84 坐标绘制，球面正射投影。仅取 08:26 至 11:48 UT 的 102 个两分钟采样点，连线只作引导。最后一行没有北界，不补画。表用 ΔT = 71.7 秒，未计月缘地形，边界和时长可能有约 1 至 3 千米、1 至 3 秒偏差。</p>
   <p><a href="https://eclipse.gsfc.nasa.gov/SEhelp/SEglossary.html" target="_blank" rel="noreferrer">NASA 日食术语</a> ·
   <a href="https://science.nasa.gov/eclipses/safety/" target="_blank" rel="noreferrer">安全观测</a> ·
@@ -101,11 +106,17 @@ const content = `
 export function openEclipse2027({ signal, onClose } = {}) {
   if (signal?.aborted) return { dispose() {} };
   const { dialog, events, dispose } = createOpticsDialog({
-    id: 'eclipse-2027', title: '看月亮遮住太阳', eyebrow: '2027.08.02   /   日全食预测',
+    id: 'eclipse-2027', title: '追着月影看日全食', eyebrow: '2027.08.02   /   日全食预测',
     content, signal, onClose,
   });
   const $ = selector => dialog.querySelector(selector);
   const slider = $('#umbra-time'), button = $('.optics-play');
+  const enlarge = $('.umbra-enlarge');
+  enlarge.addEventListener('click', () => {
+    const closeup = dialog.toggleAttribute('data-closeup');
+    enlarge.setAttribute('aria-pressed', String(closeup));
+    enlarge.textContent = closeup ? '看地图' : '看特写';
+  }, events);
   const coordinates = [...dialog.querySelectorAll('[data-boundary]')];
   const steps = [...dialog.querySelectorAll('[data-step]')];
   const places = [...dialog.querySelectorAll('[data-sample]')];
@@ -166,7 +177,7 @@ export function openEclipse2027({ signal, onClose } = {}) {
     const stop = stops.find(([ut]) => samples[index].time === ut);
     for (const place of places) place.setAttribute('aria-pressed', String(index === Number(place.dataset.sample)));
     $('.umbra-here').textContent = stop?.[1] ?? '食带中心';
-    ground.show(index, stop?.[2] ?? 'haze');
+    ground.show(index);
   }
 
   for (const place of places) place.addEventListener('click', () => {
@@ -229,3 +240,5 @@ export function openEclipse2027({ signal, onClose } = {}) {
     snapshot: () => ({ index, focus, reference, playing, ...samples[index], view: map.snapshot(), local: more() ? null : ground.snapshot() }),
   };
 }
+
+export { observation } from '../observing/eclipse.js';

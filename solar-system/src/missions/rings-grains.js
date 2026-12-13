@@ -63,15 +63,10 @@ function star(ctx, strength) {
   ctx.save();
   ctx.globalAlpha = strength;
   ctx.globalCompositeOperation = 'lighter';
-  glow(ctx,142,[[0,'#ffffff'],[.06,'#a5e5ff'],[.2,'#62b8ff96'],[.5,'#3784f330'],[1,'#0e348100']]);
-  for (let i=0;i<8;i++) {
-    const extent = i%2 ? 54 : i%4 ? 95 : 137;
-    const g = ctx.createLinearGradient(0,0,extent,0);
-    g.addColorStop(0,'#ffffff'); g.addColorStop(1,'#72baff00');
-    ctx.fillStyle = g;
-    ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(extent,0);ctx.lineTo(0,3);ctx.fill();
-    ctx.rotate(Math.PI/4);
-  }
+  // Unresolved source with a compact bright core and a diffuse halo.
+  // Exposure still follows the measured transmission of this sightline.
+  glow(ctx,145,[[0,'#b3e1ffdd'],[.16,'#81bafa88'],[.5,'#558acd28'],[1,'#2f5b9400']]);
+  glow(ctx,42,[[0,'#ffffff'],[.17,'#f2fbff'],[.4,'#a9deff8c'],[1,'#8dc1ff00']]);
   ctx.restore();
 }
 

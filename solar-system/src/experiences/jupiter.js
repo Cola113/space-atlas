@@ -248,12 +248,12 @@ export function openJupiterShadows({ signal, onClose }) {
       setText(button('sun').lastElementChild, frame.sun ? '从地球看' : '从太阳看');
       const answer = frame.turning ? '换个角度…'
         : tracking && !m.shadowCentre ? names[selected] + '的影子离开了'
-        : frame.sunlight ? '影子躲在卫星背后了'
-        : !tracking ? (earth ? '找出黑影的主人' : '自由观察')
+        : frame.sunlight ? '卫星挡住了自己的影子'
+        : !tracking ? (earth ? '点黑影，找卫星' : '自由观察')
         : !m.visible ? names[selected] + '被挡住了'
         : !m.shadowSeen ? '影子被挡住了'
         : !m.inFront ? names[selected] + '的影子先到了'
-        : names[selected] + '和它的影子';
+        : '这是' + names[selected] + '的影子';
       setText($('.jl-find'), answer);
     }
     if (!details.hidden) {
@@ -403,3 +403,5 @@ export function openJupiterShadows({ signal, onClose }) {
     }),
   };
 }
+
+export { observation } from '../observing/jupiter.js';

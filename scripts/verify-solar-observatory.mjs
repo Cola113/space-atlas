@@ -44,6 +44,8 @@ try {
     await dialog.waitFor();
     assert.equal(await dialog.locator(".observatory-card:visible").count(), 10);
     assert.equal(await dialog.locator(".observatory-select,.observatory-summary").count(), 0, "Catalogue adds instructions instead of showing a simple set of choices");
+    const prompts = await dialog.locator(".observatory-copy span").allTextContents();
+    assert.equal(new Set(prompts.filter(Boolean)).size, 10, "Each experiment should have its own question or action");
     const thumbnails = dialog.locator(".observatory-card img");
     assert.equal(await thumbnails.count(), 10);
     for (const thumbnail of await thumbnails.all()) {
@@ -101,6 +103,28 @@ try {
         await dialog.waitFor({ state:"hidden", timeout:45000 });
         await page.waitForFunction(() => Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
           .some(el => el.id !== 'observatory-dialog' && el.getBoundingClientRect().width > 80), null, { timeout:45000 });
+        const lens=page.locator('#atlas-observation[open][data-ready="true"]');
+        await lens.waitFor({timeout:45000});
+        assert.equal(await lens.getAttribute('data-scene'),experiment);
+        await lens.locator('input').fill('1420');
+        await page.locator('#atlas-observation[data-position="1420"]').waitFor();
+        if(touch) await lens.locator('.ob-tools').tap(); else await lens.locator('.ob-tools').click();
+        await lens.waitFor({state:'hidden'});
+        if (experiment === "earth-eclipse") await page.locator('.umbra-scene [data-plates="ready"]').waitFor();
+        if (experiment === "echo") await page.locator('.echo-stage[data-ready="true"]').waitFor();
+        if (experiment === "phobos") await page.locator('.pe-pair[data-texture="ready"]').waitFor();
+        if (experiment === "venus") await page.locator('#sky-lab-dialog[data-clouds="ready"]').waitFor();
+        if (experiment === "samples") {
+          await page.locator('.tf-terrain').waitFor();
+          // The hidden magnifier patch has no src until a user zooms.
+          const photos = page.locator('.tf-terrain, .tf-tube img, .tf-pair img');
+          assert.equal(await photos.count(), 13);
+          await photos.evaluateAll(nodes => Promise.all(nodes.map(n => n.decode())));
+        }
+        if (experiment === "analemma") {
+          for (const world of ['earth', 'mars'])
+            await page.locator('[data-sky="' + world + '"][data-landscape="ready"]').waitFor();
+        }
         if (experiment === "jupiter") await page.locator('.jupiter-lab[data-ready="true"]').waitFor({ timeout:30000 });
         assert.equal(await page.locator(".lab-guide:visible").count(),0,experiment+" still shows the old guide");
         const state = page.locator("[data-lab-play-state]:visible");
@@ -149,6 +173,9 @@ try {
         } else {
           assert.equal(afterTools, chosen, experiment + " lost the choice when using the More panel");
         }
+        await page.keyboard.press("Escape");
+        await lens.waitFor({timeout:25000});
+        assert.equal(await lens.getAttribute("data-position"),"1420",experiment+" lost its shot");
         await page.keyboard.press("Escape");
         await dialog.waitFor({ timeout:25000 });
         const after = await page.evaluate(() => {

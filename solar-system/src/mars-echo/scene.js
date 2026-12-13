@@ -1,7 +1,7 @@
 import { backdrop } from './postcard.js';
 import { signalAt } from './model.js';
 
-// The antenna and blue/gold letters stand for sending/receiving a
+// The antenna and blue/gold pulses stand for sending/receiving a
 // radio pulse. No link is made to a station, and nothing leaves this page.
 const dish = `<svg viewBox="0 0 180 180" aria-hidden="true" class="echo-aerial">
   <defs>
@@ -30,12 +30,6 @@ const dish = `<svg viewBox="0 0 180 180" aria-hidden="true" class="echo-aerial">
   </g>
 </svg>`;
 const mark = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>`;
-const mail = `<svg viewBox="0 0 60 42" aria-hidden="true">
-  <path d="M3 10Q12 22 3 32M11 13Q17 22 11 29" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
-  <rect x="20" y="8" width="37" height="27" rx="5" fill="currentColor" stroke="white" stroke-width="2"/>
-  <path d="M21 33l14-12m21 12L42 21" stroke="#092951" stroke-opacity=".32" stroke-width="1.5"/>
-  <path d="M21 11l14 11q3 3 7 0l14-11" fill="#e9fbff" stroke="#0e365d" stroke-width="2.4" stroke-linejoin="round"/>
-</svg>`;
 
 const names = { moon: '月球', mars: '火星' };
 
@@ -51,7 +45,7 @@ export const sceneMarkup = `
         <button type="button" class="echo-world" data-world="${id}">
           <span class="echo-state"><b>${name}</b><span>${mark}<span></span></span></span>
         </button>
-        <div class="echo-letter" data-post="${id}" aria-hidden="true" hidden>${mail}</div>`).join('')}
+        <div class="echo-letter" data-post="${id}" aria-hidden="true" hidden></div>`).join('')}
     </div>
     <div class="echo-tools">
       <button type="button" class="echo-rewind" aria-label="回到发信前" title="回到发信前">
@@ -126,7 +120,7 @@ export function createScene(dialog, events, { transmit, warp, seek, visit, pause
       write(send.querySelector('b'), label);
       send.setAttribute('aria-label', key === 'send' ? '从地球向月球和火星同时发信' : label);
     }
-    write(title, finished ? '两封回信都到了！' : elapsed >= entry.mars.arrival ? '火星收到，回信中'
+    write(title, finished ? '火星晚了 ' + secondsLabel(last - first) : elapsed >= entry.mars.arrival ? '火星收到，回信中'
       : elapsed >= first ? '月球的回信先到！' : elapsed >= entry.moon.arrival ? '月球收到，回信中' : '谁先回信？');
     write(dial, secondsLabel(elapsed));
     timer.value = elapsed <= first ? 300 * elapsed / first : 300 + 700 * (elapsed - first) / (last - first);
@@ -150,6 +144,9 @@ export function createScene(dialog, events, { transmit, warp, seek, visit, pause
         const tap = phase === 'start' ? '同时发给月球和火星' : phase === 'arrived' ? '看回到地球的时刻' : '看收到信的时刻';
         body.setAttribute('aria-label', name + '，' + label + (answered ? '，用时 ' + status.textContent : '') + '。' + tap);
       }
+      if (id === 'mars' && phase === 'outbound') {
+        write(status, elapsed < first ? '信还在路上' : '去程 ' + (100 * position).toFixed(position < .01 ? 2 : 1) + '%');
+      }
       letter.hidden = !sent || answered;
       if (letter.hidden) continue;
       const p = geometry[id];
@@ -157,10 +154,11 @@ export function createScene(dialog, events, { transmit, warp, seek, visit, pause
       const distance = Math.hypot(p.x - ox, p.y - oy);
       const u = position * (1 - p.r * .95 / distance);
       const dx = ox + (p.x - ox) * u, dy = oy + (p.y - oy) * u;
-      const right = (id === 'moon') !== going;
       letter.dataset.trip = going ? 'send' : 'reply';
-      const angle = Math.atan2(p.y - oy, Math.abs(p.x - ox)) * (id === 'moon' ? -1 : 1);
-      letter.style.transform = `translate(${dx}px,${dy}px) translate(-50%,-50%) rotate(${angle * .47}rad) scaleX(${right ? 1 : -1})`;
+      const angle = Math.atan2(p.y - oy, p.x - ox) + (going ? 0 : Math.PI);
+      const travelled = (going ? position : 1 - position) * (distance - p.r * .95);
+      letter.style.setProperty('--path', travelled + 'px');
+      letter.style.transform = `translate(${dx}px,${dy}px) translate(-50%,-50%) rotate(${angle}rad)`;
     }
     previousEntry = entry;
   }

@@ -171,7 +171,7 @@ export function openMarsLoop(options) {
   const events = [first, opposition, last].map(s => Math.round(s.day));
   const stops = [events[0] - 30, events[1] + 14, events[2] + 30];
   const view = createViewer(options, {
-    id: 'mars-loop', title: '火星逆行', eyebrow: 'MARS  /  2024–25',
+    id: 'mars-loop', title: '火星真在倒退吗？', eyebrow: 'MARS  /  2024–25',
     label: '火星逆行日期', max: MARS_END, initial: stops[0], duration: 19000,
     start: date(0), end: date(MARS_END), ticks: events, hint: '',
     options: ['开始逆行', '火星冲日', '恢复顺行'].map((name, i) =>
@@ -190,7 +190,7 @@ export function openMarsLoop(options) {
         <div class="sl-vector"><b></b><span></span><span></span></div>
       </section>`,
     notes: `<h3>火星没有掉头</h3>
-      <p>两颗行星始终同向绕日。地球在内圈跑得快，赶超前后，我们朝火星看的方向暂时向西扫过恒星。浅色光束是从地球看向火星的方向，北河二和北河三是用来对比的固定星星。拖动地球或火星可回到不同的日期。点任一行星可重演下一段。</p>
+      <p>两颗行星始终同向绕日。地球在内圈跑得快，赶超前后，我们朝火星看的方向暂时向西扫过恒星。浅色光束是从地球看向火星的方向，北河二和北河三是用来对比的固定星星。拖动地球或火星可回到不同的日期。点任一行星可重演下一段。右侧星图保留走过的轨迹，蓝线向东、橙线向西，圆点每隔 7 天标一次，空心圈表示转向附近的取样日。</p>
       <p>两幅图取同一天。默认只显示经过的短弧和方向，地球、太阳、火星放大作图标，不表示实际大小、光照或当天地貌。按钮按每日星历向前回放，重复点击可重看这一段。「更多」中，实线记录已经走过的路，虚线预告后续轨迹。</p>
       <h3>两个转折点相隔约 ${Math.round(last.day - first.day)} 天</h3>
       <p>由地心黄经速度变号找两次“留”，本次黄经从 ${first.lon.toFixed(2)}° 回退到 ${last.lon.toFixed(2)}°，约 ${(first.lon - last.lon).toFixed(2)}°。按最接近的 UTC 零点标记日期。留只代表黄经暂时不变，黄纬仍在变化。冲日指太阳和火星的地心黄经相差约 180°，不要求三者严格共线。</p>
@@ -288,8 +288,8 @@ export function openMarsLoop(options) {
       earthPoints = tracks.earths;
       skyPoints = skyDisc.points;
       const passing = sample.rate < 0;
-      const field = turning ? '火星看起来要转弯了' : passing ? '火星看起来在倒退 →' : index > events[2] ? '← 火星又往前走了' : '← 火星往前走';
-      const raceNote = index < events[0] ? '地球在内圈追赶火星' : index <= events[2] ? '地球正从内圈超车' : '地球已经超过火星';
+      const field = turning ? '火星看似停下了' : passing ? '火星看似向西倒退 →' : index > events[2] ? '← 火星恢复向东移动' : '← 火星向东移动';
+      const raceNote = index < events[0] ? '地球在内圈追赶火星' : index <= events[2] ? '地球正从内圈超车' : '两颗行星仍同向绕日';
       if (fieldNote.textContent !== field) fieldNote.textContent = field;
       if (orbitNote.textContent !== raceNote) orbitNote.textContent = raceNote;
       fieldNote.style.color = passing ? retro : direct;
@@ -326,3 +326,5 @@ export function openMarsLoop(options) {
     }).catch(() => { /* Closed or offline; no generated stars are substituted. */ });
   return lab;
 }
+
+export { observation } from '../observing/mars.js';
