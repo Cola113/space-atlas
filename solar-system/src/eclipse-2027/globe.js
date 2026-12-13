@@ -10,7 +10,7 @@ export function attachGlobe({ canvas, events, onSelect, onNavigate, status, cont
   const renderer = globeRenderer(canvas), pointers = new Map();
   let view = defaultView(), index = 0, focus = 'center', following = false;
   let pending = 0, settled = 0, dragged = false, moving = false, mapReady = false;
-  let detailRequested = false, detailReady = false;
+  let detailRequested = false, detailReady = false, localTrack = null;
   function enhance() {
     if (detailRequested || !mapReady || view.zoom < 3 || (navigator.deviceMemory ?? 4) < 4) return;
     detailRequested = true;
@@ -27,7 +27,7 @@ export function attachGlobe({ canvas, events, onSelect, onNavigate, status, cont
     pending = requestAnimationFrame(() => {
       pending = 0;
       if (!moving) enhance();
-      renderer.draw({ view, index, focus, moving });
+      renderer.draw({ view, index, focus, moving, localTrack });
       controls.querySelector('[data-scale]').textContent = Number(view.zoom.toFixed(1)) + '×';
       controls.querySelector('[data-zoom="in"]').disabled = view.zoom >= zoomMax;
       controls.querySelector('[data-zoom="out"]').disabled = view.zoom <= zoomMin;
@@ -164,6 +164,7 @@ export function attachGlobe({ canvas, events, onSelect, onNavigate, status, cont
   }, { once: true });
   return {
     update, reset,
+    setTrack(position) { localTrack = position; schedule(); },
     snapshot: () => ({ ...view, mapReady, detailRequested, detailReady, following, selected: projection().project(samples[index][focus]) }),
   };
 }

@@ -2,6 +2,7 @@ import { addMoreButton } from '../lab-play-ui.js';
 import { createOpticsDialog, makePlayback } from '../optics/dialog.js';
 import { attachGlobe } from './globe.js';
 import { drawRegion } from './render.js';
+import { groundScene } from './scene.js';
 import { boundaries, clamp, coordinateText, durationText, forecast, initialIndex, samples } from './model.js';
 import './style.css';
 
@@ -11,7 +12,7 @@ const x = index => index / last * 100;
 const y = seconds => 100 - (seconds - 180) / 240 * 100;
 const line = samples.map((sample, index) => `${x(index)},${y(sample.seconds)}`).join(' ');
 // Each shortcut is a real sample on the centre line, not a local forecast.
-const stops = [['08:40', '大西洋'], ['10:00', '北非'], ['11:40', '印度洋']];
+const stops = [['08:40', '大西洋', 'west'], ['10:00', '北非', 'dunes'], ['11:40', '印度洋', 'east']];
 const timeline = `
   <div class="umbra-plot">
     <span class="umbra-scale" aria-hidden="true"><span>7 分</span><span>3 分</span></span>
@@ -30,6 +31,13 @@ const timeline = `
 
 const content = `
 <div class="umbra-panel">
+  <figure class="umbra-scene">
+    <canvas role="img" aria-label="当地日食模拟"></canvas>
+    <figcaption>
+      <span class="umbra-here"></span><strong class="umbra-caption"></strong>
+    </figcaption>
+    <span class="umbra-gesture" aria-hidden="true">‹　左右拖动　›</span>
+  </figure>
   <figure class="umbra-map">
     <canvas tabindex="0" aria-label="可旋转的日全食预测食带地球仪。点选食带或按左右键换时刻，加减键缩放，Home 键复位。"></canvas>
     <div class="umbra-tools" role="group" aria-label="地球仪缩放">
@@ -39,6 +47,7 @@ const content = `
       <span data-scale>1×</span>
     </div>
     <div class="umbra-loading" role="status">载入地球底图…</div>
+    <span class="umbra-pin">金圈是你的位置</span>
     <figcaption>点食带选时刻 · 拖地球旋转 · 滚轮或双指缩放</figcaption>
   </figure>
   <section class="umbra-data" aria-label="全食带取样">
@@ -49,7 +58,7 @@ const content = `
     <div class="umbra-stops" role="group" aria-label="月影经过的地方">
       ${stops.map(([time, name]) => {
         const i = samples.findIndex(row => row.time === time);
-        return `<button class="lab-play-target" type="button" data-sample="${i}" aria-label="看${name}上空的月影，${time} UT">
+        return `<button class="lab-play-target" type="button" data-sample="${i}" aria-label="到${name}看日全食">
           <canvas width="192" height="96" aria-hidden="true"></canvas>${name}</button>`;
       }).join('')}
     </div>
@@ -57,6 +66,10 @@ const content = `
     <div class="umbra-actions">
       <button type="button" data-step="-1" aria-label="前 2 分钟">− 2 分</button>
       <button type="button" class="optics-play"></button>
+      <div class="umbra-film">
+        <canvas aria-hidden="true"></canvas>
+        <input id="umbra-phase" type="range" min="0" max="1000" value="500" aria-label="拖动查看当地日食过程">
+      </div>
       <button type="button" data-step="1" aria-label="后 2 分钟">+ 2 分</button>
     </div>
     <div class="umbra-compare">
@@ -69,13 +82,16 @@ const content = `
   </section>
 </div>
 <div class="umbra-credits">
-  <span>逐点预测，非当地观测指引。请勿裸眼直视太阳。</span>
+  <span class="umbra-warning">逐点预测，非当地观测指引。请勿裸眼直视太阳。</span>
+  <span class="umbra-safety">日食模拟 · 地景示意　请勿裸眼直视太阳</span>
   <a href="${forecast.source}" target="_blank" rel="noreferrer">${forecast.credit}</a>
 </div>
 <details class="optics-note">
   <summary>为什么最长全食和食甚不在同一刻？ · 数据与边界</summary>
   <p>最长全食看的是月影遮住太阳多久，食甚看的是月影轴何时最靠近地心。NASA 这份预测中，最长全食在 10:00:21 UT，持续 6 分 23.2 秒；食甚在 10:06:37.7 UT，中心线全食持续 6 分 22.6 秒。</p>
   <p>月影从大西洋越过北非，进入印度洋。亮线代表已经过的中心线，虚线代表后续路径。球面和标记为位置示意，不是月影的精确形状。时长只对应中心线，不适用于北界、南界或附近城市。食带宽度来自原表，不按屏幕上的连线测量。</p>
+  <p>“收起”回到所选时刻的中心线地点，不随月影移动，也不是北界或南界视角。在这个固定海平面位置，使用 Astronomy Engine 2.1.19 独立求当地日食接触和食甚时刻，按站心日月视位置和图鉴球面半径绘制，天顶朝上，不计大气折射和月缘地形。与上表的时标、历表、半径略有不同，两种模型的时刻和时长可能相差数秒。</p>
+  <p>天空和地景是示意合成，不是实拍或天气预报。日月同步放大，地平线与天体间距被压缩，日冕、天色和曝光为艺术表现。拖动条在全食附近放慢，首尾仅演示太阳中心高于地平线 0.35° 的部分。金圈标出固定位置，暗斑在原表时段内按中心线取样插值，大小和形状不代表实际影区。</p>
   <p>按 GSFC 表的 WGS84 坐标绘制，球面正射投影。仅取 08:26 至 11:48 UT 的 102 个两分钟采样点，连线只作引导。最后一行没有北界，不补画。表用 ΔT = 71.7 秒，未计月缘地形，边界和时长可能有约 1 至 3 千米、1 至 3 秒偏差。</p>
   <p><a href="https://eclipse.gsfc.nasa.gov/SEhelp/SEglossary.html" target="_blank" rel="noreferrer">NASA 日食术语</a> ·
   <a href="https://science.nasa.gov/eclipses/safety/" target="_blank" rel="noreferrer">安全观测</a> ·
@@ -85,7 +101,7 @@ const content = `
 export function openEclipse2027({ signal, onClose } = {}) {
   if (signal?.aborted) return { dispose() {} };
   const { dialog, events, dispose } = createOpticsDialog({
-    id: 'eclipse-2027', title: '追着月影跑', eyebrow: '2027.08.02   /   日全食预测',
+    id: 'eclipse-2027', title: '看月亮遮住太阳', eyebrow: '2027.08.02   /   日全食预测',
     content, signal, onClose,
   });
   const $ = selector => dialog.querySelector(selector);
@@ -93,19 +109,38 @@ export function openEclipse2027({ signal, onClose } = {}) {
   const coordinates = [...dialog.querySelectorAll('[data-boundary]')];
   const steps = [...dialog.querySelectorAll('[data-step]')];
   const places = [...dialog.querySelectorAll('[data-sample]')];
-  addMoreButton($('[data-dismiss]'), events.signal);
+  const more = addMoreButton($('[data-dismiss]'), events.signal, () => {
+    pause();
+    if (more()) {
+      ground.hide();
+      map.update(index, focus);
+    } else {
+      showScene();
+      map.update(index, 'center');
+    }
+  });
   const early = samples.findIndex(row => row.time === '09:00');
   let index = initialIndex, reference = early;
   let focus = 'center', cursor = index, playing = false;
   const pause = makePlayback({
-    button, events, speed: () => 4, // 4 samples/s, 120 simulated seconds each
+    button, events, speed: () => more() ? 4 : 1000/12,
     advance(delta) {
+      if (!more()) {
+        ground.seek(ground.position + delta);
+        return ground.position < 1000;
+      }
       cursor = Math.min(last, cursor + delta);
       if (Math.floor(cursor) !== index) setSample(Math.floor(cursor), focus);
       return cursor < last;
     },
     render(active) {
       playing = active;
+      button.setAttribute('aria-pressed', String(playing));
+      if (!more()) {
+        if (active && (ground.position === 500 || ground.position >= 1000)) ground.seek(0);
+        updatePlayLabel();
+        return;
+      }
       if (active && index === last) setSample(0, focus);
       cursor = index;
       button.textContent = active ? '暂停 · 480×' : '播放 · 480×';
@@ -116,10 +151,23 @@ export function openEclipse2027({ signal, onClose } = {}) {
   }
   showPlaces(null);
   const map = attachGlobe({
-    canvas: $('canvas'), events, status: $('.umbra-loading'), controls: $('.umbra-tools'),
-    onSelect: (i, name) => { pause(); setSample(i, name); },
+    canvas: $('.umbra-map canvas'), events, status: $('.umbra-loading'), controls: $('.umbra-tools'),
+    onSelect: (i, name) => { pause(); setSample(i, more() ? name : 'center'); },
     onNavigate: pause, onOverview: showPlaces,
   });
+
+  function updatePlayLabel() {
+    const label = playing ? '暂停' : ground.position === 500 || ground.position >= 1000 ? '看全过程' : '继续看';
+    if (button.textContent !== label) button.textContent = label;
+    dialog.dataset.localPhase = String(Math.round(ground.position));
+  }
+  const ground = groundScene({ $, events, map, pause, onSeek: updatePlayLabel });
+  function showScene() {
+    const stop = stops.find(([ut]) => samples[index].time === ut);
+    for (const place of places) place.setAttribute('aria-pressed', String(index === Number(place.dataset.sample)));
+    $('.umbra-here').textContent = stop?.[1] ?? '食带中心';
+    ground.show(index, stop?.[2] ?? 'haze');
+  }
 
   for (const place of places) place.addEventListener('click', () => {
     // Restore the route after a free rotation or a detailed boundary view.
@@ -133,9 +181,6 @@ export function openEclipse2027({ signal, onClose } = {}) {
     focus = sample[requested] ? requested : 'center';
     const duration = durationText(sample.seconds);
     dialog.dataset.labPlayState = sample.time + ':' + focus + ':' + reference;
-    for (const place of places) {
-      place.setAttribute('aria-pressed', String(index === Number(place.dataset.sample) && focus === 'center'));
-    }
     slider.value = index;
     slider.setAttribute('aria-valuetext', sample.time + ' UT，中心线全食 ' + duration);
     $('[data-time]').textContent = sample.time;
@@ -159,7 +204,8 @@ export function openEclipse2027({ signal, onClose } = {}) {
       : '与 ' + base.time + ' 等长';
     $('[data-pin]').disabled = index === reference;
     $('[data-pin]').textContent = index === reference ? '已设为参照' : '以此刻为参照';
-    map.update(index, focus, inspect);
+    if (!more()) showScene();
+    map.update(index, more() ? focus : 'center', inspect);
   }
   slider.addEventListener('pointerdown', pause, events);
   slider.addEventListener('input', () => { pause(); setSample(slider.valueAsNumber, focus); }, events);
@@ -180,6 +226,6 @@ export function openEclipse2027({ signal, onClose } = {}) {
   setSample(index, focus);
   return {
     dispose,
-    snapshot: () => ({ index, focus, reference, playing, ...samples[index], view: map.snapshot() }),
+    snapshot: () => ({ index, focus, reference, playing, ...samples[index], view: map.snapshot(), local: more() ? null : ground.snapshot() }),
   };
 }

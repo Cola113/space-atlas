@@ -199,13 +199,50 @@ function renderTrack(ctx, projection, view, index, focus, width, height) {
   }
 }
 
+// In the ground view the small gold pin stays at the observer. Only the
+// shadow moves, interpolating the available centre points by UT. Fuzzy rim
+// and the dark footprint are exaggerated for legibility, not local limits.
+function groundTrack(ctx, projection, index, position) {
+  const { project, cx, cy, radius } = projection;
+  const route = samples.map(row => project(row.center));
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, 2*Math.PI);
+  ctx.clip();
+  stroke(ctx, route, '#0f1d35a1', 4);
+  stroke(ctx, route, '#ffd693ca', 1.8);
+  if (position >= 0 && position <= samples.length - 1) {
+    const i = Math.floor(position), p = route[i], q = route[Math.ceil(position)];
+    if (p && q) {
+      const x = p.x + (q.x - p.x)*(position-i), y = p.y + (q.y - p.y)*(position-i);
+      const r = Math.max(18, radius*.23);
+      const shadow = ctx.createRadialGradient(x,y,0,x,y,r);
+      for (const [at, color] of [[0,'#030516'],[.17,'#070b1af5'],[.45,'#08132daa'],[1,'#10142b00']])
+        shadow.addColorStop(at,color);
+      ctx.fillStyle = shadow;
+      ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+  }
+  ctx.restore();
+  const point = route[index];
+  if (!point) return;
+  ctx.beginPath();
+  ctx.arc(point.x, point.y, 7, 0, 2*Math.PI);
+  ctx.strokeStyle = '#08101eba';
+  ctx.lineWidth = 4.5;
+  ctx.stroke();
+  ctx.strokeStyle = '#ffd78e';
+  ctx.lineWidth = 2.3;
+  ctx.stroke();
+}
+
 export function globeRenderer(canvas) {
   const cache = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   let key = '', texture = null;
   return {
     setTexture(pixels) { texture = pixels; key = ''; },
-    draw({ view, index, focus, moving }) {
+    draw({ view, index, focus, moving, localTrack }) {
       const {clientWidth: width, clientHeight: height} = canvas;
       if (!width || !height) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -235,7 +272,8 @@ export function globeRenderer(canvas) {
       ctx.lineWidth = .85;
       ctx.strokeStyle = '#91d3ffbe';
       ctx.stroke();
-      renderTrack(ctx, projection, view, index, focus, width, height);
+      if (localTrack == null) renderTrack(ctx, projection, view, index, focus, width, height);
+      else groundTrack(ctx, projection, index, localTrack);
     },
     dispose() {
       texture = null;
