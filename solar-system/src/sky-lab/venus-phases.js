@@ -1,4 +1,4 @@
-import { createLabGuide } from '../lab-guide.js';
+import { addMoreButton } from '../lab-play-ui.js';
 import { bodyTexturePath } from '../body-textures.js';
 import { bodyOrientation } from '../physics/orientation.js';
 import { dayNumber, dayUTC, VENUS_END, venusAt } from './planets.js';
@@ -71,14 +71,14 @@ function disc(sample, pixels, clouds) {
 function makePanel(button) {
   const canvas = button.querySelector('canvas');
   let cached;
-  return (sample, active, clouds) => {
+  return (sample, active, clouds, detailed) => {
     const { ctx, w, h } = surface(canvas);
     const style = getComputedStyle(canvas);
     const short = !!style.getPropertyValue('--v-side');
     const reserve = Number(style.getPropertyValue('--v-reserve')) || 117;
     const x = short ? w * .72 : w / 2, y = short ? h * .5 : h * .49;
     // The divider is drawn *over* B, never subtracted from its width.
-    const half = button.parentElement.getBoundingClientRect().width / 2;
+    const half = button.getBoundingClientRect().width;
     const scale = Math.max(1, Math.min(short ? half * .45 : half * .81, short ? h * .82 : h - reserve)) / 60;
     const radius = sample.diameter * scale / 2;
     // A one-per-cent crescent can be a single CSS pixel wide. Oversample
@@ -112,14 +112,14 @@ function makePanel(button) {
       const a = Math.cos(i * Math.PI / 4), b = Math.sin(i * Math.PI / 4);
       line(ctx, sx + a * 4.4, sy + b * 4.4, sx + a * 6.1, sy + b * 6.1, gold);
     }
-    if (!short && w > 310 && h > 248) {
+    if (detailed && !short && w > 310 && h > 248) {
       const cx = w - 37, cy = 48;
       line(ctx, cx - 18, cy, cx, cy, '#a4b0c3');
       line(ctx, cx, cy, cx, cy - 18, '#a4b0c3');
       label(ctx, '东', cx - 29, cy, '#a4b0c3', 11);
       label(ctx, '北', cx, cy - 28, '#a4b0c3', 11);
     }
-    if (!short && w > 340 && h >= 230) {
+    if (detailed && !short && w > 340 && h >= 230) {
       const x0 = 25, y0 = h - 30, x1 = x0 + scale * 10;
       line(ctx, x0, y0, x1, y0, '#9aa9be');
       for (const x of [x0, x1]) line(ctx, x, y0 - 3, x, y0 + 3, '#9aa9be');
@@ -180,15 +180,18 @@ export function openVenusPhases(options) {
   const selected = [pairs[0].a, pairs[0].b];
   let active = 1, clouds, layout;
   const view = createViewer(options, {
-    id: 'venus-phases', title: '金星的盈亏', eyebrow: 'VENUS  /  2024–25',
+    id: 'venus-phases', title: '金星变圆又变弯', eyebrow: 'VENUS  /  2024–25',
     hint: '', label: '金星对照日期', max: VENUS_END, initial: selected[1], duration: 18000,
     start: date(0), end: date(VENUS_END), ticks: [dayNumber('2025-01-10'), dayNumber('2025-03-23')],
     options: pairs.map((p, i) => `<button type="button" data-pair="${i}">${p.label}</button>`).join(''),
     stage: `
       ${['A','B'].map(id => `
-        <button type="button" class="sl-sheet sl-venus" data-disc="${id}" aria-pressed="false">
+        <button type="button" class="sl-sheet sl-venus lab-play-target" data-disc="${id}" aria-pressed="false">
           <canvas aria-hidden="true"></canvas>
           <span class="sl-v-date"><b>${id}</b><time></time></span>
+          <span class="sl-v-change"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 11a9 9 0 1 1-3-6l3 3m-6 0h6V2" stroke-width="2"/></svg>换一天</span>
+          <span class="sl-v-distance"></span>
           <span class="sl-v-dist"></span>
           <span class="sl-v-data"><span>视直径 <b class="sl-v-size"></b></span><span>亮面 <b class="sl-v-light"></b></span></span>
         </button>`).join('')}
@@ -209,12 +212,18 @@ export function openVenusPhases(options) {
   const panels = discs.map(makePanel);
   const presets = pairs.map((p, i) => $(`[data-pair="${i}"]`));
   const chart = $('.sl-graph canvas');
-  const opposite = () => selected[0] === pairs[2].a && selected[1] === pairs[2].b;
-  const guide = createLabGuide($('.sl-info'), '金星的亮弧朝哪边？',
-    () => presets[opposite() ? 0 : 2].click());
+  const dialog = $('.sl-head').closest('dialog');
+  const more = addMoreButton($('.sl-info'), view.signal, view.update);
+  // Jump between dates with visibly different size, phase or lighting direction.
+  // The other observation stays fixed; the full date slider still works.
+  const dates = [pairs[0].a, dayNumber('2025-01-10'), pairs[0].b, pairs[2].b, VENUS_END];
   discs.forEach((btn, id) => btn.addEventListener('click', () => {
     selected[active] = view.selected;
     active = id;
+    if (!more()) {
+      const available = dates.filter(d => d !== selected[1 - active]);
+      selected[active] = available.find(d => d > selected[active]) ?? available[0];
+    }
     view.seek(selected[active]);
   }));
   presets.forEach((btn, i) => btn.addEventListener('click', () => {
@@ -225,13 +234,16 @@ export function openVenusPhases(options) {
   drag(chart, (x, y, w) => view.seek(VENUS_END * (x - chartPad(w)) / (w - 2 * chartPad(w))));
   function draw(index) {
     selected[active] = index;
-    layout = panels.map((paint, id) => paint(days[selected[id]], id === active, clouds));
-    graph(chart, days, selected, active);
+    dialog.dataset.labPlayState = [active, ...selected].join(':');
+    layout = panels.map((paint, id) => {
+      const sample = days[selected[id]], other = days[selected[1 - id]];
+      discs[id].querySelector('.sl-v-distance').textContent = Math.abs(sample.distanceKm / other.distanceKm - 1) < .01
+        ? '距离差不多' : sample.distanceKm < other.distanceKm ? '离地球更近' : '离地球更远';
+      return paint(sample, id === active, clouds, more());
+    });
+    if (more()) graph(chart, days, selected, active);
     presets.forEach((btn, i) => btn.setAttribute('aria-pressed', String(
       selected[0] === pairs[i].a && selected[1] === pairs[i].b)));
-    guide(opposite() ? '对比远近' : '看亮弧换边', opposite()
-      ? '亮弧都朝着太阳，两天方向相反。'
-      : '看两幅图里亮弧和小太阳的位置。');
     const ratio = days[selected[1]].diameter / days[selected[0]].diameter;
     const comparison = selected[0] === selected[1] ? '现在是同一天'
       : Math.abs(ratio - 1) < .01 ? '两天的视直径几乎相同'

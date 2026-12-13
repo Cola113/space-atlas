@@ -6,7 +6,7 @@ const zoomMin = 1, zoomMax = 12;
 
 // Pointer, keyboard and toolbar navigation share one view. A drag releases
 // follow; scrubbing in close-up follows the chosen boundary, not the camera.
-export function attachGlobe({ canvas, events, onSelect, onNavigate, status, controls }) {
+export function attachGlobe({ canvas, events, onSelect, onNavigate, status, controls, onOverview }) {
   const renderer = globeRenderer(canvas), pointers = new Map();
   let view = defaultView(), index = 0, focus = 'center', following = false;
   let pending = 0, settled = 0, dragged = false, moving = false, mapReady = false;
@@ -47,6 +47,7 @@ export function attachGlobe({ canvas, events, onSelect, onNavigate, status, cont
     mapReady = true;
     status.hidden = true;
     schedule();
+    onOverview?.(pixels);
   }).catch(() => {
     if (!events.signal.aborted) status.textContent = '底图未载入，改用经纬网';
   });
@@ -162,7 +163,7 @@ export function attachGlobe({ canvas, events, onSelect, onNavigate, status, cont
     renderer.dispose();
   }, { once: true });
   return {
-    update,
+    update, reset,
     snapshot: () => ({ ...view, mapReady, detailRequested, detailReady, following, selected: projection().project(samples[index][focus]) }),
   };
 }

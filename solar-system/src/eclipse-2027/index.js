@@ -1,6 +1,7 @@
-import { createLabGuide } from '../lab-guide.js';
+import { addMoreButton } from '../lab-play-ui.js';
 import { createOpticsDialog, makePlayback } from '../optics/dialog.js';
 import { attachGlobe } from './globe.js';
+import { drawRegion } from './render.js';
 import { boundaries, clamp, coordinateText, durationText, forecast, initialIndex, samples } from './model.js';
 import './style.css';
 
@@ -9,6 +10,8 @@ const last = samples.length - 1;
 const x = index => index / last * 100;
 const y = seconds => 100 - (seconds - 180) / 240 * 100;
 const line = samples.map((sample, index) => `${x(index)},${y(sample.seconds)}`).join(' ');
+// Each shortcut is a real sample on the centre line, not a local forecast.
+const stops = [['08:40', '大西洋'], ['10:00', '北非'], ['11:40', '印度洋']];
 const timeline = `
   <div class="umbra-plot">
     <span class="umbra-scale" aria-hidden="true"><span>7 分</span><span>3 分</span></span>
@@ -42,6 +45,13 @@ const content = `
     <div class="umbra-reading">
       <div><span><span class="umbra-wide">世界时 </span>UT</span><strong data-time></strong></div>
       <div><span>中心线<span class="umbra-wide">全食时长</span></span><strong data-duration></strong></div>
+    </div>
+    <div class="umbra-stops" role="group" aria-label="月影经过的地方">
+      ${stops.map(([time, name]) => {
+        const i = samples.findIndex(row => row.time === time);
+        return `<button class="lab-play-target" type="button" data-sample="${i}" aria-label="看${name}上空的月影，${time} UT">
+          <canvas width="192" height="96" aria-hidden="true"></canvas>${name}</button>`;
+      }).join('')}
     </div>
     ${timeline}
     <div class="umbra-actions">
@@ -82,6 +92,8 @@ export function openEclipse2027({ signal, onClose } = {}) {
   const slider = $('#umbra-time'), button = $('.optics-play');
   const coordinates = [...dialog.querySelectorAll('[data-boundary]')];
   const steps = [...dialog.querySelectorAll('[data-step]')];
+  const places = [...dialog.querySelectorAll('[data-sample]')];
+  addMoreButton($('[data-dismiss]'), events.signal);
   const early = samples.findIndex(row => row.time === '09:00');
   let index = initialIndex, reference = early;
   let focus = 'center', cursor = index, playing = false;
@@ -99,25 +111,31 @@ export function openEclipse2027({ signal, onClose } = {}) {
       button.textContent = active ? '暂停 · 480×' : '播放 · 480×';
     },
   });
+  function showPlaces(texture) {
+    for (const place of places) drawRegion(place.querySelector('canvas'), Number(place.dataset.sample), texture);
+  }
+  showPlaces(null);
   const map = attachGlobe({
     canvas: $('canvas'), events, status: $('.umbra-loading'), controls: $('.umbra-tools'),
     onSelect: (i, name) => { pause(); setSample(i, name); },
-    onNavigate: pause,
+    onNavigate: pause, onOverview: showPlaces,
   });
 
-  const guide = createLabGuide($('[data-dismiss]'), '哪一段的日全食更久？', () => {
+  for (const place of places) place.addEventListener('click', () => {
+    // Restore the route after a free rotation or a detailed boundary view.
     pause();
-    setSample(index === initialIndex ? early : initialIndex, 'center', true);
-  });
+    map.reset();
+    setSample(Number(place.dataset.sample), 'center');
+  }, events);
   function setSample(i, requested, inspect = false) {
     index = clamp(i, 0, last);
     const sample = samples[index];
     focus = sample[requested] ? requested : 'center';
     const duration = durationText(sample.seconds);
-    guide(index === initialIndex ? '看 09:00' : '看 10:00',
-      index === early || index === initialIndex
-        ? sample.time + ' 中心线预计 ' + duration + '。'
-        : '拖动曲线，越高的地方全食越久。');
+    dialog.dataset.labPlayState = sample.time + ':' + focus + ':' + reference;
+    for (const place of places) {
+      place.setAttribute('aria-pressed', String(index === Number(place.dataset.sample) && focus === 'center'));
+    }
     slider.value = index;
     slider.setAttribute('aria-valuetext', sample.time + ' UT，中心线全食 ' + duration);
     $('[data-time]').textContent = sample.time;

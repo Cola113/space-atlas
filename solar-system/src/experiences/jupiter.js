@@ -1,10 +1,9 @@
-import { createLabGuide } from '../lab-guide.js';
+import { addMoreButton } from '../lab-play-ui.js';
 import { HST_START, HST_END, JOVIAN_TARGETS } from './jupiter-geometry.js';
 import { createJupiterScope } from './jupiter-scope.js';
 import './jupiter.css';
 
 const names = { io: '木卫一', europa: '木卫二', callisto: '木卫四' };
-const numbers = { io: 'I', europa: 'II', callisto: 'IV' };
 const stamp = t => new Date(Math.round(t / 1000) * 1000).toISOString().slice(11, 19);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -23,7 +22,7 @@ const info = `
   <p>正交望远镜近似，未单独修正各卫星光程、像差或哈勃轨道位置。只统计这三颗卫星在当前方向上与木星盘面重叠的本体及可见的影轴中心，画外也计入。接触时刻与亮度不是精密预报。</p>
   <a href="https://github.com/cosinekitty/astronomy/blob/master/source/js/astronomy.ts" target="_blank" rel="noreferrer">Astronomy Engine · JupiterMoons ↗</a>
   <h3>自由观测</h3>
-  <p>点名字同时跟看月亮和影子，点天体或上、下标注可看局部。拖动旋转，滚轮或双指缩放，右键或双指平移。「地球视角」随时回正。键盘聚焦望远镜后可用方向键和加减号，0 复位。</p>`;
+  <p>点名字同时跟看月亮和影子，点天体或上、下标注可看局部。拖动旋转，滚轮或双指缩放，右键或双指平移。「全景」随时回到地球视角。键盘聚焦望远镜后可用方向键和加减号，0 复位。</p>`;
 
 function createDialog() {
   const root = document.createElement('dialog');
@@ -35,10 +34,10 @@ function createDialog() {
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg>
         <span>返回实验室</span>
       </button>
-      <h1>三卫凌木 <small>JUPITER</small></h1>
+      <h1>木星的影子 <small>三卫凌木 · 模拟</small></h1>
       <div class="jl-tools">
         <button data-jl="labels" aria-pressed="true">标注</button>
-        <button data-jl="home">地球视角</button>
+        <button data-jl="home" aria-label="全景，回到地球视角">全景</button>
         <button data-jl="info" aria-label="观测资料" aria-expanded="false" aria-controls="jl-info">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 5v2m0 2v6"/></svg>
         </button>
@@ -54,11 +53,13 @@ function createDialog() {
       </div>
       <section class="jl-counts" aria-label="当前盘面">
         <div class="jl-date">2015.01.24 UTC<span> · 模拟</span></div>
-        <div><span class="jl-body">盘前 <b></b> 星</span><span class="jl-shadow">云顶 <b></b> 影</span></div>
+        <div><span class="jl-body">木星前 <b></b> 颗卫星</span><span class="jl-shadow"><b></b> 个影子</span></div>
         <span class="jl-bearing"></span>
       </section>
       <div class="jl-targets" role="group" aria-label="跟看一颗卫星和它的影子">
-        ${JOVIAN_TARGETS.map(id => `<button data-jl-moon="${id}" aria-label="跟看${names[id]}" aria-pressed="false"><span>${names[id]}</span><small>${id.toUpperCase()}</small></button>`).join('')}
+        ${JOVIAN_TARGETS.map(id => `<button class="lab-play-target" data-jl-moon="${id}" aria-label="跟看${names[id]}" aria-pressed="false">
+          <img src="/solar-system/textures/thumbnails/${id}.webp" alt=""><span>${names[id]}</span>
+        </button>`).join('')}
       </div>
       <div class="jl-optics">
         <button data-jl="plus" aria-label="放大">+</button>
@@ -77,9 +78,9 @@ function createDialog() {
         <span>木星反射 <time></time></span>
       </div>
       <div class="jl-clock">
-        <button data-jl="start" aria-label="回到哈勃 06:28 观测时刻">06:28</button>
+        <button data-jl="start" aria-label="回到哈勃 06:28 观测时刻"><span class="jl-simple">开始</span><span class="jl-precise">06:28</span></button>
         <input type="range" min="0" max="${(HST_END - HST_START) / 1000}" step="1" value="0" aria-label="地球接收时间 UTC">
-        <button data-jl="end" aria-label="跳到哈勃 07:10 观测时刻">07:10</button>
+        <button data-jl="end" aria-label="跳到哈勃 07:10 观测时刻"><span class="jl-simple">42 分后</span><span class="jl-precise">07:10</span></button>
         <button data-jl="play" aria-pressed="false">播放 60×</button>
       </div>
     </footer>
@@ -110,7 +111,7 @@ function createMarkers(root) {
         const position = { ...m };
         positions.push(position);
         if (!labels || (tracking && !active)) continue;
-        const span = active ? (kind === 'shadow' ? 88 : 54) : (kind === 'shadow' ? 44 : 32);
+        const span = active ? (kind === 'shadow' ? 88 : 54) : (kind === 'shadow' ? 62 : 48);
         const x = Math.max(m.x, edge + span / 2);
         const y = clamp(m.y + sign * (m.r + clamp(height * .116, 38, 70)), 15, height - 15);
         tags.push({ m, position, x, y, span, active });
@@ -122,7 +123,7 @@ function createMarkers(root) {
         const distance = Math.hypot(x - m.x, y - m.y);
         if (x - span / 2 < side || distance < m.r + 16) continue;
         edge = x - span / 2 - 6;
-        const label = active ? names[m.id] + (kind === 'shadow' ? '的影子' : '') : numbers[m.id] + (kind === 'shadow' ? ' 影' : '');
+        const label = names[m.id] + (kind === 'shadow' ? active ? '的影子' : '影' : '');
         const node = byKey.get(m.id + '-' + kind);
         position.box = { x, y, span };
         painted.add(node);
@@ -159,10 +160,7 @@ export function openJupiterShadows({ signal, onClose }) {
   const times = root.querySelectorAll('time');
   let raf = 0, previous = null, playing = false, epoch = HST_START, frame;
   let selected = 'io', labels = true, side = 0, scope, observer;
-  const guide = createLabGuide($('.jl-tools'), '木星盘上，卫星和影子一样多吗？', () => {
-    scope.home();
-    seek(epoch === HST_END ? HST_START : HST_END);
-  });
+  addMoreButton(button('info'), events.signal);
   function dispose() {
     if (events.signal.aborted) return;
     signal?.removeEventListener('abort', dispose);
@@ -195,10 +193,6 @@ export function openJupiterShadows({ signal, onClose }) {
     markers.paint(frame, selected, labels, side);
     setText(times[0], stamp(reception));
     setText(times[1], stamp(emission));
-    const count = `${projection.bodies} 颗卫星，${projection.shadows} 道影子。`;
-    const clue = !earth ? '' : epoch === HST_START ? '木卫二的影子先到。'
-      : epoch === HST_END ? '木卫一的影子已离开。' : '';
-    guide(epoch === HST_END ? '看 06:28' : '看 07:10', count + clue);
     setText($('.jl-light'), '← ' + Math.floor(delay / 60) + '分' + delay % 60 + '秒');
     setText($('.jl-counts .jl-body b'), String(projection.bodies));
     setText($('.jl-counts .jl-shadow b'), String(projection.shadows));
@@ -215,7 +209,7 @@ export function openJupiterShadows({ signal, onClose }) {
     const shadowStatus = m.shadowSeen ? '影子落在云顶' : m.shadowCentre ? '影子不可见' : '影子已离开';
     setText($('.jl-note'), names[m.id] + ' · ' + bodyStatus + '，' + shadowStatus);
     for (const b of moonButtons) {
-      b.setAttribute('aria-pressed', String(b.dataset.jlMoon === selected));
+      b.setAttribute('aria-pressed', String(tracking?.id === b.dataset.jlMoon));
       b.classList.toggle('jl-tracking', tracking?.id === b.dataset.jlMoon);
     }
     root.dataset.view = earth ? 'earth' : 'free';
@@ -225,6 +219,7 @@ export function openJupiterShadows({ signal, onClose }) {
     play.setAttribute('aria-pressed', String(playing));
     setText(play, playing ? '暂停' : epoch >= HST_END ? '重播 60×' : '播放 60×');
     const seconds = Math.round((epoch - HST_START) / 1000);
+    root.dataset.labPlayState = [selected, tracking?.kind || 'all', seconds].join(':');
     input.value = seconds;
     input.setAttribute('aria-valuetext', stamp(reception) + ' UTC');
     input.style.setProperty('--jl-progress', 100 * seconds / input.max + '%');
@@ -269,6 +264,7 @@ export function openJupiterShadows({ signal, onClose }) {
     };
     observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    observer.observe($('.jl-targets'));
     resize();
     listen(root, 'close', close);
     listen(root, 'cancel', event => { event.preventDefault(); dismiss(); });

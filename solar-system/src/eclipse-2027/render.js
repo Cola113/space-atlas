@@ -117,6 +117,19 @@ function dot(ctx, point, color, radius, selected = false) {
   ctx.stroke();
 }
 
+// A fixed crop centred on the selected GSFC sample. These three small maps
+// reuse the decoded overview and projection, never a second texture request.
+export function drawRegion(canvas, index, texture) {
+  const view = { ...samples[index].center, zoom: 3 };
+  renderEarth(canvas, view, 96, 48, texture, 2);
+  const ctx = canvas.getContext('2d');
+  const { project } = orthographic(view, canvas.width, canvas.height);
+  const points = samples.map(sample => project(sample.center));
+  stroke(ctx, points, '#121721cc', 6);
+  stroke(ctx, points, lineColor.center, 3);
+  dot(ctx, points[index], lineColor.center, 7, true);
+}
+
 function hourLabel(ctx, point, time, width, height, below) {
   if (!point || point.x < 0 || point.x > width || point.y < 0 || point.y > height) return;
   const x = clamp(point.x, 32, width - 32);

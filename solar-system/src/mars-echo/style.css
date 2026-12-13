@@ -220,3 +220,33 @@
   .echo-line { padding-block:4px; }
   .echo-timer { padding-block:4px; }
 }
+
+#mars-echo .lab-more-toggle { min-height: 44px; margin-left: auto; }
+#mars-echo[data-more="true"] :is(.echo-result, .echo-send, [data-target] img) { display: none; }
+#mars-echo[data-more="false"] :is(.optics-heading small, .echo-date-toggle, .echo-epoch strong,
+  .echo-epoch time span, .echo-stops, .echo-readout span, .echo-limit, .echo-compare, .echo-timer p,
+  .optics-note) { display: none; }
+#mars-echo[data-more="false"] .echo-config > div { flex: 1; gap: 12px; }
+#mars-echo[data-more="false"] [data-target] {
+  flex: 1; min-height: 54px; padding: 6px; gap: 9px; font-weight: 600; font-size: 16px;
+}
+#mars-echo[data-more="false"] [data-target] img { width: clamp(34px, 7vh, 52px); }
+#mars-echo[data-more="false"] .echo-line { grid-template-columns: minmax(0, 1fr); }
+#mars-echo[data-more="false"] .echo-readout strong { font-size: 15px; }
+#mars-echo[data-more="false"] .echo-result { color: #eaf3ff; font: 600 16px/1.4 var(--nasa-font-sans, sans-serif); }
+#mars-echo[data-more="false"] .echo-route { margin-block: 10px; }
+#mars-echo[data-more="false"] .echo-actions button { min-height: 44px; }
+#mars-echo[data-more="false"] .echo-actions { justify-content: center; }
+#mars-echo[data-more="false"] .echo-time-row { justify-content: center; }
+@media (min-width: 550px) and (max-height: 500px) {
+  #mars-echo[data-more="false"] .echo-config > div { flex-direction: column; gap: 5px; }
+  #mars-echo[data-more="false"] .echo-result { font-size: 14px; }
+  #mars-echo[data-more="false"] .echo-route { margin-block: 4px; }
+  #mars-echo[data-more="false"] .echo-actions button { min-width: auto; }
+}
+@media (max-width: 359px), (max-height: 375px) {
+  #mars-echo[data-more="false"] .echo-readout strong,
+  #mars-echo[data-more="false"] .echo-result { font-size: 13px; }
+  #mars-echo[data-more="false"] [data-target] { font-size: 14px; padding-block: 3px; min-height: 46px; }
+  #mars-echo[data-more="false"] .echo-route { margin-block: 4px; }
+}

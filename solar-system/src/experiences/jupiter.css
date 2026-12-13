@@ -184,6 +184,37 @@ dialog.jupiter-lab {
   .jupiter-lab header { gap:8px; }
   .jupiter-lab [data-jl=exit] span, .jupiter-lab h1 small { display:none; }
 }
-@media (max-height:500px) and (min-width:540px) and (max-width:615px) {
-  .jupiter-lab .lab-guide-question { display:none; }
+
+.jupiter-lab[data-more="false"] :is([data-jl=labels], .jl-date, .jl-times, .jl-readout, .jl-precise),
+.jupiter-lab[data-more="true"] .jl-simple { display: none; }
+.jupiter-lab .jl-targets button { justify-content: flex-start; flex-direction: row; gap: 13px; height: 62px; font-size: 16px; }
+.jupiter-lab .jl-targets img { width: 40px; height: 40px; }
+.jupiter-lab .jl-counts div + div { white-space: nowrap; font-size: 14px; }
+.jupiter-lab[data-more="false"] .jl-counts { justify-content: center; }
+.jupiter-lab[data-more="false"] .jl-counts b { font-size: 26px; }
+.jupiter-lab[data-more="false"] .jl-bearing { display: none; }
+.jupiter-lab[data-more="false"] .jl-clock button { font: 600 14px system-ui, sans-serif; }
+@media (max-width: 1000px) and (min-height: 501px), (max-width: 555px) {
+  .jupiter-lab .jl-targets button { justify-content: center; gap: 6px; height: 56px; font-size: 14px; }
+  .jupiter-lab .jl-targets img { width: 32px; height: 32px; }
+  .jupiter-lab[data-more="true"] .jl-counts div + div { font-size: 11px; }
+  .jupiter-lab[data-more="false"] .jl-main { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .jupiter-lab[data-more="false"] .jl-targets { grid-row: 3; }
+}
+@media (max-width: 389px) {
+  .jupiter-lab .jl-tools { gap: 3px; }
+  .jupiter-lab header { padding-inline: 4px; gap: 3px; }
+  .jupiter-lab h1 { font-size: 15px; letter-spacing: 0; }
+  .jupiter-lab .jl-targets button { font-size: 13px; gap: 4px; }
+  .jupiter-lab .jl-targets img { width: 28px; height: 28px; }
+  .jupiter-lab .jl-clock { gap: 5px; }
+  .jupiter-lab[data-more="false"] .jl-clock button { font-size: 12px; padding-inline: 5px; }
+  .jupiter-lab .jl-tools button { padding: 0 4px; }
+  .jupiter-lab[data-more="true"] .jl-bearing { display: none; }
+}
+@media (max-height: 520px) {
+  .jupiter-lab .jl-targets button { gap: 8px; height: 44px; font-size: 13px; }
+  .jupiter-lab .jl-targets img { width: 28px; height: 28px; }
+  .jupiter-lab .jl-counts div + div { font-size: 11px; }
+  .jupiter-lab[data-more="false"] .jl-counts b { font-size: 16px; }
 }

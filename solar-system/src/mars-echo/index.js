@@ -1,4 +1,4 @@
-import { createLabGuide } from '../lab-guide.js';
+import { addMoreButton } from '../lab-play-ui.js';
 import { createOpticsDialog, makePlayback } from '../optics/dialog.js';
 import { sampleEchoes, signalAt } from './model.js';
 import './style.css';
@@ -23,7 +23,7 @@ function lane(letter) {
           <i class="echo-pulse"></i>
         </div>
       </div>
-      <div class="echo-readout"><strong></strong><span><img alt=""><small></small></span></div>
+      <div class="echo-readout"><strong></strong><b class="echo-result"></b><span><img alt=""><small></small></span></div>
     </div>
     <div class="echo-stops">
       <button type="button" data-stop="arrival"><span></span><b></b></button>
@@ -36,8 +36,9 @@ const markup = `
   <div class="echo-layout">
     <div class="echo-config">
       <div role="group" aria-label="比较信号目的地">
-        <button type="button" data-target="mars">地球 ⇄ 火星</button>
-        <button type="button" data-target="moon">地球 ⇄ 月球</button>
+        ${['moon', 'mars'].map(id => `<button type="button" class="lab-play-target" data-target="${id}">
+          <img src="${thumbnail(id)}" alt=""><span><span class="echo-send">发往</span>${targets[id].name}</span>
+        </button>`).join('')}
       </div>
       <button type="button" class="echo-date-toggle" aria-pressed="false">A 用当前模拟时刻</button>
     </div>
@@ -79,7 +80,7 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
   if (signal?.aborted) return { dispose() {} };
   const samples = sampleEchoes(solar?.snapshot?.().date);
   const { dialog, events, dispose } = createOpticsDialog({
-    id: 'mars-echo', title: '等一束光回来', eyebrow: 'LIGHT TIME   /   光速实验',
+    id: 'mars-echo', title: '光速回信 · 模拟', eyebrow: 'LIGHT TIME   /   光速实验',
     content: markup, signal, onClose,
   });
   const $ = selector => dialog.querySelector(selector);
@@ -93,9 +94,15 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
     stops: [...element.querySelectorAll('[data-stop]')],
   }));
   let target = 'mars', useSimulation = false, elapsed = 0, limit, playing = false;
+  const more = addMoreButton($('[data-dismiss]'), events.signal, () => {
+    renderPlayback(playing);
+    seek(elapsed);
+  });
+  const speed = () => more() ? targets[target].speed : target === 'mars' ? 240 : 1;
   const format = value => target === 'mars' ? minutes(value) : lunar(value);
   function seek(seconds) {
     elapsed = Math.min(limit, Math.max(0, seconds));
+    dialog.dataset.labPlayState = target + ':' + elapsed.toFixed(3);
     timer.value = elapsed;
     timer.setAttribute('aria-valuetext', format(elapsed));
     dial.textContent = format(elapsed);
@@ -105,12 +112,15 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
       element.dataset.phase = phase;
       path.style.setProperty('--where', position * 100 + '%');
       const eta = target === 'mars' && remaining < 1 ? '不到 1 秒' : format(remaining);
-      status.textContent = ({
+      status.textContent = more() ? ({
         start: '地球发出信号',
         outbound: '去程 · 再过 ' + eta + ' 抵达',
         arrived: targets[target].name + ' 收到，立即回信',
         returning: '回程 · 再过 ' + eta + ' 返回',
         returned: '地球已收到回信',
+      })[phase] : ({
+        start: '从地球出发', outbound: '飞向' + targets[target].name + ' →',
+        arrived: '到啦！', returning: '← 飞回地球', returned: '✓ 收到回信',
       })[phase];
       for (const button of stops) {
         button.setAttribute('aria-pressed', String(elapsed === route[button.dataset.stop]));
@@ -125,20 +135,17 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
     }
   }
 
+  function renderPlayback(active) {
+    playing = active;
+    if (playing && elapsed >= limit) seek(0);
+    play.textContent = (playing ? '暂停' : '播放') + ' · ' + speed() + '×';
+  }
   const pause = makePlayback({
-    button: play, events, speed: () => targets[target].speed,
+    button: play, events, speed,
     advance(dt) { seek(elapsed + dt); return elapsed < limit; },
-    render(active) {
-      playing = active;
-      if (playing && elapsed >= limit) seek(0);
-      play.textContent = (playing ? '暂停' : '播放') + ' · ' + targets[target].speed + '×';
-    },
+    render: renderPlayback,
   });
 
-  const guide = createLabGuide($('[data-dismiss]'), '从地球发信，多久收到回音？', () => {
-    target = target === 'mars' ? 'moon' : 'mars';
-    configure(targets[target].comparison);
-  });
   function configure(seconds) {
     pause();
     toggle.disabled = !samples.simulation;
@@ -149,8 +156,6 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
       button.setAttribute('aria-pressed', String(target === button.dataset.target));
     }
     const entries = [useSimulation ? samples.simulation : samples.presets[0], samples.presets[1]];
-    guide(target === 'mars' ? '换月球' : '换火星',
-      'A 到' + targets[target].name + '往返约 ' + format(entries[0][target].returned) + '。');
     const maxKm = Math.max(...entries.map(entry => entry[target].km));
     limit = target === 'mars' ? Math.max(...entries.map(entry => entry.mars.returned)) : 3;
     timer.max = limit;
@@ -159,7 +164,9 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
     lanes.forEach((lane, i) => {
       const { element, path, stops } = lane;
       const entry = lane.entry = entries[i], route = entry[target];
-      element.querySelector('time').textContent = formatUTC(entry.timestamp);
+      const stamp = formatUTC(entry.timestamp);
+      element.querySelector('time').innerHTML = stamp.slice(0, 10) + '<span>' + stamp.slice(10) + '</span>';
+      element.querySelector('.echo-result').textContent = '往返 ' + format(route.returned);
       element.querySelector('.echo-km').textContent = '约 ' + (route.km / 1e4).toLocaleString('zh-CN', {
         maximumFractionDigits: target === 'mars' ? 0 : 1,
       }) + ' 万公里';
@@ -180,9 +187,12 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
   }
   for (const button of dialog.querySelectorAll('[data-target]')) {
     button.addEventListener('click', () => {
-      if (target === button.dataset.target) return;
       target = button.dataset.target;
-      configure(targets[target].comparison);
+      if (more()) configure(targets[target].comparison);
+      else {
+        configure(0);
+        play.click();
+      }
     }, events);
   }
   toggle.addEventListener('click', () => { useSimulation = !useSimulation; configure(elapsed); }, events);

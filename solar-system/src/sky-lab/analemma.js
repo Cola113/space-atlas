@@ -1,4 +1,4 @@
-import { createLabGuide } from '../lab-guide.js';
+import { addMoreButton } from '../lab-play-ui.js';
 import { sunPath } from './sun-path.js';
 import { createViewer, drag, nearest } from './viewer.js';
 import { surface, path, line, label, circle, shine, aim } from './graphics.js';
@@ -92,6 +92,7 @@ function makeSky(panel) {
     const hst = new Date(+current.date - 10 * 3600000);
     const date = hst.toISOString().slice(0, 10).replaceAll('-', '.');
     const zone = clock(Math.round((hst.getUTCHours() * 3600 + hst.getUTCMinutes() * 60 + hst.getUTCSeconds()) / 60));
+    get('.sl-s-day').textContent = current.above ? `第 ${index + 1} 天` : '太阳还在地平线下';
     get('.sl-s-date').textContent = mars ? `第${index + 1}个火星日` : date;
     get('.sl-s-clock').textContent = mars ? `${clock(minutes)} LMST` : `约 ${zone} HST`;
     get('.sl-s-alt').textContent = current.above ? `高度 ${current.altitude.toFixed(1)}°` : '地平线下';
@@ -108,11 +109,25 @@ function makeSky(panel) {
 function panel(id, title, location) {
   return `<section class="sl-sheet sl-sun" data-sky="${id}">
     <canvas role="img" aria-label="${location}的太阳日行迹，沿线拖动可以改变日期"></canvas>
-    <div class="sl-s-place"><strong>${title}</strong><span>${location}</span></div>
+    <div class="sl-s-place">
+      <img src="/solar-system/textures/thumbnails/${id}.webp" alt="">
+      <strong>${title}</strong><span>${location}</span><b class="sl-s-day"></b>
+    </div>
     <div class="sl-s-epoch"><b class="sl-s-date"></b><span class="sl-s-clock"></span></div>
     <div class="sl-s-metrics"><b class="sl-s-alt"></b><span class="sl-s-az"></span></div>
     <div class="sl-s-summary"><b class="sl-s-diff"></b><span class="sl-s-count"></span></div>
   </section>`;
+}
+
+function sunButton(time, name, x, y) {
+  return `<button type="button" class="lab-play-target" data-time="${time}">
+    <svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">
+      <path d="M2 26H32" stroke-width="1.5"/>
+      <g transform="translate(${x} ${y})">
+        <circle r="4.5" fill="currentColor"/>
+        <path d="M0 -7V-9M0 7V9M7 0H9M-7 0H-9M5 -5L6.5 -6.5M5 5L6.5 6.5M-5 -5L-6.5 -6.5M-5 5L-6.5 6.5" stroke-width="1.5"/>
+      </g>
+    </svg>${name}</button>`;
 }
 
 export function openAnalemma(options) {
@@ -125,9 +140,9 @@ export function openAnalemma(options) {
     hint: '',
     options: `<label for="sl-clock">当地平太阳时 <strong>12:00</strong></label>
       <input type="range" min="240" max="1200" step="15" value="720" id="sl-clock" aria-label="两地固定的平太阳时">
-      <button type="button" data-time="360">清晨</button>
-      <button type="button" data-time="720">正午</button>
-      <button type="button" data-time="1080">傍晚</button>`,
+      ${sunButton(360, '清晨', 10, 17)}
+      ${sunButton(720, '正午', 17, 10)}
+      ${sunButton(1080, '傍晚', 24, 17)}`,
     stage: panel('earth', '地球', '冒纳凯阿') + panel('mars', '火星', '盖迪兹谷'),
     notes: `<h3>为什么一边是 8，一边像水滴？</h3>
       <p>在同一个地点，每天固定一个钟点，记下太阳中心在天空中的位置。自转轴倾斜带来季节变化，加上行星沿椭圆轨道时快时慢，日晷会走在平均时钟之前或之后。地球留下不对称的 8 字；火星轨道更扁，快慢差别更明显，日行迹像一滴水。试着把钟点往清晨拖。</p>
@@ -142,8 +157,8 @@ export function openAnalemma(options) {
   });
   const { $ } = view;
   const hours = $('#sl-clock');
-  const guide = createLabGuide($('.sl-info'), '每天同一时刻，太阳在哪里？',
-    () => setHour(minutes === 720 ? 360 : 720));
+  const dialog = $('.sl-head').closest('dialog');
+  addMoreButton($('.sl-info'), view.signal, view.update);
   function setHour(value) {
     minutes = value;
     view.stop();
@@ -172,9 +187,7 @@ export function openAnalemma(options) {
     $('.sl-options strong').textContent = clock(minutes);
     for (const btn of presets) btn.setAttribute('aria-pressed', String(minutes === Number(btn.dataset.time)));
     const incomplete = tracks.some(t => t.visible < t.samples.length);
-    guide(minutes === 720 ? '改看清晨' : '回到正午', incomplete
-      ? '缺口处，太阳在地平线下。'
-      : '地球画出 8 字，火星像一滴水。');
+    dialog.dataset.labPlayState = minutes + ':' + index;
     $('.sl-hint').textContent = incomplete
       ? '只画地平线上方的太阳。拖向正午，补齐两条轨迹。'
       : '拖动钟点，看地球的 8 字和火星的水滴怎样转动。';
