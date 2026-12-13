@@ -1,4 +1,5 @@
 import './saturn-rings.css';
+import { createIceLens } from './rings-grains.js';
 import {
   INITIAL, INNER, OUTER, SPAN, MAX_ZOOM, PRESETS, SOURCE,
   frame, clamp, readStar, sampleDomain,
@@ -35,6 +36,10 @@ const html = `
       <button type="button" data-ring="B 环" aria-label="环带 · B 环"><i aria-hidden="true"></i>环带</button>
       <button type="button" data-ring="恩克缝" aria-label="缝隙 · 恩克缝"><i aria-hidden="true"></i>缝隙</button>
     </div>
+    <button type="button" class="oc-lens">
+      <span class="oc-loupe"><canvas width="480" height="480" aria-hidden="true"></canvas></span>
+      <span class="oc-cause"><small>环里的冰块 · 放大示意</small><b></b></span>
+    </button>
     <div class="oc-readout">
       <div class="oc-light"><strong></strong><em>%</em><span>星光透过率</span></div>
       <div class="oc-metrics"><b></b><span></span></div>
@@ -67,6 +72,7 @@ const html = `
     <header><h3 id="oc-about">星光去了哪里？</h3><button type="button" aria-label="关闭原理与数据">${close}</button></header>
     <div>
       <p>星点在环的背后。环粒子会挡住或散射星光；视线越贴近环面，穿过的颗粒通常越多。试试保持星点位置不变，只拖动仰角。</p>
+      <p>圆窗把环里的冰块放大，示意星光为什么忽明忽暗。光晕亮度取决于同一透过率，冰块的形状、数量、大小和排列不是实测。点圆窗，在密集的 B 环与恩克缝之间切换。</p>
       <p>透过率指未被散射的直射光比例。薄环模型取 <strong>T = exp(−τ / sin B)</strong>，τ 是法向光学厚度，B 是视线与环面的夹角。曲线为屏幕每列的均值，淡线保留列内范围；读数取所选的 1 公里格点。</p>
       <p>光学厚度来自卡西尼 UVIS 观测半人马座 β 的出掩记录（2008 年第 210 天，仰角 66.7°，110–190 nm）。原观测含两颗星的光。这里用一颗虚拟星改变角度，不是原始光变回放。真实环的团块、方位和波段也会影响结果。</p>
       <p>负值或坏点按相邻值插补。低于档案检测下限或达到单点检测上限时，读数仅供示意。星点大小、曝光和明暗对比经过增强，照明方向为示意，不等同于仪器亮度。图中只显示 C 环起至 F 环的剖面。</p>
@@ -92,8 +98,23 @@ export function openSaturnRings({ signal, onClose }) {
   const previous = document.activeElement;
   const choices=[...d.querySelectorAll('[data-ring]')].map(button=>{
     const {radius}=PRESETS.find(p=>p.label===button.dataset.ring);
-    listen(button,'click',()=>set(sampleDomain({...state,radius},1)));
+    listen(button,'click',()=>{
+      set(sampleDomain({...state,radius},1));
+      // Only a tap gets a short optical refocus. Dragging stays 1:1.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        q('.oc-loupe canvas').animate([{ transform:'scale(1.18)' },{ transform:'scale(1)' }],
+          { duration:340, easing:'cubic-bezier(.2,.8,.3,1)' });
+      }
+    });
     return {button,radius};
+  });
+  const lens=q('.oc-lens'), lensCaption=q('.oc-cause b');
+  const illustrate=createIceLens(lens.querySelector('canvas'));
+  // Selecting the magnified view compares the current position with
+  // whichever of the two presets gives the stronger visual contrast.
+  listen(lens,'click',()=>{
+    const dark=readStar(state.radius,state.elevation).transmission<.35;
+    choices[dark?1:0].button.click();
   });
   const schedule = () => {
     if (!raf && !ctl.signal.aborted) raf=requestAnimationFrame(paint);
@@ -126,7 +147,14 @@ export function openSaturnRings({ signal, onClose }) {
     const star=readStar(radius,elevation);
     const t=star.transmission;
     d.dataset.labPlayState=String(radius);
-    d.style.setProperty('--light',t*100+'%');
+    if (!d.hasAttribute('data-tools')) {
+      illustrate(t,radius);
+      const caption=t<.02?'星光被挡住了':t<.5?'透过一点星光':t<.9?'星光从冰块间透出':'星光穿过缝隙';
+      if (lensCaption.textContent!==caption) {
+        lensCaption.textContent=caption;
+        lens.setAttribute('aria-label',caption+'，点按对比另一处的冰块（放大示意）');
+      }
+    }
     d.toggleAttribute('data-zoomed',zoom>1);
     for (const choice of choices) {
       const {button}=choice;
@@ -175,7 +203,6 @@ export function openSaturnRings({ signal, onClose }) {
     line.style.left=chartX(state,plot.clientWidth)+'px';
     line.firstElementChild.style.top=(100-100*t)+'%';
     q('.oc-light strong').textContent=percent(t);
-    q('.oc-light span').textContent=d.hasAttribute('data-tools') ? '星光透过率' : star.name+' · 透过的星光';
     q('.oc-metrics b').textContent=star.name+' · '+km(radius)+' km';
     q('.oc-metrics span').textContent='光学厚度 '+star.depth.toFixed(3)+' · '+star.note;
     q('.oc-metrics span').toggleAttribute('data-limit',star.note!=='实测剖面');

@@ -73,8 +73,20 @@ async function check(phone) {
     await act('#launch');
     await page.waitForFunction(()=>window.lab?.snapshot().texture, null, {timeout:12000});
     await shot(phone ? 'phone-play':'desktop-play');
+    assert.equal(await page.locator('.oc-readout').isVisible(),false);
+    const centreLight=()=>page.locator('.oc-loupe canvas').evaluate(canvas=>{
+      const rgba=canvas.getContext('2d').getImageData(232,232,16,16).data;
+      return rgba.filter((_,i)=>i%4===2).reduce((a,b)=>a+b,0)/256;
+    });
     await act('[data-ring="B 环"]');
     assert.ok((await state()).transmission<.001);
+    const unlit=await centreLight();
+    assert.match(await page.locator('.oc-cause b').innerText(),/挡住/);
+    await shot(phone?'phone-ice':'desktop-ice');
+    await act('.oc-lens');
+    assert.ok(await centreLight()>unlit+35,'light broke through the ring but not the enlarged view');
+    assert.match(await page.locator('.oc-cause b').innerText(),/穿过/);
+    await shot(phone?'phone-clear':'desktop-clear');
     await act('[data-ring="恩克缝"]');
     assert.ok((await state()).transmission>.98);
     await act('.lab-more-toggle');
