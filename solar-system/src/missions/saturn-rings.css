@@ -304,3 +304,26 @@
   .oc-angle span { font-size: 10px; }
   .oc-angle output { font-size: 14px; }
 }
+
+.oc-head .lab-guide {
+  align-self:flex-start; background:#091323d9; border:1px solid #9bc3e736;
+  border-radius:12px; padding:9px 11px; backdrop-filter:blur(8px);
+}
+@media (max-width:760px) {
+  .oc-head .lab-guide { margin-top:6px; padding:5px 8px; }
+  .oc-head p { display:none; }
+}
+@media (max-height:500px) and (min-width:540px) {
+  .oc-head .oc-eyebrow, .oc-head p { display:none; }
+  .oc-head .lab-guide { padding:3px 6px; margin:0 8px; }
+  .oc-head h2 { font-size:17px; margin-top:10px; }
+}
+
+.oc-head > div:first-child { flex-shrink:0; }
+.oc-head { column-gap:10px; }
+@media (max-width:760px) {
+  .oc-head { column-gap:0; }
+}
+@media (max-width:630px) and (max-height:500px) {
+  .oc-head h2 { font-size:15px; }
+}

@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import './saturn-rings.css';
 import {
   INITIAL, INNER, OUTER, SPAN, MAX_ZOOM, PRESETS, SOURCE,
@@ -85,6 +86,12 @@ export function openSaturnRings({ signal, onClose }) {
   const listen = (node,event,fn) => node.addEventListener(event,fn,{signal:ctl.signal});
   let state = { ...INITIAL }, view, raf=0, dirty=true, frames=0, draws=0, observer;
   const previous = document.activeElement;
+  const bRing=PRESETS.find(p=>p.label==='B 环');
+  const gap=PRESETS.find(p=>p.label==='恩克缝');
+  const guide=createLabGuide(q('.oc-actions'),'哪道环能藏住星星？',()=>{
+    const p=state.radius===bRing.radius?gap:bRing;
+    set(sampleDomain({...state,radius:p.radius},p.zoom));
+  });
   const schedule = () => {
     if (!raf && !ctl.signal.aborted) raf=requestAnimationFrame(paint);
   };
@@ -115,6 +122,11 @@ export function openSaturnRings({ signal, onClose }) {
     const axis=frame(state,width,height);
     const star=readStar(radius,elevation);
     const t=star.transmission;
+    const atRing=radius===bRing.radius;
+    guide(atRing?'移到恩克缝':'试试 B 环',
+      atRing || radius===gap.radius
+        ? `${star.name}透过了${percent(t).replace('<','不到 ').replace('>','超过 ')}% 的星光。`
+        : '横拖星点，看穿过环带的星光。');
     const dpr=Math.min(window.devicePixelRatio || 1,2,Math.sqrt(2500000/(width*height)));
     if (dirty) {
       dirty=false;

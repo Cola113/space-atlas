@@ -412,3 +412,37 @@
   #cassini-e21 .e21-actions button, #cassini-e21 .e21-actions select { font-size: 12px; }
   #cassini-e21 .e21-locate { top: 17%; font-size: 11px; height: 28px; }
 }
+
+.e21-head .lab-guide {
+  align-self:flex-start; text-shadow:0 1px 6px #000, 0 1px 16px #000;
+}
+.e21-head .lab-guide button { text-shadow:none; }
+.e21-head .e21-title { flex-shrink:0; }
+.e21-head { column-gap:12px; }
+@media (min-width:761px) and (max-width:1050px) {
+  .e21-head .e21-micro { font-size:10px; gap:5px; }
+}
+@media (min-width:761px) and (max-width:960px) {
+  .e21-head .e21-options { gap:3px; }
+  #cassini-e21 .e21-options button { padding-inline:6px; }
+}
+@media (max-width:760px) {
+  .e21-head .e21-title p { display:none; }
+  .e21-head { column-gap:2px; }
+}
+@media (max-height:500px) and (min-width:540px) {
+  .e21-head .e21-micro, .e21-head .e21-title p { display:none; }
+  #cassini-e21 .e21-head .e21-title h1 { font-size:14px; margin-top:8px; }
+  .e21-head .e21-options button svg { display:none; }
+  .e21-head .e21-options :is(.e21-info,.e21-exit) svg { display:inline; }
+  .e21-head .lab-guide { padding-inline:7px; }
+  .e21-head .lab-guide-copy { gap:1px; }
+}
+@media (min-width:540px) and (max-width:675px) and (max-height:500px) {
+  .e21-head .lab-guide-question { display:none; }
+  .e21-head .lab-guide-result { color:#edf5ff; }
+  #cassini-e21 .e21-options :is(.e21-aid,.e21-plume) { padding-inline:4px; }
+}
+@media (max-width:360px) {
+  .e21-head .e21-title { flex-shrink:1; }
+}

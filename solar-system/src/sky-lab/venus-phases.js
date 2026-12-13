@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import { bodyTexturePath } from '../body-textures.js';
 import { bodyOrientation } from '../physics/orientation.js';
 import { dayNumber, dayUTC, VENUS_END, venusAt } from './planets.js';
@@ -208,6 +209,9 @@ export function openVenusPhases(options) {
   const panels = discs.map(makePanel);
   const presets = pairs.map((p, i) => $(`[data-pair="${i}"]`));
   const chart = $('.sl-graph canvas');
+  const opposite = () => selected[0] === pairs[2].a && selected[1] === pairs[2].b;
+  const guide = createLabGuide($('.sl-info'), '金星的亮弧朝哪边？',
+    () => presets[opposite() ? 0 : 2].click());
   discs.forEach((btn, id) => btn.addEventListener('click', () => {
     selected[active] = view.selected;
     active = id;
@@ -225,6 +229,9 @@ export function openVenusPhases(options) {
     graph(chart, days, selected, active);
     presets.forEach((btn, i) => btn.setAttribute('aria-pressed', String(
       selected[0] === pairs[i].a && selected[1] === pairs[i].b)));
+    guide(opposite() ? '对比远近' : '看亮弧换边', opposite()
+      ? '亮弧都朝着太阳，两天方向相反。'
+      : '看两幅图里亮弧和小太阳的位置。');
     const ratio = days[selected[1]].diameter / days[selected[0]].diameter;
     const comparison = selected[0] === selected[1] ? '现在是同一天'
       : Math.abs(ratio - 1) < .01 ? '两天的视直径几乎相同'

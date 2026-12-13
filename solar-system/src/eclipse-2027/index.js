@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import { createOpticsDialog, makePlayback } from '../optics/dialog.js';
 import { attachGlobe } from './globe.js';
 import { boundaries, clamp, coordinateText, durationText, forecast, initialIndex, samples } from './model.js';
@@ -81,7 +82,8 @@ export function openEclipse2027({ signal, onClose } = {}) {
   const slider = $('#umbra-time'), button = $('.optics-play');
   const coordinates = [...dialog.querySelectorAll('[data-boundary]')];
   const steps = [...dialog.querySelectorAll('[data-step]')];
-  let index = initialIndex, reference = samples.findIndex(row => row.time === '09:00');
+  const early = samples.findIndex(row => row.time === '09:00');
+  let index = initialIndex, reference = early;
   let focus = 'center', cursor = index, playing = false;
   const pause = makePlayback({
     button, events, speed: () => 4, // 4 samples/s, 120 simulated seconds each
@@ -103,11 +105,19 @@ export function openEclipse2027({ signal, onClose } = {}) {
     onNavigate: pause,
   });
 
+  const guide = createLabGuide($('[data-dismiss]'), '哪一段的日全食更久？', () => {
+    pause();
+    setSample(index === initialIndex ? early : initialIndex, 'center', true);
+  });
   function setSample(i, requested, inspect = false) {
     index = clamp(i, 0, last);
     const sample = samples[index];
     focus = sample[requested] ? requested : 'center';
     const duration = durationText(sample.seconds);
+    guide(index === initialIndex ? '看 09:00' : '看 10:00',
+      index === early || index === initialIndex
+        ? sample.time + ' 中心线预计 ' + duration + '。'
+        : '拖动曲线，越高的地方全食越久。');
     slider.value = index;
     slider.setAttribute('aria-valuetext', sample.time + ' UT，中心线全食 ' + duration);
     $('[data-time]').textContent = sample.time;

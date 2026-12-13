@@ -123,3 +123,29 @@
   .phobos-eclipse .pe-time button[data-pe="anchor"] { display: grid; gap: 0; font-size: 12px; }
   .phobos-eclipse .pe-time button[data-pe="play"] { width: 60px; }
 }
+
+.phobos-eclipse .surface-mode[hidden] { display:none; }
+.phobos-eclipse .lab-guide { text-shadow:0 1px 6px #030913; }
+.phobos-eclipse .surface-location { top:calc(var(--surface-header-bottom, 66px) + 38px); }
+@media (max-width:760px), (max-height:650px) {
+  .phobos-eclipse .surface-location { top:calc(var(--surface-header-bottom, 66px) + 12px); }
+  .phobos-eclipse .surface-eyebrow { display:none; }
+}
+@media (max-height:650px) {
+  .phobos-eclipse .surface-location h1 { font-size:17px; margin:0; padding:0; border:none; }
+  .phobos-eclipse .surface-location h1::after, .phobos-eclipse .surface-location p { display:none; }
+  .phobos-eclipse .pe-phase { font-size:11px; margin-top:3px; }
+}
+
+.phobos-eclipse .pe-lens { flex-shrink:0; }
+.phobos-eclipse .surface-header button { white-space:nowrap; }
+@media (max-width:600px) and (max-height:500px) {
+  .phobos-eclipse .surface-header { gap:5px; }
+  .phobos-eclipse .surface-header button { padding-inline:7px; }
+}
+
+@media (max-width:760px) and (min-height:651px) {
+  .phobos-eclipse .surface-location { top:calc(var(--surface-header-bottom, 92px) + 5px); }
+  .phobos-eclipse .surface-location h1 { margin:4px 0; padding-bottom:3px; font-size:21px; }
+  .phobos-eclipse .pe-phase { margin-top:4px; font-size:13px; }
+}

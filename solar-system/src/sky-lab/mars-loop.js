@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import { brightStars } from '../sky-data/bright-stars.js';
 import { starAppearance } from '../sky-coordinates.js';
 import { marsLoop, MARS_END, dayUTC, starPosition } from './planets.js';
@@ -197,6 +198,10 @@ export function openMarsLoop(options) {
   const { $ } = view;
   const skyCanvas = $('.sl-map canvas'), orbitCanvas = $('.sl-orbit canvas');
   const magnify = $('.sl-magnify');
+  const guide = createLabGuide($('.sl-info'), '火星真的掉头了吗？', () => {
+    // Compare two unambiguous parts of the path, not a stationary date.
+    view.seek(days[view.selected].rate < 0 ? events[0] - 28 : events[1]);
+  });
   let stars = projectStars(brightStars), zoom = false, skyPoints = [], earthPoints = [];
   const buttons = events.map(day => $(`[data-day="${day}"]`));
   buttons.forEach((b, i) => b.addEventListener('click', () => view.seek(events[i])));
@@ -215,6 +220,9 @@ export function openMarsLoop(options) {
     earthPoints = orbit(orbitCanvas, model, index);
     const turning = events[0] === index || events[2] === index;
     const phase = turning ? '留附近' : sample.rate < 0 ? '逆行 · 向西' : '顺行 · 向东';
+    guide(sample.rate < 0 ? '看超车前' : '看地球超车', turning
+      ? '就在这里，星图上的火星转向了。'
+      : sample.rate < 0 ? '地球超车时，火星看起来往西退。' : '看蓝线，火星正向东走。');
     $('.sl-vector b').textContent = phase;
     $('.sl-vector b').style.color = sample.rate < 0 ? retro : direct;
     $('.sl-vector span').textContent = `地心黄经 ${sample.lon.toFixed(2)}°`;

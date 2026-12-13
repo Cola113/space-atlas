@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import { createSurfaceView } from '../surface/SurfaceView.js';
 import { resolveLandingSite, surfaceFrame, horizonAngles } from '../surface/geometry.js';
 import { ECLIPSE_EPOCH, ECLIPSE_INTERVAL, ECLIPSE_SITES, eclipseBearing, exposedSun } from './phobos-geometry.js';
@@ -59,7 +60,7 @@ function eclipseObservation() {
       const $ = selector => root.querySelector(selector);
       const contacts = stations.map(site => partialPhase(site, provider));
       const offset = Math.round((contacts[1][0] - contacts[0][0]) / 1000);
-      $('.surface-mode').innerHTML = '<b></b> PHOBOS / ECLIPSE';
+      $('.surface-mode').hidden = true;
       $('.surface-location h1').firstChild.textContent = '火卫一日食';
       $('.surface-exit span').textContent = '返回实验室';
       $('.surface-exit').setAttribute('aria-label', '返回实验室');
@@ -122,6 +123,8 @@ function eclipseObservation() {
         clock.setTime(Math.min(end, Math.max(start, t)));
         redraw();
       };
+      const guide = createLabGuide($('.pe-lens'), '同一秒，哪边先见光？',
+        () => buttons[1 - current].click());
       const currentFrame = () => surfaceFrame(stations[current], new Date(clock.time), provider);
       listen($('[data-pe="focus"]'), 'click', () => focus(currentFrame()));
       listen($('[data-pe="sky"]'), 'click', () => {
@@ -156,7 +159,7 @@ function eclipseObservation() {
         } finally {
           busy = false;
           for (const control of $('.pe-console').querySelectorAll('button,input')) control.disabled = false;
-          button.focus({ preventScroll: true });
+          if (!document.activeElement?.classList.contains('lab-guide-action')) button.focus({ preventScroll: true });
           redraw();
         }
       }));
@@ -168,6 +171,11 @@ function eclipseObservation() {
         const epoch = frame.date.getTime();
         const fractions = state?.time === epoch && state.current === current ? state.fractions : stations.map((site, i) =>
           exposedSun(i === current ? frame : surfaceFrame(site, frame.date, provider)));
+        // The async surface loader focuses its exit control when it lands.
+        // Match the other labs on keyboard launch, only on the first frame.
+        if (!state && $('.surface-exit').matches(':focus-visible')) {
+          $('.lab-guide-action').focus({ preventScroll: true });
+        }
         state = { contacts, fractions, time: epoch, current };
         buttons.forEach((button, i) => {
           const label = exposedLabel(fractions[i]);
@@ -177,6 +185,9 @@ function eclipseObservation() {
         });
         const other = 1 - current;
         const exposed = fractions[current], peer = fractions[other];
+        guide('去 ' + stations[other].longitude + '°E', current
+          ? `60°E 比 311°E 晚约 ${offset} 秒见光。`
+          : '换个落点，时间停在同一秒。');
         const remain = Math.max(1, Math.round((contacts[current][0] - epoch) / 1000));
         const status = exposed === 0 ? `再过约 ${remain} 秒见光`
           : exposed === 1 ? '太阳已完全露出' : peer === 0 ? `${stations[other].longitude}°E 仍在全食`

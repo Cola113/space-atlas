@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import { HST_START, HST_END, JOVIAN_TARGETS } from './jupiter-geometry.js';
 import { createJupiterScope } from './jupiter-scope.js';
 import './jupiter.css';
@@ -158,6 +159,10 @@ export function openJupiterShadows({ signal, onClose }) {
   const times = root.querySelectorAll('time');
   let raf = 0, previous = null, playing = false, epoch = HST_START, frame;
   let selected = 'io', labels = true, side = 0, scope, observer;
+  const guide = createLabGuide($('.jl-tools'), '木星盘上，卫星和影子一样多吗？', () => {
+    scope.home();
+    seek(epoch === HST_END ? HST_START : HST_END);
+  });
   function dispose() {
     if (events.signal.aborted) return;
     signal?.removeEventListener('abort', dispose);
@@ -190,6 +195,10 @@ export function openJupiterShadows({ signal, onClose }) {
     markers.paint(frame, selected, labels, side);
     setText(times[0], stamp(reception));
     setText(times[1], stamp(emission));
+    const count = `${projection.bodies} 颗卫星，${projection.shadows} 道影子。`;
+    const clue = !earth ? '' : epoch === HST_START ? '木卫二的影子先到。'
+      : epoch === HST_END ? '木卫一的影子已离开。' : '';
+    guide(epoch === HST_END ? '看 06:28' : '看 07:10', count + clue);
     setText($('.jl-light'), '← ' + Math.floor(delay / 60) + '分' + delay % 60 + '秒');
     setText($('.jl-counts .jl-body b'), String(projection.bodies));
     setText($('.jl-counts .jl-shadow b'), String(projection.shadows));

@@ -247,3 +247,18 @@
   .sl-heading > span { display: none; }
   #sky-lab-dialog h2 { font-size: 17px; }
 }
+
+#sky-lab-dialog .sl-head:has(.sl-info[aria-expanded=true]) .lab-guide { display:none; }
+#sky-lab-dialog .sl-heading { flex-shrink:0; }
+@media (max-height:500px) and (min-width:540px) {
+  #sky-lab-dialog .sl-head { gap:8px; }
+  #sky-lab-dialog .sl-heading > span { display:none; }
+  #sky-lab-dialog .sl-info { padding-inline:5px; }
+}
+
+@media (max-width:460px) and (max-height:640px) {
+  #sky-lab-dialog .sl-head { padding-block:3px; gap:2px 6px; }
+  .sl-hint { min-height:0; font-size:12px; }
+  .sl-deck { gap:2px; padding-block:4px; }
+  .sl-limits { display:none; }
+}

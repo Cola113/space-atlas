@@ -178,3 +178,12 @@ dialog.jupiter-lab {
   .jupiter-lab .jl-targets button { height: 44px; }
   .jupiter-lab footer { padding: 8px 0 max(8px, env(safe-area-inset-bottom)); }
 }
+
+.jupiter-lab h1 { flex-shrink:0; }
+@media (max-width:950px) {
+  .jupiter-lab header { gap:8px; }
+  .jupiter-lab [data-jl=exit] span, .jupiter-lab h1 small { display:none; }
+}
+@media (max-height:500px) and (min-width:540px) and (max-width:615px) {
+  .jupiter-lab .lab-guide-question { display:none; }
+}

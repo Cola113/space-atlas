@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import { createIcons, X, Info, Sun, Plus, Minus, RotateCcw, Play, Pause, Focus, Satellite, Orbit, Waves, Crosshair, Eclipse } from 'lucide';
 import { loadCassiniE21, cassiniStateAt } from './cassini-e21.js';
 import { nearestReading, windowAt, utcLabel } from './cassini-geometry.js';
@@ -232,6 +233,9 @@ export async function openCassini({signal:caller,onClose}={}) {
   function updateClock() {
     const state=cassiniStateAt(data,utcMs);
     reading=nearestReading(data.samples,utcMs);
+    compare(utcMs===peak.utcMs?'看最近点':'看最高读数', utcMs===peak.utcMs
+      ? `最高计数 ${peak.c2}，比最近点${peak.utcMs<data.closestMs?'早':'晚'}约 ${offset} 秒。`
+      : '蓝点越高，仪器计数越多。');
     $('time').querySelector('time').textContent=utcLabel(utcMs,bounds?.width>=880?3:1);
     $('alt').querySelector('strong').textContent=state.altitudeKm.toFixed(1);
     $('speed').querySelector('strong').textContent=state.speedKmS.toFixed(2);
@@ -297,6 +301,14 @@ export async function openCassini({signal:caller,onClose}={}) {
       speedKmS,position,...rig.snapshot(),bounds,saturnMaps:scene?.saturnMaps};
   }
   const timeline=initTimeline(strip,data,signal,seek);
+  const peak=data.samples.reduce((a,b)=>a.c2>=b.c2?a:b);
+  const offset=Math.round(Math.abs(data.closestMs-peak.utcMs)/1000);
+  const compare=createLabGuide($('options'),'穿过冰泉，哪一刻读数最高？',()=>{
+    const showPeak=utcMs!==peak.utcMs;
+    seek(showPeak?peak.utcMs:data.closestMs);
+    setDetail(showPeak);
+    setView(showPeak?'follow':'pole');
+  });
   const click=(name,handler)=>$(name).addEventListener('click',handler,{signal});
   const sources=[...data.sources,
     {label:'冰壳拼图 PIA18435',credit:'NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute',
@@ -373,6 +385,7 @@ export async function openCassini({signal:caller,onClose}={}) {
     const observer=new ResizeObserver(resize);
     observer.observe(root);
     observer.observe($('desk'));
+    observer.observe($('head'));
     signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
     resize();
   }catch(error){dispose();throw error;}

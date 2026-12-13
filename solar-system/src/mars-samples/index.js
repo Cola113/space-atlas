@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import {atSol, firstSol, lastSol, samples} from './mission.js';
 import {assetRoot, mountMap} from './map.js';
 import './style.css';
@@ -125,6 +126,8 @@ export function openMarsSamples({signal, onClose, solar}={}) {
   document.body.append(root);
   root.showModal();
 
+  const guide=createLabGuide($('.tf-source'),'毅力号在哪里放下样本管？',
+    ()=>select(samples[day.sample.number % samples.length].sol));
   const map=mountMap(root,listen,select);
   function select(sol) {
     const before=day;
@@ -143,6 +146,8 @@ export function openMarsSamples({signal, onClose, solar}={}) {
     $('.tf-next').disabled=day.sol===lastSol;
     $('.tf-next').setAttribute('aria-label',sample===samples.at(-1)?'前往回望日':'下一支');
     if (before?.sample===sample) return;
+    guide(sample===samples.at(-1)?'看第 1 支':'看下一支',
+      `第 ${sample.number} 支：${sample.kind}。点照片放大。`);
     $('.tf-title small').textContent=`${String(sample.number).padStart(2,'0')} / 10　${sample.kind}`;
     $('.tf-title h2').textContent=sample.name;
     $('.tf-note').textContent=sample.note;

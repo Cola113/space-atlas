@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import { sunPath } from './sun-path.js';
 import { createViewer, drag, nearest } from './viewer.js';
 import { surface, path, line, label, circle, shine, aim } from './graphics.js';
@@ -141,6 +142,8 @@ export function openAnalemma(options) {
   });
   const { $ } = view;
   const hours = $('#sl-clock');
+  const guide = createLabGuide($('.sl-info'), '每天同一时刻，太阳在哪里？',
+    () => setHour(minutes === 720 ? 360 : 720));
   function setHour(value) {
     minutes = value;
     view.stop();
@@ -168,7 +171,11 @@ export function openAnalemma(options) {
     hours.setAttribute('aria-valuetext', clock(minutes));
     $('.sl-options strong').textContent = clock(minutes);
     for (const btn of presets) btn.setAttribute('aria-pressed', String(minutes === Number(btn.dataset.time)));
-    $('.sl-hint').textContent = tracks.some(t => t.visible < t.samples.length)
+    const incomplete = tracks.some(t => t.visible < t.samples.length);
+    guide(minutes === 720 ? '改看清晨' : '回到正午', incomplete
+      ? '缺口处，太阳在地平线下。'
+      : '地球画出 8 字，火星像一滴水。');
+    $('.sl-hint').textContent = incomplete
       ? '只画地平线上方的太阳。拖向正午，补齐两条轨迹。'
       : '拖动钟点，看地球的 8 字和火星的水滴怎样转动。';
     return [`${(100 * index / final).toFixed(1)}%`, '各自的年进度'];

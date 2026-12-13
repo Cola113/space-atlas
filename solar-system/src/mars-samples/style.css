@@ -299,3 +299,8 @@
   .tf-tools .tf-icon {width:31px; height:32px}
   .tf-depot .tf-icon:is(.tf-next,.tf-prev,.tf-back) {width:35px;height:35px}
 }
+
+@media (max-width:960px) {
+  .tf-header .tf-mission {display:none}
+  .tf-header .tf-source {flex:none}
+}

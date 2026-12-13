@@ -1,3 +1,4 @@
+import { createLabGuide } from '../lab-guide.js';
 import { createOpticsDialog, makePlayback } from '../optics/dialog.js';
 import { sampleEchoes, signalAt } from './model.js';
 import './style.css';
@@ -54,7 +55,7 @@ const markup = `
         <button type="button" class="echo-reset">归零</button>
         <button type="button" class="echo-compare"></button>
       </div>
-      <p>从地球同时发往两地，拖动秒表或点选收信时刻。<span>两组中心距等比例，天体大小为示意。</span></p>
+      <p>A、B 是两次发信。拖动秒表，看信号走到了哪儿。<span>两组中心距等比例，天体大小为示意。</span></p>
     </div>
   </div>
   <details class="optics-note">
@@ -78,7 +79,7 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
   if (signal?.aborted) return { dispose() {} };
   const samples = sampleEchoes(solar?.snapshot?.().date);
   const { dialog, events, dispose } = createOpticsDialog({
-    id: 'mars-echo', title: '给火星发个回声', eyebrow: 'LIGHT TIME   /   光速实验',
+    id: 'mars-echo', title: '等一束光回来', eyebrow: 'LIGHT TIME   /   光速实验',
     content: markup, signal, onClose,
   });
   const $ = selector => dialog.querySelector(selector);
@@ -134,6 +135,10 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
     },
   });
 
+  const guide = createLabGuide($('[data-dismiss]'), '从地球发信，多久收到回音？', () => {
+    target = target === 'mars' ? 'moon' : 'mars';
+    configure(targets[target].comparison);
+  });
   function configure(seconds) {
     pause();
     toggle.disabled = !samples.simulation;
@@ -144,6 +149,8 @@ export function openMarsEcho({ signal, onClose, solar } = {}) {
       button.setAttribute('aria-pressed', String(target === button.dataset.target));
     }
     const entries = [useSimulation ? samples.simulation : samples.presets[0], samples.presets[1]];
+    guide(target === 'mars' ? '换月球' : '换火星',
+      'A 到' + targets[target].name + '往返约 ' + format(entries[0][target].returned) + '。');
     const maxKm = Math.max(...entries.map(entry => entry[target].km));
     limit = target === 'mars' ? Math.max(...entries.map(entry => entry.mars.returned)) : 3;
     timer.max = limit;
