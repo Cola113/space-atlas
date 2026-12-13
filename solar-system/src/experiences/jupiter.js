@@ -22,7 +22,7 @@ const info = `
   <p>正交望远镜近似，未单独修正各卫星光程、像差或哈勃轨道位置。只统计这三颗卫星在当前方向上与木星盘面重叠的本体及可见的影轴中心，画外也计入。接触时刻与亮度不是精密预报。</p>
   <a href="https://github.com/cosinekitty/astronomy/blob/master/source/js/astronomy.ts" target="_blank" rel="noreferrer">Astronomy Engine · JupiterMoons ↗</a>
   <h3>自由观测</h3>
-  <p>点名字同时跟看月亮和影子，点天体或上、下标注可看局部。拖动旋转，滚轮或双指缩放，右键或双指平移。「全景」随时回到地球视角。键盘聚焦望远镜后可用方向键和加减号，0 复位。</p>`;
+  <p>轻点一颗卫星或黑影，同色光圈会同时标出它们；点「从太阳看」，从阳光照来的方向再看一次。镜头平行于木星到太阳的方向，并非太阳上的实拍。画面里的星光背景和定位圈仅作示意。展开更多后，点天体或上、下标注可看局部。拖动旋转，滚轮或双指缩放，右键或双指平移。「全景」随时回到地球视角。键盘聚焦望远镜后可用方向键和加减号，0 复位。</p>`;
 
 function createDialog() {
   const root = document.createElement('dialog');
@@ -34,7 +34,7 @@ function createDialog() {
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg>
         <span>返回实验室</span>
       </button>
-      <h1>木星的影子 <small>三卫凌木 · 模拟</small></h1>
+      <h1>谁的影子？<small>木星 · 三卫凌木模拟</small></h1>
       <div class="jl-tools">
         <button data-jl="labels" aria-pressed="true">标注</button>
         <button data-jl="home" aria-label="全景，回到地球视角">全景</button>
@@ -49,7 +49,20 @@ function createDialog() {
         <div class="jl-overlays" aria-hidden="true">${JOVIAN_TARGETS.map(id =>
           ['body', 'shadow'].map(kind => `<div data-jl-target="${id}-${kind}" class="jl-tag jl-${kind}" hidden><i></i><span></span></div>`).join('')
         ).join('')}</div>
+        <div class="jl-pairs">
+          ${JOVIAN_TARGETS.map(id => ['body', 'shadow'].map(kind =>
+            `<div class="jl-spot" data-jl-spot="${id}-${kind}" data-kind="${kind}" hidden>
+              <span aria-hidden="true">${names[id]}${kind === 'shadow' ? '的影子' : ''}</span>
+              ${kind === 'shadow' ? '<button type="button" aria-label="找出这团影子的主人">?</button>' : ''}
+            </div>`).join('')).join('')}
+        </div>
         <output class="jl-status">正在展开木星云带…</output>
+      </div>
+      <div class="jl-sight">
+        <button type="button" data-jl="sun" aria-pressed="false">
+          <span class="jl-sun-icon" aria-hidden="true"></span><span>从太阳看</span>
+        </button>
+        <span class="jl-find" role="status"></span>
       </div>
       <section class="jl-counts" aria-label="当前盘面">
         <div class="jl-date">2015.01.24 UTC<span> · 模拟</span></div>
@@ -78,7 +91,7 @@ function createDialog() {
         <span>木星反射 <time></time></span>
       </div>
       <div class="jl-clock">
-        <button data-jl="start" aria-label="回到哈勃 06:28 观测时刻"><span class="jl-simple">开始</span><span class="jl-precise">06:28</span></button>
+        <button data-jl="start" aria-label="回到哈勃 06:28 观测时刻"><span class="jl-simple">最初</span><span class="jl-precise">06:28</span></button>
         <input type="range" min="0" max="${(HST_END - HST_START) / 1000}" step="1" value="0" aria-label="地球接收时间 UTC">
         <button data-jl="end" aria-label="跳到哈勃 07:10 观测时刻"><span class="jl-simple">42 分后</span><span class="jl-precise">07:10</span></button>
         <button data-jl="play" aria-pressed="false">播放 60×</button>
@@ -160,7 +173,12 @@ export function openJupiterShadows({ signal, onClose }) {
   const times = root.querySelectorAll('time');
   let raf = 0, previous = null, playing = false, epoch = HST_START, frame;
   let selected = 'io', labels = true, side = 0, scope, observer;
-  addMoreButton(button('info'), events.signal);
+  const spots = [...root.querySelectorAll('[data-jl-spot]')];
+  const quizzes = spots.filter(s => s.dataset.kind === 'shadow');
+  for (const quiz of quizzes) {
+    listen(quiz.querySelector('button'), 'click', () => follow(quiz.dataset.jlSpot.split('-')[0], 'pair'));
+  }
+  const more = addMoreButton(button('info'), events.signal, () => invalidate());
   function dispose() {
     if (events.signal.aborted) return;
     signal?.removeEventListener('abort', dispose);
@@ -186,19 +204,58 @@ export function openJupiterShadows({ signal, onClose }) {
       if (epoch >= HST_END) playing = false;
     }
     previous = playing ? now : null;
-    frame = scope.draw(Math.round(epoch));
+    frame = scope.draw(Math.round(epoch), now);
     const { sample, projection, earth, zoom, tracking } = frame;
     const { reception, emission } = sample;
     const delay = Math.round((reception - emission) / 1000);
-    markers.paint(frame, selected, labels, side);
+    markers.paint(frame, selected, labels && more(), side);
     setText(times[0], stamp(reception));
     setText(times[1], stamp(emission));
     setText($('.jl-light'), '← ' + Math.floor(delay / 60) + '分' + delay % 60 + '秒');
     setText($('.jl-counts .jl-body b'), String(projection.bodies));
     setText($('.jl-counts .jl-shadow b'), String(projection.shadows));
-    setText($('.jl-bearing'), earth ? '地球视角 · 模拟' : '自由视角 · 模拟');
+    setText($('.jl-bearing'), earth ? '地球视角 · 模拟' : frame.sunlight ? '阳光方向 · 模拟' : '自由视角 · 模拟');
     setText($('.jl-optics span'), +zoom.toFixed(1) + '×');
     const m = projection.rows.find(m => m.id === selected);
+    if (!more()) {
+      // A label at the nearest black patch would give the wrong answer:
+      // Callisto's shadow starts immediately next to Io. Highlight the
+      // physical projected pair, including in the lighting comparison.
+      for (const spot of spots) {
+        const item = frame.markers.find(marker => marker.id + '-' + marker.kind === spot.dataset.jlSpot);
+        const active = tracking && selected === item?.id;
+        spot.hidden = !item || item.x < side || item.x > frame.width - side || item.y < 0 || item.y > frame.height
+          || (!active && (tracking || item.kind === 'body'));
+        if (spot.hidden) continue;
+        // The physical penumbra can overlap another moon; the interactive
+        // ring belongs to the dark centre, not to that neighbouring body.
+        const dark = item.kind === 'shadow';
+        const nearest = dark ? Math.min(...frame.markers.filter(p => p.kind === 'body' && p.id !== item.id)
+          .map(p => Math.hypot(item.x - p.x, item.y - p.y) - p.r)) : Infinity;
+        const radius = dark ? Math.max(4, Math.min(item.r * .76 + 3, nearest - 2)) : Math.max(10, item.r + 5);
+        if (dark) {
+          const quiz = spot.querySelector('button');
+          quiz.hidden = !!active || !earth || frame.turning || item.y + radius + 60 > frame.height;
+          spot.style.setProperty('--qx', (clamp(item.x, side + 24, frame.width - side - 24) - item.x) + 'px');
+          spot.style.setProperty('--qy', (radius + 14) + 'px');
+        }
+        spot.style.setProperty('--r', radius + 'px');
+        spot.style.setProperty('--shift', (clamp(item.x, side + 57, frame.width - side - 57) - item.x) + 'px');
+        spot.style.transform = 'translate(' + item.x + 'px,' + item.y + 'px)';
+        spot.classList.toggle('jl-match', !!active);
+      }
+      button('sun').setAttribute('aria-pressed', String(frame.sun));
+      setText(button('sun').lastElementChild, frame.sun ? '从地球看' : '从太阳看');
+      const answer = frame.turning ? '换个角度…'
+        : tracking && !m.shadowCentre ? names[selected] + '的影子离开了'
+        : frame.sunlight ? '影子躲在卫星背后了'
+        : !tracking ? (earth ? '找出黑影的主人' : '自由观察')
+        : !m.visible ? names[selected] + '被挡住了'
+        : !m.shadowSeen ? '影子被挡住了'
+        : !m.inFront ? names[selected] + '的影子先到了'
+        : names[selected] + '和它的影子';
+      setText($('.jl-find'), answer);
+    }
     if (!details.hidden) {
       const diameter = km => Math.round(km).toLocaleString('zh-CN') + ' km';
       const umbra = m.shadow.shadowDiameterKm ? '此时本影垂直影轴的截面直径约为 ' +
@@ -212,12 +269,12 @@ export function openJupiterShadows({ signal, onClose }) {
       b.setAttribute('aria-pressed', String(tracking?.id === b.dataset.jlMoon));
       b.classList.toggle('jl-tracking', tracking?.id === b.dataset.jlMoon);
     }
-    root.dataset.view = earth ? 'earth' : 'free';
+    root.dataset.view = earth ? 'earth' : frame.sunlight ? 'sun' : frame.turning ? 'turning' : 'free';
     root.dataset.tracking = tracking?.kind || '';
     root.dataset.zoom = zoom.toFixed(3);
     root.dataset.selected = selected;
     play.setAttribute('aria-pressed', String(playing));
-    setText(play, playing ? '暂停' : epoch >= HST_END ? '重播 60×' : '播放 60×');
+    setText(play, playing ? '暂停' : (epoch >= HST_END ? '重播' : '播放') + (more() ? ' 60×' : ' ▶'));
     const seconds = Math.round((epoch - HST_START) / 1000);
     root.dataset.labPlayState = [selected, tracking?.kind || 'all', seconds].join(':');
     input.value = seconds;
@@ -272,6 +329,7 @@ export function openJupiterShadows({ signal, onClose }) {
     listen(button('info'), 'click', () => showInfo(details.hidden));
     listen(button('hide'), 'click', () => showInfo(false));
     listen(button('home'), 'click', scope.home);
+    listen(button('sun'), 'click', scope.compareLight);
     listen(button('labels'), 'click', () => {
       labels = !labels;
       button('labels').setAttribute('aria-pressed', String(labels));
@@ -315,6 +373,10 @@ export function openJupiterShadows({ signal, onClose }) {
       touch = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY, e.pointerId] : null;
     });
     listen(canvas, 'pointermove', e => {
+      if (!touch && e.pointerType === 'mouse') {
+        const rect = canvas.getBoundingClientRect();
+        canvas.style.cursor = markers.hit(e.clientX - rect.x, e.clientY - rect.y) ? 'pointer' : '';
+      }
       if (touch && Math.hypot(e.clientX - touch[0], e.clientY - touch[1]) > 6) touch = null;
     });
     listen(canvas, 'pointercancel', () => { touch = null; });
@@ -323,7 +385,7 @@ export function openJupiterShadows({ signal, onClose }) {
       touch = null;
       const { x, y } = canvas.getBoundingClientRect();
       const match = markers.hit(e.clientX - x, e.clientY - y);
-      if (match) follow(match.id, match.kind);
+      if (match) follow(match.id, more() ? match.kind : 'pair');
     });
     invalidate();
   } catch (error) {

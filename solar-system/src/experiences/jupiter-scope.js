@@ -48,6 +48,11 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
   let sample = at(HST_START);
   let width = 1, height = 1, radius = 1, usable = 1;
   let adjusting = false, tracking = null, earth = true;
+  // Only move the observer. The transits and illumination stay at one
+  // physical epoch while the child compares the Earth and the Sun bearings.
+  let sun = false, mix = 0, turnStart = 0, from = 0;
+  function releaseAngle() { sun = false; mix = 0; turnStart = 0; }
+  const viewRay = () => sample.toEarth.clone().lerp(sample.toSun, mix).normalize();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 140);
   camera.up.copy(sample.jupiter.orientation.north);
   camera.position.copy(sample.toEarth).multiplyScalar(65);
@@ -61,6 +66,7 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
   controls.addEventListener('change', () => {
     if (adjusting) return;
     tracking = null;
+    releaseAngle();
     earth = bearing().dot(sample.toEarth) > .999999999;
     invalidate();
   });
@@ -79,8 +85,9 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
   }
   function align() {
     if (!earth) return;
+    const ray = viewRay();
     if (!tracking) {
-      aim(sample.toEarth, controls.target, camera.zoom);
+      aim(ray, controls.target, camera.zoom);
       return;
     }
     const m = sample.members.find(m => m.id === tracking.id);
@@ -93,23 +100,35 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
     const pair = m.shadowCentre && tracking.kind === 'pair';
     const centre = pair ? m.centre.clone().lerp(m.shadowCentre, .5)
       : (tracking.kind === 'shadow' ? m.shadowCentre : m.centre).clone();
-    centre.addScaledVector(sample.toEarth, -centre.dot(sample.toEarth));
+    centre.addScaledVector(ray, -centre.dot(ray));
     let zoom = 5;
     if (pair) {
       const separation = m.centre.clone().sub(m.shadowCentre);
-      const right = camera.up.clone().cross(sample.toEarth).normalize();
-      const up = sample.toEarth.clone().cross(right);
+      const right = camera.up.clone().cross(ray).normalize();
+      const up = ray.clone().cross(right);
       const span = axis => Math.abs(separation.dot(axis)) + .18;
       zoom = Math.min(zoom, (usable - 42) / (radius * span(right)), (height - 80) / (radius * span(up)));
     }
-    aim(sample.toEarth, centre, Math.max(1, zoom));
+    aim(ray, centre, Math.max(1, zoom));
   }
   function home() {
+    releaseAngle();
     earth = true;
     tracking = null;
     aim(sample.toEarth, new THREE.Vector3(), 1);
   }
+  function compareLight() {
+    if (!earth) home();
+    sun = !sun;
+    from = mix;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      mix = Number(sun); turnStart = 0;
+      align();
+    } else turnStart = performance.now();
+    invalidate();
+  }
   function track(id, kind = 'pair') {
+    releaseAngle();
     tracking = { id, kind };
     earth = true;
     align();
@@ -133,7 +152,13 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
     const p = v.clone().project(camera);
     return { x: (1 + p.x) * width / 2, y: (1 - p.y) * height / 2 };
   }
-  function draw(epoch) {
+  function draw(epoch, now) {
+    if (turnStart) {
+      const t = THREE.MathUtils.clamp((now - turnStart) / 840, 0, 1);
+      mix = from + (Number(sun) - from) * (t * t * (3 - 2 * t));
+      if (t === 1) turnStart = 0;
+      align();
+    }
     if (sample.reception !== epoch) {
       sample = at(epoch);
       if (earth) {
@@ -161,7 +186,8 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
         id: m.id, kind: 'shadow', ...project(m.shadowCentre), r: distances * m.shadow.penumbraRadiusKm,
       });
     }
-    return { sample, projection, markers, width, height, zoom: camera.zoom, earth, tracking, direction };
+    return { sample, projection, markers, width, height, zoom: camera.zoom, earth: earth && mix === 0,
+      sun, sunlight: mix === 1, turning: !!turnStart, tracking, direction };
   }
 
   // Decode the four catalogue maps only after launch. Aborting releases late
@@ -216,7 +242,7 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
   }, { once: true });
 
   return {
-    draw, resize, home, track,
+    draw, resize, home, track, compareLight,
     zoom(factor) {
       tracking = null;
       aim(bearing(), controls.target, camera.zoom * factor);
@@ -227,6 +253,7 @@ export function createJupiterScope(canvas, signal, invalidate, onMaps) {
       const polar = dir.angleTo(camera.up) + dy;
       if (polar > .001 && polar < Math.PI - .001) dir.applyAxisAngle(right, dy);
       earth = false;
+      releaseAngle();
       tracking = null;
       aim(dir, controls.target, camera.zoom);
     },
