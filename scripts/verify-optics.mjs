@@ -69,17 +69,22 @@ async function capture(page, name) {
 
 async function checkEcho(page, profile, hit) {
   const snapshot = await read(page);
-  assert.equal(snapshot.elapsed, 720);
-  assert.deepEqual(snapshot.lanes.map(x => x.phase), ['returning', 'returned']);
+  assert.equal(snapshot.elapsed, 0);
+  assert.equal(snapshot.delivery.moon.phase, 'start');
+  assert.equal(snapshot.delivery.mars.phase, 'start');
   await capture(page, profile + '-echo-play');
-  await hit('.lab-play-target[data-target="moon"]');
-  await page.waitForFunction(() => active.snapshot().target === 'moon' && active.snapshot().elapsed > .05);
-  assert.equal((await read(page)).playing, true);
-  await hit('.optics-play');
+  await hit('.echo-transmit');
+  await page.waitForFunction(() => active.snapshot().elapsed > .05);
+  const sent = await read(page);
+  assert.equal(sent.playing, true);
+  assert.equal(sent.delivery.mars.phase, 'outbound');
+  assert.equal(sent.delivery.moon.phase, 'outbound');
+  await hit('.echo-transmit');
   const paused = await read(page);
   await hit('.lab-more-toggle[aria-expanded="false"]');
   assert.equal((await read(page)).elapsed, paused.elapsed);
   await hit('[data-target="mars"]');
+  assert.deepEqual((await read(page)).lanes.map(x => x.phase), ['returning', 'returned']);
   await capture(page, profile + '-echo');
   await hit('[data-leg="B"] [data-stop="arrival"]');
   assert.equal((await read(page)).lanes[1].phase, 'arrived');
@@ -219,7 +224,7 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'open');
     await hit('#open');
     await page.locator('.optics-dialog').waitFor();
-    await hit('.optics-play');
+    await hit(mode === 'echo' ? '.echo-transmit' : '.optics-play');
     await page.evaluate(() => { stopper.abort(); active.dispose(); active.dispose(); });
     assert.equal(await page.locator('.optics-dialog').count(), 0);
     assert.equal(await page.evaluate(() => window.closes), 1, 'abort must not call onClose');
