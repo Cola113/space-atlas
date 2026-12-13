@@ -49,6 +49,13 @@ await verifyLab('jupiter', 'openJupiterShadows', async ({ page, press, shot, che
   await time('06:28:00');
   assert.equal(await canvas.count(), 1);
   const initial = await canvas.elementHandle();
+  await shot('play');
+  await press('.lab-play-target' + moon('io'));
+  await wait('[data-tracking="pair"][data-selected="io"]');
+  await press('.lab-more-toggle[aria-expanded="false"]');
+  await wait('[data-more="true"][data-tracking="pair"]');
+  await press(moon('io'));
+  await wait('[data-tracking=""][data-zoom="1.000"]');
   await checkControls('.jupiter-lab button, .jupiter-lab input');
   assert.deepEqual(await times(), ['06:28:00', '05:51:38']);
   assert.deepEqual(await counts(), ['2', '3']);

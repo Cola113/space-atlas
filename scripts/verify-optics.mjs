@@ -52,7 +52,8 @@ async function capture(page, name) {
     const overflows = [...dialog.querySelectorAll('button,.echo-epoch,.echo-readout,.echo-actions,.echo-line,.umbra-panel,.umbra-data,.umbra-actions,.umbra-coordinates,.optics-scroll')]
       .filter(el => el.scrollWidth > el.clientWidth + 2).map(el => el.className || el.textContent);
     const crop = scroll.getBoundingClientRect();
-    const occluded = [...dialog.querySelectorAll('.umbra-reading,.umbra-map,.umbra-coordinates,.echo-sky,.echo-actions')]
+    const occluded = [...dialog.querySelectorAll('.umbra-reading,.umbra-map,.umbra-coordinates,.echo-sky,.echo-actions,.lab-play-target')]
+      .filter(el => el.getClientRects().length)
       .filter(el => el.getBoundingClientRect().top < crop.top - 1 || el.getBoundingClientRect().bottom > crop.bottom + 1)
       .map(el => el.className);
     return { occluded, width: scroll.clientWidth, height: scroll.clientHeight, contentHeight: scroll.scrollHeight,
@@ -70,6 +71,15 @@ async function checkEcho(page, profile, hit) {
   const snapshot = await read(page);
   assert.equal(snapshot.elapsed, 720);
   assert.deepEqual(snapshot.lanes.map(x => x.phase), ['returning', 'returned']);
+  await capture(page, profile + '-echo-play');
+  await hit('.lab-play-target[data-target="moon"]');
+  await page.waitForFunction(() => active.snapshot().target === 'moon' && active.snapshot().elapsed > .05);
+  assert.equal((await read(page)).playing, true);
+  await hit('.optics-play');
+  const paused = await read(page);
+  await hit('.lab-more-toggle[aria-expanded="false"]');
+  assert.equal((await read(page)).elapsed, paused.elapsed);
+  await hit('[data-target="mars"]');
   await capture(page, profile + '-echo');
   await hit('[data-leg="B"] [data-stop="arrival"]');
   assert.equal((await read(page)).lanes[1].phase, 'arrived');
@@ -109,7 +119,17 @@ async function checkEclipse(page, profile, hit, touch) {
     const sample = ctx.getImageData(ctx.canvas.width / 2, ctx.canvas.height / 2, 1, 1);
     return sample.data[3] > 200;
   });
+  await capture(page, profile + '-eclipse-play');
+  await hit('.lab-play-target:first-child');
+  assert.equal((await read(page)).time, '08:40');
+  await hit('.lab-play-target:last-child');
+  assert.equal((await read(page)).time, '11:40');
+  await hit('.lab-play-target:nth-child(2)');
+  await hit('.lab-more-toggle[aria-expanded="false"]');
+  assert.equal((await read(page)).index, initial.index);
   await capture(page, profile + '-eclipse');
+  // Expanding the controls may resize the globe and change the screen projection.
+  const selected = (await read(page)).view.selected;
   await hit('[data-pin]');
   await hit('[data-step="1"]');
   assert.equal((await read(page)).reference, initial.index);
@@ -119,7 +139,7 @@ async function checkEclipse(page, profile, hit, touch) {
   const range = page.locator('#umbra-time');
   await range.press('Home');
   assert.equal((await read(page)).time, '08:26');
-  await hit('.umbra-map canvas', { position: initial.view.selected });
+  await hit('.umbra-map canvas', { position: selected });
   assert.equal((await read(page)).time, '10:00');
   await hit('[data-boundary="south"]');
   let state = await read(page);
