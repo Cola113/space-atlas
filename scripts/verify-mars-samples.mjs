@@ -73,14 +73,88 @@ try {
     await page.goto('https://mars-samples.test/');
     assert(!requests.some(s=>s.includes('three-forks')||s.includes('feature')));
     await click('#open');
-    await page.waitForSelector('.tf-sheet img');
-    await capture('map');
-    assert.deepEqual(requests.filter(s=>s.includes('three-forks')).map(x=>x.split('/').at(-1)).sort(),
-      ['orbital.webp','watson-10.webp']);
-    await click(page.locator('.tf-pin').first());
-    assert.equal((await state()).station,1);
+    await page.waitForSelector('.tf-terrain');
+    await capture('panorama');
+    const assets=()=>requests.filter(s=>s.includes('three-forks')).map(x=>x.split('/').at(-1));
+    assert.deepEqual([...new Set(assets())].sort(),['cache-4.webp','depot.webp','watson-4.webp',...samples.map(s=>'tube-'+s.number+'.webp')].sort());
+    assert.equal((await state()).mode,'panorama');
+    assert.equal((await state()).station,4);
+    assert.equal(await page.locator('.tf-answer h2').innerText(),'一管火星空气');
+    assert.equal(await page.locator('.tf-map').isVisible(),false);
+    // Tap the original landing pixel in the photo, not the displaced loupe.
+    const trigger=await page.locator('[data-tube="4"]').evaluate(el=>{
+      const img=document.querySelector('.tf-terrain').getBoundingClientRect();
+      return {x:img.x+(21977-3000)*img.width/25200,y:img.y+3318*img.height/16200};
+    });
+    if(touch) await page.touchscreen.tap(trigger.x,trigger.y); else await page.mouse.click(trigger.x,trigger.y);
+    assert.equal((await state()).mode,'detail');
+    await click('.tf-locate');
+    await click('.tf-compare');
+    await capture('compare');
+    assert.deepEqual(await page.locator('.tf-microscope img').evaluateAll(els=>els.map(el=>el.src.split('/').at(-1))),['cache-4.webp','cache-6.webp']);
+    await click(page.locator('.tf-microscope button').first());
+    assert.equal(await page.locator('.tf-microscope button[aria-pressed=true]').count(),2);
+    await click('.tf-dismiss');
+    await click('.tf-locate');
+    await page.waitForTimeout(touch?50:500);
+    await capture('near');
+    assert.equal((await state()).mode,'detail');
+    await click('.tf-reticle');
+    await capture('arm');
+    assert((await page.locator('.tf-more img').getAttribute('src')).endsWith('watson-4.webp'));
+    await click('.tf-dismiss');
+    await click('.tf-locate');
+    assert.equal((await state()).mode,'panorama');
+    await click('.tf-closer');
+    const startZoom=(await state()).zoom;
+    assert(startZoom>1);
+    await click('.tf-home');
+    assert.equal((await state()).zoom,1);
+    const hit=page.locator('.tf-tube[aria-pressed=false]:visible').first();
+    const chosen=+(await hit.getAttribute('data-tube'));
+    await click(hit);
+    assert.equal((await state()).station,chosen);
+    await page.waitForTimeout(touch?40:520);
+    for (let n=0;n<samples.length;n++) {
+      const index=(chosen-1+n)%10+1;
+      assert.equal((await state()).station,index);
+      await page.waitForFunction(num=>{
+        const pin=document.querySelector('.tf-tube[aria-pressed=true]');
+        const r=pin.getBoundingClientRect();
+        return pin.dataset.tube===String(num) && r.width>=44 && r.height>=44 &&
+          pin.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      },index,{timeout:3500});
+      for(const [selector,pattern] of [['.tf-inside','cache-'],['.tf-outside','watson-']]){
+        assert((await page.locator(selector+' img').getAttribute('src')).endsWith(pattern+index+'.webp'));
+      }
+      assert.deepEqual(await page.evaluate(()=>['.tf-header','.tf-story','.tf-answer','.tf-browse'].filter(key=>{
+        const el=document.querySelector(key),r=el.getBoundingClientRect();
+        return r.left<-.5||r.top<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5||
+          el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1;
+      })),[],width+' story '+index);
+      if (index===10) {
+        await click('.tf-locate');
+        await page.waitForTimeout(touch?50:500);
+        await capture('witness');
+        await click('.tf-locate');
+      }
+      await click('.tf-following');
+    }
+    assert.equal((await state()).seen,10);
+    assert(!assets().includes('orbital.webp'));
+    if (width===390) {
+      const view=await page.locator('.tf-scene').boundingBox();
+      const cdp=await page.context().newCDPSession(page);
+      const touchEvent=(type,d)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:d?
+        [-d,d].map((n,id)=>({x:view.width/2+n,y:view.y+view.height/2,id})):[]});
+      await touchEvent('touchStart',40); await touchEvent('touchMove',70); await touchEvent('touchEnd');
+      assert((await state()).zoom>1.4);
+      await cdp.detach();
+      await click('.tf-home');
+    }
     await click('.lab-more-toggle');
     await page.waitForSelector('.tf-footer');
+    await capture('map');
     for (const mode of ['route','tube']) {
       if (mode==='tube') {await click('[data-map="tube"]'); await capture('tubes');}
       assert.equal((await state()).mode,mode);
@@ -165,13 +239,15 @@ try {
     missing=true;
     await page.reload(); // discard the previous document’s decoded <img> objects
     await click('#open');
+    await page.waitForSelector('.tf-scene-status');
+    await page.waitForSelector('.tf-inside em');
+    await click('.lab-more-toggle');
     await page.waitForSelector('.tf-map-status');
     await page.waitForSelector('.tf-photo em');
-    await click('.lab-more-toggle');
     await click('[data-map="tube"]');
     await page.waitForFunction(()=>lab.snapshot().mode==='route');
     await click('.tf-prev');
-    assert.equal((await state()).station,9);
+    assert.equal((await state()).station,3);
     await page.evaluate(()=>{ac.abort();lab.dispose();});
     assert.equal(await page.evaluate(()=>result.closed),0);
     assert.equal(await page.locator('.tf-depot').count(),0);
