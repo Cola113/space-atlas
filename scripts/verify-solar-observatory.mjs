@@ -123,10 +123,12 @@ try {
           const previous=await state.getAttribute("data-lab-play-state");
           assert.ok(previous !== null && previous !== "",experiment+" has no initialized visual state");
           if(touch) await action.tap(); else await action.click();
-          await page.waitForFunction(previous=>{
+          await page.waitForFunction(([previous,id])=>{
             const s=[...document.querySelectorAll("[data-lab-play-state]")].find(el=>el.checkVisibility());
-            return s?.dataset.labPlayState && s.dataset.labPlayState!==previous;
-          },previous,{timeout:18000});
+            const next=s?.dataset.labPlayState;
+            if (!next) return false;
+            return id==="echo" ? next.split(":")[0]!==previous.split(":")[0] : next!==previous;
+          },[previous,experiment],{timeout:18000});
         }
         await page.screenshot({ path:join(output,id+"-"+experiment+".png"), animations:"disabled" });
         await play();
@@ -137,7 +139,16 @@ try {
         assert.equal(await more.getAttribute("aria-expanded"), "true", experiment + " controls cannot be recovered");
         if (touch) await more.tap(); else await more.click();
         assert.equal(await more.getAttribute("aria-expanded"), "false");
-        assert.equal(await state.getAttribute("data-lab-play-state"), chosen, experiment + " lost the choice when using the More panel");
+        const afterTools = await state.getAttribute("data-lab-play-state");
+        // Sending a light pulse keeps its own elapsed clock running.
+        if (experiment === "echo") {
+          const [destination, elapsed] = chosen.split(":");
+          const [actualDestination, actualElapsed] = afterTools.split(":");
+          assert.equal(actualDestination, destination, "Echo lost the destination");
+          assert.ok(Number(actualElapsed) >= Number(elapsed), "Echo reset the pulse");
+        } else {
+          assert.equal(afterTools, chosen, experiment + " lost the choice when using the More panel");
+        }
         await page.keyboard.press("Escape");
         await dialog.waitFor({ timeout:25000 });
         const after = await page.evaluate(() => {
