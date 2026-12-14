@@ -165,3 +165,30 @@ dialog.tg-orbit::backdrop {background:#010306;backdrop-filter:none}
 @media (prefers-reduced-motion:reduce) {
   .tg-orbit button {transition:none}
 }
+.tg-orbit [data-tg="hover"],.tg-orbit [data-tg="subject"] {
+  position:absolute;pointer-events:none;max-width:calc(100% - var(--left) - var(--right));
+  font-size:13px;line-height:1.5;white-space:nowrap;
+}
+.tg-orbit [data-tg="hover"] {
+  padding:6px 12px; border-radius:14px; background:#091727e8;color:#ecf8ff;
+  border:1px solid #b4d9f644;box-shadow:0 6px 24px #030a1440;
+}
+.tg-orbit [data-tg="subject"] {
+  top:calc(var(--top) + 70px);left:var(--left);white-space:normal;
+  color:#def2ff;letter-spacing:.02em;
+  padding:5px 12px; border-radius:9px; background:#08131f9e;
+  text-shadow:0 1px 3px #000;backdrop-filter:blur(5px);
+}
+.tg-orbit[data-dawn] [data-tg="subject"] {color:#ffe2b6;background:#1a0f0d9e}
+.tg-orbit[data-dawn] [data-tg="dawn"] {border-color:#ffc681bc;background:#482b22cb}
+.tg-orbit[data-dawn] [data-tg="speed"] {font-size:13px;color:#ffdcac;border-color:#fbc99283}
+.tg-orbit[data-dawn] input[type="range"] {
+  --bar:linear-gradient(90deg,#455d85 0,#859bc6 41%,#ffae67 47%,#ffecc4 57%,#bad8fa 75%,#bddfff);
+}
+.tg-orbit[data-dawn] canvas {cursor:ew-resize}
+@media(max-width:800px),(max-height:480px) {
+  .tg-orbit [data-tg="subject"] {top:calc(var(--top) + 55px);padding:4px 8px;font-size:12px}
+}
+@media(max-height:414px) {
+  .tg-orbit [data-tg="subject"] {top:calc(var(--top) + 50px);font-size:11px}
+}

@@ -23,16 +23,18 @@ export function createStationUI(){
   dialog.className='tg-orbit';
   dialog.setAttribute('aria-labelledby','tg-title');
   dialog.innerHTML=`
-    <canvas data-tg="viewport" tabindex="0" aria-label="天宫三维视图。拖动旋转，滚轮或双指缩放，点空间站进入舷窗。"></canvas>
+    <canvas data-tg="viewport" tabindex="0" aria-label="天宫三维视图。拖动旋转，滚轮或双指缩放，点舷窗进入，点实验舱查看设备。"></canvas>
     <div class="tg-heading">
       ${button('back','返回地球',icon('back'),'autofocus')}
       <div class="tg-identity">
         <strong id="tg-title">天宫空间站</strong>
-        <span>2026.12.14 · 预报轨道演示</span>
+        <span data-tg="caption">2026.12.14 · 预报轨道演示</span>
       </div>
       ${button('reset','回到白昼全景',icon('reset'))}
       ${button('info','观测资料',icon('info'),'aria-haspopup="dialog"')}
     </div>
+    <div data-tg="subject" hidden></div>
+    <div data-tg="hover" aria-hidden="true" hidden></div>
     <div data-tg="message" role="status" hidden></div>
     <div class="tg-controls">
       <div class="tg-playback">
@@ -62,14 +64,22 @@ export function createStationUI(){
         ${button('dismiss','关闭观测资料',icon('close'))}
       </div>
       <div class="tg-reading">
-        <p>天宫绕地球一圈约 <strong>92 分钟</strong>。地面已经入夜，近 400 公里高的空间站却可能还晒着太阳。去看长三角的灯火，再切到舱外，留意舱体和太阳翼。</p>
+        <p>天宫绕地球一圈约 <strong>92 分钟</strong>。地面已经入夜，近 400 公里高的空间站却可能还晒着太阳。看灯火时切换舱内外，仍能对上同一片海岸。</p>
+        <h3>日出只要几秒？</h3>
+        <p>这一圈，太阳从露出一角到整个升出地球边缘，模型算出约 8.4 秒。日出模式把前后一分钟铺开，左右拖动画面可以回看。这里按球形地球计算，未计大气折射。</p>
+        <h3>问天和梦天有什么不同？</h3>
+        <p>问天有小机械臂，能抓取舱外设备。梦天有货物气闸舱，能把实验设备送到舱外。两座实验舱的太阳翼都能沿两个方向转动，朝着太阳采光。</p>
         <h3>轨迹从哪儿来？</h3>
         <p>采用中国载人航天工程办公室公布的 2026 年 12 月 14 日轨道预报，在相邻状态之间插值。这里从北京时间 16:41 到 18:13，起点和终点都是从北向南穿过赤道的时刻。拖动时间不会改变图鉴的日期。</p>
         <h3>看到的是什么？</h3>
-        <p>按天和、问天、梦天组成的 T 字构型建模。飞船组合、姿态、太阳翼转动、舷窗、云层和光效为演示，不是实时画面。地表参考 NASA 蓝色弹珠与 Solar System Scope 底图，灯火来自 2016 年夜光合成图。高度以平均地球半径估算。</p>
+        <p>按天和、问天、梦天组成的 T 字构型建模。飞船组合、姿态、设备动作、太阳翼转动、舷窗、云层和光效为演示，不是实时画面。地表参考 NASA 蓝色弹珠与 Solar System Scope 底图，灯火来自 2016 年夜光合成图。高度以平均地球半径估算。</p>
         <div class="tg-citations">
           ${cite('空间站轨道参数','https://www.cmse.gov.cn/gfgg/zgkjzgdcs/')}
           ${cite('天宫实拍参考','https://www.cmse.gov.cn/dmt/tj/tkyxz/202311/t20231127_54719.html')}
+          ${cite('问天小机械臂','https://www.cmse.gov.cn/xwzx/202207/t20220729_50472.html')}
+          ${cite('梦天货物气闸舱','https://www.cmse.gov.cn/xwzx/202211/t20221107_51364.html')}
+          ${cite('实验舱太阳翼','https://www.cmse.gov.cn/fxrw/mengtian/mtjj/202211/t20221106_51282.html')}
+          ${cite('机械臂视角实拍','https://www.cmse.gov.cn/xwzx/202306/t20230608_53862.html')}
           ${cite('NASA 地表','https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/')}
           ${cite('NASA 夜灯','https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/')}
           ${cite('地图与云层许可','https://www.solarsystemscope.com/textures/')}

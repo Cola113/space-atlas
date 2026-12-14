@@ -1,6 +1,7 @@
 // Local coordinates in metres. +Y zenith, -Z forward; all dimensions in
 // this module are presentation geometry, not assembly plans or telemetry.
 import * as T from 'three';
+import { installApparatus } from './apparatus.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -237,10 +238,6 @@ function shipyard(builder){
     if(side>0){
       // Lab airlock end cap and stowed small arm.
       ports(0,1.6,12.19,.69);
-      arm([V(.9,1.92,3.3),V(1.2,2.29,3.65),V(1,2.3,6.03),V(1.25,2.24,8.26),V(1.46,1.95,8.46)],.124);
-    }else{
-      box(V(0,1.73,11.8),1.59,.28,2.77,0xbcbfc8,identity,'white');
-      for(let j=0;j<4;j++)box(V(-.46+j*.31,1.94,11.8),.22,.22,2.41,white,identity,'white');
     }
   }
   function arm(path,r){
@@ -372,6 +369,7 @@ export function buildTiangong(){
   hull.name='Tianhe · Wentian · Mengtian';
   const build=batch(hull,mats);
   shipyard(build);build.finish();model.add(hull);
+  const present=installApparatus(model,mats,batch);
   const wings=[];
   function attach(x,z,options){
     const wing=makeArray(mats,options);
@@ -388,11 +386,13 @@ export function buildTiangong(){
   let triangles=0,draws=0;
   model.traverse(o=>{if(o.isMesh){triangles+=o.geometry.index.count/3;draws++;}});
   function follow(sun){
-    // All five bearings lie along the local X axis. A one-axis tracking
-    // approximation faces the projected sunlight without rotating a boom
-    // around the cabin or making a moving electrical joint detach.
+    // The lab wings use two bearings. Spin the carrier about the laboratory's
+    // X axis, then roll the pair around its own local Z spar. Three's XYZ order
+    // gives Rx(pitch) Rz(roll) on column vectors. The remaining three assemblies
+    // retain their separate, approximate one-axis boom motion.
     const pitch=Math.atan2(sun.z,sun.y);
-    for(const wing of wings)wing.rotation.x=pitch;
+    const roll=Math.atan2(-sun.x,Math.hypot(sun.y,sun.z));
+    for(const [i,wing] of wings.entries())wing.rotation.set(pitch,0,i<2?roll:0,'XYZ');
   }
   function dispose(){
     model.traverse(o=>o.geometry?.dispose());
@@ -404,5 +404,5 @@ export function buildTiangong(){
     }
     for(const m of maps)m.dispose();
   }
-  return {model,hull,wings,follow,dispose,triangles,draws};
+  return {model,hull,wings,follow,present,dispose,triangles,draws};
 }

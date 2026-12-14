@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { buildTiangong } from '../src/tiangong/station-model.js';
 import { EARTH_RADIUS, PASS, stationFrame, orbitState, passTime, locationName, interpolateTrack } from '../src/tiangong/orbit.js';
+import { classifyHull, handTime, interpolatePose, marks, presets } from '../src/tiangong/director.js';
 import source from '../src/tiangong/pass.json';
 
 const epoch=Date.parse(source.startUTC);
@@ -82,7 +83,7 @@ test('Tiangong: real meshes, fixed hinges, bounded draw calls, articulated wings
   const ship=buildTiangong();
   try{
     assert.ok(ship.triangles>60000&&ship.triangles<85000);
-    assert.ok(ship.draws<=18);assert.equal(ship.wings.length,5);
+    assert.ok(ship.draws<=24);assert.equal(ship.wings.length,5);
     const extents=new Box3().setFromObject(ship.model,true).getSize(new Vector3());
     close(extents.x,44.63,.02);close(extents.z,54.466,.02);
     const roots=ship.wings.map(w=>w.position.clone());
@@ -93,8 +94,15 @@ test('Tiangong: real meshes, fixed hinges, bounded draw calls, articulated wings
         assert.equal(w.position.distanceTo(roots[i]),0);
         const normal=new Vector3(0,1,0).applyQuaternion(w.quaternion);
         const projected=new Vector3(0,sun.y,sun.z).normalize();
-        close(normal.dot(projected),1,1e-10);
-        close(new Vector3(1,0,0).applyQuaternion(w.quaternion).x,1,1e-10);
+        if(i<2){
+          close(normal.dot(sun),1,1e-10);
+          assert.ok(Math.abs(w.rotation.z)>.12);
+          // Roll about the array's own spar leaves its centreline intact.
+          close(new Vector3(0,0,1).applyQuaternion(w.quaternion).x,0,1e-10);
+        }else{
+          close(normal.dot(projected),1,1e-10);
+          close(new Vector3(1,0,0).applyQuaternion(w.quaternion).x,1,1e-10);
+        }
       }
     }
   }finally{ship.dispose();}
@@ -117,4 +125,52 @@ test('Tiangong: georeferenced native GIBS atlases contain their actual subpoints
     assert.equal(metadata.width,4096);assert.equal(metadata.height,2048);
     assert.equal(data.length,tile.bytes);assert.match(tile.sourceSHA256,/^[0-9a-f]{64}$/);
   }
+});
+
+test('Tiangong: first light is reachable from both directions on a small screen',()=>{
+  assert.ok(marks.dawn<PASS.firstLight);
+  close((PASS.fullLight-PASS.firstLight)/1000,8.4,.03);
+  assert.ok(stationFrame(PASS.firstLight-20).visible===0);
+  assert.ok(stationFrame(PASS.fullLight+20).visible===1);
+  assert.equal(PASS.dawnEnd-PASS.dawnStart,60000);
+  for(const w of [320,390,640,1440]){
+    const pixels=w<=800?w:800;
+    close(handTime(PASS.dawn,-pixels*.5,w),PASS.dawnStart,1);
+    close(handTime(PASS.dawn,pixels*.5,w),PASS.dawnEnd,1);
+    const a=handTime(PASS.dawn,1,w);
+    assert.ok(a-PASS.dawn<200);
+    assert.equal(handTime(a,-1,w),PASS.dawn);
+    // Even a 320 CSS px screen has 44+ px of actual disc emergence.
+    assert.ok((PASS.fullLight-PASS.firstLight)*pixels/60000>44);
+  }
+});
+test('Tiangong: every camera ray stays on the same coast during a city view switch',()=>{
+  for(const aspect of [1440/900,390/844,640/360,1]){
+    const {interior,exterior}=presets('city',aspect);
+    for(const t of [0,.03,.24,.5,.71,.88,1]){
+      const now=interpolatePose(interior,exterior,t);
+      for(const key of ['yaw','pitch','bank','fov','zoom','range'])assert.equal(now[key],interior[key]);
+    }
+  }
+});
+test('Tiangong: separate targets and reversible educational mechanisms',()=>{
+  for(const [x,y,z,id] of [[0,1.68,0,'window'],[6,0,0,'wentian'],[-7,0,0,'mengtian'],[0,1,4,'tianhe'],
+    [0,0,-8,'crew'],[0,0,19,'cargo']])assert.equal(classifyHull({x,y,z}),id);
+  const ship=buildTiangong();
+  try{
+    const arm=ship.model.getObjectByName('Wentian / end effector');
+    const tray=ship.model.getObjectByName('Mengtian / experiment');
+    const cover=ship.model.getObjectByName('Mengtian / hatch');
+    const parked=arm.getWorldPosition(new Vector3()),low=tray.position.y;
+    ship.present(1,0);
+    assert.ok(arm.getWorldPosition(new Vector3()).y>parked.y+1);
+    assert.equal(tray.visible,false);assert.equal(cover.rotation.x,0);
+    ship.present(0,.43);
+    assert.ok(cover.rotation.x>1.12&&!tray.visible);
+    close(arm.getWorldPosition(new Vector3()).distanceTo(parked),0,1e-6);
+    ship.present(0,1);
+    assert.ok(tray.visible&&tray.position.y>low+1.8);
+    ship.present(0,0);
+    assert.equal(cover.rotation.x,0);assert.equal(tray.visible,false);
+  }finally{ship.dispose();}
 });

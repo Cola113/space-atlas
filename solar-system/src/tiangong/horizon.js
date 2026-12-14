@@ -142,9 +142,11 @@ void main(){
   float r=length(ray-sun);
   float disk=1.-smoothstep(solarRadius*.88,solarRadius*1.12,r);
   float scatter=exp(-r*62.)*1.24+exp(-r*12.)*.56+exp(-r*4.)*.125;
-  float visibility=smoothstep(-5.,2.,tangentHeight)*sunlit;
+  float limb=smoothstep(-1.3,1.3,tangentHeight);
   vec3 sunlight=mix(vec3(1.,.39,.094),vec3(.86,.93,1.),smoothstep(-.344,-.284,sun.y));
-  c+=sunlight*(scatter+disk*3.6)*visibility;
+  // Clip the solar disc itself at the limb. Do not attenuate it a second
+  // time by the visible fraction (that scalar belongs to integrated light).
+  c+=sunlight*(scatter*(.23+.77*sunlit)+disk*3.6)*limb;
   c+=sunlight*pow(max(0.,forward),15.)*.12*sunlit;
   gl_FragColor=vec4(max(vec3(0.),c),1.);
 }`;
@@ -220,7 +222,7 @@ export function createHorizon({scene,renderer,invalidate,compact,onError}){
   function request(key,path,fallback){
     if(requests.has(key))return;
     requests.set(key,'loading');
-    loader.load('/solar-system/'+path,t=>{
+    loader.load('/solar-system/textures/'+path,t=>{
       if(disposed){t.dispose();return;}
       t.wrapS=T.RepeatWrapping;
       t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
@@ -234,9 +236,9 @@ export function createHorizon({scene,renderer,invalidate,compact,onError}){
       requests.set(key,'missing');onError(key);invalidate();
     });
   }
-  request('ground',compact?'textures/optimized/earth_daymap-4096.webp':'textures/8k_earth_daymap.jpg','textures/2k_earth_daymap.jpg');
-  request('night','textures/earth_night_2016.jpg');
-  request('clouds','textures/2k_earth_clouds.jpg');
+  request('ground',compact?'optimized/earth_daymap-4096.webp':'8k_earth_daymap.jpg','2k_earth_daymap.jpg');
+  request('night','earth_night_2016.jpg');
+  request('clouds','2k_earth_clouds.jpg');
   // These three regions never overlap in the camera footprint. Keep just
   // one 4K atlas resident; stale decodes from fast scrubbing cannot replace it.
   let patchName=null,serial=0;

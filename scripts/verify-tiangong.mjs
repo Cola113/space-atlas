@@ -90,6 +90,81 @@ async function restoreGraphics(page){
   return true;
 }
 
+// Project a reference point with the renderer’s actual camera, then use a
+// native pointer. This never calls the object-selection code from the test.
+async function pointAt(page,point,touch){
+  const {width,height}=page.viewportSize();
+  const {cameraWorld:m,fov}=await station(page);
+  const u=point.map((value,i)=>value-m[12+i]);
+  const dot=i=>u[0]*m[i]+u[1]*m[i+1]+u[2]*m[i+2];
+  const k=-height/(2*dot(8)*Math.tan(fov*Math.PI/360));
+  const x=width/2+dot(0)*k,y=height/2-dot(4)*k;
+  assert.ok(x>0&&x<width&&y>0&&y<height,'part lies outside viewport');
+  if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+}
+async function structures(page,touch,name,press){
+  for(const [id,point,actuator] of [
+    ['wentian',[6,0,0],'arm'],['mengtian',[-7,0,0],'cargo'],['wing-1',[18.1,0,12]],
+    ['wing-0',[-18.1,0,12]],
+  ]){
+    await pointAt(page,point,touch);
+    await wait(page,()=>!window.solarAtlas.snapshot().tiangong.transition);
+    const s=await station(page);
+    assert.equal(s.selected,id);assert.ok(!s.port);
+    const extended=await shot(page,name+'-'+id);
+    if(actuator){
+      assert.equal(s.pose[actuator],1);
+      await pointAt(page,s.pose.target,touch);
+      const closed=await station(page);
+      assert.equal(closed.selected,id);assert.equal(closed.pose[actuator],0);
+      const dim=page.viewportSize();
+      const still=await shot(page,name+'-'+id+'-stowed');
+      const pixels=async data=>sharp(data).resize(Math.min(560,dim.width)).removeAlpha().raw().toBuffer();
+      const [a,b]=await Promise.all([pixels(extended),pixels(still)]);
+      let changed=0;
+      for(let i=1;i<a.length;i+=3)if(Math.abs(a[i]-b[i])>22)changed++;
+      assert.ok(changed>a.length*.0006,'mechanism did not move: '+id);
+    }else{
+      assert.ok(s.panelRoll.slice(0,2).every(v=>Math.abs(v)>.1));
+      assert.ok(s.panelRoll.slice(2).every(v=>v===0));
+    }
+    await press('reset');
+    assert.equal((await station(page)).selected,null);
+    assert.equal((await station(page)).time,s.time);
+  }
+}
+
+async function coastRegistration(a,b,width,height){
+  const rect={left:Math.round(width*.30),top:Math.round(height*.41),width:Math.round(width*.40),height:Math.round(height*.25)};
+  const rgb=data=>sharp(data).extract(rect).removeAlpha().raw().toBuffer();
+  const [one,two]=await Promise.all([rgb(a),rgb(b)]);
+  let lights=0,fixed=0;
+  // Only compare real lit pixels, never count the surrounding dark ocean.
+  for(let i=0;i<one.length;i+=3){
+    if(one[i]<64||one[i+1]<38)continue;
+    lights++;
+    if(Math.abs(one[i]-two[i])<=2&&Math.abs(one[i+1]-two[i+1])<=2)fixed++;
+  }
+  assert.ok(lights>rect.width*rect.height*.032,'No city lights in the overlap');
+  assert.ok(fixed/lights>.76,'The lit coastline moved: '+fixed+'/'+lights);
+  return +(fixed/lights).toFixed(4);
+}
+
+async function pullSun(page,touch,direction){
+  const {width:w,height:h}=page.viewportSize();
+  const start=w*(direction>0 ? .29 : .66),dx=direction*.22*Math.min(800,w),y=h*.5;
+  if(!touch){
+    await page.mouse.move(start,y);await page.mouse.down();
+    await page.mouse.move(start+dx,y,{steps:12});await page.mouse.up();return;
+  }
+  const cdp=await page.context().newCDPSession(page);
+  const send=(type,p)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:
+    type==='touchEnd'?[]:[{id:1,x:start+dx*p,y}]});
+  await send('touchStart',0);
+  for(let i=1;i<=10;i++){await send('touchMove',i/10);await page.waitForTimeout(20);}
+  await send('touchEnd');await cdp.detach();await page.waitForTimeout(400);
+}
+
 async function probe(name,width,height,touch=false){
   const page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,
     deviceScaleFactor:touch?2:1,reducedMotion:'reduce'});
@@ -116,6 +191,7 @@ async function probe(name,width,height,touch=false){
     const recovered=name==='desktop'?await restoreGraphics(page):null;
     await wait(page,()=>window.solarAtlas.snapshot().tiangong.stars===8920);
     const main=await shot(page,name+'-exterior');
+    await structures(page,touch,name,press);
     const x=width/2,y=height/2;
     if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
     await wait(page,()=>window.solarAtlas.snapshot().tiangong.port);
@@ -136,14 +212,30 @@ async function probe(name,width,height,touch=false){
     const zoom=(await station(page)).pose.zoom;
     await press('dawn');await ready(page,'andes');
     const sunrise=await station(page);
-    assert.ok(!sunrise.port&&sunrise.longitude< -68&&sunrise.latitude< -12&&sunrise.visible===1);
-    const dawnChange=await compare(main,await shot(page,name+'-sunrise'),width,height);
+    assert.ok(!sunrise.port&&sunrise.longitude< -68&&sunrise.latitude< -12&&sunrise.visible===0&&sunrise.fine);
+    assert.equal(await button(page,'timeline').getAttribute('max'),'60000');
+    const beforeSun=await shot(page,name+'-dawn-before');
+    await pullSun(page,touch,1);
+    await wait(page,()=>window.solarAtlas.snapshot().tiangong.visible===1);
+    const afterSun=await station(page);
+    assert.ok(!afterSun.playing&&afterSun.time>sunrise.time+11000);
+    assert.equal(afterSun.pose.yaw,sunrise.pose.yaw);
+    const risen=await shot(page,name+'-sunrise');
+    const dawnChange=await compare(main,risen,width,height);
+    assert.ok(!beforeSun.equals(risen));
+    await pullSun(page,touch,-1);
+    await wait(page,()=>window.solarAtlas.snapshot().tiangong.visible===0);
+    assert.ok(Math.abs((await station(page)).time-sunrise.time)<210);
+    await press('speed');assert.equal((await station(page)).fine,false);
+    assert.equal(await button(page,'timeline').getAttribute('max'),'5533127');
     await press('city');await ready(page,'east-china');
     const city=await station(page);
     assert.ok(city.port&&city.sun[1]<-.14&&city.visible===1&&city.location==='长三角上空');
-    const lightsChange=await compare(main,await shot(page,name+'-lights'),width,height);
+    const interior=await shot(page,name+'-lights');
+    const lightsChange=await compare(main,interior,width,height);
     await press('view');assert.equal((await station(page)).time,city.time);
-    await shot(page,name+'-lights-exterior');
+    const exterior=await shot(page,name+'-lights-exterior');
+    const fixedLights=await coastRegistration(interior,exterior,width,height);
     await press('info');await shot(page,name+'-details');
     assert.equal((await station(page)).info,true);
     await page.keyboard.press('Escape');await wait(page,()=>!window.solarAtlas.snapshot().tiangong.info);
@@ -181,9 +273,58 @@ async function probe(name,width,height,touch=false){
     assert.equal(await page.locator('.tg-orbit').count(),0);
     assert.deepEqual(failures,[]);
     const entry={name,width,height,touch,zoom,windowChange,rotated,dawnChange,lightsChange,
-      controls:controls.length,recovered,triangles:first.triangles,errors:failures};
+      fixedLights,controls:controls.length,recovered,triangles:first.triangles,errors:failures};
     report.push(entry);console.log(entry);
   }finally{await page.close();}
+}
+
+async function animatedExamples(page,bookmark){
+  if(bookmark==='dawn')return;
+  await button(page,'play').click();
+  const initial=await station(page);
+  assert.ok(!initial.playing);
+  if(bookmark==='city')await button(page,'view').click();
+  else await pointAt(page,[6,0,0],false);
+  // Observe the rendered pose at requestAnimationFrame cadence. Endpoints
+  // alone cannot distinguish a genuine transition from an instantaneous cut.
+  const motion=await page.evaluate(async ({time,cameraWorld,port})=>{
+    const views=[];
+    for(let frame=0;frame<400;frame++){
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      const s=window.solarAtlas.snapshot().tiangong;
+      const phase=port?s.inside:s.arm;
+      const angleError=Math.max(...s.cameraWorld.slice(0,12).map((v,i)=>Math.abs(v-cameraWorld[i])));
+      views.push({phase,drift:s.time-time,angleError});
+      if(!s.transition)break;
+    }
+    return {moving:views.some(s=>s.phase>0&&s.phase<1),fixed:views.every(s=>s.drift===0),
+      stable:views.every(s=>s.angleError<1e-6),end:views.at(-1).phase};
+  },initial);
+  assert.ok(motion.moving&&motion.fixed,'Expected motion with a stationary orbit: '+JSON.stringify(motion));
+  if(bookmark==='city')assert.ok(motion.stable,'The camera jumped on its way through the window');
+  assert.equal(motion.end,bookmark==='city'?0:1);
+  if(bookmark==='ocean'){
+    assert.equal((await station(page)).selected,'wentian');
+    await pointAt(page,[3.45,2.33,-.95],false);
+    await wait(page,()=>!window.solarAtlas.snapshot().tiangong.transition);
+    const stowed=await station(page);
+    assert.equal(stowed.selected,'wentian');
+    assert.equal(stowed.arm,0);
+    await button(page,'reset').click();
+    await wait(page,()=>!window.solarAtlas.snapshot().tiangong.transition);
+    await pointAt(page,[18.1,0,12],false);
+    await wait(page,()=>!window.solarAtlas.snapshot().tiangong.transition);
+    const angled=await station(page);
+    assert.equal(angled.selected,'wing-1');
+    const slider=await button(page,'timeline').boundingBox();
+    await page.mouse.click(slider.x+slider.width*.61,slider.y+slider.height*.5);
+    await wait(page,t=>window.solarAtlas.snapshot().tiangong.time>t+1000000,angled.time);
+    await page.waitForTimeout(140);
+    const moved=await station(page);
+    assert.equal(moved.selected,'wing-1');
+    assert.ok(Math.abs(moved.panelAngles[1]-angled.panelAngles[1])>.9);
+    assert.deepEqual(moved.cameraWorld,angled.cameraWorld);
+  }
 }
 
 async function direct(){
@@ -200,7 +341,8 @@ async function direct(){
       await button(page,'info').click();
       const saved=(await station(page)).time;await page.waitForTimeout(220);
       assert.equal((await station(page)).time,saved);
-      await button(page,'dismiss').click();await button(page,'back').click();
+      await button(page,'dismiss').click();await animatedExamples(page,shot);
+      await button(page,'back').click();
       assert.equal((await atlas(page)).selected,'earth');
     }
     await page.goto(base+earth.replace('body=earth','body=mars')+'&station=tiangong',{waitUntil:'domcontentloaded'});

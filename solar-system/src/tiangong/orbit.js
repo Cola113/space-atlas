@@ -94,7 +94,12 @@ const start=crossing('08:40:00','08:44:00',f=>f.latitude);
 const end=crossing('10:12:00','10:16:00',f=>f.latitude);
 const dawn=crossing('08:44:00','08:48:00',f=>f.altitude);
 const dusk=crossing('09:40:00','09:44:00',f=>f.altitude);
-export const PASS=Object.freeze({start,end,dawn,dusk,
+// First and last photosphere contacts with the geometric horizon. The
+// one-minute hand-controlled view is centred on the same crossing as the pass.
+const firstLight=crossing('08:44:00','08:48:00',f=>f.altitude+d(f.solarRadius));
+const fullLight=crossing('08:44:00','08:48:00',f=>f.altitude-d(f.solarRadius));
+export const PASS=Object.freeze({start,end,dawn,dusk,firstLight,fullLight,
+  dawnStart:dawn-30000,dawnEnd:dawn+30000,
   ocean:at('09:15:21'), city:at('09:40:12'),duration:end-start});
 
 export function passTime(time){

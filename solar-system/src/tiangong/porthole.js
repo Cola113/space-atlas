@@ -55,13 +55,14 @@ export function createWindow(){
   const cabin=new T.DirectionalLight(0xffeac7,.6);
   cabin.position.set(-.81,1,.6);
   scene.add(fill,reflected,cabin);
-  function draw(renderer,frame,aspect,x,y){
+  function draw(renderer,frame,aspect,x,y,amount=1){
     camera.aspect=aspect;camera.updateProjectionMatrix();
     camera.position.set(x*.35,y*.31,4);
     camera.lookAt(origin);camera.updateMatrixWorld();
     const scale=Math.max(1.05,Math.min(1.7,aspect*.925));
     if(aspect<1)ring.scale.set(aspect*1.24,1.006,1);
     else ring.scale.set(scale,Math.max(1.04,scale*.84),1);
+    ring.scale.multiplyScalar(1+2.9*(1-amount)**2);
     reflected.position.set(-1+2*frame.sun.x,.15,1);
     reflected.intensity=.27+1.3*T.MathUtils.smoothstep(frame.sun.y,-.16,.42);
     renderer.clearDepth();renderer.render(scene,camera);
