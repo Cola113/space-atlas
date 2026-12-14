@@ -196,15 +196,17 @@ test('subjects map to their real catalog bodies, existing landmarks and gallery 
     'jupiter/io-loki': 'io',
     'pluto/charon-mordor': 'charon',
     'saturn/titan-lakes': 'titan',
+    'saturn/daphnis': 'daphnis',
+    'asteroid-eros/asteroid-eros': 'eros',
+    'comet-halley/comet-halley': 'halley',
     'uranus/ariel': 'ariel',
     'uranus/oberon': 'oberon',
     'uranus/titania': 'titania',
     'uranus/umbriel': 'umbriel',
   };
   const outsideCatalog = new Set([
-    'arrokoth/arrokoth', 'asteroid-eros/asteroid-eros', 'bennu/bennu', 'comet-67p/comet-67p',
-    'comet-hale-bopp/comet-hale-bopp', 'comet-halley/comet-halley', 'comet-neowise/comet-neowise',
-    'saturn/daphnis', 'solar-system/family-portrait', 'solar-system/pale-blue-dot',
+    'comet-hale-bopp/comet-hale-bopp', 'comet-neowise/comet-neowise',
+    'solar-system/family-portrait', 'solar-system/pale-blue-dot',
   ]);
   const groupIds = new Set(groups.map(group => group.id));
   assert.equal(groupIds.size, groups.length);
@@ -248,7 +250,7 @@ test('queries share a lazy catalog and return complete, deduplicated photo lists
   assert.deepEqual(await getPhotosForBody('europa'), [...europaChaos.photos, ...europaPlumes.photos]);
   assert.deepEqual(await getGalleryTargets({ systemGroup: 'jupiter', bodyId: 'europa', inCatalog: true }),
     [europaChaos, europaPlumes]);
-  assert.deepEqual(await getGalleryTargets({ systemGroup: 'saturn', inCatalog: false }),
+  assert.deepEqual(await getGalleryTargets({ systemGroup: 'saturn', bodyId: 'daphnis', inCatalog: true }),
     [await getTargetByKey('saturn/daphnis')]);
   assert.ok((await getGalleryTargets({ landmarkOnly: true })).every(target => target.landmarkRef));
 
@@ -270,7 +272,8 @@ test('queries share a lazy catalog and return complete, deduplicated photo lists
   }
   assert.deepEqual(await getPhotosForLandmark('saturn', 'ring-spokes'), []);
   assert.deepEqual(await getPhotosForLandmark('mars', 'dust-storm'), []);
-  assert.deepEqual(await getPhotosForBody('daphnis'), []);
+  for (const id of ['daphnis', 'arrokoth', 'eros', 'halley', 'comet-67p', 'bennu'])
+    assert.ok((await getPhotosForBody(id)).length > 0, id);
   assert.deepEqual(await getPhotosForBody(null), []);
 
   const gallery = await getGalleryGroups();

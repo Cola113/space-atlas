@@ -255,12 +255,12 @@ test('every display silhouette is taken from a sourced set of semi-axes', () => 
   sphere.dispose();
 });
 
-test('irregular and cratered bodies across all three shape tiers carry provenance, seamless normals and surface anchors', () => {
+test('irregular and cratered bodies across all four shape tiers carry provenance, seamless normals and surface anchors', () => {
   const sphere = new THREE.SphereGeometry(1, 112, 80);
   const columns = 113;
   const irregularBodies = bodies.filter(b => b.radialShape);
-  assert.equal(irregularBodies.length, 23, 'expected 23 radialShape 3D models (15 official + 4 image-inferred + 4 constrained)');
-  const byTier = { 'official-spacecraft': [], 'image-inferred': [], 'constrained-statistical': [] };
+  assert.equal(irregularBodies.length, 29, 'expected 29 radial models (15 official + 4 image-inferred + 4 constrained + 6 illustrative)');
+  const byTier = { 'official-spacecraft': [], 'image-inferred': [], 'constrained-statistical': [], 'frontier-illustration': [] };
   const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180 / Math.PI;
   for (const body of irregularBodies) {
     const rs = body.radialShape;
@@ -301,6 +301,7 @@ test('irregular and cratered bodies across all three shape tiers carry provenanc
   }
   assert.equal(byTier['official-spacecraft'].length, 15, 'expected 15 official NASA PDS4/NAIF radialShape models');
   assert.deepEqual(byTier['image-inferred'].sort(), ['hydra', 'kerberos', 'metis', 'nix']);
+  assert.deepEqual(byTier['frontier-illustration'].sort(), ['daphnis','halley','kamo','naiad','phaethon','thalassa']);
   assert.deepEqual(byTier['constrained-statistical'].sort(), ['adrastea', 'himalia', 'nereid', 'styx']);
   sphere.dispose();
 });

@@ -15,10 +15,10 @@ const splitBodyShapes = {
   apply: 'build',
   enforce: 'pre',
   transform(source, id) {
-    if (!/\/solar-system\/src\/physics\/(irregular|expedition)-shapes\.json$/.test(id)) return;
+    if (!/\/solar-system\/src\/physics\/(irregular|expedition|frontier)-shapes\.json$/.test(id)) return;
     const catalogue = JSON.parse(source);
     for (const [name, shape] of Object.entries(catalogue.bodies || catalogue)) {
-      const fields = shape.radiiU16 ? ['radiiU16'] : ['positionsI16', 'indicesU16'];
+      const fields = shape.radiiU16 ? ['radiiU16'] : ['positionsI16', 'indicesU16', ...(shape.uvU16 ? ['uvU16'] : [])];
       const data = JSON.stringify(Object.fromEntries(fields.map(key => [key, shape[key]])));
       const hash = createHash('sha256').update(data).digest('hex').slice(0, 12);
       const fileName = `assets/shape-${name}-${hash}.json`;

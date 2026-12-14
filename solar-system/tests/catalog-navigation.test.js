@@ -6,7 +6,7 @@ import { catalogSections, dockCatalogFor, systemMembers, satelliteNumber, proxim
 test('satellite designations sort numerically, independently of orbital distance', () => {
   assert.deepEqual(['土卫二', '土卫三', '土卫十', '天卫十一', '木卫十八'].map(satelliteNumber), [2, 3, 10, 11, 18]);
   assert.deepEqual(systemMembers('saturn').slice(1).map(body => body.name),
-    ['土卫一', '土卫二', '土卫三', '土卫四', '土卫五', '土卫六', '土卫七', '土卫八', '土卫九', '土卫十', '土卫十一', '土卫十五', '土卫十六', '土卫十七', '土卫十八']);
+    ['土卫一', '土卫二', '土卫三', '土卫四', '土卫五', '土卫六', '土卫七', '土卫八', '土卫九', '土卫十', '土卫十一', '土卫十五', '土卫十六', '土卫十七', '土卫十八', '土卫三十五']);
   for (const id of ['jupiter', 'uranus', 'neptune']) {
     const numbers = systemMembers(id).slice(1).map(body => satelliteNumber(body.name));
     assert.deepEqual(numbers, [...numbers].sort((a, b) => a - b));
@@ -19,7 +19,7 @@ test('selecting a primary opens its satellites; solitary bodies keep their main 
   assert.deepEqual(catalogSections.find(section => section.id === 'planets').items.map(body => body.id),
     ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
   assert.deepEqual(catalogSections.find(section => section.id === 'asteroids').items.map(body => body.id),
-    ['bennu', 'vesta', 'comet-67p']);
+    ['kamo', 'bennu', 'phaethon', 'eros', 'vesta', 'comet-67p', 'halley', 'arrokoth']);
 });
 
 test('camera proximity has separate entry and exit boundaries and restores the main category', () => {

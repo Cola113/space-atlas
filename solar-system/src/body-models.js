@@ -1,4 +1,5 @@
 import { physicalDefinitions } from './physics/definitions.js';
+import frontierShapes from './physics/frontier-shapes.json';
 import expeditionShapes from './physics/expedition-shapes.json';
 import irregularShapes from './physics/irregular-shapes.json';
 import { ResourceQueue } from './resource-queue.js';
@@ -34,6 +35,9 @@ const estimatedShapes = {
 export const bodyModels = {
   ...measuredShapes,
   ...estimatedShapes,
+  ...Object.fromEntries(Object.entries(frontierShapes).map(([id, data]) => [id, {
+    ...measuredShapes[id], ...(data.vertices ? { plateMesh: data } : { radialShape: data }),
+  }])),
   bennu: { plateMesh: expeditionShapes.bennu, spinNote: '任务 PCK；采样时期附近适用' },
   'comet-67p': { plateMesh: expeditionShapes['comet-67p'], spinNote: 'Cheops 任务姿态；超出 2014 年 8—9 月以当时转速外推' },
   makemake: { spinNote: '自转约 22.8 小时（采用双峰解）' },
@@ -71,7 +75,7 @@ export async function loadBodyShape(body, priority) {
     const response = await fetch(url, { signal, priority: admittedPriority >= 85 ? 'high' : 'low' });
     if (!response.ok) throw new Error(`Shape HTTP ${response.status}`);
     const payload = await response.json();
-    if (body.radialShape ? !payload.radiiU16 : !payload.positionsI16 || !payload.indicesU16)
+    if (body.radialShape ? !payload.radiiU16 : !payload.positionsI16 || !payload.indicesU16 || (body.id === 'arrokoth' && !payload.uvU16))
       throw new Error('Incomplete body shape');
     return payload;
   }, { priority });

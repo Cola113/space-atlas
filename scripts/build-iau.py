@@ -34,7 +34,7 @@ names = {
     'titan':606, 'iapetus':608, 'phoebe':609, 'janus':610, 'epimetheus':611,
     'atlas':615, 'prometheus':616, 'pandora':617, 'pan':618,
     'ariel':701, 'umbriel':702, 'titania':703, 'oberon':704, 'miranda':705,
-    'triton':801, 'proteus':808, 'charon':901, 'ceres':2000001, 'vesta':2000004,
+    'triton':801, 'naiad':803, 'thalassa':804, 'proteus':808, 'eros':2000433, 'charon':901, 'ceres':2000001, 'vesta':2000004,
 }
 output = {
     'source': URL, 'sha256': hashlib.sha256(source.read_bytes()).hexdigest(),

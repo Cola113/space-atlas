@@ -2945,7 +2945,10 @@
     },
     {
       "key": "jupiter/europa-plumes",
-      "landmarkRef": { "bodyId": "europa", "landmarkId": "europa-plumes" },
+      "landmarkRef": {
+        "bodyId": "europa",
+        "landmarkId": "europa-plumes"
+      },
       "appBodyId": "europa",
       "inCatalog": true,
       "systemGroup": "jupiter",
@@ -4450,8 +4453,8 @@
     {
       "key": "saturn/daphnis",
       "landmarkRef": null,
-      "appBodyId": null,
-      "inCatalog": false,
+      "appBodyId": "daphnis",
+      "inCatalog": true,
       "systemGroup": "saturn",
       "titleZh": "土卫三十五达佛涅斯与基勒环缝",
       "summaryZh": "卡西尼号记录了这颗嵌在 A 环缝隙里的小卫星，以及它在环缝边缘引起的波纹。",
@@ -5550,7 +5553,10 @@
     },
     {
       "key": "ceres/occator",
-      "landmarkRef": { "bodyId": "ceres", "landmarkId": "occator" },
+      "landmarkRef": {
+        "bodyId": "ceres",
+        "landmarkId": "occator"
+      },
       "appBodyId": "ceres",
       "inCatalog": true,
       "systemGroup": "dwarf-and-small",
@@ -5675,8 +5681,8 @@
     {
       "key": "arrokoth/arrokoth",
       "landmarkRef": null,
-      "appBodyId": null,
-      "inCatalog": false,
+      "appBodyId": "arrokoth",
+      "inCatalog": true,
       "systemGroup": "dwarf-and-small",
       "titleZh": "阿罗科斯",
       "summaryZh": "新视野号飞掠这颗柯伊伯带小天体，拍下了两个相接的叶瓣。",
@@ -5738,8 +5744,8 @@
     {
       "key": "asteroid-eros/asteroid-eros",
       "landmarkRef": null,
-      "appBodyId": null,
-      "inCatalog": false,
+      "appBodyId": "eros",
+      "inCatalog": true,
       "systemGroup": "dwarf-and-small",
       "titleZh": "爱神星",
       "summaryZh": "尼尔·舒梅克号从多个角度拍摄了爱神星细长的轮廓和坑壁。",
@@ -5799,8 +5805,8 @@
     {
       "key": "bennu/bennu",
       "landmarkRef": null,
-      "appBodyId": null,
-      "inCatalog": false,
+      "appBodyId": "bennu",
+      "inCatalog": true,
       "systemGroup": "dwarf-and-small",
       "titleZh": "贝努",
       "summaryZh": "奥西里斯-雷克斯号的两幅拼接图展示了贝努的形状及布满岩块的表面。",
@@ -5858,8 +5864,8 @@
     {
       "key": "comet-67p/comet-67p",
       "landmarkRef": null,
-      "appBodyId": null,
-      "inCatalog": false,
+      "appBodyId": "comet-67p",
+      "inCatalog": true,
       "systemGroup": "dwarf-and-small",
       "titleZh": "丘留莫夫－格拉西缅科彗星",
       "summaryZh": "罗塞塔号在伴飞期间多次拍下这颗双叶彗星的岩崖和狭颈。",
@@ -5988,8 +5994,8 @@
     {
       "key": "comet-halley/comet-halley",
       "landmarkRef": null,
-      "appBodyId": null,
-      "inCatalog": false,
+      "appBodyId": "halley",
+      "inCatalog": true,
       "systemGroup": "dwarf-and-small",
       "titleZh": "哈雷彗星",
       "summaryZh": "近距离飞掠影像与机载观测分别记录了哈雷彗星的彗核和长尾。",

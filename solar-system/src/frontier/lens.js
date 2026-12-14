@@ -1,0 +1,230 @@
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { eventTracks } from './events.js';
+import { buildScene } from './scenes.js';
+import './lens.css';
+
+export function lensBodies(id) {
+  if (id === 'naiad' || id === 'thalassa') return ['naiad', 'thalassa', 'neptune'];
+  return [id, ...(['kamo', 'phaethon'].includes(id) ? ['earth'] : [])];
+}
+
+export async function prepareLens(id, store) {
+  if (['arrokoth', 'eros', 'daphnis'].includes(id)) return null;
+  return eventTracks(store, id);
+}
+
+function element(type, className, parent, text) {
+  const node = document.createElement(type);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+export function createLens({ id, objects, vector, onClose }) {
+  const body = objects.get(id);
+  const dialog = element('dialog', 'world-lens', document.body);
+  const area = element('div', 'wl-canvas', dialog);
+  const heading = element('header', 'wl-header', dialog);
+  const brand = element('div', '', heading);
+  element('small', 'wl-kicker', brand, body.name + '   /   ' + body.english);
+  const title = element('h2', '', brand, body.feature);
+  title.id = 'wl-title';
+  dialog.setAttribute('aria-labelledby', title.id);
+  const exit = element('button', 'wl-exit', heading, '返回图鉴  ×');
+  const foot = element('div', 'wl-panel', dialog);
+  const readout = element('div', 'wl-readout', foot);
+  const options = element('div', 'wl-options', foot);
+  const transport = element('div', 'wl-transport', foot);
+  const toggle = element('button', 'wl-play', transport);
+  const range = element('input', 'wl-range', transport);
+  range.type = 'range'; range.min = '0'; range.max = '1000'; range.step = '1';
+  range.setAttribute('aria-label', '拖动观察进度');
+  const clock = element('output', 'wl-clock', transport);
+  const note = element('p', 'wl-note', foot);
+  const tip = element('span', 'wl-tip', dialog, '拖动旋转   /   滚轮或双指缩放');
+  const reset = element('button', 'wl-reset', dialog, '复位');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let renderer, observer, controls, raf, closed = false;
+  const scene = new T.Scene();
+  const borrowedGeometry = new Set();
+  function finish() {
+    if (closed) return;
+    closed = true;
+    cancelAnimationFrame(raf);
+    observer?.disconnect();
+    controls?.dispose();
+    scene.traverse(item => {
+      if (item.geometry && !borrowedGeometry.has(item.geometry)) item.geometry.dispose();
+      for (const mat of [item.material].flat().filter(Boolean)) {
+        mat.userData.ownedMap?.dispose();
+        mat.dispose();
+      }
+    });
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+    if (dialog.open) dialog.close();
+    dialog.remove();
+    onClose();
+  }
+  exit.onclick = finish;
+  dialog.addEventListener('cancel', event => { event.preventDefault(); finish(); });
+  dialog.addEventListener('close', finish);
+  try {
+    dialog.showModal();
+    renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const canvas = renderer.domElement;
+    canvas.setAttribute('aria-label', body.name + '交互场景，可拖动和缩放');
+    canvas.tabIndex = 0;
+    area.append(canvas);
+    const camera = new T.PerspectiveCamera(38, 1, .003, 800);
+    controls = new OrbitControls(camera, canvas);
+    controls.enablePan = false;
+    controls.enableDamping = true;
+    controls.dampingFactor = .12;
+    controls.rotateSpeed = .64;
+    const light = new T.DirectionalLight(0xfff3de, 3.8);
+    light.position.set(-3, 3.8, 4);
+    scene.add(light, new T.HemisphereLight(0xd5e6ff, 0x808199, 1));
+    let time = 0, speed = 1 / 15, mode = 0, paused = reduced;
+    let view, flight, last = performance.now(), dirty = true;
+    const tags = [];
+    const buttonList = [];
+    const temp = new T.Vector3();
+    const ui = {
+      id, scene, camera, light, area, vector,
+      get mode() { return mode; },
+      get time() { return time; },
+      get paused() { return paused; },
+      set time(t) { time = t; dirty = true; },
+      set duration(seconds) { speed = 1 / seconds; },
+      get aspect() { return camera.aspect; },
+      title(text) { title.textContent = text; },
+      note(text) { note.textContent = text; },
+      result(text, label) {
+        if (readout.textContent !== text) readout.textContent = text;
+        if (clock.textContent !== label) clock.textContent = label;
+      },
+      setMode(index) { setMode(index); },
+      play(active) { setPlay(active); },
+      sky(active) { dialog.classList.toggle('wl-sky', active); tip.hidden = reset.hidden = active; },
+      mesh(key, scale = 1) {
+        const original = objects.get(key).mesh;
+        borrowedGeometry.add(original.geometry);
+        const map = original.material.map;
+        const stone = objects.get(key).frontier && key !== 'arrokoth';
+        const material = new T.MeshStandardMaterial({ map, color: map ? 0xffffff : objects.get(key).color,
+          roughness: 1, bumpMap: stone ? map : null, bumpScale: scale * .01 });
+        const mesh = new T.Mesh(original.geometry, material);
+        mesh.scale.setScalar(scale);
+        scene.add(mesh);
+        return mesh;
+      },
+      tag(target, label, offset = 14) {
+        const el = element('span', 'wl-tag', area, label);
+        tags.push({ target, el, offset });
+        return el;
+      },
+      // radius is the desired field half-width on the smaller screen axis.
+      frame(direction, radius, center = [0, 0, 0], animate = true) {
+        view = { direction, radius, center };
+        const distance = radius / (Math.tan(T.MathUtils.degToRad(camera.fov * .5)) * Math.min(camera.aspect, 1));
+        const point = new T.Vector3(...center);
+        const normal = new T.Vector3(...direction).normalize();
+        const position = point.clone().addScaledVector(normal, distance);
+        controls.minDistance = Math.max(.3, distance * .17);
+        controls.maxDistance = distance * 4;
+        if (!animate || reduced || !raf) {
+          flight = null;
+          camera.position.copy(position);
+          controls.target.copy(point);
+          controls.update(); dirty = true;
+        } else {
+          flight = { started: performance.now(), from: camera.position.clone(), look: controls.target.clone(), position, point };
+        }
+      },
+    };
+    controls.addEventListener('start', () => { flight = null; });
+    controls.addEventListener('change', () => { dirty = true; });
+    function resize() {
+      const w = Math.max(1, area.clientWidth), h = Math.max(1, area.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+      if (view) ui.frame(view.direction, view.radius, view.center, false);
+      dirty = true;
+    }
+    resize();
+    observer = new ResizeObserver(resize);
+    observer.observe(area);
+    const content = buildScene(ui);
+    function setMode(index) {
+      mode = index;
+      content.select(index);
+      for (const [i, button] of buttonList.entries()) button.setAttribute('aria-pressed', String(i === index));
+      dirty = true;
+    }
+    function setPlay(active) {
+      paused = !active;
+      toggle.textContent = paused ? '▶' : 'Ⅱ';
+      toggle.setAttribute('aria-label', paused ? '播放' : '暂停');
+      dirty = true;
+    }
+    content.buttons.forEach((label, i) => {
+      const button = element('button', 'wl-option', options, label);
+      button.onclick = () => setMode(i);
+      buttonList.push(button);
+    });
+    setMode(0);
+    setPlay(!paused);
+    reset.onclick = () => {
+      if (view) ui.frame(view.direction, view.radius, view.center);
+    };
+    toggle.onclick = () => setPlay(paused);
+    range.oninput = () => { time = Number(range.value) / 1000; setPlay(false); };
+    dialog.addEventListener('keydown', event => {
+      if (event.code === 'Space' && event.target.tagName !== 'BUTTON') {
+        event.preventDefault(); setPlay(paused);
+      }
+      event.stopPropagation();
+    });
+    function render(now) {
+      if (closed) return;
+      raf = requestAnimationFrame(render);
+      const dt = T.MathUtils.clamp((now - last) * .001, 0, .05);
+      last = now;
+      if (document.hidden) return;
+      if (flight) {
+        const p = T.MathUtils.smoothstep((now - flight.started) / 800, 0, 1);
+        controls.target.lerpVectors(flight.look, flight.point, p);
+        camera.position.lerpVectors(flight.from, flight.position, p);
+        if (p === 1) flight = null;
+        dirty = true;
+      }
+      controls.update();
+      if (paused && !dirty && !content.redraw?.()) return;
+      if (!paused) time = (time + speed * dt) % 1;
+      content.update(time);
+      range.value = String(Math.round(1000 * time));
+      range.style.setProperty('--fraction', (time * 100) + '%');
+      camera.updateMatrixWorld();
+      renderer.render(scene, camera);
+      for (const {el, target, offset} of tags) {
+        target.getWorldPosition(temp).project(camera);
+        el.hidden = !target.visible || Math.abs(temp.z) > 1 || Math.abs(temp.x) > 1 || Math.abs(temp.y) > 1;
+        if (el.hidden) continue;
+        const x = T.MathUtils.clamp((1 + temp.x) * area.clientWidth * .5, 50, area.clientWidth - 50);
+        const y = T.MathUtils.clamp((1 - temp.y) * area.clientHeight * .5 + offset, 12, area.clientHeight - 24);
+        el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translateX(-50%)';
+      }
+      dirty = false;
+    }
+    raf = requestAnimationFrame(render);
+    return { dispose: finish };
+  } catch (error) {
+    finish();
+    throw error;
+  }
+}

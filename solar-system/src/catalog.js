@@ -4,7 +4,7 @@ import { physicalData } from './physical-scale.js';
 export function bodyType(body) {
   if (body.parent) return 'moons';
   if (body.category.includes('矮行星')) return 'dwarfs';
-  if (body.category.includes('小行星') || body.category.includes('彗星') || body.id === 'vesta') return 'asteroids';
+  if (body.category.includes('小行星') || body.category.includes('彗星') || body.id === 'vesta' || body.id === 'arrokoth') return 'asteroids';
   return 'planets';
 }
 
@@ -30,7 +30,7 @@ export const satelliteSystems = bodies.filter(body => !body.parent && bodies.som
 // Sort copies for navigation only: the simulation's parent/child update order
 // and every body's stable ID remain independent of the catalogue layout.
 export const catalogSections = [
-  ...[['planets', '太阳与行星'], ['dwarfs', '矮行星'], ['asteroids', '小行星与彗星']].map(([type, title]) => ({
+  ...[['planets', '太阳与行星'], ['dwarfs', '矮行星'], ['asteroids', '小天体与彗星']].map(([type, title]) => ({
     id: type, type, title, order: '按距太阳由近到远', items: bodies.filter(body => bodyType(body) === type).sort(byDistance),
   })),
   ...satelliteSystems.map(parent => ({
@@ -60,11 +60,11 @@ export function proximityCatalog(current, candidates, fallback = 'planets') {
   return nearest ? `system:${nearest.id}` : current.startsWith('system:') ? fallback : current;
 }
 
-const normalize = value => value.normalize('NFKC').toLocaleLowerCase().replace(/[ʻ’']/g, '').trim();
+const normalize = value => value.normalize('NFKC').toLocaleLowerCase().replace(/[ʻ‘’`']/g, '').trim();
 export function matchesCatalog(body, {query = '', type = 'all', system = 'all'} = {}) {
   if (type !== 'all' && bodyType(body) !== type) return false;
   if (system !== 'all' && body.id !== system && body.parent !== system) return false;
   const parent = byId.get(body.parent);
-  const text = normalize(`${body.id} ${body.name} ${body.english} ${body.designation || ''} ${body.category} ${parent?.name || ''} ${parent?.english || ''}`);
+  const text = normalize(`${body.id} ${body.name} ${body.english} ${body.aliases || ''} ${body.designation || ''} ${body.category} ${parent?.name || ''} ${parent?.english || ''}`);
   return normalize(query).split(/\s+/).every(word => text.includes(word));
 }
