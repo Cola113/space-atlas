@@ -2486,6 +2486,7 @@ function selectBody(id) {
   $("planet-title").textContent = body.name;
   $("selected-name").textContent = body.name;
   $("sl9-button").hidden = id !== "jupiter";
+  $("tiangong-button").hidden = id !== "earth";
   $("jovian-event").hidden = true;
   $("selected-english").textContent = body.english;
   $("planet-english").textContent = body.english;
@@ -2584,6 +2585,39 @@ function goOverview() {
   controls.maxPolarAngle = Math.PI * 0.83;
   setSceneVisibility();
   flyTo(new THREE.Vector3(), overviewPosition(), 1500);
+}
+
+// Tiangong uses a published, dated orbit. Suspend the solar view rather
+// than moving its clock or deriving positions from display-space distances.
+async function openTiangong(shot) {
+  if (disposed || !state.ready || state.selected !== 'earth' ||
+      observationLabOpening || landingBusy || surfaceView || infoDialogOpen()) return;
+  observationLabOpening = true;
+  const trigger = $('tiangong-button');
+  trigger.setAttribute('aria-busy', 'true');
+  const release = () => {
+    frontierLens = null;
+    observationLabActive = false;
+    lastFrame = performance.now();
+    if (!disposed) { requestOrbitFrame(); trigger.focus({ preventScroll: true }); }
+  };
+  try {
+    const { createStation } = await import('./tiangong/experience.js');
+    if (disposed || state.selected !== 'earth' || surfaceView || landingBusy || infoDialogOpen()) return;
+    observationLabActive = true;
+    cancelAnimationFrame(orbitFrame);
+    orbitFrame = 0;
+    frontierLens = createStation({ shot, onClose: release });
+  } catch (error) {
+    if (observationLabActive) release();
+    if (!disposed && state.selected === 'earth') {
+      console.warn('Unable to open Tiangong', error);
+      toast('天宫加载失败，点按可重试。');
+    }
+  } finally {
+    observationLabOpening = false;
+    trigger.removeAttribute('aria-busy');
+  }
 }
 
 async function openFrontierLens(body) {
@@ -3444,6 +3478,7 @@ function bindEvents() {
     $("moments-live-status").textContent = `随机直达：${chosen.title}（${chosen.meta || chosen.subtitle}）`;
     void applyCelestialMoment(chosen);
   });
+  $("tiangong-button").addEventListener("click", () => { void openTiangong(); });
   $("sl9-button").addEventListener("click", () => {
     if (state.selected === 'jupiter') void openFrontierLens(objects.get('jupiter'));
   });
@@ -4331,6 +4366,10 @@ function animate(now) {
     else $('loading-screen').hidden = true;
     document.documentElement.dataset.sceneReady = 'true';
     interactiveAt = performance.now();
+    const initial = new URLSearchParams(location.search);
+    if (state.selected === 'earth' && initial.get('station') === 'tiangong' && !initial.has('site')) {
+      requestAnimationFrame(() => { void openTiangong(initial.get('shot')); });
+    }
   } else if (renderedFrames === 3) startBackgroundResources();
   updateLabels();
   const reserved = [
@@ -4725,6 +4764,7 @@ async function init() {
         landing: Object.values(landingSites).map(site => ({ siteId: site.siteId, body: site.id, title: site.title,
           latitude: site.latitude, longitude: site.longitude })),
         surface: surfaceView?.snapshot() || null,
+        tiangong: frontierLens?.stationSnapshot?.() ?? null,
         earthObservation: isEarthObservation(),
         observedClouds: observedClouds.snapshot(),
         subsolarPoint: observedSun,

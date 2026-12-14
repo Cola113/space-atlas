@@ -1,0 +1,59 @@
+[
+  {
+    "name": "andes",
+    "product": "VIIRS_Black_Marble/default/2016-01-01",
+    "level": 6,
+    "row": 21,
+    "col": 21,
+    "format": "png",
+    "bounds": [
+      -85.5,
+      -4.5,
+      -49.5,
+      -22.5
+    ],
+    "width": 4096,
+    "height": 2048,
+    "bytes": 356702,
+    "source": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/VIIRS_Black_Marble/default/2016-01-01/500m/6/{row}/{col}.png",
+    "sourceSHA256": "5ec7f277fd3a9649c125065c8140343e99c10ae6814ae2e7b2629ebb73dc9a6c"
+  },
+  {
+    "name": "mozambique",
+    "product": "BlueMarble_ShadedRelief/default",
+    "level": 6,
+    "row": 24,
+    "col": 46,
+    "format": "jpeg",
+    "bounds": [
+      27,
+      -18,
+      63,
+      -36
+    ],
+    "width": 4096,
+    "height": 2048,
+    "bytes": 313714,
+    "source": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_ShadedRelief/default/500m/6/{row}/{col}.jpeg",
+    "sourceSHA256": "4843893a59118ecc6d024f233352688b050d148a66c506b506ee85e3709a3e61"
+  },
+  {
+    "name": "east-china",
+    "product": "VIIRS_Black_Marble/default/2016-01-01",
+    "level": 7,
+    "row": 24,
+    "col": 128,
+    "format": "png",
+    "bounds": [
+      108,
+      36,
+      126,
+      27
+    ],
+    "width": 4096,
+    "height": 2048,
+    "bytes": 717240,
+    "source": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/VIIRS_Black_Marble/default/2016-01-01/500m/7/{row}/{col}.png",
+    "sourceSHA256": "d7de22d30f602c87d1e115985ae49069e5fb01e1391b8f148c1d2abb7d72203d"
+  }
+]

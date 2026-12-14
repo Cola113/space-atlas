@@ -703,10 +703,19 @@
 #app #planet-info .planet-info-actions {
   grid-template-columns: minmax(0, 1fr);
 }
+#app #planet-info .planet-info-actions:has(#tiangong-button:not([hidden])),
 #app #planet-info .planet-info-actions:has(#sl9-button:not([hidden])) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+#app #planet-info #tiangong-button[hidden],
 #app #planet-info #sl9-button[hidden] { display: none; }
+#app #planet-info #tiangong-button:not([hidden]) {
+  color: #ceecff;
+  border-color: #79caff70;
+  background: #102a3bd9;
+}
+#app #planet-info #tiangong-button:hover { background: #184568; }
+#app #planet-info #tiangong-button[aria-busy] { cursor: progress; opacity: .65; }
 #app #planet-info #sl9-button:not([hidden]) {
   color: #ffddb8;
   border-color: #ffca8b70;
