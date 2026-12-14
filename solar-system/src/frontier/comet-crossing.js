@@ -1,5 +1,6 @@
 import * as T from 'three';
 import curves from './comets.json';
+import { cometMagnifier } from './comet-coma.js';
 import { eclipticView, day } from './events.js';
 import { glow, line, random, points, sun } from './scene-kit.js';
 
@@ -52,6 +53,8 @@ function visitor(ui,id,color,label) {
   tail.material.blending=T.AdditiveBlending;
   return (d,phase,mode)=>{
     const p=atDay(id,d),q=chart(p),distance=p.length();
+    group.visible=path.visible=progress.visible=mode===0;
+    if(mode!==0)return distance;
     const fade=1/(1+Math.pow(distance/4.5,2));
     group.position.copy(q);
     // Keep the text clear of the tail and the Sun at both perihelia.
@@ -61,13 +64,13 @@ function visitor(ui,id,color,label) {
     const forward=q.clone().normalize(), sideways=chart(atDay(id,d-.3)).sub(q);
     sideways.addScaledVector(forward,-forward.dot(sideways)).normalize();
     const up=new T.Vector3().crossVectors(forward,sideways);
-    const scale=mode===0?1.44:.77;
+    const scale=1.44;
     nucleus.rotation.set(3*phase,6*phase,.32);
     nucleus.scale.setScalar(.064*scale);
     head.scale.setScalar((.44+.6*fade)*scale);
     spot.scale.setScalar(.22*scale);
-    path.material.opacity=mode===0?.62:.29;
-    progress.material.opacity=mode===0?.89:.62;
+    path.material.opacity=.62;
+    progress.material.opacity=.89;
     const cut=curves[id].samples.findIndex(row=>row[0]>d);
     progress.geometry.setDrawRange(0,cut<0?curves[id].samples.length:cut);
     const buf=tail.geometry.attributes.position;
@@ -75,7 +78,7 @@ function visitor(ui,id,color,label) {
     if(tail.visible)for(let k=0;k<swarm.length;k++){
       const [seed,splay,lift,intensity]=swarm[k];
       const f=((seed+phase*4)%1)**2;
-      const along=f*fade*(mode===0?1.38:1.15);
+      const along=f*fade*1.38;
       const a=along*(.39*splay+.32*f), b=along*.26*lift;
       colorData.setW(k,intensity*(1-f)**1.85);
       buf.setXYZ(k,forward.x*along+sideways.x*a+up.x*b,forward.y*along+sideways.y*a+up.y*b,forward.z*along+sideways.z*a+up.z*b);
@@ -95,26 +98,54 @@ export function buildEncounter(ui) {
   ui.photos('看哈勃实拍',[
     ['atlas3i.jpg','2025 年 7 月 21 日 · 彗核外的尘埃包层','NASA, ESA, David Jewitt (UCLA) · Joseph DePasquale (STScI)'],
   ]);
-  let first=true;
+  const magnifier=cometMagnifier(ui);
+  const phaseOf=(id,stamp)=>{
+    const d=date(stamp);
+    return (d-cometDay(id,0))/(cometDay(id,1)-cometDay(id,0));
+  };
+  const first=phaseOf(1,'2025-10-29'),last=phaseOf(2,'2061-07-28');
+  const stages=[
+    [['3I 经过',.22*first],['相隔多年',.50],['哈雷回来',.77+.23*last]],
+    [['哈勃拍到',phaseOf(1,'2025-07-21')],['最近太阳',first],['远去',.997]],
+    [['靠近',.16],['最近太阳',last],['远去',.997]]
+  ];
+  const views=[1,0,2];
+  let init=true;
   return {
     once:true,
-    buttons:['一起快进','3I 近太阳','哈雷回归'],
+    buttons:['近看 3I','一起快进','近看哈雷'],
     select(i) {
-      ui.time=i===0?.102:i===1?.47:.515;ui.duration=i===0?26:15;
-      if(!first)ui.play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
-      first=false;
-      ui.note('两颗彗星采用同一天的 JPL 轨迹。径向距离压缩、彗尾放大；快进时，接近太阳的片段放慢。');
-      ui.frame([-.08,1,.18],i===0?4.3:i===1?2.1:1.79,
-        i===0?[-.35,0,-1.47]:i===1?[-.26,0,.30]:[-.12,0,-.31],false);
+      const mode=views[i];
+      ui.title(mode===0?'飞远以后，谁会回来？':mode===1?'飞近星际彗星':'哈雷再访太阳');
+      ui.time=mode===0?.102:mode===1?.34:.37;
+      ui.duration=mode===0?27:21;
+      if(!init)ui.play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+      init=false;
+      ui.checkpoints(stages[mode]);
+      star.visible=mode===0;
+      ui.scene.children.find(o=>o.isHemisphereLight).intensity=mode===0?1:.51;
+      if(mode===0){
+        ui.note('两颗彗星采用同一天的 JPL 位置。径向距离压缩、彗尾放大；两次靠近太阳的片段放慢。');
+        ui.frame([-.08,1,.18],4.27,[-.35,0,-1.47],false);
+      }else{
+        ui.note((mode===1?'3I/ATLAS · 星际访客。':'哈雷彗星 · 2061 年回归为预测。')+
+          '日期和日距取自星历，画面跟随彗星。彗核、喷流与尾部为放大示意。');
+        ui.frame([-.16,.12,1],1.125,[ui.aspect<1?.23:.51,.103,0],false);
+      }
     },
-    update(t) {
-      const d=cometDay(ui.mode,t);
-      const atlas=one(d,t,ui.mode),halley=two(d,t,ui.mode);
-      const dateLabel=new Date(epoch+d*day).toISOString().slice(0,10);
+    update(t){
+      const mode=views[ui.mode],d=cometDay(mode,t);
+      const atlas=one(d,t,mode),halley=two(d,t,mode);
+      const dateLabel=new Date(epoch+d*day+1).toISOString().slice(0,10);
+      magnifier(mode,t,mode===1?atlas:halley);
       let caption;
-      if(ui.mode===1)caption=atlas<1.42?'3I 正掠过太阳，哈雷还远在外太阳系。':'青色的 3I 只来这一次。';
-      else if(ui.mode===2)caption='哈雷回来了，3I 已离太阳约 '+Math.round(atlas)+' 倍日地距离。';
-      else if(d<stop1)caption='3I 匆匆经过，哈雷正从远方折返。';
+      if(mode===1){
+        caption=atlas<1.42?'3I 绕过太阳，尘埃和气体向外铺开。':
+          t<first?'越靠近太阳，彗核外的尘气越明显。':'3I 正飞往星际空间，不再绕回来。';
+      }else if(mode===2){
+        caption=halley<.72?'哈雷回来了，3I 已离太阳约 '+Math.round(atlas)+' 倍日地距离。':
+          t<last?'哈雷再次升温，喷流拖出长尾。':'哈雷正在远去，它还会再回来。';
+      }else if(d<stop1)caption='3I 匆匆经过，哈雷正从远方折返。';
       else if(halley>5)caption='3I 越飞越远，哈雷还在往太阳这边飞。';
       else caption='哈雷又回到太阳旁边，3I 没有回来。';
       ui.result(caption,dateLabel);

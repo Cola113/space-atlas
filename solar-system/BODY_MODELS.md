@@ -858,3 +858,10 @@ MK2 加入后，固定开普勒模型验收共覆盖 28 颗天体、252 个独�
 - `scripts/build-encounter-tracks.py --refresh` 补齐缺失的 Horizons SPK 缓存，再用 CSPICE 取 99942、152830 和 3I 的 J2000 日心位置；`--events-only` 只重建近掠与两彗星的演示数据。三条星历共用 `encounters` 的 201 个年包（1900—2100），轨道包里的时间为 TDB 秒。检验网格上的最大编码差异低于 20 m，并非 1900—2100 年预测精度；SHA-256 和 1,809 处对照位置在 `tests/encounter-reference.json`。范围外使用边界二体外推；3I 的双曲异常量不取周期余数，该外推不能预测交会。比较用的稀疏日样本与线性插值仅供演示，不作定时依据。
 - `scripts/build-frontier-shapes.py --encounters-only` 重建四个尺度约束下的程序地貌；`scripts/render-frontier-thumbs.mjs` 渲染目录缩略图；`scripts/build-mean-reference.py` 更新含塞拉姆的平均轨道核验数据。
 - 运行 `npm run build`，以 `npm run preview -- --port 53193` 打开构建；`node scripts/verify-encounters.mjs` 在 Edge 桌面、手机竖屏与短横屏走搜索、近观、原图、时间轴、手势和返回检查，其他端口可用 `ATLAS_URL`。手机尺寸由浏览器模拟，未在实体手机上测试。
+
+### 云顶近景与观测对照
+
+- SL9 近景以碎片 G 的落点为原点，采用扁球面上的局部坐标系。前景为单块放大的碎片与伴随尘埃，下一块有独立时刻的碎片并未在几秒之内紧跟着落下。取 7 月 18 日 07:32 UTC 为 G 的地球接收时间估计（原表不确定性约 2 分钟）；显示到秒仅供动画定位，不代表观测精度。切换「飞近、入云、升腾、落回、暗斑」会暂停到对应阶段，可在任一阶段拖动视角。时轴分段变速，羽流前后比一周总览慢。
+- [NASA/Shoemaker–Levy 9 回顾](https://science.nasa.gov/science-research/planetary-science/the-lasting-impacts-comet-shoemaker-levy-9/)记述羽流曾升至云顶以上约 3,000 公里。这里用约 0.041 倍木星赤道半径为高度尺度，体积密度与粒子只是形态示意，非流体模拟或实测喷流高度曲线。G 的厚暗环采用约 12,000 公里内径这一影像约束。云层纹理来自已有木星底图，并未复原 1994 年的全部云带状态。云顶视角提高了背光区的可见度。
+- 增加 [HST/WFPC2 的 G 演变序列](https://science.nasa.gov/asset/hubble/comet-fragment-slams-into-jupiter/)（R. Evans, J. Trauger, H. Hammel and the HST Comet Science Team / NASA）。07:38 和 09:19 对应照片时刻，两个视角使用同一时钟。实拍可单独点开放大。
+- 阿波菲斯跟飞使用 Astronomy Engine 的 J2000 日照方向、同一时刻的地球姿态和既有地球昼夜底图。云层、夜灯、翻滚与小行星放大比例不代表 2029 年的实况。塞拉姆借两瓣近似遮挡改善背光面，粒状起伏仍为示意；三维彗核的尘气、喷流和尾部以太阳方向为参照，大小、颜色、转速及活跃度都不用于定量判断。3I 入场与哈雷近观为各自的跟随画面，只有「一起快进」按同一日期比较两条路径。

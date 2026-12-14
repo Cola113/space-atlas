@@ -25,7 +25,7 @@ try {
       assert.ok((await sharp(image).stats()).channels[1].stdev>7,'blank frame: '+name);
     };
     p.on('pageerror',error=>{errors.push(error.message);console.error(String(error.stack))});
-    p.on('console',m=>{if(m.type()==='error'||m.text().includes('Unable to open'))console.log(m.type(),m.text().slice(0,200))});
+    p.on('console',m=>{if(m.type()==='error'||m.text().includes('Unable to open')){errors.push(m.text());console.log(m.type(),m.text().slice(0,1800))}});
     p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
     p.setDefaultTimeout(35000);
     try {
@@ -67,13 +67,22 @@ try {
             await click(p.locator('.wl-evidence'));
             await p.waitForFunction(()=>[...document.querySelectorAll('.wl-gallery img')].every(img=>img.complete&&img.naturalWidth>300));
             await shot(id+'-photos');
+            const inspect=p.locator('.wl-zoom-image').first();
+            await click(inspect);assert.equal(await inspect.getAttribute('aria-pressed'),'true');
+            assert.equal(await p.locator('.wl-strip figure:visible').count(),1);
+            await click(inspect);assert.equal(await inspect.getAttribute('aria-pressed'),'false');
             await click(p.locator('.wl-gallery-return'));
             await p.locator('.wl-gallery').waitFor({state:'detached'});
+          }
+          if(i===1&&id==='atlas3i'){
+            await click(p.getByRole('button',{name:'哈雷回来',exact:true}));
+            await p.waitForTimeout(230);await shot('atlas3i-return');
+            assert.equal(await p.locator('.wl-clock').textContent(),'2061-07-28');
           }
           if(i===0&&['jupiter','atlas3i','apophis'].includes(id)){
             await drag(id==='jupiter'?423:id==='apophis'?500:957);
             await shot(id+'-later');await bounds();
-            if(id==='jupiter'){await drag(232);await shot(id+'-plume')}
+            if(id==='jupiter'){for(const tag of ['入云','升腾','落回','暗斑']){await click(p.getByRole('button',{name:tag, exact:true}));await p.waitForTimeout(260);await shot(id+'-'+tag);await bounds();if(tag==='升腾')assert.equal(await p.locator('.wl-clock').textContent(),'07:38:00')}}
             if(id==='atlas3i'){await drag(505);await shot(id+'-apart')}
           }
         }

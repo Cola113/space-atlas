@@ -1,5 +1,7 @@
 import * as T from 'three';
-import { glow, random } from './scene-kit.js';
+import { turbulence } from './volumes.js';
+import { jovianSky } from './jovian-sky.js';
+import { jovianPlume } from './jovian-plume.js';
 import { rotationPeriodDays } from '../physics/definitions.js';
 import { bodies } from '../data.js';
 
@@ -20,174 +22,124 @@ const gTime=impacts.find(e=>e.name==='G').ms;
 const from=impacts[0].ms-1.1*hr, end=impacts.at(-1).ms+3.2*hr;
 const flattening=bodies.find(b=>b.id==='jupiter').shape[1];
 
+// Non-linear playback makes the few minutes of the plume as easy to
+// inspect as the following hour. The displayed clock is always UTC.
+const closeKeys=[[0,-165],[.22,-14],[.28,0],[.342,32],[.53,360],[.701,675],[.86,1130],[1,6420]];
+const earthKeys=[[0,-135],[.26,360],[.42,720],[.62,1550],[1,6420]];
+const weekKeys=[[0,from],...impacts.flatMap((h,i)=>{
+  const x=(i+.5)/impacts.length;
+  return [[x-.010,h.ms-180000],[x,h.ms],[x+.017,h.ms+735000]];
+}),[1,end]];
+function interpolate(keys,t){
+  const i=keys.findIndex(([e])=>e>=t);
+  if(i===0)return keys[0][1];
+  if(i<0)return keys.at(-1)[1];
+  const [x,a]=keys[i-1],[y,b]=keys[i];
+  return T.MathUtils.lerp(a,b,(t-x)/(y-x));
+}
+
 export function historyAt(mode,t){
-  if(mode===1)return T.MathUtils.lerp(from,end,t);
-  if(mode===0)return gTime+hr*(-.32+t*1.43);
-  return gTime+hr*(-.22+t*3.21);
+  if(mode===1)return interpolate(weekKeys,t);
+  return gTime+1000*interpolate(mode===0?closeKeys:earthKeys,t);
 }
 
-function stain(seed) {
-  // An expanding asymmetric crescent and diffuse fallback debris. This is
-  // a display decal on a curved cloud surface; never cut a crater into Jupiter.
-  const size=192,c=document.createElement('canvas'),g=c.getContext('2d');
-  c.width=c.height=size;
-  const rand=random(seed), img=g.createImageData(size,size);
-  const gauss=x=>Math.exp(-x*x);
-  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
-    const x=(i/size-.5)*2, y=(j/size-.5)*2;
-    const turbulence=.037*Math.sin(21*x+4*y)+.029*Math.cos(31*y-6*x)+.018*Math.sin(74*x+62*y);
-    const a=Math.hypot(x+.14,y+.1);
-    const r=Math.hypot(x-.05,y*.93-.02)+turbulence;
-    const plume=gauss((a+turbulence)/.31);
-    const crescent=gauss((r-.58)/.164)*T.MathUtils.smoothstep(y+x*.51,-.31,.54);
-    const diffuse=gauss(r/.675)*.45;
-    const strength=Math.min(.98,(plume+crescent+diffuse)*(.82+rand()*.29))*T.MathUtils.smoothstep(1-r,0,.23);
-    const k=(i+j*size)*4;
-    img.data[k]=22+28*rand()+50*(1-strength);
-    img.data[k+1]=17+22*rand()+34*(1-strength);
-    img.data[k+2]=19+16*rand()+24*(1-strength);
-    img.data[k+3]=255*strength;
-  }
-  g.putImageData(img,0,0);
-  const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;
-  return texture;
+const sites=impacts.map(({name,ms},i)=>{
+  const angle=hitAngle-turn*(ms-gTime)/(rotation*hr);
+  const scale=['G','K','L'].includes(name)?.096:name==='D'?.024:.025+(i%4)*.008;
+  return new T.Vector4(Math.sin(angle)*Math.SQRT1_2,-Math.SQRT1_2,Math.cos(angle)*Math.SQRT1_2,scale);
+});
+
+// An orthonormal tangent frame on an oblate globe. The plume root and
+// cloud scar stay glued to the same point even when rotating and scrubbing.
+function placeSite(anchor,index) {
+  const {x,y,z}=sites[index];
+  const up=new T.Vector3(x,y/flattening,z).normalize();
+  const south=new T.Vector3(-x,y*flattening,-z).normalize();
+  const side=south.clone().cross(up).normalize();
+  anchor.position.set(x,y*flattening,z);
+  anchor.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(south,up,side));
 }
 
-function cloudBelt(parent) {
-  const scars=[];
-  for(const [i,hit] of impacts.entries()){
-    const heavy=['G','K','L'].includes(hit.name);
-    const width=heavy?.52:.22+(i%4)*.036;
-    const height=width*.57;
-    const mesh=new T.SphereGeometry(1.0024,34,22,Math.PI/2-width/2,width,3*Math.PI/4-height/2,height);
-    const mat=new T.MeshBasicMaterial({map:stain(194+i),transparent:true,depthWrite:false});
-    mat.userData.ownedMap=mat.map;
-    const patch=new T.Mesh(mesh,mat);
-    patch.scale.y=flattening;
-    patch.rotation.y=hitAngle-turn*(hit.ms-gTime)/(rotation*hr);
-    parent.add(patch);
-    scars.push({patch,hit});
-  }
-  return ms=>{
-    for(const {patch,hit} of scars){
-      const age=(ms-hit.ms)/hr;
-      patch.visible=age>=0;
-      patch.material.opacity=(.19+.81*T.MathUtils.smoothstep(age,0,.41))*Math.exp(-Math.max(0,age)/285);
-    }
-  };
-}
-
-function fragmentChain(scene){
-  const rng=random(1994), stones=[];
-  for(let i=0;i<8;i++){
-    const g=new T.IcosahedronGeometry(1,2);
-    const a=g.attributes.position;
-    for(let n=0;n<a.count;n++){
-      const x=a.getX(n),y=a.getY(n),z=a.getZ(n);
-      const k=.94+.086*Math.sin(x*7+y*4+i)+.063*Math.cos(z*8-x*3);
-      a.setXYZ(n,x*k,y*k*.83,z*k*.75);
-    }
-    g.computeVertexNormals();
-    const piece=new T.Mesh(g,new T.MeshStandardMaterial({color:0xaba097,roughness:1}));
-    const size=i===0?.055:.014+rng()*.016;
-    piece.scale.setScalar(size);
-    piece.rotation.set(rng()*2,rng()*4,rng()*2);
-    const halo=glow(piece,0xfec886,4.4,.42);
-    scene.add(piece);stones.push({piece,halo,size});
-  }
-  return (age,normal,north)=>{
-    for(const [i,{piece,halo,size}] of stones.entries()){
-      const d=-age*1.64+i*.078;
-      piece.visible=d>0&&age<0;
-      if(!piece.visible)continue;
-      piece.position.copy(normal).multiplyScalar(.987+d*.76)
-        .addScaledVector(north,-d*.65);
-      piece.position.z+=.38*d;
-      piece.rotation.y=age*3+i*1.72;
-      piece.scale.setScalar(size*(i===0?1:.93));
-      halo.material.opacity=.44+.53*Math.exp(-d*4);
-    }
-  };
-}
+const markers=[
+  [['飞近',.04],['入云',.322],['升腾',.53],['落回',.701],['暗斑',1]],
+  [['A',.037],['G',.337],['K',.437],['Q₁',.687],['W',1]],
+  [['背面',.015],['云顶',.26],['转出',.47],['天亮',.65],['痕迹',1]],
+];
 
 export function buildEncounter(ui) {
-  const globe=ui.mesh('jupiter');
-  const stains=cloudBelt(globe), chain=fragmentChain(ui.scene);
-  const radial=new T.Vector3(Math.sin(hitAngle),-1,Math.cos(hitAngle)).normalize();
-  const north=new T.Vector3(Math.sin(hitAngle),1,Math.cos(hitAngle)).normalize();
-  const plume=new T.Group();ui.scene.add(plume);
-  const outer=glow(plume,0xff781e,.42,.92);
-  const core=glow(plume,0xffedb8,.16,1);
-  const marker=new T.Group();ui.scene.add(marker);
-  const badge=ui.tag(marker,'G 的暗斑',42);
-  const observer=new T.Vector3();
-  // Give the ejecta a volume rather than a flat flare. The globe still
-  // hides the far side; no trajectories or radiant flux are inferred.
-  const puffs=Array.from({length:11},(_,i)=>{
-    const fog=glow(plume,i%3===0?0xffda91:0xf29053,.13,.48);
-    const angle=turn*i/11;
-    const across=new T.Vector3().crossVectors(radial,north);
-    return {fog,axis:across.multiplyScalar(Math.cos(angle)).addScaledVector(north,Math.sin(angle))};
-  });
-  const fill=new T.DirectionalLight(0xbad3ff,.89);fill.position.set(-1,1,-1);ui.scene.add(fill);
-  ui.light.position.set(-1.8,1.5,4.5);
+  const world=new T.Group(),anchor=new T.Group();
+  world.add(anchor);ui.scene.add(world);
+  const noise=turbulence(19940718);
+  const sky=jovianSky(ui,noise,world,flattening,sites);
+  const plume=jovianPlume(anchor,noise);
+  const fill=new T.DirectionalLight(0x91bbff,1.18);
+  fill.position.set(-2,-1,2);ui.scene.add(fill);
+  ui.light.position.set(1.35,1.78,-.6);
+  ui.fullBleed(true);
   ui.title('彗星撞木星 · 1994');
   ui.photos('看哈勃实拍',[
     ['fragments.jpg','5 月 17 日 · 排成串的彗星碎片','NASA / ESA / H. Weaver & E. Smith (STScI)'],
+    ['g-hst.jpg','从右下向左上看，羽流落回，暗斑留下。','R. Evans, J. Trauger, H. Hammel, HST Comet Science Team / NASA'],
     ['jupiter-dg.jpg','7 月 18 日 · D 和 G 留在云层里的暗斑','H. Hammel, MIT and NASA'],
   ]);
   let first=true;
   return {
     once:true,
-    buttons:['跟着 G','这一周','从地球看'],
+    buttons:['云顶近看','这一周','从地球看'],
     select(i){
-      ui.duration=[15,43,18][i];
-      ui.time=i===0?.022:i===1?0:.02;
+      ui.duration=[23,54,21][i];
+      ui.time=i===0?.025:i===1?.021:.26;
       if(!first)ui.play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
       first=false;
       ui.camera.fov=i===2?3.6:38;
       ui.camera.updateProjectionMatrix();
-      if(i===0)ui.frame([-.95,-.52,.55],1.115,[-.38,-.295,.0],false);
-      else if(i===1)ui.frame([-.56,-.51,1],1.26,[-.04,-.1,0],false);
-      else ui.frame([0,0,1],1.21,[0,0,0],false);
-      ui.note('苏梅克–列维 9 号 · 地球收到信号的 UTC 估计时刻。碎片队列、光亮与云斑为示意，并非当年录像。');
+      ui.controls.maxPolarAngle=i===0?1.536:Math.PI;
+      ui.minimumDistance=i===0?.232:.3;
+      ui.checkpoints(markers[i]);
+      if(i===0){
+        // Keep the camera in G's own frame. No scripted orbit overrides
+        // a drag, even during time jumps or playback.
+        placeSite(anchor,6);
+        world.quaternion.copy(anchor.quaternion).invert();
+        world.position.copy(anchor.position).applyQuaternion(world.quaternion).negate();
+        ui.frame([.15,.355,1],.153,[.011,.016,0],false);
+      }else{
+        world.position.set(0,0,0);world.quaternion.identity();
+        if(i===1)ui.frame([-.52,-.58,1],ui.aspect<1?1.14:1.58,[0,-.23,0],false);
+        else ui.frame([0,0,1],ui.aspect<1?.49:.64,[-.55,-.735,0],false);
+      }
+      ui.note(i===0?'G 碎片 · 7 月 18 日 · 地球接收时间 UTC（估计）。碎片放大，暗部提亮，云层和羽流为模拟。':
+        i===1?'苏梅克–列维 9 号 · 20 次有记录的估计时刻，地球接收时间 UTC。撞击前后放慢。':
+        '7 月 18 日 · 地球接收时间 UTC（估计）。可对照哈勃影像，云层和暗斑为重建。');
     },
     update(t){
       const ms=historyAt(ui.mode,t);
-      const latest=impacts.findLast(h=>h.ms<=ms);
-      const next=impacts.find(h=>h.ms>ms);
-      const near=ui.mode===1?(latest && ms-latest.ms<hr*.2 ? latest : next||latest):impacts[6];
-      const age=(ms-near.ms)/hr,rot=turn*(ms-gTime)/(hr*rotation);
-      globe.rotation.y=rot;
-      stains(ms);chain(age,radial,north);
-      const rise=T.MathUtils.clamp(age/.24,0,1);
-      const above=Math.sin(rise*Math.PI)*.065;
-      observer.copy(ui.camera.position);
-      observer.y/=flattening;
-      plume.position.copy(radial).multiplyScalar(.998+above);plume.position.y*=flattening;
-      plume.visible=age>=0 && rise<1;
-      const brightness=(1-rise)**1.85;
-      outer.material.depthTest=core.material.depthTest=radial.dot(observer)<1;
-      for(const [i,{fog,axis}] of puffs.entries()){
-        fog.position.copy(axis).multiplyScalar((.12+(i%3)*.018)*Math.sqrt(rise));
-        fog.scale.setScalar(.072+rise*.1);
-        fog.material.opacity=(1-rise)*.5;
-        fog.material.depthTest=outer.material.depthTest;
+      const latest=impacts.findLastIndex(h=>h.ms<=ms);
+      const next=impacts[latest+1];
+      const index=ui.mode!==1?6:latest>=0 && ms-impacts[latest].ms<1520000?
+        latest:Math.min(latest+1,impacts.length-1);
+      const age=(ms-impacts[index].ms)*.001;
+      const angle=turn*(ms-gTime)/(hr*rotation);
+      if(ui.mode!==0){
+        world.rotation.set(0,angle,0);
+        placeSite(anchor,index);
       }
-      outer.material.opacity=brightness*.96;core.material.opacity=brightness;
-      outer.scale.setScalar(.32+.94*above);
-      marker.position.set(.714*Math.sin(hitAngle+rot),-.658,.714*Math.cos(hitAngle+rot));
-      marker.visible=ms>gTime+hr*.2&&ui.mode!==1&&marker.position.dot(ui.camera.position)>1.025;
-      badge.style.color='#ffd4a5';
+      for(const [i,h] of impacts.entries())sky.ages[i]=(ms-h.ms)*.001;
+      const {rise,bright}=plume(age,ui.mode===0);
+      sky.update(ui.mode===0,angle,index,bright,rise);
       let message;
       if(ui.mode===1){
-        message=latest?latest.name+' 已落入云层。'+(next?'下一个是 '+next.name+'。':'南半球留下了一串暗斑。'):'彗星早已碎成一长串，第一块正接近木星。';
+        message=latest>=0?impacts[latest].name+' 已落入云层。'+(next?'下一个是 '+next.name+'。':'南半球留下了一串暗斑。'):
+          '碎片先后抵达，木星一直在自转。';
       }else if(ui.mode===2){
-        message=age<.18?'撞击点藏在木星背面。':'木星一转，南半球的暗斑就露出来了。';
+        message=age<55?'撞击点藏在木星背面。':age<670?'地球上先看见越过边缘的羽流。':
+          age<1450?'撞击点转过边缘，还没有天亮。':'天亮了。暗斑和弯弯的外环露了出来。';
       }else{
-        message=age<0?'跟着 G 碎片，看它落进木星的云里。':age<.21?'高温气体冲出云顶。':'暗斑留在云层里，跟着木星一起转。';
+        message=age<0?'G 碎片正斜着冲向木星南半球。':age<90?'碎片没入云层，高温气体向上喷出。':
+          age<470?'羽流越升越高，顶端被阳光照亮。':age<1080?'物质落回云顶，向南铺开。':'暗斑留在大气里，外环内径约等于地球直径。';
       }
-      ui.result(message,new Date(ms).toISOString().slice(5,16).replace('T',' '));
+      const stamp=new Date(ms).toISOString();
+      ui.result(message,ui.mode===1?stamp.slice(5,16).replace('T',' '):stamp.slice(11,19));
     }
   };
 }

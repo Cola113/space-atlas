@@ -104,3 +104,15 @@ test('historical timeline retains the 20 post-impact estimates in Earth-received
   assert.equal(g.ms,Date.parse('1994-07-18T07:32:00Z'));
   for (const mode of [0,2]) assert.ok(historyAt(mode,0)<g.ms && historyAt(mode,1)>g.ms);
 });
+
+test('cloud-top and Earth views align with the two HST observation times; all cameras scrub forward', () => {
+  assert.equal(historyAt(0,.28), Date.parse('1994-07-18T07:32:00Z'));
+  assert.equal(historyAt(0,.53), Date.parse('1994-07-18T07:38:00Z'));
+  assert.equal(historyAt(0,.53), historyAt(2,.26));
+  assert.equal(historyAt(2,1), Date.parse('1994-07-18T09:19:00Z'));
+  assert.equal(historyAt(0,1), historyAt(2,1));
+  for (const [i,impact] of impacts.entries()) assert.equal(historyAt(1,(i+.5)/20), impact.ms);
+  for(const mode of [0,1,2])for(let k=1;k<=1000;k++) {
+    assert.ok(historyAt(mode,k/1000)>historyAt(mode,(k-1)/1000));
+  }
+});

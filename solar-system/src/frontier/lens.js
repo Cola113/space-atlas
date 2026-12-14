@@ -95,12 +95,36 @@ export function createLens({ id, objects, vector, onClose }) {
     light.position.set(-3, 3.8, 4);
     scene.add(light, new T.HemisphereLight(0xd5e6ff, 0x808199, 1));
     let time = 0, speed = 1 / 15, mode = 0, paused = reduced;
-    let view, flight, last = performance.now(), dirty = true;
+    let view, flight, last = performance.now(), dirty = true, beats;
     const tags = [];
     const buttonList = [];
     const temp = new T.Vector3();
     const ui = {
-      id, scene, camera, light, area, vector, encounter: vector?.buildEncounter,
+      id, scene, camera, controls, light, area, vector, encounter: vector?.buildEncounter,
+      // For close observations the sky and cloud surface extend under the
+      // controls. The controls remain DOM buttons, never painted onto WebGL.
+      fullBleed(visible, color = '') {
+        dialog.style.setProperty('--ice',color);
+        dialog.classList.toggle('wl-immersive', visible);
+        resize();
+      },
+      map(key) { return objects.get(key).mesh.material.map; },
+      earthLayers() {
+        const earth = objects.get('earth');
+        return {night:earth.nightMap, clouds:earth.clouds?.material?.alphaMap || earth.clouds?.material?.map};
+      },
+      refresh() { dirty = true; },
+      checkpoints(stops) {
+        beats ??= element('div','wl-beats',foot);
+        foot.insertBefore(beats, transport);
+        beats.replaceChildren();
+        beats.hidden = !stops.length;
+        for (const [label, at] of stops) {
+          const button = element('button','wl-beat',beats,label);
+          button.dataset.at = String(at);
+          button.onclick = () => { time = at; setPlay(false); };
+        }
+      },
       photos(label, images) {
         const open = element('button', 'wl-evidence', area, label + ' ↗');
         open.setAttribute('aria-haspopup', 'dialog');
@@ -114,9 +138,19 @@ export function createLens({ id, objects, vector, onClose }) {
           const strip = element('div','wl-strip',gallery);
           for (const [src, caption, credit] of images) {
             const frame = element('figure','',strip);
-            const image = element('img','',frame);
+            const expand = element('button','wl-zoom-image',frame);
+            expand.setAttribute('aria-label','放大照片：'+caption);
+            expand.setAttribute('aria-pressed','false');
+            const image = element('img','',expand);
+            expand.onclick=()=>{
+              const zoom=expand.getAttribute('aria-pressed')!=='true';
+              for (const item of strip.children)item.hidden=zoom&&item!==frame;
+              expand.setAttribute('aria-pressed',String(zoom));
+              expand.setAttribute('aria-label',(zoom?'显示全部照片：':'放大照片：')+caption);
+              strip.classList.toggle('wl-enlarged',zoom);gallery.scrollTop=0;
+            };
             image.alt = caption;
-            image.onerror = () => { image.hidden = true; element('p','',frame,'照片加载失败，请稍后重新打开。'); };
+            image.onerror = () => { expand.hidden = true; element('p','',frame,'照片加载失败，请稍后重新打开。'); };
             image.src = '/solar-system/textures/frontier/reference/' + src;
             element('figcaption','',frame,caption);
             element('small','',frame,credit);
@@ -146,7 +180,7 @@ export function createLens({ id, objects, vector, onClose }) {
       mesh(key, scale = 1) {
         const original = objects.get(key).mesh;
         borrowedGeometry.add(original.geometry);
-        const map = original.material.map;
+        const map = original.material.map || null;
         const stone = objects.get(key).frontier && key !== 'arrokoth';
         const material = new T.MeshStandardMaterial({ map, color: map ? 0xffffff : objects.get(key).color,
           roughness: 1, bumpMap: stone ? map : null, bumpScale: scale * .01 });
@@ -167,7 +201,7 @@ export function createLens({ id, objects, vector, onClose }) {
         const point = new T.Vector3(...center);
         const normal = new T.Vector3(...direction).normalize();
         const position = point.clone().addScaledVector(normal, distance);
-        controls.minDistance = Math.max(.3, distance * .17);
+        controls.minDistance = Math.max(ui.minimumDistance ?? .3, distance * .17);
         controls.maxDistance = distance * 4;
         if (!animate || reduced || !raf) {
           flight = null;
@@ -186,7 +220,8 @@ export function createLens({ id, objects, vector, onClose }) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
-      if (view) ui.frame(view.direction, view.radius, view.center, false);
+      if (ui.fit) ui.fit();
+      else if (view) ui.frame(view.direction, view.radius, view.center, false);
       dirty = true;
     }
     resize();
@@ -245,6 +280,17 @@ export function createLens({ id, objects, vector, onClose }) {
         else time %= 1;
       }
       content.update(time);
+      if (beats && !beats.hidden) {
+        let nearest = null;
+        for (const tick of beats.children) {
+          const dist = Math.abs(Number(tick.dataset.at) - time);
+          if (!nearest || dist < nearest.dist) nearest = {tick, dist};
+        }
+        for (const tick of beats.children) {
+          const active = String(nearest?.tick === tick);
+          if (tick.getAttribute('aria-current') !== active) tick.setAttribute('aria-current',active);
+        }
+      }
       range.value = String(Math.round(1000 * time));
       range.style.setProperty('--fraction', (time * 100) + '%');
       camera.updateMatrixWorld();
