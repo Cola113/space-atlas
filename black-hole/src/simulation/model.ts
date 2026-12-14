@@ -17,7 +17,7 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = {
   exposure: 1.15,
-  bloom: 0.28,
+  bloom: 0.36,
   diskIntensity: 1,
   stars: 1,
   spin: 0,
@@ -25,7 +25,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
 
 export const mod = (value: number, period: number) => ((value % period) + period) % period;
 
-// Two staggered finite-lifetime flow fields prevent unbounded differential shear.
+// Each 8 s pair of eddy fields evolves inside a slower, independent envelope.
+// Do range reduction on the CPU so large timestamps retain sub-frame precision.
 export function timePhases(time: number) {
   return {
     flow: mod(time, 48),

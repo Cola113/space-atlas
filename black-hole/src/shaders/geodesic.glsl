@@ -1,4 +1,3 @@
-uniform vec3 uEye;
 uniform mat3 uCameraBasis;
 uniform float uAspect;
 uniform float uTanHalfFov;

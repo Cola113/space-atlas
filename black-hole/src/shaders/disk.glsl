@@ -6,6 +6,10 @@ uniform float uIsco;
 uniform vec3 uRadii;
 uniform sampler2D uThermalFlux;
 uniform sampler2D uBlackbody;
+uniform sampler2D uEddies;
+uniform float uFieldLod;
+uniform vec2 uSector;
+uniform vec3 uEye;
 
 vec3 lookup(sampler2D table, float x) {
   int last=textureSize(table,0).x-1;
@@ -15,17 +19,38 @@ vec3 lookup(sampler2D table, float x) {
     texelFetch(table,ivec2(min(last,index+1),0),0).rgb,fract(t));
 }
 
-float shearStrands(float r, float phi, float age) {
-  float rotation = 16. / (pow(2. * r, 1.5) + uSpin);
-  float angle = phi - rotation * age;
-  float spiral = angle + 2.8 * log(r);
-  vec3 q = vec3(cos(spiral), sin(spiral), log(r) * 2.6);
-  float warp = noise3(q * 2.8 + vec3(1.2, .6, 0.)) - .5;
-  float ripple = noise3(q * 7.) * 2.1;
-  float strands = pow(.5 + .5 * cos(10. * (spiral + .39 * warp) + ripple), 6.);
-  float wisps = pow(.5 + .5 * sin(19. * spiral - log(r) * 5. + ripple * 1.7 + 5. * warp), 4.);
-  float patches = noise3(vec3(cos(angle), sin(angle), r * .12) * 3.);
-  return .37 + .75 * patches + strands * (.17 + .58 * patches) + .22 * wisps;
+// A new set of eddies is born just as its predecessor is stretched out.
+// Longitude is in turns. Integer repetitions keep the seam invisible even
+// for light paths that cross the equator from the opposite direction.
+float plume(vec2 q, float age, float speed, float phase, float lod) {
+  q.x -= speed * age;
+  q += vec2(.074 * sin(phase), .066 * cos(phase));
+  vec4 turbulence = textureLod(uEddies, q, lod) - .5;
+  vec2 shear = vec2(.051 * turbulence.r + .012 * turbulence.g,
+                     .037 * turbulence.r + .011 * turbulence.g + .0025 * turbulence.a);
+  vec4 rope = textureLod(uEddies, q + shear + vec2(.23,.43), lod) - .5;
+  float thread = textureLod(uEddies, (q + shear * .8) * vec2(2.,1.75), lod+.35).b - .5;
+  float heat = 1.25 * turbulence.r + .92 * rope.r + 1.36 * rope.g
+             + 1.94 * rope.b + 1.31 * thread + .50 * rope.a;
+  // Intermittent hot strands and cooler gaps, not an additive ring glow.
+  return exp2(clamp(heat * 1.54 - .5, -3.65, 2.8));
+}
+
+float shearStrands(float r, float phi, float chord) {
+  float radial = log(r);
+  float life = fract(uFlow / 8. + .112 * radial);
+  float other = fract(life + .5);
+  float fade = .5 - .5 * cos(6.2831853 * life);
+  float speed = 12. / (pow(2. * r, 1.5) + uSpin);
+  vec2 q = vec2(phi / 6.2831853 + .20 * radial, radial * .74);
+  // The far side compresses into the upper arc. Filter radially fine
+  // structure more strongly there, without erasing near-side detail.
+  float farSide = smoothstep(.0, .98, -dot(normalize(uEye).xz, vec2(cos(phi),sin(phi))));
+  float lod = max(0., uFieldLod - log2(r) + chord
+                       + (1.86 + 1.49 * smoothstep(6.,14.,r)) * farSide);
+  float a = plume(q, life - .5, speed, uPulse, lod);
+  float b = plume(q + vec2(.47,.57), other - .5, speed, uPulse + 2.7, lod);
+  return mix(b, a, fade);
 }
 
 vec4 diskEmission(float r, float phi, float cosNormal, float energy, float momentum) {
@@ -38,27 +63,25 @@ vec4 diskEmission(float r, float phi, float cosNormal, float energy, float momen
   float ut = (r32 + uSpin) / sqrt(max(.00001, r32 * (r32 - 3. * sqrt(m) + 2. * uSpin)));
   float g = 1. / max(.1, energy * ut * (1. - omega * momentum));
   float flux = lookup(uThermalFlux,sqrt((r - uIsco) / (16. - uIsco))).r;
-  float referenceTemperature = mix(8500., 7650., smoothstep(.05, .8, uSpin));
-  float observedTemperature = referenceTemperature * pow(max(flux, 0.), .25) * g;
-  vec3 chroma = lookup(uBlackbody,(observedTemperature - 1000.) / 29000.);
-  float a = uFlow, b = mod(uFlow + 24., 48.);
-  float blend = .5 - .5 * cos(a * 6.2831853 / 48.);
-  // Staggered lifetimes and a smooth blend make both phase resets continuous.
-  float filaments = mix(shearStrands(r, phi, b-24.), shearStrands(r, phi, a-24.), blend);
-  filaments *= .96 + .04 * sin(uPulse + 3. * phi + r);
   // Integrate a flared slab's optical depth along the local chord. Thin-disk
   // temperature and shift are evaluated at the midplane; this is a transfer approximation.
   float H = r * mix(.035, .056, smoothstep(uIsco, 16., r));
   float path = min(4. * H, 2. * H / max(.10, abs(cosNormal)));
-  if (abs(cosNormal) < .21) {
-    // A local quadrature in the flared layer lowers the contrast of filaments
-    // seen along a long chord. Emission temperature uses the midplane solution.
-    float dr = min(.6 * H, r - uIsco);
-    float da = .52 * H / r;
-    float left = mix(shearStrands(r - dr, phi - da, b-24.), shearStrands(r - dr, phi - da, a-24.), blend);
-    float right = mix(shearStrands(r + dr, phi + da, b-24.), shearStrands(r + dr, phi + da, a-24.), blend);
-    filaments = .55 * filaments + .225 * (left + right);
-  }
+  // A grazing chord samples more of the layer. Use a wider prefiltered
+  // footprint there instead of resolving sub-pixel strands as flicker.
+  float chord = 1.23 * (1. - smoothstep(.025,.32,abs(cosNormal)));
+  float filaments = shearStrands(r, phi, chord);
+  float referenceTemperature = mix(3780., 6810., smoothstep(.05, .8, uSpin));
+  float observedTemperature = referenceTemperature * pow(max(flux * filaments, 0.), .25) * g;
+  vec3 chroma = lookup(uBlackbody,(observedTemperature - 1000.) / 29000.);
   float alpha = 1. - exp(-edge * (.52 + .18 * filaments) * path / H);
-  return vec4(chroma * flux * pow(g, 4.) * filaments * alpha * 1.13 * uDiskIntensity, alpha);
+  vec3 emission = chroma * flux * pow(g, 4.) * filaments * .95 * uDiskIntensity;
+  if (uSector.x > 0.) {
+    // Illustrative, stationary disk coordinates; not an orbiting test particle.
+    // Only actual geodesic crossings can see it; normal absorption still applies.
+    vec2 d = vec2((r - uSector.x) / (.16 + .041 * r), sin(.5 * (phi - uSector.y)) / .095);
+    float spot = exp(-dot(d,d));
+    emission = mix(emission, vec3(.006,1.,.95) * (.47 + .70*filaments), smoothstep(.02,.66,spot));
+  }
+  return vec4(emission * alpha, alpha);
 }

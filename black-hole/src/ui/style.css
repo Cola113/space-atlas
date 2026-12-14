@@ -76,11 +76,6 @@ svg { width: 18px; height: 18px; flex: none; }
   box-shadow: var(--nasa-highlight), var(--nasa-shadow);
   backdrop-filter: blur(var(--nasa-blur, 18px)); -webkit-backdrop-filter: blur(var(--nasa-blur, 18px));
 }
-.observation-index {
-  position: absolute; left: calc(var(--gutter) + var(--safe-left)); top: calc(108px + var(--safe-top));
-  display: flex; align-items: center; gap: 8px;
-  font-family: var(--nasa-font-mono); font-size: 9px; letter-spacing: 0.14em; color: var(--nasa-text-muted, #727d8d);
-}
 .live-dot {
   width: 5px; height: 5px; border-radius: 50%;
   background: var(--nasa-signal, #fc3d21); box-shadow: 0 0 8px rgba(252, 61, 33, 0.6);
@@ -95,11 +90,12 @@ svg { width: 18px; height: 18px; flex: none; }
 .live-status.paused .live-dot { background: var(--nasa-text-muted, #727d8d); box-shadow: none; }
 .gesture-hint {
   position: absolute; bottom: calc(var(--dock-bottom) + var(--dock-height) + var(--safe-bottom) + 16px);
-  left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--nasa-text-muted, #727d8d);
+  left: 50%; transform: translateX(-50%); font-size: 12px; color: #e9edf5;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000; padding: 7px 10px;
+  border-radius: 8px; background: rgb(3 5 10 / .5);
   letter-spacing: .06em; white-space: nowrap; transition: opacity 1s; animation: hint-fade 14s forwards;
 }
 .gesture-hint.dismissed { opacity: 0; animation: none; }
-.mobile-hint { display: none; }
 .side-panel, .views-popover {
   position: absolute; top: calc(var(--panel-top) + var(--safe-top)); right: calc(var(--gutter) + var(--safe-right));
   bottom: calc(var(--dock-bottom) + var(--dock-height) + var(--safe-bottom) + 12px);
@@ -214,8 +210,7 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
   .dock button { min-width: 0; width: 100%; padding: 6px; font-size: 11px; gap: 5px; }
   .view-button > svg:first-child { display: none; }
   .dock svg { width: 16px; height: 16px; }
-  .gesture-hint { display: none; }
-  .observation-index { display: none; }
+  .desktop-hint { display: none; }
   .readout-title { font-size: 8px; letter-spacing: 0.08em; }
   .live-status { font-size: 9px; }
   .side-panel { width: 400px; }
@@ -230,7 +225,7 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
   .dock button { padding: 6px 8px; font-size: 11px; gap: 5px; min-width: 44px; width: auto; }
   .dock svg { display: none; }
   .view-button svg:last-child { display: block; }
-  .observation-index, .gesture-hint, .readout, .eyebrow { display: none; }
+  .gesture-hint, .readout, .eyebrow { display: none; }
   .panel-header { padding: 8px 12px; }
   .panel-header h1 { margin: 0; font-size: 16px; }
   .panel-content { padding: 12px 16px; }
@@ -293,3 +288,64 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
 .mass-readout { font-family:var(--nasa-font-mono); font-variant-numeric:tabular-nums; }
 #science-guides { border:1px solid var(--border); }
 #science-guides[aria-pressed=true] { color:var(--nasa-text); background:var(--nasa-surface-solid); }
+
+/* Keep the center of the lens uncovered during direct manipulation. */
+.tool-strip {
+  position: absolute; z-index: 3; bottom: calc(var(--dock-bottom) + var(--safe-bottom));
+  left: calc(var(--gutter) + var(--safe-left)); right: calc(var(--gutter) + var(--safe-right));
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: max-content; max-width: calc(100% - 2 * var(--gutter) - var(--safe-left) - var(--safe-right));
+  padding: 8px 8px 8px 16px; margin: auto; min-height: 62px;
+  font-size: 13px; font-variant-numeric: tabular-nums;
+  background: rgba(8, 12, 19, .88); border: 1px solid var(--border); border-radius: 12px;
+  backdrop-filter: blur(18px); box-shadow: var(--nasa-highlight), var(--nasa-shadow);
+  pointer-events: auto;
+}
+.tool-strip .icon-button { padding-inline: 9px; color: #ecf3ff; }
+#spin-panel { width: 512px; }
+#spin-panel label, #spin-meter { white-space: nowrap; }
+#spin-panel output, #spin-meter output { color: #ffd49b; font-family: var(--nasa-font-mono); }
+#quick-spin { margin: 0; flex: 1; min-width: 56px; accent-color: #ffc171; touch-action: pan-y; }
+#spin-compare {
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  width: 102px; color: #ffe4c2; background: rgba(224, 137, 49, .12);
+}
+#spin-compare[aria-pressed=true] { color: #201405; background: #ffd293; box-shadow: none; }
+.spin-peek #settings-panel { opacity: 0; animation: none; }
+.spin-peek .dock, .has-spin .dock { display: none; }
+#spin-meter { padding-inline: 16px; }
+#meter-bar { width: min(32vw, 180px); }
+#meter-bar::-webkit-meter-optimum-value { background: #ffc171; }
+#sector-strip { bottom: calc(var(--dock-height) + var(--dock-bottom) + var(--safe-bottom) + 12px); }
+#sector-label { display: flex; align-items: center; gap: 9px; line-height: 1.45; }
+#sector-label::before, .probe-visible::after {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none;
+  background: #59f6de; box-shadow: 0 0 10px #23dbccaa;
+}
+#reveal-sector { background: #21383a; color: #bcfff6; }
+#reveal-sector:hover { background: #2b5154; }
+.probe-visible::after { position: absolute; top: -2px; right: -2px; background: #90e0ff; }
+#hide-probe { margin-left: auto; }
+.top-actions .icon-button[aria-expanded=true] { border-color: #ffcf8b; color: #ffdfb0; }
+@media(max-width: 640px) {
+  .top-actions .icon-button { padding-inline: 9px; }
+  .top-actions .icon-button svg { display: none; }
+  #probe-button span, #settings-button span { display: none; }
+  #probe-button::before { content: "探针"; }
+  #settings-button::before { content: "设置"; }
+  #sector-strip { font-size: 12px; }
+  .has-sector .zoom-control { display: none; }
+  .tool-strip { padding-left: 10px; }
+  #spin-panel label { display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+  #spin-compare { width: 92px; }
+  #spin-panel { width: min(420px, 100%); }
+}
+@media(max-width: 380px) {
+  #reveal-sector svg, #probe-panel .panel-header svg { display: none; }
+  #probe-panel h1 { font-size: 14px; }
+  #probe-panel .panel-header .icon-button { padding-inline: 4px; }
+}
+@media(max-height: 590px) {
+  .has-sector .dock { display: none; }
+  #sector-strip { bottom: calc(var(--dock-bottom) + var(--safe-bottom)); }
+}
