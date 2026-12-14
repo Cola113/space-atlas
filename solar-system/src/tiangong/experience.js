@@ -5,7 +5,7 @@ import { stationControls, interval } from './controls.js';
 import { marks, presets, parts, partPose, clamp, handTime, interpolatePose } from './director.js';
 import { bindGestures } from './gestures.js';
 
-export function createStation({shot,onClose}){
+export function createStation({shot,onClose,earthImages}){
   const ui=createStationUI();
   const {dialog,viewport,details,timeline}=ui;
   const controls=stationControls(ui);
@@ -68,8 +68,8 @@ export function createStation({shot,onClose}){
       painted={...camera};
       controls.clock(frame);controls.subject(frame,selected,pose(),route);
       if(!initialized){
-        const maps=engine.snapshot().maps;
-        if(!Object.values(maps).includes('loading')){
+        // A georeferenced preview is enough to fly. Full maps can arrive later.
+        if(engine.readyToPlay()){
           initialized=true;
           if(ui.message.textContent==='正在准备地球影像…')ui.message.hidden=true;
           dialog.removeAttribute('aria-busy');
@@ -201,7 +201,7 @@ export function createStation({shot,onClose}){
   }
   try{
     document.body.append(dialog);dialog.setAttribute('aria-busy','true');dialog.showModal();
-    engine=createStage({canvas:viewport,invalidate,onError:error});
+    engine=createStage({canvas:viewport,invalidate,onError:error,earthImages});
     timer=setTimeout(()=>{if(!initialized&&ui.message.hidden)report('正在准备地球影像…');},650);
     const resetPointers=bindGestures(viewport,{listen,rotate,magnify,tap,hand,hover});
     listen(ui.back,'click',back);
@@ -257,7 +257,7 @@ export function createStation({shot,onClose}){
     });
     listen(viewport,'webglcontextrestored',()=>{
       try{
-        engine=createStage({canvas:viewport,invalidate,onError:error});
+        engine=createStage({canvas:viewport,invalidate,onError:error,earthImages});
         lost=false;initialized=false;previous=0;
         dialog.setAttribute('aria-busy','true');
         report('正在准备地球影像…');invalidate();

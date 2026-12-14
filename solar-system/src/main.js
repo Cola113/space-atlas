@@ -2607,7 +2607,15 @@ async function openTiangong(shot) {
     observationLabActive = true;
     cancelAnimationFrame(orbitFrame);
     orbitFrame = 0;
-    frontierLens = createStation({ shot, onClose: release });
+    // The atlas already decoded Earth for its first frame. Hand over just
+    // pixels and promises, never textures owned by the other WebGL context.
+    const earthImages = () => ({
+      ground: (highTextures.get('earth') || textureMap.get('2k_earth_daymap.jpg'))?.image,
+      clouds: textureMap.get('2k_earth_clouds.jpg')?.image,
+      night: textureMap.get('earth_night_2016.jpg')?.image,
+      refine: key => requestBaseTexture(key, 93).then(texture => texture?.image),
+    });
+    frontierLens = createStation({ shot, onClose: release, earthImages });
   } catch (error) {
     if (observationLabActive) release();
     if (!disposed && state.selected === 'earth') {

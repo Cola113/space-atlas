@@ -9,7 +9,7 @@ const rad=T.MathUtils.degToRad,clamp=T.MathUtils.clamp;
 const sunrise=new T.Color(0xff7c35),solar=new T.Color(0xfff5df);
 const zenith=new T.Color(0x60799d),blueEarth=new T.Color(0x9ecbff);
 
-export function createStage({canvas,invalidate,onError}){
+export function createStage({canvas,invalidate,onError,earthImages}){
   const compact=Math.min(innerWidth,innerHeight)<640;
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.autoClear=false;
@@ -21,7 +21,7 @@ export function createStage({canvas,invalidate,onError}){
   renderer.shadowMap.autoUpdate=false;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,1200);
   const craft=buildTiangong();
-  const horizon=createHorizon({scene,renderer,invalidate,onError,compact:compact||renderer.capabilities.maxTextureSize<8192});
+  const horizon=createHorizon({scene,renderer,invalidate,onError,earthImages,compact:compact||renderer.capabilities.maxTextureSize<8192});
   const port=createWindow();
   const key=new T.DirectionalLight(0xfff1d8,3.55);
   const bounce=new T.HemisphereLight(0xb1c3d3,0x84c1ff,.86);
@@ -146,5 +146,5 @@ export function createStage({canvas,invalidate,onError}){
     inside,arm:lastArm,cargo:lastCargo,
     cameraWorld:camera.matrixWorld.toArray(),fov:camera.getEffectiveFOV(),
   });
-  return {draw,hit,snapshot,resize,dispose};
+  return {draw,hit,snapshot,resize,dispose,readyToPlay:horizon.readyToPlay};
 }

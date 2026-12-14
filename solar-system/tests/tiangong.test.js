@@ -124,6 +124,10 @@ test('Tiangong: georeferenced native GIBS atlases contain their actual subpoints
     const metadata=await sharp(data).metadata();
     assert.equal(metadata.width,4096);assert.equal(metadata.height,2048);
     assert.equal(data.length,tile.bytes);assert.match(tile.sourceSHA256,/^[0-9a-f]{64}$/);
+    const mip=await readFile(new URL('../src/tiangong/first-frame/'+tile.name+'.webp',import.meta.url));
+    const first=await sharp(mip).metadata();
+    assert.equal(first.width,512);assert.equal(first.height,256);
+    assert.ok(mip.length<20000&&mip.length<data.length/16);
   }
 });
 

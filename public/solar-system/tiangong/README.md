@@ -66,6 +66,10 @@
   不做插值放大。瓦片链接、行列、地理边界及源字节摘要见 `tiles.json`。
   `node scripts/build-tiangong-tiles.mjs` 离线打包，不需要浏览器跨域访问。网页按区域加载，
   显存同时最多保留一张区域图，离开或请求过期时释放。
+- 天宫首帧复用图鉴已解码的地球与云层，三个相同地理边界的 512×256 区域预览
+  共约 24 KiB，随天宫模块加载。即使高清图还在路上也能拖动日出、进出舷窗、操作设备；
+  原生区域图与全局高清底图就绪后替换预览，不重置镜头和时间。
+  用 `node scripts/build-tiangong-previews.mjs` 可从上述 4K 源图重新生成预览。
 - 全局底图及云掩膜：[Solar System Scope](https://www.solarsystemscope.com/textures/)，
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。使用项目内原有的
   8K 地图、紧凑视口 4K 转码版、2K 后备图、2K 云图和 NASA 2016 年全球夜灯。
@@ -82,5 +86,6 @@
 - 设置环境变量 `ATLAS_URL` 后运行 `node scripts/verify-tiangong.mjs`：
   从地球实际入口进入，验证点击网格、方向拖动、双指/滚轮缩放、停顿和播放、
   日出正反拖动和整轨时间轴、舷窗内外夜灯配准、舱外机构收展、太阳翼、
-  资料弹窗、图形上下文恢复、返回恢复、重开、三个直达入口。
+  资料弹窗、图形上下文恢复、返回恢复、重开、三个直达入口，
+  另将高清地图请求全部挂起，验证预览图能参与飞行、灯火对齐和日出交互，放行后无跳时。
   截图和报告写入本地 `test-results/tiangong/`，不随网站分发。

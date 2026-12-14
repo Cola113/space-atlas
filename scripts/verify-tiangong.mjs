@@ -16,7 +16,7 @@ const atlas=page=>page.evaluate(()=>{
   return {selected,date,speed,playing,direction,close,system};
 });
 const station=page=>page.evaluate(()=>window.solarAtlas.snapshot().tiangong);
-const wait=(page,fn,arg)=>page.waitForFunction(fn,arg,{timeout:60000});
+const wait=(page,fn,arg)=>page.waitForFunction(fn,arg,{timeout:base.startsWith('https:')?150000:60000});
 const ready=(page,area)=>wait(page,name=>{
   const s=window.solarAtlas?.snapshot()?.tiangong;
   return s?.initialized&&!s.lost&&(!name||s.maps[name]==='ready')&&Object.values(s.maps).every(v=>v==='ready');
@@ -327,15 +327,69 @@ async function animatedExamples(page,bookmark){
   }
 }
 
+async function progressive(){
+  // Real network backpressure: hold the global Earth layers and each local
+  // 4K map. The station must fly with preview imagery, not with a loading
+  // overlay or a stopped clock. Release the requests and check the upgrade.
+  const page=await browser.newPage({viewport:{width:1190,height:740},reducedMotion:'no-preference'});
+  let unlock;
+  const gate=new Promise(resolve=>{unlock=resolve;});
+  const pending=new Set();
+  const late=/\/solar-system\/(?:textures\/(?:2k_earth_\w+\.jpg|8k_earth_daymap\.jpg|earth_night_2016\.jpg|optimized\/earth_daymap-4096\.webp)|tiangong\/[a-z-]+\.webp)$/;
+  await page.route(late,async route=>{
+    pending.add(route.request().url().split('/').at(-1));
+    await gate;await route.continue().catch(()=>{});
+  });
+  try{
+    await page.goto(base+earth+'&station=tiangong&shot=city',{waitUntil:'domcontentloaded'});
+    await wait(page,()=>window.solarAtlas?.snapshot().tiangong);
+    const since=Date.now();
+    const running=name=>page.waitForFunction(key=>{
+      const s=window.solarAtlas.snapshot().tiangong;
+      return s.initialized&&s.maps[key]==='loading'&&!s.lost;
+    },name,{timeout:8500});
+    await running('east-china');
+    const first=await station(page),previewMs=Date.now()-since;
+    assert.ok(first.playing&&first.port);
+    assert.equal(first.maps.ground,'loading');
+    await wait(page,t=>window.solarAtlas.snapshot().tiangong.time>t+150,first.time);
+    await button(page,'play').click();
+    const inside=await shot(page,'preview-night-lights');
+    await button(page,'view').click();await wait(page,()=>!window.solarAtlas.snapshot().tiangong.transition);
+    const outside=await shot(page,'preview-night-coast');
+    const fixedLights=await coastRegistration(inside,outside,1190,740);
+    await button(page,'dawn').click();await running('andes');
+    await pullSun(page,false,1);await wait(page,()=>window.solarAtlas.snapshot().tiangong.visible===1);
+    await shot(page,'preview-sunrise');
+    await button(page,'reset').click();await running('mozambique');
+    const before=await station(page);
+    await shot(page,'preview-exterior');
+    for(const file of ['east-china.webp','andes.webp','mozambique.webp','8k_earth_daymap.jpg'])
+      assert.ok(pending.has(file),'Missing test request: '+file);
+    unlock();await ready(page,'mozambique');
+    const after=await station(page);
+    assert.equal(after.time,before.time);assert.deepEqual(before.pose,after.pose);
+    assert.equal(after.maps['east-china'],undefined);assert.equal(after.maps.andes,undefined);
+    const entry={previewMs,fixedLights,heldAssets:pending.size,upgraded:true};
+    report.push(entry);console.log(entry);
+  }finally{unlock();await page.close();}
+}
+
 async function direct(){
   const page=await browser.newPage({viewport:{width:1300,height:800},reducedMotion:'no-preference'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
   try{
-    for(const [shot,region] of [['dawn','andes'],['city','east-china'],['ocean','mozambique']]){
-      await page.goto(base+earth+'&station=tiangong&shot='+shot,{waitUntil:'domcontentloaded'});
-      await ready(page,region);await loaded(page);
+    for(const [shot,region,epoch] of [['dawn','andes',1797237992415],['city','east-china',1797241212000],
+      ['ocean','mozambique',1797239721000]]){
+      const link=earth.replace('1797287400000',String(epoch))+'&station=tiangong'+(shot==='ocean'?'':'&shot='+shot);
+      await page.goto(base+link,{waitUntil:'domcontentloaded'});
+      await loaded(page);
+      await wait(page,key=>{
+        const orbit=window.solarAtlas.snapshot().tiangong;
+        return orbit?.initialized&&!!orbit.maps[key];
+      },region);
       const a=await station(page);assert.ok(a.playing);assert.equal(a.port,shot==='city');
       await wait(page,start=>window.solarAtlas.snapshot().tiangong.time>start+140,a.time);
       await button(page,'info').click();
@@ -343,7 +397,8 @@ async function direct(){
       assert.equal((await station(page)).time,saved);
       await button(page,'dismiss').click();await animatedExamples(page,shot);
       await button(page,'back').click();
-      assert.equal((await atlas(page)).selected,'earth');
+      const restored=await atlas(page);
+      assert.equal(restored.selected,'earth');assert.equal(restored.date,epoch);
     }
     await page.goto(base+earth.replace('body=earth','body=mars')+'&station=tiangong',{waitUntil:'domcontentloaded'});
     await loaded(page);assert.equal(await station(page),null);
@@ -357,6 +412,7 @@ try{
   await probe('phone',390,844,true);
   await probe('short',640,360,true);
   await direct();
+  await progressive();
   await writeFile(new URL('qa.json',dirname),JSON.stringify(report,null,2)+'\n');
-  console.log('Tiangong: 3 viewport flows, 3 bookmarks, non-Earth guard passed.');
+  console.log('Tiangong: 3 viewport flows, 3 bookmarks, non-Earth guard and delayed maps passed.');
 }finally{await browser.close();}

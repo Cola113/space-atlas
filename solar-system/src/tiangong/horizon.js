@@ -2,9 +2,14 @@
 // intersection for cloud altitude supplies motion parallax at oblique angles.
 // Colours/exposure/scattering are artistic, never real-time meteo or imagery.
 import * as T from 'three';
+import andes from './first-frame/andes.webp?inline';
+import coast from './first-frame/east-china.webp?inline';
+import ocean from './first-frame/mozambique.webp?inline';
 import { EARTH_RADIUS } from './orbit.js';
 import { brightStars } from '../sky-data/bright-stars.js';
 import { equatorialDirection, starAppearance } from '../sky-coordinates.js';
+
+const previews={andes,'east-china':coast,mozambique:ocean};
 
 function noiseMap(){
   const data=new Uint8Array(256*256*4);
@@ -135,7 +140,7 @@ void main(){
     c=mix(c,blue,.72*haze+.1*day);
     float edge=exp(-mu*16.);
     c=mix(c,atm,edge*.83);
-    c=mix(vec3(.025,.097,.19),c,loaded);
+    c=mix(vec3(.025,.097,.19),c,max(loaded,abs(mapMode)));
   }
   // Solar disc subtends its angular diameter from the astronomical frame.
   // Bloom is drawn separately from the disc and attenuates through the limb.
@@ -187,7 +192,7 @@ function stars(){
   return mesh;
 }
 
-export function createHorizon({scene,renderer,invalidate,compact,onError}){
+export function createHorizon({scene,renderer,invalidate,compact,onError,earthImages}){
   const blank=new T.DataTexture(new Uint8Array([6,12,20,255]),1,1);blank.needsUpdate=true;
   const uniforms={
     radius:{value:EARTH_RADIUS},height:{value:395},sun:{value:new T.Vector3()},
@@ -219,22 +224,51 @@ export function createHorizon({scene,renderer,invalidate,compact,onError}){
       const updated=starGeometry(data.stars);
       catalogue.geometry.dispose();catalogue.geometry=updated;invalidate();
     }).catch(()=>{ /* Bright-star fallback stays visible. */ });
+  // This renderer owns the THREE.Texture wrappers; the solar view retains
+  // ownership of the underlying decoded images. Never mutate the source GPU
+  // objects, and never replace a full map with an out-of-order preview.
+  function use(key,texture){
+    const old=uniforms[key].value;
+    if(old!==blank){textures.delete(old);old.dispose();}
+    if(key!=='localTile')texture.wrapS=T.RepeatWrapping;
+    texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    texture.colorSpace=T.NoColorSpace;
+    texture.needsUpdate=true;
+    textures.add(texture);uniforms[key].value=texture;
+    if(key==='ground')uniforms.loaded.value=1;
+  }
+  const shared=earthImages?.();
   function request(key,path,fallback){
-    if(requests.has(key))return;
     requests.set(key,'loading');
-    loader.load('/solar-system/textures/'+path,t=>{
+    const original=shared?.[key];
+    const minWidth=key==='ground'?(compact?4096:8192):2048;
+    if(original?.width&&original.width<=renderer.capabilities.maxTextureSize){
+      use(key,new T.Texture(original));
+      if(original.width>=minWidth){requests.set(key,'ready');return;}
+    }
+    const done=t=>{
       if(disposed){t.dispose();return;}
-      t.wrapS=T.RepeatWrapping;
-      t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-      t.colorSpace=T.NoColorSpace;
-      textures.add(t);uniforms[key].value=t;
-      if(key==='ground')uniforms.loaded.value=1;
-      requests.set(key,'ready');invalidate();
-    },undefined,()=>{
+      use(key,t);requests.set(key,'ready');invalidate();
+    };
+    const fail=()=>{
       if(disposed)return;
-      if(fallback){requests.delete(key);request(key,fallback);return;}
-      requests.set(key,'missing');onError(key);invalidate();
-    });
+      requests.set(key,'missing');
+      onError(uniforms[key].value===blank?key:'detail');invalidate();
+    };
+    const load=()=>{
+      if(disposed)return;
+      loader.load('/solar-system/textures/'+path,done,undefined,()=>{
+        if(disposed)return;
+        if(fallback&&uniforms[key].value===blank)loader.load('/solar-system/textures/'+fallback,done,undefined,fail);
+        else fail();
+      });
+    };
+    if(shared?.refine&&key!=='ground'){
+      shared.refine(path).then(image=>{
+        if(disposed)return;
+        if(image?.width)done(new T.Texture(image));else load();
+      },load);
+    }else load();
   }
   request('ground',compact?'optimized/earth_daymap-4096.webp':'8k_earth_daymap.jpg','2k_earth_daymap.jpg');
   request('night','earth_night_2016.jpg');
@@ -252,17 +286,24 @@ export function createHorizon({scene,renderer,invalidate,compact,onError}){
     uniforms.localTile.value=blank;uniforms.mapMode.value=0;
     if(!name)return;
     requests.set(name,'loading');
-    loader.load('/solar-system/tiangong/'+name+'.webp',t=>{
-      if(disposed||ticket!==serial){t.dispose();return;}
-      t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-      t.colorSpace=T.NoColorSpace;
-      textures.add(t);uniforms.localTile.value=t;
+    const reveal=(t,full)=>{
+      if(disposed||ticket!==serial||(!full&&requests.get(name)==='ready')){t.dispose();return;}
+      use('localTile',t);
       uniforms.bounds.value.set(x,y,width,height);uniforms.mapMode.value=mode;
-      requests.set(name,'ready');invalidate();
-    },undefined,()=>{
+      if(full)requests.set(name,'ready');
+      invalidate();
+    };
+    loader.load(previews[name],t=>reveal(t,false));
+    loader.load('/solar-system/tiangong/'+name+'.webp',t=>reveal(t,true),undefined,()=>{
       if(disposed||ticket!==serial)return;
       requests.set(name,'missing');onError(name);invalidate();
     });
+  }
+  function readyToPlay(){
+    // The inline local tile is particularly important at night: do not fly
+    // past the city while the large night mosaic is still on the network.
+    const tileReady=!patchName||uniforms.mapMode.value!==0||requests.get(patchName)==='missing';
+    return tileReady&&(uniforms.loaded.value!==0||uniforms.mapMode.value!==0||requests.get('ground')!=='loading');
   }
   function update(camera,frame){
     uniforms.cameraBasis.value.setFromMatrix4(camera.matrixWorld);
@@ -289,5 +330,5 @@ export function createHorizon({scene,renderer,invalidate,compact,onError}){
     for(const mesh of [backdrop,catalogue]){mesh.geometry.dispose();mesh.material.dispose();}
     for(const t of textures)t.dispose();
   }
-  return {update,dispose,status:()=>Object.fromEntries(requests),starCount:()=>catalogue.geometry.attributes.position.count};
+  return {update,dispose,readyToPlay,status:()=>Object.fromEntries(requests),starCount:()=>catalogue.geometry.attributes.position.count};
 }
