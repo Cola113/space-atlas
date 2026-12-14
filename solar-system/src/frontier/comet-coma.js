@@ -7,7 +7,7 @@ import { granular, turbulence } from './volumes.js';
 // straight stream. These are not retrieved gas abundances or a nucleus map.
 const vertex=`
 attribute vec3 seed;
-uniform float uTime,uActivity,uHeight,uKind;
+uniform float uTime,uActivity,uHeight,uKind,uWide;
 varying vec4 vLight;
 void main(){
   float age=fract(position.x+uTime*(.75+.44*seed.z));
@@ -62,6 +62,16 @@ void main(){
     diameter=.031+.053*v;
     tint=dust?warm:blue;
   }
+  if(uWide>.5){
+    // Large fields need softer, shorter jets: live comets share the scene
+    // exposure with planets and their light can otherwise saturate the head.
+    if(band<.32)alpha*=.45;
+    else if(band<.61){
+      p*=.82;
+      alpha*=.13;
+      diameter*=.67;
+    }else alpha*=.64;
+  }
   if(v>.992){
     diameter=.0045;
     alpha*=9.;
@@ -81,6 +91,25 @@ void main(){
 }
 `;
 
+export function comaField(parent,count){
+  const rng=random(124153);
+  const geometry=new T.BufferGeometry();
+  for(const key of ['position','seed']){
+    const buffer=new Float32Array(count*3);
+    for(let i=0;i<buffer.length;i++)buffer[i]=rng();
+    geometry.setAttribute(key,new T.BufferAttribute(buffer,3));
+  }
+  const uniforms={uWide:{value:0},uTime:{value:0},uHeight:{value:720},uKind:{value:0},uActivity:{value:0}};
+  const particles=new T.Points(geometry,new T.ShaderMaterial({
+    vertexShader:vertex,fragmentShader:fragment,uniforms,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  }));
+  particles.frustumCulled=false;
+  particles.onBeforeRender=renderer=>{uniforms.uHeight.value=renderer.domElement.height};
+  parent.add(particles);
+  return {particles,uniforms};
+}
+
 export function cometMagnifier(ui){
   const ice=new T.Group();ui.scene.add(ice);
   const noise=turbulence(31003);
@@ -92,22 +121,7 @@ export function cometMagnifier(ui){
   const coma=glow(ice,0x87e5ff,2.75,.45);
   const light=glow(ice,0xd1f3ff,1.66,.22);
   light.position.set(-.13,0,0);
-  const count=49800;
-  const rng=random(124153);
-  const geometry=new T.BufferGeometry();
-  for(const key of ['position','seed']){
-    const buffer=new Float32Array(count*3);
-    for(let i=0;i<buffer.length;i++)buffer[i]=rng();
-    geometry.setAttribute(key,new T.BufferAttribute(buffer,3));
-  }
-  const uniforms={uTime:{value:0},uHeight:{value:720},uKind:{value:0},uActivity:{value:0}};
-  const particles=new T.Points(geometry,new T.ShaderMaterial({
-    vertexShader:vertex,fragmentShader:fragment,uniforms,
-    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-  }));
-  particles.frustumCulled=false;
-  particles.onBeforeRender=renderer=>{uniforms.uHeight.value=renderer.domElement.height};
-  ice.add(particles);
+  const {uniforms}=comaField(ice,49800);
   ice.rotation.z=.30;
   const rim=new T.DirectionalLight(0x8cabfc,.55);
   rim.position.set(1.3,-.1,-2);ui.scene.add(rim);
