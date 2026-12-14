@@ -211,6 +211,7 @@ try {
         window.observatory.setView('disk', true);
       });
       await hole.locator('#probe-button').click();
+      await hole.locator('#probe-data').click();
       await hole.locator('#probe-preset').selectOption('spiral');
       await hole.locator('#settings-button').click();
       await hole.locator('#spin-preset').selectOption('0.94');

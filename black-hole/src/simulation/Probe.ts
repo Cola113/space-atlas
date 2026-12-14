@@ -2,9 +2,9 @@ import { MODEL } from './model';
 import { circularEquatorial, clampSpin, kerrRadii } from './kerr';
 
 export const PROBE_PRESETS = {
-  radial: { label: '径向自由落体', radius: 6.8, radialVelocity: 0, angularMomentum: 0, angle: 1.79 },
-  spiral: { label: '亚临界螺旋坠落', radius: 6.8, radialVelocity: -0.18, angularMomentum: 1.68, angle: 1.79 },
-  isco: { label: 'ISCO 边缘稳定圆轨', radius: MODEL.diskInner, radialVelocity: 0, angularMomentum: Math.sqrt(3), angle: 1.79 },
+  radial: { label: '自由落下（零角动量）', radius: 6.8, radialVelocity: 0, angularMomentum: 0, angle: 1.79 },
+  spiral: { label: '带着侧向速度出发', radius: 6.8, radialVelocity: -0.18, angularMomentum: 1.68, angle: 1.79 },
+  isco: { label: '圆形轨道（ISCO）', radius: MODEL.diskInner, radialVelocity: 0, angularMomentum: Math.sqrt(3), angle: 1.79 },
 } as const;
 
 export type ProbePreset = keyof typeof PROBE_PRESETS;

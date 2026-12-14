@@ -78,8 +78,25 @@ export class Observatory {
       guides: value => { this.guides = value; this.invalidate(); },
       capture: specified => this.download(specified),
       share: () => void this.shareObservation(),
-      probeEnabled: enabled => { this.probe.enabled = enabled; this.syncProbe(); this.invalidate(); },
+      probeEnabled: (enabled, userOpened) => {
+        const firstOpen = !this.probe.enabled;
+        this.probe.enabled = enabled;
+        // A direct tap launches the flight. Never resume a paused clock or
+        // replace the exact camera from a shared link on passive navigation.
+        if (enabled && firstOpen && userOpened && !this.clock.paused &&
+            !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          if (this.probe.phase === 'ready' || this.probe.phase === 'arrived') this.probe.toggle();
+          if (this.probe.phase === 'running') this.camera.frameProbe();
+        }
+        if (!enabled) this.camera.releaseProbe(this.clock.paused);
+        else if (!firstOpen) this.camera.showProbeFrame(true);
+        this.syncProbe();
+        this.invalidate();
+      },
+      probeRefresh: () => this.syncProbe(),
+      probeCollapsed: () => { this.camera.showProbeFrame(false); this.invalidate(); },
       probeRun: () => {
+        if (this.probe.phase === 'ready' || this.probe.phase === 'arrived' || !this.camera.framingProbe) this.camera.frameProbe();
         if (this.probe.phase !== 'running' || !this.clock.paused) this.probe.toggle();
         if (this.probe.phase === 'running' && this.clock.paused) this.togglePause();
         this.syncProbe();
@@ -253,7 +270,7 @@ export class Observatory {
     if (!this.clock.paused || this.dirty || cameraChanged) this.render();
     this.previousFrame = now;
     if (now-this.previousUI >= 500) { this.syncUI(); this.previousUI=now; }
-    if (this.probe.enabled && now - this.previousProbeUI >= 100) {
+    if (this.probe.enabled && now - this.previousProbeUI >= this.ui.probeInterval) {
       this.syncProbe();
       this.previousProbeUI = now;
     }
@@ -293,7 +310,7 @@ export class Observatory {
       spin: this.appearance.spin, mass: this.mass,
     });
     this.ui.closePanel();
-    if (await copyObservationLink(link)) this.ui.notice('已复制观测链接 · 包含自旋、标尺、镜头与探针预设。');
+    if (await copyObservationLink(link)) this.ui.notice('已复制观测链接 · 包含自旋、标尺、镜头与飞船预设。');
   }
 
   private togglePause() { this.clock.paused=!this.clock.paused; this.clock.resetDelta(); this.syncUI(); this.wake(); }

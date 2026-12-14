@@ -232,20 +232,56 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
 }
 @media(prefers-reduced-motion: reduce) { *, *:before, *:after { animation: none !important; transition: none !important; } }
 
+.has-probe .dock { display: none; }
 #probe-panel {
   --probe-blue: #90e0ff;
   --probe-orange: #ffac85;
-  width: 350px;
+  width: min(376px, max(264px, 39vw));
   height: max-content;
-  max-height: calc(100% - var(--panel-top) - var(--safe-top) - var(--dock-bottom) - var(--dock-height) - var(--safe-bottom) - 12px);
+  bottom: auto;
+  max-height: calc(100% - var(--panel-top) - var(--safe-top) - 36px - var(--safe-bottom));
+  background: rgba(8, 13, 23, .94);
 }
-#probe-panel h1 { margin: 0; font-size: 16px; }
-#probe-panel .panel-content { padding: 12px 16px 14px; }
-.probe-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12px; }
+#probe-panel .panel-header { padding: 6px 10px 6px 16px; border: none; }
+#probe-panel .panel-header::after, #probe-panel .panel-header span { display: none; }
+#probe-panel h1 { margin: 0; font-size: 16px; white-space: nowrap; }
+#probe-panel .panel-header svg { width: 19px; height: 19px; }
+#probe-panel .panel-content { padding: 0 14px 14px; }
+.probe-window {
+  position: relative; overflow: hidden; border-radius: 9px;
+  font-size: 11px; line-height: 1.4; color: #d3dfed; pointer-events: none;
+}
+.probe-window span { position: absolute; left: 11px; top: 9px; text-shadow: 0 1px 3px #000; }
+#probe-boundary { left: auto; right: 7px; top: 55%; color: #ffe6c7; }
+#probe-diagram { display: block; width: 100%; height: auto; }
+.probe-answer { display: flex; align-items: center; gap: 12px; min-height: 76px; }
+.probe-receiver {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-size: 11px; color: #c1d1e5; min-width: 55px; border-right: 1px solid var(--border); padding-right: 9px;
+}
+#probe-lamp {
+  display: block; width: 17px; height: 17px; border-radius: 50%; background: #05080f;
+  box-shadow: 0 0 0 2px #405066, 0 0 0 4px #111722;
+}
+#probe-lamp::before {
+  content: ''; display: block; width: 100%; height: 100%; border-radius: 50%;
+  opacity: var(--lamp); background: radial-gradient(circle, white 10%, #acffff 30%, #25cbff 70%);
+  box-shadow: 0 0 10px #68e9ff, 0 0 23px #2dbbff;
+}
+#probe-result { margin: 0; font-size: 14px; line-height: 1.65; text-wrap: pretty; }
+.probe-controls, .probe-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: center; gap: 8px; font-size: 12px;
+}
+.probe-controls { grid-template-columns: minmax(0, 1fr) auto auto; margin-top: 10px; }
 .probe-controls select { width: 100%; max-width: 100%; }
-.probe-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 8px; grid-column: 1 / -1; }
-.probe-actions :is(.icon-button,.speed-button) { border: 1px solid var(--border); padding-inline: 6px; }
-.probe-actions .speed-button { min-width: 44px; }
+#probe-panel .probe-actions button, .probe-controls button { padding-inline: 8px; white-space: nowrap; }
+#probe-panel .probe-actions .icon-button, .probe-controls button { border: 1px solid var(--border); }
+#probe-panel #probe-run { background: #b6ebff; color: #061824; }
+#probe-panel #probe-run:hover { background: #e2fbff; }
+#probe-panel #probe-alternate { color: #dff7ff; background: #153446; border-color: #24506a; }
+#probe-panel #probe-alternate:hover { background: #214f69; }
+#probe-panel #probe-data { padding-inline: 13px; }
 .probe-status { display: flex; align-items: center; gap: 8px; color: var(--nasa-text); font-size: 12px; margin: 14px 0 8px; }
 .probe-status .live-dot { flex: none; }
 .probe-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--border); border: 1px solid var(--border); }
@@ -267,15 +303,37 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
 .probe-chart polyline { stroke: currentColor; stroke-width: 1.8px; fill: none; }
 .probe-chart polyline.probe-dilation-key { stroke-dasharray: 3 2; }
 .probe-chart circle { fill: currentColor; }
-@media (orientation: portrait) and (max-width: 760px) {
-  #probe-panel { bottom: auto; width: 400px; max-height: min(31.5dvh, calc(100% - 192px - var(--safe-top) - var(--safe-bottom))); }
+@media (orientation: portrait) and (max-width: 980px) {
+  #probe-panel {
+    top: auto; bottom: calc(var(--safe-bottom) + var(--gutter));
+    left: calc(var(--safe-left) + var(--gutter)); margin: auto;
+    width: 400px; max-height: min(53dvh, calc(100% - var(--panel-top) - var(--safe-top) - var(--safe-bottom) - 18px));
+  }
+  .has-probe .readout { display: none; }
+  .probe-answer { min-height: 64px; }
 }
-@media (max-height: 540px) and (orientation: landscape) {
-  #probe-panel { width: clamp(254px, 40vw, 320px); }
+@media (max-height: 540px) and (orientation: landscape), (max-width: 760px) and (orientation: landscape), (max-width: 350px), (max-height: 620px) {
+  #probe-panel { max-height: calc(100% - var(--panel-top) - var(--safe-top) - var(--safe-bottom) - 8px); }
+  #probe-panel h1 { font-size: 13px; }
+  #probe-panel .panel-header { padding: 0 5px 1px 10px; }
+  #probe-panel .panel-content { padding: 2px 9px 9px; }
+  .probe-answer { min-height: 58px; gap: 9px; }
+  .probe-receiver { min-width: 46px; }
+  #probe-result { font-size: 12px; line-height: 1.6; }
+  .probe-window { font-size: 10px; }
+  .probe-window span { left: 7px; top: 5px; }
+  #probe-panel .probe-actions button, #probe-panel #probe-data, .probe-controls button { padding-inline: 6px; }
 }
-@media (max-width: 440px) {
-  #probe-button { padding-inline: 8px; }
-  #probe-button svg { display: none; }
+@media (max-height: 400px) and (orientation: landscape) {
+  #probe-panel { width: 264px; }
+}
+@media (max-height: 348px) and (orientation: landscape) {
+  #probe-diagram { height: 76px; }
+  #probe-panel .panel-content { padding-bottom: 6px; }
+  .probe-answer { min-height: 54px; }
+}
+@media (max-width: 520px) {
+  .gesture-hint { bottom: auto; top: calc(var(--safe-top) + 78px); }
 }
 .science-overlay { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
 .science-overlay svg { width:100%; height:100%; display:block; }
@@ -331,7 +389,7 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
   .top-actions .icon-button { padding-inline: 9px; }
   .top-actions .icon-button svg { display: none; }
   #probe-button span, #settings-button span { display: none; }
-  #probe-button::before { content: "探针"; }
+  #probe-button::before { content: "放飞船"; }
   #settings-button::before { content: "设置"; }
   #sector-strip { font-size: 12px; }
   .has-sector .zoom-control { display: none; }
@@ -341,8 +399,8 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
   #spin-panel { width: min(420px, 100%); }
 }
 @media(max-width: 380px) {
-  #reveal-sector svg, #probe-panel .panel-header svg { display: none; }
-  #probe-panel h1 { font-size: 14px; }
+  #reveal-sector svg { display: none; }
+  #probe-button::before { content: "飞船"; }
   #probe-panel .panel-header .icon-button { padding-inline: 4px; }
 }
 @media(max-height: 590px) {

@@ -82,12 +82,13 @@ export class RenderPipeline {
       fragmentShader: fragment.replace('/*__DISK__*/', disk).replace('/*__STARS__*/', stars).replace('/*__GEODESIC__*/', geodesic),
       uniforms: {
         uEye: { value: new Vector3() }, uCameraBasis: { value: new Matrix3() },
-        uAspect: { value: 1 }, uTanHalfFov: { value: Math.tan(Math.PI / 8) },
+        uAspect: { value: 1 }, uFilmShift: { value: new Vector2() }, uTanHalfFov: { value: Math.tan(Math.PI / 8) },
         uSteps: { value: 320 }, uStepSize: { value: 0.03 }, uPick: { value: 0 }, uPickNdc: { value: new Vector2() },
         uThermalFlux: { value: this.thermal }, uBlackbody: { value: this.blackbody },
         uEddies: { value: this.eddies }, uFieldLod: { value: 0 }, uSector: { value: new Vector2() },
         uSpin: { value: 0 }, uIsco: { value: 3 }, uRadii: { value: new Vector3(1, 1.5, 1.5) },
         uDiskFill: { value: 0 },
+        uScout: { value: this.probeOverlay.scout }, uScoutMap: { value: null },
         uProbeCount: { value: 0 }, uProbe: { value: this.probeOverlay.buffer },
         uPixelNdc: { value: new Vector2() },
         uFlow: { value: 0 }, uPulse: { value: 0 }, uDiskIntensity: { value: 1 },
@@ -172,6 +173,8 @@ export class RenderPipeline {
     u.uEye.value.copy(camera.position);
     u.uCameraBasis.value.setFromMatrix4(camera.matrixWorld);
     u.uAspect.value = camera.aspect;
+    const projection = camera.projectionMatrix.elements;
+    u.uFilmShift.value.set(projection[8], projection[9]);
     u.uTanHalfFov.value = Math.tan(camera.fov * Math.PI / 360);
     u.uFieldLod.value = Math.log2(camera.position.length() * 345 / this.renderHeight);
     const phases = timePhases(time);
@@ -205,7 +208,9 @@ export class RenderPipeline {
   render(camera: PerspectiveCamera, time: number, appearance: Appearance, destination: WebGLRenderTarget | null = null, probe?: ProbeFlight, sector?: PickResult) {
     this.bind(camera, time, appearance);
     this.hole.uniforms.uSector.value.set(sector?.radius ?? 0, sector?.angle ?? 0);
-    this.hole.uniforms.uProbeCount.value = this.probeOverlay.update(probe);
+    const probeCount = this.probeOverlay.update(probe);
+    this.hole.uniforms.uProbeCount.value = probeCount;
+    if (probeCount) this.hole.uniforms.uScoutMap.value = this.probeOverlay.texture;
     this.pass(this.hole, this.sceneTarget);
     const amount = PROFILES[this.quality].bloom ? appearance.bloom : 0;
     this.bloom.render(this.sceneTarget, appearance.exposure, amount, .12, this.pass.bind(this), destination);
@@ -238,6 +243,8 @@ export class RenderPipeline {
     // Dispose while the context is lost: old GL handles cannot be deleted after restoration.
     // Three.js recreates the reusable targets, geometry and materials on the next render.
     this.starTexture?.dispose(); this.starTexture = null;
+    this.probeOverlay.dispose();
+    this.hole.uniforms.uScoutMap.value = null;
     this.geometry.dispose();
     this.holes.forEach(material => material.dispose()); this.bloom.dispose(); this.eddies.dispose();
     this.thermal.dispose(); this.blackbody.dispose();
@@ -245,6 +252,8 @@ export class RenderPipeline {
   }
 
   dispose() {
+    this.probeOverlay.dispose();
+    this.hole.uniforms.uScoutMap.value = null;
     this.geometry.dispose();
     this.holes.forEach(material => material.dispose()); this.bloom.dispose(); this.eddies.dispose();
     this.thermal.dispose(); this.blackbody.dispose();

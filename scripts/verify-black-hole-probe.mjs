@@ -44,6 +44,88 @@ function measureBeacon(off,on,projected) {
   return {contrast,directPixels};
 }
 
+async function directPlay(name, width, height) {
+  const touch = width < height;
+  const page = await browser.newPage({viewport:{width,height},hasTouch:touch,reducedMotion:'no-preference'});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const state = () => page.evaluate(() => window.observatory.getState());
+  const hit = id => touch ? page.locator('#'+id).tap() : page.locator('#'+id).click();
+  const shot = label => page.screenshot({path:`${out}/${name}-${label}.png`});
+  const wait = predicate => page.waitForFunction(predicate, undefined, {timeout:120000});
+  const lamp = () => page.locator('#probe-lamp').evaluate(el => Number(el.style.getPropertyValue('--lamp')));
+  try {
+    await page.goto(url.href);
+    await wait(() => window.observatory?.getState().ready && document.querySelector('#loading').hidden);
+    assert.equal((await state()).cruise, true);
+    await hit('probe-button');
+    const launched = await state();
+    assert.equal(launched.cruise, false);
+    assert.equal(launched.probe.phase, 'running');
+    assert.equal(await page.locator('#probe-inspector').isVisible(), false);
+    const first = await lamp();
+    assert.ok(first > .7);
+    await wait(() => !window.observatory.getState().transitioning && window.observatory.getState().probe.tau > 2);
+    await shot('departure');
+    await wait(() => window.observatory.getState().probe.radius < 4.7);
+    await hit('probe-run');
+    const paused = (await state()).probe;
+    assert.equal(paused.phase, 'paused');
+    const dimmer = await lamp();
+    assert.ok(dimmer < first && dimmer > 0);
+    await shot('dimmer');
+    assert.equal((await state()).probe.tau, paused.tau);
+    await hit('probe-run');
+    await wait(() => document.querySelector('#probe-result').textContent.includes('看不到它穿过去'));
+    assert.equal((await state()).probe.phase, 'arrived');
+    assert.equal(await lamp(), 0);
+    await shot('signal-lost');
+    await hit('probe-run');
+    assert.equal((await state()).probe.phase, 'running');
+    await hit('probe-alternate');
+    await wait(() => window.observatory.getState().probe.tau > 3 && !window.observatory.getState().transitioning);
+    const orbit = (await state()).probe;
+    assert.ok(orbit.preset === 'isco' && Math.abs(orbit.radius - 3) < 1e-9);
+    await shot('orbit');
+    await hit('probe-alternate');
+    assert.equal((await state()).probe.preset, 'radial');
+    await hit('close-probe');
+    await wait(() => window.observatory.getState().cruise);
+    assert.equal((await state()).probe.enabled, false);
+
+    // Dragging takes ownership: neither the auto-framing nor closing the
+    // card may pull the camera back or start cruise after that gesture.
+    await hit('probe-button');
+    await wait(() => !window.observatory.getState().transitioning);
+    const before = (await state()).camera;
+    const x = Math.round(width * .3), y = Math.round(height * .38);
+    if (touch) {
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type, dx = 0) => cdp.send('Input.dispatchTouchEvent', {type,
+        touchPoints: type === 'touchEnd' ? [] : [{id:1,x:x+dx,y}]});
+      await send('touchStart');
+      for (const step of [12, 32, 56]) await send('touchMove',step);
+      await send('touchEnd');
+    } else {
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+78,y,{steps:7});
+      await page.mouse.up();
+      await page.mouse.wheel(0,-130);
+      await wait(() => !window.observatory.getState().transitioning);
+      assert.ok((await state()).camera.radius < before.radius);
+    }
+    await hit('close-probe');
+    await wait(() => !window.observatory.getState().transitioning);
+    const after = await state();
+    assert.notEqual(after.camera.azimuth,before.azimuth);
+    assert.equal(after.cruise,false);
+    assert.deepEqual(after.shaderErrors,[]);
+    assert.deepEqual(errors,[]);
+    return {first,dimmer,final:0,manualControl:true};
+  } finally { await page.close(); }
+}
+
 async function verifyOcclusion() {
   const width=800,height=450,cases=[];
   for(const side of ['front','back'])for(const control of [false,true]){
@@ -149,7 +231,7 @@ try {
       await screenshot('ready');
 
       const layout = await page.evaluate(() => {
-        const ids = ['probe-button', 'settings-button', 'close-probe', 'probe-preset', 'probe-run', 'probe-reset', 'probe-speed', 'speed-button'];
+        const ids = ['probe-button', 'settings-button', 'close-probe', 'hide-probe', 'probe-run', 'probe-alternate', 'probe-data'];
         const boxes = Object.fromEntries(ids.map(id => {
           const { x, y, width, height } = document.getElementById(id).getBoundingClientRect();
           return [id, { x, y, width, height }];
@@ -158,20 +240,33 @@ try {
         const dock = document.querySelector('.dock').getBoundingClientRect();
         const content = document.querySelector('#probe-panel .panel-content');
         return {
-          boxes, panelBottom: panel.bottom, dockTop: dock.top,
+          boxes, panelBottom: panel.bottom, dockHidden: dock.height === 0, verticalOverflow: content.scrollHeight - content.clientHeight,
           horizontalOverflow: Math.max(document.documentElement.scrollWidth - innerWidth, content.scrollWidth - content.clientWidth),
         };
       });
+      assert.equal(layout.dockHidden, true);
+      assert.equal(layout.verticalOverflow, 0, 'The instant-play controls must fit without scrolling.');
+      assert.equal(layout.horizontalOverflow, 0);
+      assert.ok(layout.panelBottom <= height - 7.95);
+      assert.ok(await page.locator('#probe-inspector').isHidden());
+      assert.equal((await read()).probe.phase, 'ready', 'A paused clock must stay paused on entry');
+      await page.keyboard.press('Tab');
+      assert.ok(await page.locator('#probe-run').evaluate(el => el === document.activeElement && parseFloat(getComputedStyle(el).outlineWidth) >= 2));
+      await page.locator('#probe-data').click();
+      const advanced = await page.evaluate(() => Object.fromEntries(['probe-preset','probe-reset','probe-speed'].map(id => {
+        const { x, y, width, height } = document.getElementById(id).getBoundingClientRect();
+        return [id, { x, y, width, height }];
+      })));
+      Object.assign(layout.boxes, advanced);
       for (const [id, box] of Object.entries(layout.boxes)) {
         assert.ok(box.width >= 44 && box.height >= 44, `${name} ${id}: ${JSON.stringify(box)}`);
         assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 0.01 && box.y + box.height <= height + 0.01, `${name} ${id} viewport`);
       }
-      for (const [left, right] of [['probe-button', 'settings-button'], ['probe-run', 'probe-reset'], ['probe-reset', 'probe-speed']]) {
+      for (const [left, right] of [['probe-button', 'settings-button'], ['probe-run', 'probe-alternate'], ['probe-alternate', 'probe-data'], ['probe-preset', 'probe-reset'], ['probe-reset', 'probe-speed']]) {
         const a = layout.boxes[left], b = layout.boxes[right];
         assert.ok(b.x - a.x - a.width >= 7.95, `${name} ${left}–${right} gap`);
       }
-      assert.ok(layout.dockTop - layout.panelBottom >= 8);
-      assert.equal(layout.horizontalOverflow, 0);
+      await page.locator('#probe-data').focus();
       await page.keyboard.press('Tab');
       assert.ok(await page.locator('#probe-preset').evaluate(el => el === document.activeElement && parseFloat(getComputedStyle(el).outlineWidth) >= 2));
 
@@ -210,12 +305,20 @@ try {
       assert.ok(moving.radius > 1.5 && moving.tau > 0 && moving.redshift > 1.3);
       await frames();
       await screenshot('plunge');
+      // Closing also returns to the earlier camera. Compare the identical
+      // unobstructed pose at the same instant, not two different framings.
+      await page.locator('#hide-probe').click();
       const withTrail = await canvasOnly();
+      const baseline = await page.evaluate(() => {
+        const { time, camera, quality, canvas: [width, height] } = window.observatory.getState();
+        return window.observatory.renderAt({ time, camera, quality, width, height }).dataUrl;
+      });
+      const withoutTrail = Buffer.from(baseline.split(',')[1], 'base64');
+      await page.locator('#probe-button').click();
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('#probe-button').evaluate(el => el === document.activeElement), true);
-      const withoutTrail = await canvasOnly();
       const trail = pixelDiff(withoutTrail, withTrail);
-      assert.ok(trail.changed > 32, `${name} trail pixel difference ${trail.changed}`);
+      assert.ok(trail.changed > 32 && trail.changed < .1 * width * height, `${name} trail pixel difference ${trail.changed}`);
       await page.locator('#probe-button').click();
       assert.equal((await read()).probe.tau, moving.tau);
       await page.locator('#probe-run').click();
@@ -225,6 +328,9 @@ try {
       const zones = await page.evaluate(() => Array.from(new Set([...window.probeZones,window.observatory.getState().probe.zone])));
       assert.deepEqual(zones, ['outer', 'isco', 'photon', 'freeze', 'horizon']);
       assert.ok(end.radius === 1 && end.time > moving.time && end.redshift > 1e7);
+      await page.waitForFunction(() => document.querySelector('#probe-result').textContent.includes('看不到它穿过去'));
+      await screenshot('arrival');
+      await page.locator('#probe-data').click();
       await page.waitForFunction(() => document.querySelector('#probe-zone').textContent.includes('已抵达视界'));
       const chart = page.locator('.probe-figure');
       await chart.scrollIntoViewIfNeeded();
@@ -242,6 +348,7 @@ try {
       if(name==='desktop'){
         await page.evaluate(()=>window.observatory.setSpin(.94));
         await page.locator('#probe-button').click();
+        await page.locator('#probe-data').click();
         await page.locator('#probe-preset').selectOption('radial');
         const initial=(await read()).probe;
         await page.locator('#probe-run').click();
@@ -269,6 +376,12 @@ try {
     } finally {
       await context.close();
     }
+  }
+  for (const item of report) {
+    if (item.name !== 'desktop' && item.name !== 'phone') continue;
+    item.directPlay = await directPlay(item.name,item.width,item.height);
+    console.log(item.name,'one-tap flight',item.directPlay);
+    await writeFile(`${out}/report.json`,JSON.stringify(report,null,2));
   }
   const desktop=report.find(item=>item.name==='desktop');
   if(desktop){

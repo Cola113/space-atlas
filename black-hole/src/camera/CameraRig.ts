@@ -3,7 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export type ViewName = 'overview' | 'edge' | 'disk' | 'top';
 export interface CameraPose { radius: number; polar: number; azimuth: number; target: [number, number, number] }
-interface Flight { from: CameraPose; to: CameraPose; elapsed: number; duration: number }
+interface Flight {
+  from: CameraPose; to: CameraPose; elapsed: number; duration: number;
+  resumeCruise?: boolean;
+  crop?: { from: [number, number]; to: [number, number] };
+}
 
 export const MIN_RADIUS = 7;
 export const MAX_POLAR = Math.PI - .08;
@@ -29,6 +33,8 @@ export class CameraRig {
   cruising = false;
   view: ViewName | 'free' = 'overview';
   private flight: Flight | null = null;
+  private probeFramed = false;
+  private probeReturn?: { pose: CameraPose; view: ViewName | 'free'; cruise: boolean };
   private cruisePhase = 0;
   private cruiseBase: CameraPose | null = null;
   private zoomDestination: number | null = null;
@@ -67,6 +73,8 @@ export class CameraRig {
   };
 
   private stopFlight() {
+    if (this.flight?.crop) this.applyCrop(...this.flight.crop.to);
+    this.probeReturn = undefined;
     this.flight = null;
     this.cruising = false;
     this.cruiseBase = null;
@@ -106,6 +114,8 @@ export class CameraRig {
   }
 
   flyTo(destination: CameraPose, view: ViewName | 'free' = 'free', immediate = false) {
+    if (!this.probeFramed && this.camera.view?.enabled) this.applyCrop(0,0);
+    this.probeReturn = undefined;
     this.clearInertia();
     this.cruising = false;
     this.zoomDestination = null;
@@ -117,6 +127,63 @@ export class CameraRig {
     if (immediate) this.applyPose(to);
     this.view = view;
     this.onChange();
+  }
+
+  /** Move the optical centre to the free area next to the flight diagram.
+   * This is a presentation crop, not a new orbit pivot. Camera targets,
+   * captured frames, drag and shared observation links stay centred. */
+  private applyCrop(x: number, y: number) {
+    if (!x && !y) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(innerWidth, innerHeight, x, y, innerWidth, innerHeight);
+  }
+
+  private probeLayout() {
+    const portrait = matchMedia('(orientation: portrait) and (max-width: 980px)').matches;
+    const panel = document.getElementById('probe-panel')!.getBoundingClientRect();
+    const width = innerWidth - (portrait ? 0 : panel.width + 24);
+    const radius = portrait ? Math.max(22, innerHeight * 16.9 / width) :
+      Math.max(24, innerHeight * 20.4 / Math.max(160, width));
+    const pixels = innerHeight / (2 * radius * Math.tan(this.camera.fov * Math.PI / 360));
+    const x = portrait ? -1.7 * pixels : panel.width * .5 - 1.1 * pixels;
+    const y = portrait ? Math.max(48, Math.min(315, innerHeight * .45) / 2 - 33) : 0;
+    return { radius, x, y };
+  }
+
+  showProbeFrame(show: boolean, animate = false) {
+    if (!this.probeFramed) return;
+    const { x, y } = show ? this.probeLayout() : { x: 0, y: 0 };
+    if (animate && this.flight) {
+      const view = this.camera.view;
+      this.flight.crop = { from: view?.enabled ? [view.offsetX, view.offsetY] : [0, 0], to: [x, y] };
+    } else {
+      if (this.flight) this.flight.crop = undefined;
+      this.applyCrop(x, y);
+    }
+  }
+
+  get framingProbe() { return this.probeFramed; }
+
+  frameProbe(immediate = false) {
+    const origin = this.probeReturn ?? { pose: this.pose(), view: this.view, cruise: this.cruising };
+    const { radius } = this.probeLayout();
+    this.flyTo({ radius, polar: 1.025, azimuth: .98, target: [0,0,0] }, 'free', immediate);
+    if (this.flight) this.flight.duration = 1.1;
+    this.probeReturn = origin;
+    this.probeFramed = true;
+    this.showProbeFrame(true, true);
+  }
+
+  releaseProbe(immediate = false) {
+    const origin = this.probeReturn;
+    if (origin) {
+      this.flyTo(origin.pose, origin.view, immediate);
+      if (this.flight) {
+        this.flight.duration = .95;
+        this.flight.resumeCruise = origin.cruise;
+      } else if (origin.cruise) this.toggleCruise();
+    }
+    this.showProbeFrame(false, Boolean(origin));
+    this.probeFramed = false;
   }
 
   revealSector(radius: number, angle: number, origin: CameraPose, fromAbove: boolean) {
@@ -146,6 +213,8 @@ export class CameraRig {
   }
 
   toggleCruise() {
+    if (!this.probeFramed && this.camera.view?.enabled) this.applyCrop(0,0);
+    this.probeReturn = undefined;
     if (this.cruising) { this.takeOver(); return; }
     this.clearInertia();
     this.flight = null;
@@ -162,6 +231,10 @@ export class CameraRig {
       const flight = this.flight;
       flight.elapsed = Math.min(flight.duration, flight.elapsed + dt);
       const t = smooth(flight.elapsed / flight.duration);
+      if (flight.crop) {
+        const { from, to } = flight.crop;
+        this.applyCrop(MathUtils.lerp(from[0], to[0], t), MathUtils.lerp(from[1], to[1], t));
+      }
       spherical.set(
         Math.exp(MathUtils.lerp(Math.log(flight.from.radius), Math.log(flight.to.radius), t)),
         MathUtils.lerp(flight.from.polar, flight.to.polar, t),
@@ -174,7 +247,10 @@ export class CameraRig {
       );
       this.camera.position.setFromSpherical(spherical).add(this.controls.target);
       this.camera.lookAt(this.controls.target);
-      if (flight.elapsed >= flight.duration) this.flight = null;
+      if (flight.elapsed >= flight.duration) {
+        this.flight = null;
+        if (flight.resumeCruise) this.toggleCruise();
+      }
     } else if (this.cruising && this.cruiseBase) {
       if (!paused) this.cruisePhase += dt;
       const p = this.cruisePhase;
@@ -208,10 +284,15 @@ export class CameraRig {
   }
 
   resize(width: number, height: number) {
+    const changed = this.camera.aspect !== width / height;
     const oldPortrait = this.camera.aspect < 0.8;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    if (!this.interacted && this.view === 'overview' && oldPortrait !== (width / height < 0.8)) this.goTo('overview');
+    if (changed && this.probeFramed && !document.getElementById('probe-panel')!.hidden) {
+      if (this.probeReturn) this.frameProbe(true);
+      else this.showProbeFrame(true);
+    }
+    else if (!this.interacted && this.view === 'overview' && oldPortrait !== (width / height < 0.8)) this.goTo('overview');
   }
 
   get transitioning() { return this.flight !== null || this.zoomDestination !== null; }

@@ -1,3 +1,4 @@
+import { drawFlight } from './FlightDiagram';
 import { massUnits, type MassScale } from '../simulation/kerr';
 import { MODEL } from '../simulation/model';
 import { PROBE_PRESETS, type ProbeFlight, type ProbeReading, type ProbeZone } from '../simulation/Probe';
@@ -10,14 +11,26 @@ const zones: Record<ProbeZone, string> = {
 };
 
 export const probeContent = `
-  <div class="probe-controls">
-    <label for="probe-preset">轨道预设</label>
-    <select id="probe-preset">${Object.entries(PROBE_PRESETS).map(([id, preset]) => `<option value="${id}">${preset.label}</option>`).join('')}</select>
-    <div class="probe-actions">
-      <button id="probe-run" class="primary-button">释放探针</button>
-      <button id="probe-reset" class="icon-button">重置轨迹</button>
-      <button id="probe-speed" class="speed-button" aria-label="时间倍速，当前 1 倍">1×</button>
+  <section id="probe-story">
+    <div class="probe-window">
+      <canvas id="probe-diagram" width="680" height="272" aria-hidden="true"></canvas>
+      <span id="probe-caption">飞船放大示意</span><span id="probe-boundary">黑洞边界</span>
     </div>
+    <div class="probe-answer">
+      <div class="probe-receiver" aria-hidden="true"><i id="probe-lamp"></i>远处看</div>
+      <p id="probe-result" role="status"></p>
+    </div>
+  </section>
+  <div class="probe-actions">
+    <button id="probe-run" class="primary-button">让飞船出发</button>
+    <button id="probe-alternate" class="icon-button">换成绕着飞</button>
+    <button id="probe-data" class="icon-button" aria-controls="probe-inspector" aria-expanded="false">看数据</button>
+  </div>
+  <section id="probe-inspector" hidden>
+  <div class="probe-controls">
+    <select aria-label="轨道预设" id="probe-preset">${Object.entries(PROBE_PRESETS).map(([id, preset]) => `<option value="${id}">${preset.label}</option>`).join('')}</select>
+    <button id="probe-reset" class="icon-button">重置</button>
+    <button id="probe-speed" class="speed-button" aria-label="时间倍速，当前 1 倍">1×</button>
   </div>
   <p class="probe-status"><span class="live-dot" aria-hidden="true"></span><span id="probe-zone" role="status">等待释放</span></p>
   <dl class="probe-readings">
@@ -45,7 +58,8 @@ export const probeContent = `
       <circle class="probe-dilation-key" id="probe-dilation-dot" r="2.5"/>
     </svg>
   </figure>
-  <p class="probe-note">真空类时测地线。忽略盘面阻力与光行时差。红移采用向外传播的零角动量光线远场值。信标与尾迹沿弯曲光线采样，盘层吸收为近似。</p>
+  <p class="probe-note">真空类时测地线。忽略盘面阻力与光行时差。红移采用向外传播的零角动量光线远场值。飞船图标、信标和尾迹沿弯曲光线采样，盘层吸收为近似。飞船已放大，用蓝色标记信号，亮度经过压缩，不模拟实际接收的颜色。小窗示意离边界的距离，圆轨模式示意绕行角度，不是实拍。</p>
+  </section>
 `;
 
 const display = (value: number, decimals = 3) => value >= 10000 || (value > 0 && value < 10 ** -decimals)
@@ -53,11 +67,54 @@ const display = (value: number, decimals = 3) => value >= 10000 || (value > 0 &&
 
 export class ProbePanel {
   private lastReading?: ProbeReading;
+  private lastData?: ProbeReading;
+  private readonly diagram: HTMLCanvasElement;
+  private readonly inspector: HTMLElement;
   private lastPhase = '';
   private speed = 0;
   private mass: MassScale = 'geometric';
 
-  constructor(private readonly element: HTMLElement) {}
+  constructor(private readonly element: HTMLElement) {
+    this.diagram = element.querySelector('#probe-diagram')!;
+    this.inspector = element.querySelector('#probe-inspector')!;
+  }
+
+  get showingStory() { return this.inspector.hidden; }
+
+  toggleData(show = this.inspector.hidden) {
+    this.inspector.hidden = !show;
+    this.element.querySelector<HTMLElement>('#probe-story')!.hidden = show;
+    this.element.querySelector('#probe-data')!.setAttribute('aria-expanded', String(show));
+    this.set('#probe-data', show ? '看飞船' : '看数据');
+    this.element.querySelector('.panel-content')!.scrollTop = 0;
+    this.lastReading = undefined;
+    this.lastData = undefined;
+  }
+
+  private story(flight: ProbeFlight, phase: string) {
+    const orbit = flight.preset === 'isco';
+    const reading = flight.current;
+    const arrived = phase === 'arrived';
+    this.set('#probe-title', orbit ? '绕着黑洞飞会怎样？' : flight.preset === 'spiral' ? '飞船会掉进去吗？' : '飞船掉进黑洞会怎样？');
+    this.set('#probe-run', phase === 'ready' ? '让飞船出发' : phase === 'running' ? '暂停飞船' :
+      arrived ? '再飞一次' : '继续飞');
+    this.set('#probe-alternate', orbit ? '让它掉下去' : '换成绕着飞');
+    const result = phase === 'ready' ? orbit ? '让飞船沿着圆形轨道出发，看看它会不会落下去。' : '飞船上的蓝灯亮着。掉下去后，还看得见吗？' :
+      orbit ? '飞船一直绕着黑洞转，没有掉下去。' :
+      arrived ? '飞船到了黑洞边界。我们永远看不到它穿过去。' :
+      reading.radialVelocity > .00001 ? '飞船转了个弯，又离黑洞远了。' :
+      reading.zone === 'freeze' || reading.zone === 'photon' ? '快到边界了。远处几乎看不见蓝灯了。' :
+      reading.radius < 5.4 ? '船上的灯还亮着，我们看到的光却越来越暗。' :
+      '飞船正靠近黑洞。注意看它的蓝灯。';
+    this.set('#probe-result', result);
+    this.set('#probe-caption', orbit ? '绕行示意' : '距离示意 · 飞船已放大');
+    this.element.querySelector<HTMLElement>('#probe-boundary')!.hidden = orbit;
+    // Fourth-root tone map of g⁴, not a second independent clock or a
+    // simulated arrival time. Keep a dark socket when the signal vanishes.
+    const signal = arrived ? 0 : Math.min(1, Math.pow(reading.brightness, .25));
+    this.element.querySelector<HTMLElement>('#probe-lamp')!.style.setProperty('--lamp', signal.toFixed(3));
+    if (this.inspector.hidden) drawFlight(this.diagram, flight);
+  }
 
   private set(selector: string, value: string) {
     const element = this.element.querySelector(selector)!;
@@ -73,12 +130,15 @@ export class ProbePanel {
     const current = flight.current;
     const phase = clockPaused && flight.phase === 'running' ? 'clock-paused' : flight.phase;
     if (this.lastReading === current && this.lastPhase === phase && this.mass === mass) return;
+    const updateData = this.lastData !== current || this.mass !== mass || this.lastPhase !== phase;
     this.mass = mass;
     this.lastReading = current;
     this.lastPhase = phase;
     const selector = this.element.querySelector<HTMLSelectElement>('#probe-preset')!;
     if (selector.value !== flight.preset) selector.value = flight.preset;
-    this.set('#probe-run', ({ ready: '释放探针', paused: '继续探针', running: '暂停探针', arrived: '重新释放', 'clock-paused': '恢复时间' })[phase]);
+    this.story(flight, phase);
+    if (this.inspector.hidden || !updateData) return;
+    this.lastData = current;
     const status = phase === 'ready' ? '等待释放' : zones[current.zone];
     this.set('#probe-zone', phase === 'paused' || phase === 'clock-paused' ? `${status} · 已暂停` : status);
     const unit = massUnits(mass);

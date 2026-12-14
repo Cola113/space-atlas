@@ -8,6 +8,8 @@ uniform vec2 uPickNdc;
 uniform vec2 uPixelNdc;
 uniform int uProbeCount;
 uniform vec4 uProbe[24];
+uniform vec4 uScout;
+uniform sampler2D uScoutMap;
 
 struct RayResult {
   vec3 diskLight;
@@ -60,8 +62,21 @@ void equator(inout RayResult hit, float r, float phi, float normal, float energy
   // their intersection and all foreground extinction/capture in depth order.
   if (uPick == 0 && uProbeCount > 0) {
     vec2 point = r * vec2(cos(phi), sin(phi));
+    // The enlarged hull is sampled at the same geodesic intersections as
+    // its lamp. It cannot cover foreground disk crossings or the far shadow.
     vec3 glow = vec3(.015,.62,1.) * probeGlow(point);
+    vec2 rel = point - uProbe[min(uProbeCount, 24) - 1].xy;
+    float coverage = 0.;
+    if (uScout.z > .008 && dot(rel, rel) < 1.6 * uScout.z * uScout.z) {
+      vec2 uv = .5 + .5 * vec2(dot(rel, uScout.xy), dot(rel, vec2(-uScout.y, uScout.x))) / uScout.z;
+      if (all(lessThan(abs(uv - .5), vec2(.5)))) {
+        vec4 hull = textureLod(uScoutMap, uv, max(0., log2(48. * length(uEye) * uPixelNdc.y / uScout.z)));
+        coverage = hull.a * smoothstep(.02, .46, uScout.w);
+        glow = mix(glow, hull.rgb * (2.1 * uScout.w) + .30 * glow, coverage);
+      }
+    }
     hit.probeLight += hit.transmittance * (1. - disk.a * .53) * glow;
+    hit.transmittance *= 1. - coverage;
   }
   if (disk.a <= .001) return;
   if (hit.structure < .5 && disk.a > .12) {

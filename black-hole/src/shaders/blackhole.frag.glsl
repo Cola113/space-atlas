@@ -1,12 +1,14 @@
 in vec2 vUv;
 out vec4 outColor;
 uniform float uDiskFill;
+uniform vec2 uFilmShift;
 
 /*__DISK__*/
 /*__STARS__*/
 /*__GEODESIC__*/
 
 vec3 cameraRay(vec2 ndc) {
+  ndc += uFilmShift;
   return normalize(uCameraBasis*vec3(ndc.x*uAspect*uTanHalfFov,ndc.y*uTanHalfFov,-1.));
 }
 vec3 radiance(RayResult ray, float footprint) {

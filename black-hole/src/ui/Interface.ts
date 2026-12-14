@@ -1,4 +1,4 @@
-import { createIcons, Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Link2, Minus, Orbit, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X } from 'lucide';
+import { createIcons, Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Link2, Minus, Orbit, Pause, Play, Plus, Rocket, RotateCcw, SlidersHorizontal, X } from 'lucide';
 import { AU_KM, massUnits, SPIN_PRESETS, type MassScale, type kerrRadii } from '../simulation/kerr';
 import type { Appearance } from '../simulation/model';
 import type { QualityMode } from '../quality/Quality';
@@ -6,7 +6,7 @@ import type { ViewName } from '../camera/CameraRig';
 import type { ProbeFlight, ProbePreset } from '../simulation/Probe';
 import { ProbePanel, probeContent } from './ProbePanel';
 
-const icons = { Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Link2, Minus, Orbit, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X };
+const icons = { Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Link2, Minus, Orbit, Pause, Play, Plus, Rocket, RotateCcw, SlidersHorizontal, X };
 const icon = (name: string) => `<i data-lucide="${name}" aria-hidden="true"></i>`;
 const button = (id: string, glyph: string, label: string, extra = '') => `<button id="${id}" class="icon-button" aria-label="${label}" ${extra}>${icon(glyph)}<span>${label}</span></button>`;
 
@@ -25,7 +25,9 @@ export interface UIActions {
   share: () => void;
   mass: (scale: MassScale) => void;
   guides: (enabled: boolean) => void;
-  probeEnabled: (enabled: boolean) => void;
+  probeEnabled: (enabled: boolean, launch?: boolean) => void;
+  probeRefresh: () => void;
+  probeCollapsed: () => void;
   probeRun: () => void;
   probeReset: (preset?: ProbePreset) => void;
 }
@@ -49,7 +51,7 @@ export class ObservatoryUI {
         <div id="scene-navigation"></div>
         <div class="top-actions">
           ${button('spin-button','gauge','自旋','aria-expanded="false" aria-controls="spin-panel"')}
-          ${button('probe-button','orbit','自由落体探针','aria-expanded="false" aria-controls="probe-panel"')}
+          ${button('probe-button','rocket','飞船掉进黑洞会怎样？','aria-expanded="false" aria-controls="probe-panel"')}
           ${button('settings-button','sliders-horizontal','观测设置','aria-expanded="false" aria-controls="settings-panel"')}
         </div>
       </header>
@@ -86,9 +88,9 @@ export class ObservatoryUI {
         </div>
       </section>
       <aside id="probe-panel" class="side-panel" role="dialog" aria-labelledby="probe-title" hidden>
-        <div class="panel-header"><h1 id="probe-title">自由落体探针</h1>
-          ${button('hide-probe','minus','收起','title="收起面板，保留探针"')}
-          ${button('close-probe','x','关闭探针')}</div>
+        <div class="panel-header"><h1 id="probe-title">飞船掉进黑洞会怎样？</h1>
+          ${button('hide-probe','minus','收起','title="收起面板，保留飞船"')}
+          ${button('close-probe','x','关闭飞船实验','title="关闭飞船实验"')}</div>
         <div class="panel-content">${probeContent}</div>
       </aside>
       <aside id="settings-panel" class="side-panel" role="dialog" aria-labelledby="settings-title" hidden>
@@ -152,6 +154,13 @@ export class ObservatoryUI {
     on('spin-button', () => this.togglePanel('spin'));
     on('close-spin', () => this.closePanel());
     on('probe-run', actions.probeRun);
+    on('probe-data', () => { this.probe.toggleData(); actions.probeRefresh(); });
+    on('probe-alternate', () => {
+      const preset = document.querySelector<HTMLSelectElement>('#probe-preset')!.value;
+      this.probe.toggleData(false);
+      actions.probeReset(preset === 'isco' ? 'radial' : 'isco');
+      actions.probeRun();
+    });
     on('probe-reset', () => actions.probeReset());
     on('share-button', actions.share);
     const spin = document.querySelector<HTMLInputElement>('#spin')!;
@@ -263,6 +272,7 @@ export class ObservatoryUI {
   }
 
   get canSelect() { return !this.activePanel; }
+  get probeInterval() { return this.activePanel === 'probe' && this.probe.showingStory ? 30 : 100; }
 
   markSector(fromAbove: boolean, far: boolean, secondary: boolean) {
     document.getElementById('sector-strip')!.hidden = false;
@@ -291,7 +301,7 @@ export class ObservatoryUI {
     // must still work while a slider, select, or capture time has focus.
     if (key === 'tab' && this.activePanel) {
       const panel = document.getElementById(`${this.activePanel}-panel`)!;
-      const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled),a,input:not(:disabled),select:not(:disabled)'));
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled),a,input:not(:disabled),select:not(:disabled)')).filter(el => el.getClientRects().length > 0);
       const first = focusable[0], last = focusable[focusable.length-1];
       if (event.shiftKey && document.activeElement === first) { last.focus(); event.preventDefault(); }
       else if (!event.shiftKey && document.activeElement === last) { first.focus(); event.preventDefault(); }
@@ -318,7 +328,11 @@ export class ObservatoryUI {
       panel.hidden = false;
       document.querySelector<HTMLElement>('.zoom-control')!.hidden = true;
       document.getElementById(`${name}-button`)!.setAttribute('aria-expanded','true');
-      if (name === 'probe') this.actions.probeEnabled(true);
+      if (name === 'probe') {
+        this.root.classList.add('has-probe');
+        this.probe.toggleData(false);
+        this.actions.probeEnabled(true, focus);
+      }
       if (name === 'spin') this.root.classList.add('has-spin');
       if (focus) panel.querySelector<HTMLElement>(name === 'spin' ? '#quick-spin' : name === 'probe' ? '#close-probe' : 'button')?.focus();
     }
@@ -336,7 +350,11 @@ export class ObservatoryUI {
       this.root.classList.remove('spin-peek');
       document.getElementById('spin-meter')!.hidden = true;
     }
-    if (name === 'probe' && !keepProbe) this.actions.probeEnabled(false);
+    if (name === 'probe') {
+      this.root.classList.remove('has-probe');
+      if (keepProbe) this.actions.probeCollapsed();
+      else this.actions.probeEnabled(false);
+    }
     document.querySelector<HTMLElement>('.zoom-control')!.hidden = false;
     if (focus && name === 'science') {
       this.togglePanel('settings');
@@ -348,7 +366,7 @@ export class ObservatoryUI {
     const active = probe.enabled && this.activePanel !== 'probe';
     const button = document.getElementById('probe-button')!;
     button.classList.toggle('probe-visible', active);
-    button.setAttribute('aria-label', active ? '探针已显示，展开控制' : '自由落体探针');
+    button.setAttribute('aria-label', active ? '飞船已显示，展开控制' : '飞船掉进黑洞会怎样？');
     if (this.activePanel === 'probe') this.probe.sync(probe, clockPaused, speed, mass);
   }
 
