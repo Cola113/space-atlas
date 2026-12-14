@@ -26,6 +26,7 @@ export interface UIActions {
   share: () => void;
   mass: (scale: MassScale) => void;
   guides: (enabled: boolean) => void;
+  skyMotion: (enabled: boolean) => void;
   probeEnabled: (enabled: boolean, launch?: boolean) => void;
   probeRefresh: () => void;
   probeCollapsed: () => void;
@@ -112,7 +113,8 @@ export class ObservatoryUI {
           <label class="slider-label" for="bloom">辉光 <output id="bloom-value">0.36</output></label><input id="bloom" data-appearance="bloom" type="range" min="0" max="0.7" step="0.01" value="0.36" />
           <label class="slider-label" for="diskIntensity">盘面亮度 <output id="diskIntensity-value">1.00</output></label><input id="diskIntensity" data-appearance="diskIntensity" type="range" min="0.3" max="2" step="0.05" value="1" />
           <label class="slider-label" for="stars">星光 <output id="stars-value">1.00</output></label><input id="stars" data-appearance="stars" type="range" min="0" max="2" step="0.05" value="1" />
-          <p class="field-note">这些控制调节显示效果，不改变黑洞的物理结构。</p>
+          <label class="select-row" for="sky-motion">背景星空<select id="sky-motion"><option value="drift">远近漂移</option><option value="fixed">固定星空</option></select></label>
+          <p class="field-note">星空漂移是加速示意，不改变黑洞的物理结构。</p>
           <div class="section-label">画质与运行</div>
           <label class="select-row" for="quality">画质<select id="quality"><option value="auto">自动适配</option><option value="low">节能</option><option value="medium">均衡</option><option value="high">精细</option><option value="ultra">极致</option></select></label>
           <div class="metrics"><div><span id="fps-value">—</span><small>帧 / 秒</small></div><div><span id="distance-value">27.0</span><small>距离 / Rₛ</small></div><div><span id="quality-value">精细</span><small>当前画质</small></div></div>
@@ -139,6 +141,7 @@ export class ObservatoryUI {
           <h2>阴影与观察者</h2><p>Rₛ = 2GM/c²。光线在观察者局部正交标架中发出，Kerr 采用零角动量观察者 ZAMO。该观察者相对于远方坐标随局部时空旋转。细临界轮廓是真空捕获边界，发光盘可覆盖部分阴影。</p>
           <h2>吸积盘与光子环</h2><p>四阶 Runge–Kutta 沿弯曲光线寻找盘面交点。圆轨道频移来自光子与局部四速度的内积，亮度按 g⁴ 变换。零扭矩温度曲线采用 Page–Thorne 辐射通量，色度由 Planck 光谱经 CIE 近似计算。</p>
           <h2>亮弧从哪里来？</h2><p>点一下盘面，青色会标出光线经过的区域。引力让我们能看见黑洞背后的盘面，有时同一处会出现多个像。标记固定在盘面坐标上，并不跟着气体转动。</p>
+          <h2>为什么星光会变成弧？</h2><p>黑洞会弯曲远方传来的光。关掉巡游，留意蓝紫色星云里的亮星，向黑洞靠近的星像会被拉长。背景是合成星野，远近漂移经过加速，并非实测的恒星运动。</p>
           <h2>显示与物理标尺</h2><p>画面是理想度规模拟，不是实拍。有限厚度用局部半透层近似，亮斑按轨道角速度差拉伸、消散。温标、流动速度、亮度、辉光和合成星野为展示而调整，不是流体模拟。未计盘面阻力和光行时差。质量预设只换算单位。</p>
           <div class="source-links"><span class="section-label">科学参考</span><a href="https://www.nasa.gov/universe/nasa-visualization-shows-a-black-holes-warped-world/" target="_blank" rel="noopener noreferrer">NASA · 黑洞的扭曲世界 ↗</a><a href="https://arxiv.org/abs/2010.08735" target="_blank" rel="noopener noreferrer">Bruneton (2020) · 非旋转黑洞实时渲染 ↗</a><a href="https://arxiv.org/abs/1910.02957" target="_blank" rel="noopener noreferrer">Narayan 等 (2019) · 黑洞阴影 ↗</a></div>
         </div>
@@ -171,6 +174,8 @@ export class ObservatoryUI {
     this.bindSpinControls(spin);
     const preset = document.querySelector<HTMLSelectElement>('#spin-preset')!;
     preset.addEventListener('change', () => actions.appearance('spin', Number(preset.value)), { signal: this.events.signal });
+    const sky = document.querySelector<HTMLSelectElement>('#sky-motion')!;
+    sky.addEventListener('change', () => actions.skyMotion(sky.value==='drift'), { signal: this.events.signal });
     const scale = document.querySelector<HTMLSelectElement>('#mass-scale')!;
     scale.addEventListener('change', () => actions.mass(scale.value as MassScale), { signal: this.events.signal });
     on('science-guides', () => {

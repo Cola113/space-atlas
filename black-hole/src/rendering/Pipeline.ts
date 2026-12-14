@@ -19,12 +19,14 @@ import { blackbodyColors, TEMPERATURE_SAMPLES } from '../simulation/blackbody';
 import { type Appearance, timePhases } from '../simulation/model';
 import { detectCapabilities, PROFILES, type QualityName } from '../quality/Quality';
 import { ProbeOverlay } from './ProbeOverlay';
+import { SkyMotion } from '../simulation/SkyMotion';
 import type { ProbeFlight } from '../simulation/Probe';
 
 export interface PickResult { structure: 'sky' | 'shadow' | 'disk' | 'lensed-disk'; radius: number; angle: number }
 
 export class RenderPipeline {
   readonly renderer: WebGLRenderer;
+  readonly sky = new SkyMotion();
   readonly capabilities;
   readonly shaderErrors: string[] = [];
   private readonly scene = new Scene();
@@ -97,6 +99,7 @@ export class RenderPipeline {
         uPixelNdc: { value: new Vector2() },
         uFlow: { value: 0 }, uPulse: { value: 0 }, uDiskIntensity: { value: 1 },
         uStars: { value: null }, uStarIntensity: { value: 1 }, uStarLod: { value: 0 },
+        uSkyOffset: { value: new Vector3() },
       },
     };
     this.holes = [
@@ -184,6 +187,9 @@ export class RenderPipeline {
     const phases = timePhases(time);
     u.uFlow.value = phases.flow;
     u.uPulse.value = phases.pulse;
+    // A closed illustrative path relative to the synthetic sky shells.
+    // Do not move the actual observer, disk, or pick rays.
+    this.sky.offset(time,u.uSkyOffset.value);
     const spin = clampSpin(appearance.spin);
     if (spin !== this.boundSpin) {
       this.boundSpin = spin;

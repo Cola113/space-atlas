@@ -77,6 +77,7 @@ export class Observatory {
       },
       mass: value => { this.mass = value; this.syncUI(); },
       guides: value => { this.guides = value; this.invalidate(); },
+      skyMotion: moving => { this.pipeline.sky.set(moving,this.clock.time); this.invalidate(); },
       capture: specified => this.download(specified),
       share: () => void this.shareObservation(),
       probeEnabled: (enabled, userOpened) => {
@@ -357,6 +358,7 @@ export class Observatory {
       qualityHistory: [...this.quality.history], appearance: { ...this.appearance }, mass: this.mass, guides: this.guides,
       sector: this.sector ? { ...this.sector.hit, reversed: this.sector.reversed } : null,
       displaySpin: this.displaySpin, comparing: this.comparing,
+      sky: this.pipeline.sky.state(this.clock.time),
       probe: { ...this.probe.current, enabled: this.probe.enabled, preset: this.probe.preset, phase: this.probe.phase }, ...this.pipeline.info() };
   }
 
@@ -385,6 +387,11 @@ export class Observatory {
         input.value = String(this.appearance[key]);
         document.getElementById(`${key}-value`)!.textContent = this.appearance[key].toFixed(2);
       }
+    }
+    const sky = saved.sky as { moving?: unknown; seconds?: unknown } | undefined;
+    if (typeof sky?.moving === 'boolean' && typeof sky.seconds === 'number' && Number.isFinite(sky.seconds)) {
+      this.pipeline.sky.set(sky.moving,this.clock.time,sky.seconds);
+      document.querySelector<HTMLSelectElement>('#sky-motion')!.value = sky.moving ? 'drift' : 'fixed';
     }
     const pose = saved.camera as CameraPose | undefined;
     if (pose && [pose.radius,pose.polar,pose.azimuth].every(Number.isFinite) && Array.isArray(pose.target) && pose.target.length === 3 && pose.target.every(n => Number.isFinite(n) && Math.abs(n) < 10)) {
