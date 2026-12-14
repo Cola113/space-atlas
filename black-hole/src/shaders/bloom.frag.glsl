@@ -17,6 +17,10 @@ void main() {
     float excess=max(0.,brightness-uThreshold);
     result*=excess/max(.08,brightness);
   }
+#ifdef DISK_SCATTER
+  if(uUpsample) result=mix(result,texture(uCoarser,vUv).rgb,.78);
+#else
   if(uUpsample) result=result*.58+texture(uCoarser,vUv).rgb*.42;
+#endif
   outColor=vec4(result,1.);
 }

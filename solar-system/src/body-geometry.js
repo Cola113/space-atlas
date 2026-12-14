@@ -123,6 +123,27 @@ export function createBodyGeometry(body, sphere) {
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(positions.length / 3 * 2), 2));
     geometry.computeVertexNormals();
+    if (body.plateMesh.uvU16) {
+      // The two polar projections have separate UV islands, one per lobe.
+      const bytes = Uint8Array.from(atob(body.plateMesh.uvU16), c => c.charCodeAt(0));
+      const view = new DataView(bytes.buffer);
+      const uv = geometry.attributes.uv.array;
+      for (let i = 0; i < uv.length; i++) uv[i] = view.getUint16(2 * i, true) / 65535;
+    } else if (body.id === 'eros') {
+      // The DSK has no colour product. Use cylindrical longitude about the long
+      // axis for the illustrative grain. Unwrap each triangle across the seam
+      // *after* calculating shared vertex normals on the measured mesh.
+      const unwrapped = geometry.toNonIndexed();
+      geometry.dispose();
+      const { position: points, uv } = unwrapped.attributes;
+      for (let i = 0; i < points.count; i += 3) {
+        const longitudes = [i, i + 1, i + 2].map(k => .5 + Math.atan2(points.getZ(k), points.getY(k)) / (2 * Math.PI));
+        const seam = Math.max(...longitudes) - Math.min(...longitudes) > .5;
+        longitudes.forEach((u, j) => uv.setXY(i + j, seam && u < .5 ? u + 1 : u, .5 + .5 * points.getX(i + j)));
+      }
+      unwrapped.computeBoundingSphere();
+      return unwrapped;
+    }
     geometry.computeBoundingSphere();
     return geometry;
   }

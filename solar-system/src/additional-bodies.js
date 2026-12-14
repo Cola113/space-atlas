@@ -1,3 +1,4 @@
+import { frontierBodies } from './frontier-bodies.js';
 import { resolvePhysicalFacts } from './catalog-facts.js';
 import { physicalDefinitions } from './physics/definitions.js';
 import { bodyModels } from './body-models.js';
@@ -22,6 +23,7 @@ const artisticTextures = new Set([
 ]);
 
 export const additionalBodies = [
+  ...frontierBodies,
   {
     ...rock, id:'bennu', name:'本努', english:'BENNU', category:'近地小行星',
     color:'#656561', baseTexture:'bennu-grey.webp', radius:.12, orbit:19.6, crossingOrbit:true,

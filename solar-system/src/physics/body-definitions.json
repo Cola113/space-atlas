@@ -219,6 +219,58 @@
     "bennu-orbit-reference": {
       "url": "https://ssd.jpl.nasa.gov/horizons/",
       "reference": "JPL Bennu flight-project reference orbit, osculating epoch 2011-01-01 TDB"
+    },
+    "daphnis-sat393": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat393_daphnis.bsp",
+      "retrieved": "2026-12-14"
+    },
+    "daphnis-nasa": {
+      "url": "https://science.nasa.gov/saturn/moons/daphnis/",
+      "retrieved": "2026-12-14"
+    },
+    "nep098-inner": {
+      "url": "https://ssd.jpl.nasa.gov/sats/ephem/",
+      "retrieved": "2026-12-14"
+    },
+    "horizons-visitors": {
+      "url": "https://ssd.jpl.nasa.gov/horizons/",
+      "retrieved": "2026-12-14"
+    },
+    "arrokoth-porter": {
+      "url": "https://pds.nasa.gov/ds-view/pds/viewCollection.jsp?identifier=urn:nasa:pds:nh_derived:arrokoth_shapemodel_porter2024",
+      "retrieved": "2026-12-14"
+    },
+    "arrokoth-size": {
+      "url": "https://ntrs.nasa.gov/citations/20210022229",
+      "retrieved": "2026-12-14"
+    },
+    "phaethon-radar": {
+      "url": "https://echo.jpl.nasa.gov/asteroids/taylor.etal.2019.phaethon.pdf",
+      "retrieved": "2026-12-14"
+    },
+    "kamo-spectrum": {
+      "url": "https://www.nature.com/articles/s43247-021-00303-7",
+      "retrieved": "2026-12-14"
+    },
+    "halley-complex": {
+      "url": "https://ntrs.nasa.gov/citations/19900003138",
+      "retrieved": "2026-12-14"
+    },
+    "eros-sbdb": {
+      "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=433&phys-par=1",
+      "retrieved": "2026-12-14"
+    },
+    "kamo-sbdb": {
+      "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=469219&phys-par=1",
+      "retrieved": "2026-12-14"
+    },
+    "halley-sbdb": {
+      "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=1P&phys-par=1",
+      "retrieved": "2026-12-14"
+    },
+    "phaethon-sbdb": {
+      "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=3200&phys-par=1",
+      "retrieved": "2026-12-14"
     }
   },
   "bodies": {
@@ -3551,6 +3603,387 @@
         "source": "comet-cheops-pck",
         "epochTdbJd": 2451545,
         "validity": "Cheops 参考框架系数来自 2014 年 8—9 月资料；用于 11 月落地场景时为外推，未模拟后续出气引起的转速变化。"
+      }
+    },
+    "daphnis": {
+      "name": "土卫三十五",
+      "parent": "saturn",
+      "radius": {
+        "value": 3.8,
+        "unit": "km",
+        "type": "adopted",
+        "label": "平均半径",
+        "source": "daphnis-nasa",
+        "epoch": null,
+        "validity": "NASA Cassini 目录值；形状按 PCK 三轴。",
+        "estimated": false,
+        "semiAxesKm": [
+          4.6,
+          4.5,
+          2.8
+        ],
+        "semiAxesSource": "pck",
+        "semiAxesNote": "PCK00011 给出的体固三轴；表面微观起伏为示意。"
+      },
+      "orbit": {
+        "provider": "equinoctial",
+        "center": "parent",
+        "source": "satellite-elements",
+        "stateSource": "daphnis-sat393",
+        "a": {
+          "value": 136500,
+          "unit": "km"
+        },
+        "periodDays": 0.59408,
+        "periodType": "JPL mean period",
+        "periodSource": "satellite-elements",
+        "periodValidity": "JPL 平均轨道表摘要，不是瞬时轨道。",
+        "epochTdbJd": 2451545,
+        "periodEpochTdbJd": 2451545,
+        "referencePlane": "Laplace",
+        "validity": "旧版 SAT393 分段轨道，不用于精确预报。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "source": "daphnis-sat393",
+        "periodDays": 0.59408,
+        "epochTdbJd": 2451545,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "raDegrees": 40.585,
+          "decDegrees": 83.536,
+          "assumed": true
+        },
+        "validity": "采用轨道平均周期的同步旋转示意；零经线未经测定。"
+      }
+    },
+    "naiad": {
+      "name": "海卫三",
+      "parent": "neptune",
+      "radius": {
+        "value": 29,
+        "unit": "km",
+        "type": "adopted",
+        "label": "平均半径",
+        "source": "pck",
+        "epoch": null,
+        "validity": "PCK00011 采用平均半径；不规则起伏为示意。",
+        "estimated": false
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "parent",
+        "source": "satellite-elements",
+        "stateSource": "nep098-inner",
+        "a": {
+          "value": 48300,
+          "unit": "km"
+        },
+        "periodDays": 0.2951,
+        "periodType": "JPL mean period",
+        "periodSource": "satellite-elements",
+        "periodValidity": "JPL 平均轨道表摘要，不是瞬时轨道。",
+        "epochTdbJd": 2451545,
+        "periodEpochTdbJd": 2451545,
+        "referencePlane": "equatorial",
+        "validity": "2020—2035 年采用 NEP098，范围外按边界二体外推，不能预测交会。"
+      },
+      "rotation": {
+        "provider": "iau-pck",
+        "coefficients": "naiad",
+        "source": "pck",
+        "epochTdbJd": 2451545,
+        "validity": "IAU PCK00011 极轴与经线；不保证观测时期外的瞬时姿态精度。"
+      }
+    },
+    "thalassa": {
+      "name": "海卫四",
+      "parent": "neptune",
+      "radius": {
+        "value": 40,
+        "unit": "km",
+        "type": "adopted",
+        "label": "平均半径",
+        "source": "pck",
+        "epoch": null,
+        "validity": "PCK00011 采用平均半径；不规则起伏为示意。",
+        "estimated": false
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "parent",
+        "source": "satellite-elements",
+        "stateSource": "nep098-inner",
+        "a": {
+          "value": 50100,
+          "unit": "km"
+        },
+        "periodDays": 0.3118,
+        "periodType": "JPL mean period",
+        "periodSource": "satellite-elements",
+        "periodValidity": "JPL 平均轨道表摘要，不是瞬时轨道。",
+        "epochTdbJd": 2451545,
+        "periodEpochTdbJd": 2451545,
+        "referencePlane": "equatorial",
+        "validity": "2020—2035 年采用 NEP098，范围外按边界二体外推，不能预测交会。"
+      },
+      "rotation": {
+        "provider": "iau-pck",
+        "coefficients": "thalassa",
+        "source": "pck",
+        "epochTdbJd": 2451545,
+        "validity": "IAU PCK00011 极轴与经线；不保证观测时期外的瞬时姿态精度。"
+      }
+    },
+    "arrokoth": {
+      "name": "阿罗科斯",
+      "parent": null,
+      "radius": {
+        "value": 9,
+        "unit": "km",
+        "type": "adopted",
+        "label": "等效半径 · 约",
+        "source": "arrokoth-size",
+        "epoch": null,
+        "validity": "约 18 km 等效直径；外形由 New Horizons 形状网格确定。",
+        "estimated": false
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "source": "horizons-visitors",
+        "stateSource": "horizons-visitors",
+        "validity": "1900—2100 年取 Horizons SPK；范围外从边界按二体外推。目录为参考历元的瞬时轨道，不是下一次回归的倒计时。",
+        "a": {
+          "value": 44.05641371155436,
+          "unit": "au"
+        },
+        "e": 0.03513498928883085,
+        "argumentPeriapsisDegrees": 188.0763605827703,
+        "meanAnomalyDegrees": 312.3391281627256,
+        "inclinationDegrees": 2.451485424870142,
+        "ascendingNodeDegrees": 159.0187459732562,
+        "periodDays": 106810.0551897044,
+        "periodType": "Horizons osculating reference period",
+        "epochTdbJd": 2461388.5,
+        "periodEpochTdbJd": 2461388.5,
+        "referencePlane": "ecliptic",
+        "periodSource": "horizons-visitors",
+        "periodValidity": "2026-12-14 00:00 TDB 的日心瞬时根数。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "source": "arrokoth-porter",
+        "periodDays": 0.6632553,
+        "epochTdbJd": 2451545,
+        "primeMeridianDegrees": 184.4589465,
+        "pole": {
+          "raDegrees": 317.4880752,
+          "decDegrees": -24.8876496,
+          "assumed": false
+        },
+        "validity": "Porter 2024 的极轴与周期；经线按 J2000 解读，远离飞掠日期是外推。"
+      }
+    },
+    "eros": {
+      "name": "爱神星",
+      "parent": null,
+      "radius": {
+        "value": 8.42,
+        "unit": "km",
+        "type": "adopted",
+        "label": "等效半径",
+        "source": "eros-sbdb",
+        "epoch": null,
+        "validity": "JPL SBDB 引 Yeomans 等，直径 16.84±0.06 km；外形取 NEAR MSI。",
+        "estimated": false
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "source": "horizons-visitors",
+        "stateSource": "horizons-visitors",
+        "validity": "1900—2100 年取 Horizons SPK；范围外从边界按二体外推。目录为参考历元的瞬时轨道，不是下一次回归的倒计时。",
+        "a": {
+          "value": 1.458286931834831,
+          "unit": "au"
+        },
+        "e": 0.2228435093252561,
+        "argumentPeriapsisDegrees": 178.9291328344404,
+        "meanAnomalyDegrees": 167.7230444955177,
+        "inclinationDegrees": 10.82860139594167,
+        "ascendingNodeDegrees": 304.2678385451091,
+        "periodDays": 643.2249810067152,
+        "periodType": "Horizons osculating reference period",
+        "epochTdbJd": 2461388.5,
+        "periodEpochTdbJd": 2461388.5,
+        "referencePlane": "ecliptic",
+        "periodSource": "horizons-visitors",
+        "periodValidity": "2026-12-14 00:00 TDB 的日心瞬时根数。"
+      },
+      "rotation": {
+        "provider": "iau-pck",
+        "coefficients": "eros",
+        "source": "pck",
+        "epochTdbJd": 2451545,
+        "validity": "IAU PCK00011 极轴与经线；不保证观测时期外的瞬时姿态精度。"
+      }
+    },
+    "kamo": {
+      "name": "2016 HO₃",
+      "parent": null,
+      "radius": {
+        "value": 0.026,
+        "unit": "km",
+        "type": "adopted",
+        "label": "估计半径",
+        "source": "kamo-spectrum",
+        "epoch": null,
+        "validity": "光谱研究采用反照率区间推得直径 46—58 米，取中间值示意；不是天问二号测量值。",
+        "estimated": true
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "source": "horizons-visitors",
+        "stateSource": "horizons-visitors",
+        "validity": "1900—2100 年取 Horizons SPK；范围外从边界按二体外推。目录为参考历元的瞬时轨道，不是下一次回归的倒计时。",
+        "a": {
+          "value": 1.000679860796563,
+          "unit": "au"
+        },
+        "e": 0.1021252255744908,
+        "argumentPeriapsisDegrees": 304.2032494393017,
+        "meanAnomalyDegrees": 68.63124316206118,
+        "inclinationDegrees": 7.805837728122181,
+        "ascendingNodeDegrees": 65.55293330891107,
+        "periodDays": 365.6294473984525,
+        "periodType": "Horizons osculating reference period",
+        "epochTdbJd": 2461388.5,
+        "periodEpochTdbJd": 2461388.5,
+        "referencePlane": "ecliptic",
+        "periodSource": "horizons-visitors",
+        "periodValidity": "2026-12-14 00:00 TDB 的日心瞬时根数。"
+      },
+      "rotation": {
+        "provider": "illustrative-tumbling",
+        "source": "kamo-sbdb",
+        "periodDays": 0.019458333333333334,
+        "epochTdbJd": 2451545,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "raDegrees": 0,
+          "decDegrees": 90,
+          "assumed": true
+        },
+        "validity": "按地基光变周期示意；未解算实际复杂自转与极轴。"
+      }
+    },
+    "halley": {
+      "name": "哈雷彗星",
+      "parent": null,
+      "radius": {
+        "value": 5.5,
+        "unit": "km",
+        "type": "adopted",
+        "label": "彗核半径 · 约",
+        "source": "halley-sbdb",
+        "epoch": null,
+        "validity": "JPL SBDB 摘要直径 11 km，形状按 PCK 三轴约束。",
+        "estimated": false,
+        "semiAxesKm": [
+          8,
+          4,
+          4
+        ],
+        "semiAxesSource": "pck",
+        "semiAxesNote": "PCK00011 给出的体固三轴；表面微观起伏为示意。"
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "source": "horizons-visitors",
+        "stateSource": "horizons-visitors",
+        "validity": "1900—2100 年取 Horizons SPK；范围外从边界按二体外推。目录为参考历元的瞬时轨道，不是下一次回归的倒计时。",
+        "a": {
+          "value": 17.85976293035682,
+          "unit": "au"
+        },
+        "e": 0.968043378643823,
+        "argumentPeriapsisDegrees": 112.1077694002212,
+        "meanAnomalyDegrees": 194.824948045635,
+        "inclinationDegrees": 162.1987833258081,
+        "ascendingNodeDegrees": 59.20654109452282,
+        "periodDays": 27568.42539548163,
+        "periodType": "Horizons osculating reference period",
+        "epochTdbJd": 2461388.5,
+        "periodEpochTdbJd": 2461388.5,
+        "referencePlane": "ecliptic",
+        "periodSource": "horizons-visitors",
+        "periodValidity": "2026-12-14 00:00 TDB 的日心瞬时根数。"
+      },
+      "rotation": {
+        "provider": "illustrative-tumbling",
+        "source": "halley-complex",
+        "periodDays": 2.2,
+        "epochTdbJd": 2451545,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "raDegrees": 0,
+          "decDegrees": 90,
+          "assumed": true
+        },
+        "validity": "2.2 天是多个信号之一；实际为复杂翻滚，未校准瞬时朝向。"
+      }
+    },
+    "phaethon": {
+      "name": "法厄同",
+      "parent": null,
+      "radius": {
+        "value": 3.125,
+        "unit": "km",
+        "type": "adopted",
+        "label": "雷达半径 · 约",
+        "source": "phaethon-sbdb",
+        "epoch": null,
+        "validity": "JPL SBDB 采用雷达直径 6.25±0.15 km，非全球等半径。",
+        "estimated": false
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "source": "horizons-visitors",
+        "stateSource": "horizons-visitors",
+        "validity": "1900—2100 年取 Horizons SPK；范围外从边界按二体外推。目录为参考历元的瞬时轨道，不是下一次回归的倒计时。",
+        "a": {
+          "value": 1.271396741688836,
+          "unit": "au"
+        },
+        "e": 0.889666851060579,
+        "argumentPeriapsisDegrees": 322.3026704073628,
+        "meanAnomalyDegrees": 70.7339613707281,
+        "inclinationDegrees": 22.31066665128773,
+        "ascendingNodeDegrees": 265.0931440215587,
+        "periodDays": 523.6246318340986,
+        "periodType": "Horizons osculating reference period",
+        "epochTdbJd": 2461388.5,
+        "periodEpochTdbJd": 2461388.5,
+        "referencePlane": "ecliptic",
+        "periodSource": "horizons-visitors",
+        "periodValidity": "2026-12-14 00:00 TDB 的日心瞬时根数。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "source": "phaethon-radar",
+        "periodDays": 0.15016491666666668,
+        "epochTdbJd": 2451545,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "raDegrees": 339.6577231779516,
+          "decDegrees": -51.278734684368395,
+          "assumed": false
+        },
+        "validity": "Taylor 等 2019 雷达模型的极轴、周期；经线零点为示意。"
       }
     }
   }

@@ -285,6 +285,7 @@ const ringPhotometryBlockGlsl = /* glsl */ `
   uniform float uRingScatteringRow;
   uniform float uRingScatteringRows;
   uniform vec3 uRingCamera;
+  uniform vec2 uKeelerDisplayGap;
   uniform float uRingPhaseG;
   uniform float uRingSurgeScale;
   ${RING_PHOTOMETRY_GLSL}
@@ -703,6 +704,9 @@ function attachRingSurface(record) {
     // longer comes from the ring texture: that image's RGB varies with radius but not
     // with any measured property, so it is not sampled here.
     map_fragment: /* glsl */ `
+      // Daphnis is enlarged in overview space; its physical gap would cut
+      // through the portrait. Expand ONLY this visual gap on close approach.
+      if (uKeelerDisplayGap.y > 0.0 && abs(length(vActivityPosition.xy) - uKeelerDisplayGap.x) < uKeelerDisplayGap.y) discard;
       vec3 ringSunLocal = normalize(uRingSun);
       vec3 ringViewLocal = normalize(uRingCamera - vActivityPosition);
       float ringMu0 = clamp(abs(ringSunLocal.z), .001, 1.0);
@@ -1015,6 +1019,7 @@ export function createDynamics(objects, { defer = false } = {}) {
         uRingScatteringRows: { value: 0 },
         uRingSpan: { value: new THREE.Vector2(RING_INNER, RING_OUTER) },
         uRingCamera: { value: new THREE.Vector3(0, 0, 1) },
+        uKeelerDisplayGap: { value: new THREE.Vector2() },
         // Henyey-Greenstein asymmetry of this system's ring particles, negative
         // because they backscatter. Saturn's is measured; the other systems fall back
         // to it, which BODY_MODELS.md states as an assumption.
@@ -1661,6 +1666,14 @@ export function createDynamics(objects, { defer = false } = {}) {
               .copy(cameraWorld)
               .applyMatrix4(inverseRingMatrix.copy(body.ring.matrixWorld).invert());
             record.uniforms.uRingCamera.value.copy(ringCamera);
+            const displayGap = record.uniforms.uKeelerDisplayGap.value;
+            displayGap.set(0, 0);
+            const moon = id === 'saturn' && focus === 'daphnis' ? objects.get('daphnis') : null;
+            if (moon?.physicalAvailable) {
+              const fade = 1 - THREE.MathUtils.smoothstep(cameraWorld.distanceTo(moon.root.position) / moon.radius, 13, 37);
+              ringCamera.copy(moon.root.position).applyMatrix4(inverseRingMatrix);
+              displayGap.set(Math.hypot(ringCamera.x, ringCamera.y), fade * 4.55 * moon.radius / body.radius);
+            }
           }
         }
       }

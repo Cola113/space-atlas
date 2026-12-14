@@ -18,6 +18,9 @@ export interface UIActions {
   speed: (speed: number) => void;
   quality: (quality: QualityMode) => void;
   appearance: (key: keyof Appearance, value: number) => void;
+  compareSpin: (active: boolean) => void;
+  revealSector: () => void;
+  clearSector: () => void;
   capture: (specified: boolean) => void;
   share: () => void;
   mass: (scale: MassScale) => void;
@@ -37,18 +40,32 @@ export class ObservatoryUI {
   private lastState = '';
   private readonly statusCache = new Map<string,string>();
   private readonly probe: ProbePanel;
+  private comparing = false;
+  private sourceLabel = '';
 
   constructor(private readonly actions: UIActions) {
     this.root.innerHTML = `
       <header class="topbar">
         <div id="scene-navigation"></div>
         <div class="top-actions">
+          ${button('spin-button','gauge','自旋','aria-expanded="false" aria-controls="spin-panel"')}
           ${button('probe-button','orbit','自由落体探针','aria-expanded="false" aria-controls="probe-panel"')}
           ${button('settings-button','sliders-horizontal','观测设置','aria-expanded="false" aria-controls="settings-panel"')}
         </div>
       </header>
-      <div class="observation-index"><span class="live-dot"></span><span>OBSERVATION 001</span></div>
-      <div class="gesture-hint" id="gesture-hint"><span class="desktop-hint">拖动环绕 · 滚轮靠近 · 点击亮弧探索</span><span class="mobile-hint">单指环绕 · 双指靠近 · 轻触亮弧</span></div>
+      <div class="gesture-hint" id="gesture-hint"><span class="desktop-hint">拖动环绕 · 滚轮缩放 · </span>点一下亮弧，看光从哪里来</div>
+      <section id="sector-strip" class="tool-strip" aria-label="追溯盘面光源" hidden>
+        <div id="sector-label" role="status"></div>
+        <button id="reveal-sector" class="icon-button">${icon('aperture')}<span id="sector-action"></span></button>
+        <button id="clear-sector" class="icon-button" aria-label="取消标记">${icon('x')}</button>
+      </section>
+      <section id="spin-panel" class="tool-strip" role="dialog" aria-label="对比黑洞自旋" hidden>
+        <label for="quick-spin">自旋 <output id="quick-value">0.000</output></label>
+        <input id="quick-spin" aria-label="黑洞自旋" type="range" min="0" max="0.998" step="0.001" value="0" />
+        <button id="spin-compare" class="icon-button" aria-pressed="false">按住看高自旋</button>
+        <button id="close-spin" class="icon-button" aria-label="结束对比">${icon('x')}</button>
+      </section>
+      <div id="spin-meter" class="tool-strip" hidden>自旋 <output id="meter-value">0.000</output><meter id="meter-bar" min="0" max=".998" value="0"></meter></div>
       <nav class="dock" aria-label="观测工具栏">
         ${button('home-button','rotate-ccw','返回全景')}
         <button id="views-button" class="view-button" aria-label="观察视角：整体" aria-expanded="false" aria-controls="views-panel">${icon('aperture')}<span id="view-name">视角 · 整体</span>${icon('chevron-down')}</button>
@@ -69,7 +86,9 @@ export class ObservatoryUI {
         </div>
       </section>
       <aside id="probe-panel" class="side-panel" role="dialog" aria-labelledby="probe-title" hidden>
-        <div class="panel-header"><h1 id="probe-title">自由落体探针</h1>${button('close-probe','x','关闭探针')}</div>
+        <div class="panel-header"><h1 id="probe-title">自由落体探针</h1>
+          ${button('hide-probe','minus','收起','title="收起面板，保留探针"')}
+          ${button('close-probe','x','关闭探针')}</div>
         <div class="panel-content">${probeContent}</div>
       </aside>
       <aside id="settings-panel" class="side-panel" role="dialog" aria-labelledby="settings-title" hidden>
@@ -85,7 +104,7 @@ export class ObservatoryUI {
           <button id="science-guides" class="icon-button" type="button" aria-pressed="false">科学参考标尺</button>
           <div class="section-label">画面</div>
           <label class="slider-label" for="exposure">曝光 <output id="exposure-value">1.15</output></label><input id="exposure" data-appearance="exposure" type="range" min="0.4" max="2.4" step="0.05" value="1.15" />
-          <label class="slider-label" for="bloom">辉光 <output id="bloom-value">0.28</output></label><input id="bloom" data-appearance="bloom" type="range" min="0" max="0.7" step="0.01" value="0.28" />
+          <label class="slider-label" for="bloom">辉光 <output id="bloom-value">0.36</output></label><input id="bloom" data-appearance="bloom" type="range" min="0" max="0.7" step="0.01" value="0.36" />
           <label class="slider-label" for="diskIntensity">盘面亮度 <output id="diskIntensity-value">1.00</output></label><input id="diskIntensity" data-appearance="diskIntensity" type="range" min="0.3" max="2" step="0.05" value="1" />
           <label class="slider-label" for="stars">星光 <output id="stars-value">1.00</output></label><input id="stars" data-appearance="stars" type="range" min="0" max="2" step="0.05" value="1" />
           <p class="field-note">这些控制调节显示效果，不改变黑洞的物理结构。</p>
@@ -114,7 +133,8 @@ export class ObservatoryUI {
           <div class="science-values"><div><b id="science-horizon">1</b><span>事件视界 / Rₛ</span></div><div><b id="science-prograde">1.5</b><span>顺行光子轨道 / Rₛ</span></div><div><b id="science-isco">3</b><span>顺行 ISCO / Rₛ</span></div></div>
           <h2>阴影与观察者</h2><p>Rₛ = 2GM/c²。光线在观察者局部正交标架中发出，Kerr 采用零角动量观察者 ZAMO。该观察者相对于远方坐标随局部时空旋转。细临界轮廓是真空捕获边界，发光盘可覆盖部分阴影。</p>
           <h2>吸积盘与光子环</h2><p>四阶 Runge–Kutta 沿弯曲光线寻找盘面交点。圆轨道频移来自光子与局部四速度的内积，亮度按 g⁴ 变换。零扭矩温度曲线采用 Page–Thorne 辐射通量，色度由 Planck 光谱经 CIE 近似计算。</p>
-          <h2>显示与物理标尺</h2><p>有限厚度采用局部半透层近似。温度归一化、丝状流、亮度和合成银河编码用于展示。探针未计盘面阻力和光行时差，高阶信标取有限交点。质量预设只换算单位，画面为理想度规模拟。</p>
+          <h2>亮弧从哪里来？</h2><p>点一下盘面，青色会标出光线经过的区域。引力让我们能看见黑洞背后的盘面，有时同一处会出现多个像。标记固定在盘面坐标上，并不跟着气体转动。</p>
+          <h2>显示与物理标尺</h2><p>画面是理想度规模拟，不是实拍。有限厚度用局部半透层近似，亮斑按轨道角速度差拉伸、消散。温标、流动速度、亮度、辉光和合成星野为展示而调整，不是流体模拟。未计盘面阻力和光行时差。质量预设只换算单位。</p>
           <div class="source-links"><span class="section-label">科学参考</span><a href="https://www.nasa.gov/universe/nasa-visualization-shows-a-black-holes-warped-world/" target="_blank" rel="noopener noreferrer">NASA · 黑洞的扭曲世界 ↗</a><a href="https://arxiv.org/abs/2010.08735" target="_blank" rel="noopener noreferrer">Bruneton (2020) · 非旋转黑洞实时渲染 ↗</a><a href="https://arxiv.org/abs/1910.02957" target="_blank" rel="noopener noreferrer">Narayan 等 (2019) · 黑洞阴影 ↗</a></div>
         </div>
       </aside>`;
@@ -126,11 +146,17 @@ export class ObservatoryUI {
     on('views-button', () => this.togglePanel('views'));
     on('probe-button', () => this.togglePanel('probe'));
     on('close-probe', () => this.closePanel());
+    on('hide-probe', () => this.closePanel(true, true));
+    on('reveal-sector', actions.revealSector);
+    on('clear-sector', actions.clearSector);
+    on('spin-button', () => this.togglePanel('spin'));
+    on('close-spin', () => this.closePanel());
     on('probe-run', actions.probeRun);
     on('probe-reset', () => actions.probeReset());
     on('share-button', actions.share);
     const spin = document.querySelector<HTMLInputElement>('#spin')!;
     spin.addEventListener('input', () => actions.appearance('spin', spin.valueAsNumber), { signal: this.events.signal });
+    this.bindSpinControls(spin);
     const preset = document.querySelector<HTMLSelectElement>('#spin-preset')!;
     preset.addEventListener('change', () => actions.appearance('spin', Number(preset.value)), { signal: this.events.signal });
     const scale = document.querySelector<HTMLSelectElement>('#mass-scale')!;
@@ -184,9 +210,83 @@ export class ObservatoryUI {
     document.querySelector('#universe')!.addEventListener('pointerdown', () => document.getElementById('gesture-hint')!.classList.add('dismissed'), { signal: this.events.signal });
   }
 
+  private bindSpinControls(spin: HTMLInputElement) {
+    const options = { signal: this.events.signal };
+    const quick = document.querySelector<HTMLInputElement>('#quick-spin')!;
+    const compare = document.getElementById('spin-compare')!;
+    quick.addEventListener('input', () => this.actions.appearance('spin', quick.valueAsNumber), options);
+    compare.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      compare.setPointerCapture(event.pointerId);
+      this.holdComparison(true);
+    }, options);
+    const release = () => this.holdComparison(false);
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) compare.addEventListener(event, release, options);
+    compare.addEventListener('contextmenu', event => event.preventDefault(), options);
+    for (const type of ['keydown','keyup'] as const) compare.addEventListener(type, event => {
+      if (event.code !== 'Space' && event.key !== 'Enter') return;
+      event.preventDefault();
+      this.holdComparison(type === 'keydown');
+    }, options);
+    // Preserve the native range thumb's geometry throughout a touch drag.
+    // On a narrow screen temporarily show just the value in the dock area.
+    const peek = (active: boolean) => {
+      this.root.classList.toggle('spin-peek', active);
+      document.getElementById('spin-meter')!.hidden = !active;
+    };
+    spin.addEventListener('pointerdown', event => {
+      if (event.isPrimary && matchMedia('(max-width: 940px), (max-height: 540px)').matches) peek(true);
+    }, options);
+    const end = () => { peek(false); release(); };
+    for (const event of ['pointerup','pointercancel']) window.addEventListener(event, () => peek(false), options);
+    window.addEventListener('blur', end, options);
+    document.addEventListener('visibilitychange', end, options);
+  }
+
+  private holdComparison(active: boolean) {
+    if (this.comparing === active) return;
+    this.comparing = active;
+    document.getElementById('spin-compare')!.setAttribute('aria-pressed', String(active));
+    this.actions.compareSpin(active);
+    this.syncSpin(Number(document.querySelector<HTMLInputElement>('#quick-spin')!.value));
+  }
+
+  private syncSpin(spin: number) {
+    const value = this.comparing ? (spin ? 0 : .94) : spin;
+    this.setText('quick-value', value.toFixed(3));
+    this.setText('meter-value', spin.toFixed(3));
+    this.setText('spin-compare', this.comparing ? '松开还原' : spin ? '按住看无自旋' : '按住看高自旋');
+    this.setText('metric-name', value ? 'KERR' : 'SCHWARZSCHILD');
+    this.setText('spin-readout', `a* = ${value.toFixed(3)}`);
+    document.querySelector<HTMLInputElement>('#quick-spin')!.value = String(spin);
+    document.querySelector<HTMLMeterElement>('#meter-bar')!.value = spin;
+  }
+
+  get canSelect() { return !this.activePanel; }
+
+  markSector(fromAbove: boolean, far: boolean, secondary: boolean) {
+    document.getElementById('sector-strip')!.hidden = false;
+    document.getElementById('notice')!.hidden = true;
+    this.root.classList.add('has-sector');
+    this.sourceLabel = secondary ? '光线绕过了黑洞' : fromAbove ? '已标记这片盘面' :
+      far ? '光来自黑洞后方的盘面' : '光来自面前的盘面';
+    this.sectorView(fromAbove, false);
+  }
+
+  sectorView(fromAbove: boolean, reversed: boolean) {
+    this.setText('sector-label', reversed ? '青色是同一片盘面' : this.sourceLabel);
+    this.setText('sector-action', reversed ? '回到原处' : fromAbove ? '侧看亮弧' : '俯看盘面');
+  }
+
+  hideSector() {
+    document.getElementById('sector-strip')!.hidden = true;
+    this.root.classList.remove('has-sector');
+  }
+
   private keyDown = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (key === 'escape' && this.activePanel) { event.preventDefault(); this.closePanel(); return; }
+    if (key === 'escape' && this.root.classList.contains('has-sector')) { this.actions.clearSector(); return; }
     // Handle panel navigation before filtering form controls: Escape and Tab
     // must still work while a slider, select, or capture time has focus.
     if (key === 'tab' && this.activePanel) {
@@ -210,6 +310,8 @@ export class ObservatoryUI {
     const open = this.activePanel !== name;
     this.closePanel(false, open);
     if (open) {
+      this.actions.clearSector();
+      document.getElementById('gesture-hint')!.classList.add('dismissed');
       document.getElementById('notice')!.hidden = true;
       this.activePanel = name;
       const panel = document.getElementById(`${name}-panel`)!;
@@ -217,7 +319,8 @@ export class ObservatoryUI {
       document.querySelector<HTMLElement>('.zoom-control')!.hidden = true;
       document.getElementById(`${name}-button`)!.setAttribute('aria-expanded','true');
       if (name === 'probe') this.actions.probeEnabled(true);
-      if (focus) panel.querySelector<HTMLElement>('button')?.focus();
+      if (name === 'spin') this.root.classList.add('has-spin');
+      if (focus) panel.querySelector<HTMLElement>(name === 'spin' ? '#quick-spin' : name === 'probe' ? '#close-probe' : 'button')?.focus();
     }
   }
 
@@ -228,6 +331,11 @@ export class ObservatoryUI {
     const button = document.getElementById(`${name}-button`)!;
     button.setAttribute('aria-expanded', 'false');
     this.activePanel = null;
+    if (name === 'spin') { this.holdComparison(false); this.root.classList.remove('has-spin'); }
+    if (name === 'settings') {
+      this.root.classList.remove('spin-peek');
+      document.getElementById('spin-meter')!.hidden = true;
+    }
     if (name === 'probe' && !keepProbe) this.actions.probeEnabled(false);
     document.querySelector<HTMLElement>('.zoom-control')!.hidden = false;
     if (focus && name === 'science') {
@@ -237,14 +345,17 @@ export class ObservatoryUI {
   }
 
   syncProbe(probe: ProbeFlight, clockPaused: boolean, speed: number, mass: MassScale) {
+    const active = probe.enabled && this.activePanel !== 'probe';
+    const button = document.getElementById('probe-button')!;
+    button.classList.toggle('probe-visible', active);
+    button.setAttribute('aria-label', active ? '探针已显示，展开控制' : '自由落体探针');
     if (this.activePanel === 'probe') this.probe.sync(probe, clockPaused, speed, mass);
   }
 
   sync(state: UIState) {
     const spin = state.spin.toFixed(3);
     this.setText('spin-value', spin);
-    this.setText('metric-name', state.spin ? 'KERR' : 'SCHWARZSCHILD');
-    this.setText('spin-readout', `a* = ${spin}`);
+    this.syncSpin(state.spin);
     this.setText('science-horizon', state.radii.horizon.toFixed(3));
     this.setText('science-prograde', state.radii.prograde.toFixed(3));
     this.setText('science-isco', state.radii.isco.toFixed(3));

@@ -15,7 +15,7 @@ export function presetPose(view: ViewName, aspect: number): CameraPose {
   const portrait = aspect < 0.8;
   const distance = portrait ? 50 : 27;
   const presets: Record<ViewName, CameraPose> = {
-    overview: { radius: distance, polar: 1.31, azimuth: 0.32, target: [0, 0, 0] },
+    overview: { radius: distance, polar: 1.425, azimuth: 0.32, target: [0, 0, 0] },
     edge: { radius: distance * 0.90, polar: 1.495, azimuth: 0.62, target: [0, 0, 0] },
     disk: { radius: portrait ? 23 : 14.5, polar: 1.00, azimuth: 0.84, target: [1.9, 0, 0] },
     top: { radius: portrait ? 48 : 24, polar: 0.20, azimuth: 0.32, target: [0, 0, 0] },
@@ -102,26 +102,36 @@ export class CameraRig {
   }
 
   goTo(view: ViewName, immediate = false) {
+    this.flyTo(presetPose(view, this.camera.aspect), view, immediate);
+  }
+
+  flyTo(destination: CameraPose, view: ViewName | 'free' = 'free', immediate = false) {
     this.clearInertia();
     this.cruising = false;
     this.zoomDestination = null;
-    const to = presetPose(view, this.camera.aspect);
+    const to = { ...destination };
     const from = this.pose();
     to.azimuth = from.azimuth + MathUtils.euclideanModulo(to.azimuth - from.azimuth + Math.PI, Math.PI * 2) - Math.PI;
     immediate ||= matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.flight = immediate ? null : { from, to, elapsed: 0, duration: 2.4 };
+    this.flight = immediate ? null : { from, to, elapsed: 0, duration: view === 'free' ? 1.65 : 2.4 };
     if (immediate) this.applyPose(to);
     this.view = view;
     this.onChange();
   }
 
-  focusDisk(radius: number, angle: number) {
-    this.goTo('disk');
-    if (this.flight) {
-      this.flight.to.azimuth = this.flight.from.azimuth + MathUtils.euclideanModulo(Math.PI / 2 - angle - this.flight.from.azimuth + Math.PI, 2 * Math.PI) - Math.PI;
-      const focusRadius = Math.min(radius * 0.35, 2.3);
-      this.flight.to.target = [Math.cos(angle) * focusRadius, 0, Math.sin(angle) * focusRadius];
-    }
+  revealSector(radius: number, angle: number, origin: CameraPose, fromAbove: boolean) {
+    // Keep the sector inside the narrower dimension, even on a tall phone.
+    const aspect = this.camera.aspect;
+    const minimum = (radius + 2) / (Math.tan(this.camera.fov * Math.PI / 360) * Math.min(.54, .86 * aspect));
+    const lower = origin.polar > Math.PI / 2;
+    const polar = fromAbove ? 1.425 : .18;
+    this.flyTo({
+      radius: Math.max(presetPose(fromAbove ? 'overview' : 'top', aspect).radius, minimum, fromAbove ? 0 : 43),
+      polar: lower ? Math.PI - polar : polar,
+      // If already looking down, put the marked patch on the far arc.
+      azimuth: fromAbove ? -Math.PI / 2 - angle : origin.azimuth,
+      target: [0, 0, 0],
+    });
   }
 
   zoom(factor: number) {
@@ -170,8 +180,11 @@ export class CameraRig {
       const p = this.cruisePhase;
       const ramp = 1 - Math.exp(-p * 0.6);
       const base = this.cruiseBase;
+      // A low grazing overview must not involuntarily pass through the
+      // emitting plane. Free dragging can still reach either hemisphere.
+      const sweep = Math.min(.17, Math.abs(base.polar - Math.PI / 2) * .68);
       spherical.set(MathUtils.clamp(base.radius * (1 + Math.sin(p * 0.07) * 0.10 * ramp),MIN_RADIUS,140),
-        MathUtils.clamp(base.polar + Math.sin(p * 0.11) * 0.17 * ramp, 0.08, MAX_POLAR),
+        MathUtils.clamp(base.polar + Math.sin(p * 0.11) * sweep * ramp, 0.08, MAX_POLAR),
         base.azimuth + (p - (1 - Math.exp(-p * 0.6)) / 0.6) * 0.035);
       this.camera.position.setFromSpherical(spherical).add(this.controls.target);
       this.camera.lookAt(this.controls.target);

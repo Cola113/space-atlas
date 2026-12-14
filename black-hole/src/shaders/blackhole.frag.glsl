@@ -2,7 +2,6 @@ in vec2 vUv;
 out vec4 outColor;
 uniform float uDiskFill;
 
-/*__NOISE__*/
 /*__DISK__*/
 /*__STARS__*/
 /*__GEODESIC__*/

@@ -19,7 +19,8 @@ export function orbitalElements(positionKm, velocityKmS, gmKm3S2, epochTdbSecond
 export function keplerPosition(elements, tdbSeconds) {
   const { aKm:a, e, p, q, meanAnomaly, meanMotion, epochTdbSeconds } = elements;
   const M = (meanAnomaly + meanMotion * (tdbSeconds - epochTdbSeconds)) % (2 * Math.PI);
-  let E = M;
+  // High-eccentricity comets can send Newton's method far outside its basin near perihelion.
+  let E = e < .8 ? M : (M < 0 ? -Math.PI : Math.PI);
   for (let i = 0; i < 20; i++) {
     const step = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
     E -= step;

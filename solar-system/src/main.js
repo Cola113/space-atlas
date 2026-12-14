@@ -187,6 +187,7 @@ const DEFERRED_OVERVIEW_WEATHER_SET = new Set(DEFERRED_OVERVIEW_WEATHER_ORDER);
 const surfaceShaderJobs = new Map();
 let orbitFrame = 0;
 let observationLab = null;
+let frontierLens = null;
 let observationLabOpening = false;
 let observationLabActive = false;
 let firstFrameAt = null;
@@ -445,6 +446,7 @@ function disposeScene() {
     onlineRetryHandler = null;
   }
   observationLab?.dispose();
+  frontierLens?.dispose();
   sceneLoader?.dispose();
   observationGate?.dispose(); physicalState.dispose();
   thumbnailObserver?.disconnect();
@@ -955,7 +957,7 @@ function applyTexture(key, texture) {
         if (body.id !== 'venus' || body.layerVisible) body.mesh.material.map = texture;
       }
       body.mesh.material.color.set('#ffffff');
-      if (['mercury', 'mars'].includes(body.id)) body.mesh.material.bumpMap = body.mesh.material.map;
+      if (['mercury', 'mars'].includes(body.id) || (body.frontier && body.id !== 'arrokoth')) body.mesh.material.bumpMap = body.mesh.material.map;
       body.mesh.material.needsUpdate = true;
       tempPreview?.dispose();
     }
@@ -1362,7 +1364,7 @@ function createBodies(textures) {
     const root = new THREE.Group();
     const tilted = new THREE.Group();
     root.add(tilted);
-    const map = textures.get(body.baseTexture || `2k_${body.texture}.jpg`);
+    const map = textures.get(body.baseTexture || `2k_${body.texture}.jpg`) || null;
     const material =
       body.id === "sun"
         ? new THREE.MeshBasicMaterial({
@@ -1376,9 +1378,9 @@ function createBodies(textures) {
             roughness: body.id === "earth" ? 0.76 : 1,
             metalness: 0,
           });
-    if (["mercury", "mars"].includes(body.id)) {
+    if (["mercury", "mars"].includes(body.id) || (body.frontier && body.id !== 'arrokoth')) {
       material.bumpMap = map;
-      material.bumpScale = body.radius * 0.025;
+      material.bumpScale = body.radius * (body.frontier ? .009 : .025);
     }
     // Subpixel overview placeholders use the catalogue axes. Never anchor
     // a feature or landing site to one before the measured mesh takes over.
@@ -2125,6 +2127,14 @@ function arrivalOffset(body) {
     if (body.id !== "sun")
       score -= direction.dot(outward) * 1.5;
     if (body.id === "saturn") score += direction.dot(preferred) * 5;
+    // Avoid showing an end-on cylinder when the long axis is almost sunward.
+    if (body.frontier && body.plateMesh) {
+      const longAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(body.displayOrientation);
+      score -= 4.3 * Math.pow(direction.dot(longAxis), 2);
+      if (body.id === 'arrokoth') {
+        score += 2.2 * Math.abs(direction.dot(new THREE.Vector3(0, 1, 0).applyQuaternion(body.displayOrientation)));
+      }
+    }
     const projected = all.map((other) => projectBody(other, preview));
     const subject = projected.find((item) => item.body.id === body.id);
     for (const item of projected) {
@@ -2514,6 +2524,43 @@ function goOverview() {
   controls.maxPolarAngle = Math.PI * 0.83;
   setSceneVisibility();
   flyTo(new THREE.Vector3(), overviewPosition(), 1500);
+}
+
+async function openFrontierLens(body) {
+  if (observationLabOpening || observationLabActive || landingBusy || disposed || !body.physicalAvailable) return;
+  observationLabOpening = true;
+  const trigger = $('surface-button');
+  trigger.setAttribute('aria-busy', 'true');
+  const release = () => {
+    frontierLens = null;
+    observationLabActive = false;
+    lastFrame = performance.now();
+    if (!disposed) { requestOrbitFrame(); trigger.focus({ preventScroll: true }); }
+  };
+  try {
+    const { lensBodies, prepareLens, createLens } = await import('./frontier/lens.js');
+    const [vector] = await Promise.all([
+      prepareLens(body.id, physicalState.ephemeris),
+      ...lensBodies(body.id).flatMap(id => {
+        const world = objects.get(id);
+        return [prepareBody(world, 105), requestBody(world, 105)];
+      }),
+    ]);
+    if (disposed || state.selected !== body.id || landingBusy || surfaceView || infoDialogOpen()) return;
+    observationLabActive = true;
+    cancelAnimationFrame(orbitFrame);
+    orbitFrame = 0;
+    frontierLens = createLens({ id: body.id, objects, vector, onClose: release });
+  } catch (error) {
+    if (observationLabActive) release();
+    if (!disposed && state.selected === body.id) {
+      console.warn('Unable to open close view', error);
+      toast('近景加载失败，点按可重试。');
+    }
+  } finally {
+    observationLabOpening = false;
+    trigger.removeAttribute('aria-busy');
+  }
 }
 
 function toggleClose() {
@@ -3327,7 +3374,11 @@ function bindEvents() {
     $("moments-live-status").textContent = `随机直达：${chosen.title}（${chosen.meta || chosen.subtitle}）`;
     void applyCelestialMoment(chosen);
   });
-  $("surface-button").addEventListener("click", toggleClose);
+  $("surface-button").addEventListener("click", () => {
+    const world = objects.get(state.selected);
+    if (world?.frontier && !state.system) void openFrontierLens(world);
+    else toggleClose();
+  });
   $("landmark-brief-close").addEventListener("click", () => closeLandmarkBrief(true));
   $("event-trigger").addEventListener("click", () => {triggerActivity();$("body-details-dialog").close();});
   $("activity-toggle").addEventListener("click", () => {
@@ -3547,7 +3598,7 @@ function bindEvents() {
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (surfaceView || landingBusy || photoGallery?.isOpen) return;
+    if (surfaceView || landingBusy || frontierLens || photoGallery?.isOpen) return;
     if(event.key==='Escape' && $('display-settings').open){event.preventDefault();$('display-settings').open=false;$('display-settings').querySelector('summary').focus();return;}
     if(event.key==='Escape' && $('time-settings').open){event.preventDefault();$('time-settings').open=false;$('time-settings-toggle').focus();return;}
     if(event.key==='Escape' && $('observation-settings').open){event.preventDefault();$('observation-settings').open=false;$('observation-settings').querySelector('summary').focus();return;}

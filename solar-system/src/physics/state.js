@@ -1,3 +1,4 @@
+import { addFrontierStates } from './frontier.js';
 import { Vector3 } from 'three';
 import { HelioState, GeoMoonState, JupiterMoons } from 'astronomy-engine';
 import { meanMotion,meanElements } from './mean-motion.js';
@@ -17,6 +18,8 @@ export const physicalNames = Object.freeze({ sun:'Sun', mercury:'Mercury', venus
   uranus:'Uranus', umbriel:'Umbriel', miranda:'Miranda',
   neptune:'Neptune', triton:'Triton', proteus:'Proteus',
   pluto:'Pluto', charon:'Charon', phobos:'Phobos', deimos:'Deimos', vesta:'Vesta', haumea:'Haumea',
+  eros:'Eros', arrokoth:'Arrokoth', kamo:'Kamoʻoalewa', halley:'1P/Halley', phaethon:'Phaethon',
+  daphnis:'Daphnis', naiad:'Naiad', thalassa:'Thalassa',
   bennu:'Bennu', 'comet-67p':'67P' });
 const vectorKm = value => new Vector3(value.x,value.y,value.z).multiplyScalar(AU_KM);
 const velocityKmS = value => new Vector3(value.vx,value.vy,value.vz).multiplyScalar(AU_KM/86400);
@@ -128,6 +131,7 @@ export class PhysicalState {
           {relativeVelocityKmS:v,velocityKmS:states.get(parentId).velocityKmS.clone().add(v),approximate:!sysInRange});
       }
     }
+    addFrontierStates({ add, states, missing, time, ephemeris:this.ephemeris });
     for(const [id,element] of Object.entries(meanElements.bodies)){
       const parent=states.get(element.parent);
       if(!parent){missing.set(id,missing.get(element.parent));continue;}
