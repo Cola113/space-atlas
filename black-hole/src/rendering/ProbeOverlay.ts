@@ -1,5 +1,6 @@
-import { CanvasTexture, SRGBColorSpace, Vector4 } from 'three';
-import { scoutArtwork } from './Scout';
+import { Vector2, Vector3, Vector4, type DataTexture } from 'three';
+import { scoutSurface } from './Scout';
+import { packScout } from './ScoutBVH';
 import type { ProbeFlight, ProbeReading } from '../simulation/Probe';
 
 const POINTS = 24;
@@ -11,17 +12,18 @@ export class ProbeOverlay {
   readonly buffer = new Float32Array(POINTS * 4);
 
   readonly scout = new Vector4();
-  private image?: CanvasTexture;
+  readonly centre = new Vector3();
+  readonly band = new Vector2();
+  private tree?: DataTexture;
 
-  get texture() {
-    if (!this.image) {
-      this.image = new CanvasTexture(scoutArtwork());
-      this.image.colorSpace = SRGBColorSpace;
+  get geometryData() {
+    if (!this.tree) {
+      this.tree = packScout(scoutSurface());
     }
-    return this.image;
+    return this.tree;
   }
 
-  dispose() { this.image?.dispose(); this.image = undefined; }
+  dispose() { this.tree?.dispose(); this.tree = undefined; }
 
   update(flight: ProbeFlight | undefined) {
     if (!flight?.enabled || flight.fade === 0) return 0;
@@ -48,7 +50,9 @@ export class ProbeOverlay {
       angle + (flight.preset === 'radial' ? Math.PI : Math.PI / 2);
     // This is a diagrammatic marker, not a ship of radius 1 Rₛ. Shrink
     // before the boundary: its enlarged outline must not straddle the horizon.
-    const size = Math.min(.97, .45 * (radius - flight.radii.horizon));
+    const size = Math.min(.98, .54 * (radius - flight.radii.horizon));
+    this.centre.set(radius * Math.cos(angle), 0, radius * Math.sin(angle));
+    this.band.set(1 / (radius + 1.27 * size), 1 / (radius - 1.27 * size));
     const signal = Math.min(1, 1.26 / redshift);
     this.scout.set(Math.cos(heading), Math.sin(heading), size, signal);
     put(count - 1, flight.current, Math.min(.30, size + .01), 3.8 * Math.sqrt(signal));

@@ -9,7 +9,7 @@ uniform vec2 uPixelNdc;
 uniform int uProbeCount;
 uniform vec4 uProbe[24];
 uniform vec4 uScout;
-uniform sampler2D uScoutMap;
+
 
 struct RayResult {
   vec3 diskLight;
@@ -23,6 +23,9 @@ struct RayResult {
   float captured;
   int crossings;
 };
+
+/*__SCOUT_FINISH__*/
+/*__SCOUT_RAY__*/
 
 RayResult emptyRay() { return RayResult(vec3(0), vec3(0), vec3(0), 1., 0., 0., 0., 0., 0., 0); }
 
@@ -62,21 +65,8 @@ void equator(inout RayResult hit, float r, float phi, float normal, float energy
   // their intersection and all foreground extinction/capture in depth order.
   if (uPick == 0 && uProbeCount > 0) {
     vec2 point = r * vec2(cos(phi), sin(phi));
-    // The enlarged hull is sampled at the same geodesic intersections as
-    // its lamp. It cannot cover foreground disk crossings or the far shadow.
     vec3 glow = vec3(.015,.62,1.) * probeGlow(point);
-    vec2 rel = point - uProbe[min(uProbeCount, 24) - 1].xy;
-    float coverage = 0.;
-    if (uScout.z > .008 && dot(rel, rel) < 1.6 * uScout.z * uScout.z) {
-      vec2 uv = .5 + .5 * vec2(dot(rel, uScout.xy), dot(rel, vec2(-uScout.y, uScout.x))) / uScout.z;
-      if (all(lessThan(abs(uv - .5), vec2(.5)))) {
-        vec4 hull = textureLod(uScoutMap, uv, max(0., log2(48. * length(uEye) * uPixelNdc.y / uScout.z)));
-        coverage = hull.a * smoothstep(.02, .46, uScout.w);
-        glow = mix(glow, hull.rgb * (2.1 * uScout.w) + .30 * glow, coverage);
-      }
-    }
     hit.probeLight += hit.transmittance * (1. - disk.a * .53) * glow;
-    hit.transmittance *= 1. - coverage;
   }
   if (disk.a <= .001) return;
   if (hit.structure < .5 && disk.a > .12) {
@@ -125,6 +115,14 @@ RayResult traceSchwarzschild(vec3 ray) {
     vec2 prev=state;
     state=schStep(state,h);
     phi+=h;
+    // The Schwarzschild step already stops at the equatorial crossing,
+    // so any nearer solid surface precedes the next disk interaction.
+    if (scoutBand(prev.x,state.x)) {
+      vec3 s0 = (er*cos(phi-h)+et*sin(phi-h))/max(prev.x,1.e-6);
+      vec3 s1 = (er*cos(phi)+et*sin(phi))/max(state.x,1.e-6);
+      vec4 ship = intersectScout(s0,s1);
+      if(ship.w>0.) {shadeScout(result,ship);return result;}
+    }
     if(state.x>=1.)return captureRay(result);
     if(state.x<=0.){
       float p=phi-h+h*prev.x/max(prev.x-state.x,.00000001);
@@ -185,6 +183,11 @@ vec4 crossPosition(vec4 before, vec4 after, vec4 startVelocity, vec4 endVelocity
   return mix(before,after,t)+t*(1.-t)*cubic;
 }
 
+vec3 kerrPoint(vec4 p,float angle) {
+  float c=cos(angle),s=sin(angle);
+  return .5*vec3(c*p.y-s*p.w,p.z,s*p.y+c*p.w)/max(p.x,1.e-6);
+}
+
 RayResult traceKerr(vec3 direction, bool refineEdge) {
   RayResult result=emptyRay();
   float r=2.*length(uEye), r2=r*r, a2=uSpin*uSpin;
@@ -222,6 +225,11 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
     vec4 before=p, startVelocity=v;
     float dDrag;
     kerrStep(p,v,h,ray,dDrag);
+    vec4 ship=vec4(0.);
+    if(scoutBand(2.*before.x,2.*p.x)) {
+      ship=intersectScout(kerrPoint(before,drag),kerrPoint(p,drag+dDrag));
+      if(ship.w>0. && before.z*p.z>=0.) {shadeScout(result,ship);return result;}
+    }
     if(p.x>=xHorizon-.0004) return captureRay(result);
     if(p.x<=0.){
       float t=before.x/max(.000001,before.x-p.x);
@@ -237,9 +245,11 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
       vec4 hit=crossPosition(before,p,startVelocity,v,h,t);
       t=clamp(t-hit.z/(p.z-before.z),0.,1.);
       hit=crossPosition(before,p,startVelocity,v,h,t);
+      if(ship.w>0. && ship.w<=t) {shadeScout(result,ship);return result;}
       float rHit=.5/hit.x;
       float normal=abs(mix(startVelocity.z,v.z,t))*energy/(2.*rHit);
       equator(result,rHit,atan(hit.w,hit.y)+drag+t*dDrag,normal,energy,lambda);
+      if(ship.w>0.) {shadeScout(result,ship);return result;}
       if(result.transmittance<.015)return result;
     } else if(grazing && !slabSampled && abs(p.z)<.035 && abs(v.z*p.x*energy)<.07 &&
         p.x>1./24. && p.x<.5/uIsco) {

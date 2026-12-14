@@ -25,6 +25,7 @@ export class Observatory {
   private mass: MassScale = 'geometric';
   private guides = false;
   private comparing = false;
+  private inspecting = false;
   private sector?: { hit: PickResult; origin: CameraPose; fromAbove: boolean; reversed: boolean };
   private pipeline!: RenderPipeline;
   private camera!: CameraRig;
@@ -94,6 +95,13 @@ export class Observatory {
         this.invalidate();
       },
       probeRefresh: () => this.syncProbe(),
+      inspectScout: open => {
+        // Inspecting never consumes flight time or overrides pause settings.
+        this.inspecting = open;
+        cancelAnimationFrame(this.raf); this.raf = 0; this.previousFrame = 0;
+        this.clock.resetDelta(); this.quality.resetSampling();
+        if (!open) this.invalidate();
+      },
       probeCollapsed: () => { this.camera.showProbeFrame(false); this.invalidate(); },
       probeRun: () => {
         if (this.probe.phase === 'ready' || this.probe.phase === 'arrived' || !this.camera.framingProbe) this.camera.frameProbe();
@@ -236,7 +244,7 @@ export class Observatory {
   };
 
   private wake() {
-    if (this.ready && !this.raf && !this.disposed && !this.contextLost && !document.hidden) {
+    if (this.ready && !this.raf && !this.inspecting && !this.disposed && !this.contextLost && !document.hidden) {
       this.raf = requestAnimationFrame(this.frame);
     }
   }

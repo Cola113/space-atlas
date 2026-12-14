@@ -1,3 +1,4 @@
+import { ScoutView } from './ScoutView';
 import { drawFlight } from './FlightDiagram';
 import { massUnits, type MassScale } from '../simulation/kerr';
 import { MODEL } from '../simulation/model';
@@ -12,10 +13,11 @@ const zones: Record<ProbeZone, string> = {
 
 export const probeContent = `
   <section id="probe-story">
-    <div class="probe-window">
+    <button type="button" id="probe-inspect" class="probe-window" aria-haspopup="dialog" aria-controls="scout-view" aria-label="放大查看飞船三维模型">
       <canvas id="probe-diagram" width="680" height="272" aria-hidden="true"></canvas>
       <span id="probe-caption">飞船放大示意</span><span id="probe-boundary">黑洞边界</span>
-    </div>
+      <span class="probe-enlarge"><i data-lucide="expand" aria-hidden="true"></i>看模型</span>
+    </button>
     <div class="probe-answer">
       <div class="probe-receiver" aria-hidden="true"><i id="probe-lamp"></i>远处看</div>
       <p id="probe-result" role="status"></p>
@@ -58,7 +60,7 @@ export const probeContent = `
       <circle class="probe-dilation-key" id="probe-dilation-dot" r="2.5"/>
     </svg>
   </figure>
-  <p class="probe-note">真空类时测地线。忽略盘面阻力与光行时差。红移采用向外传播的零角动量光线远场值。飞船图标、信标和尾迹沿弯曲光线采样，盘层吸收为近似。飞船已放大，用蓝色标记信号，亮度经过压缩，不模拟实际接收的颜色。小窗示意离边界的距离，圆轨模式示意绕行角度，不是实拍。</p>
+  <p class="probe-note">真空类时测地线。忽略盘面阻力与光行时差。红移采用向外传播的零角动量光线远场值。弯曲光线分段求交三维船体，同时采样信标和尾迹。盘层吸收为近似。飞船已放大，用蓝色标记信号，亮度经过压缩，不模拟实际接收的颜色。小窗示意离边界的距离，圆轨模式示意绕行角度，不是实拍。</p>
   </section>
 `;
 
@@ -74,7 +76,10 @@ export class ProbePanel {
   private speed = 0;
   private mass: MassScale = 'geometric';
 
-  constructor(private readonly element: HTMLElement) {
+  private readonly viewer: ScoutView;
+
+  constructor(private readonly element: HTMLElement, inspect: (open: boolean) => void, signal: AbortSignal) {
+    this.viewer = new ScoutView(inspect, signal);
     this.diagram = element.querySelector('#probe-diagram')!;
     this.inspector = element.querySelector('#probe-inspector')!;
   }
@@ -85,7 +90,7 @@ export class ProbePanel {
     this.inspector.hidden = !show;
     this.element.querySelector<HTMLElement>('#probe-story')!.hidden = show;
     this.element.querySelector('#probe-data')!.setAttribute('aria-expanded', String(show));
-    this.set('#probe-data', show ? '看飞船' : '看数据');
+    this.set('#probe-data', show ? '看飞行' : '看数据');
     this.element.querySelector('.panel-content')!.scrollTop = 0;
     this.lastReading = undefined;
     this.lastData = undefined;
@@ -113,7 +118,7 @@ export class ProbePanel {
     // simulated arrival time. Keep a dark socket when the signal vanishes.
     const signal = arrived ? 0 : Math.min(1, Math.pow(reading.brightness, .25));
     this.element.querySelector<HTMLElement>('#probe-lamp')!.style.setProperty('--lamp', signal.toFixed(3));
-    if (this.inspector.hidden) drawFlight(this.diagram, flight);
+    if (this.inspector.hidden) drawFlight(this.diagram, flight, this.viewer.stamp);
   }
 
   private set(selector: string, value: string) {

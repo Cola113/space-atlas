@@ -51,7 +51,10 @@ void main() {
       float diskLevel=dot(ray.diskLight,vec3(.2126,.7152,.0722));
       float diskJump=fwidth(diskLevel);
       fineEdge=fwidth(ray.captured)>.5 || (ray.critical>.08 && diskJump>.045+.30*diskLevel);
-      bool edge=fineEdge;
+      // Resolve subpixel edges of the moving mesh without supersampling
+      // the entire view (or changing the idle disk when no flight is open).
+      float shipDelta=fwidth(dot(ray.probeLight,vec3(.2,.48,.32)));
+      bool edge=fineEdge || (uProbeCount>0 && shipDelta>.080);
 #if RING_AA
       edge=edge || ray.critical>.14 || ray.crossings>=2 || ray.structure>2.5;
 #endif

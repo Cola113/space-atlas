@@ -5,6 +5,7 @@ import type { QualityMode } from '../quality/Quality';
 import type { ViewName } from '../camera/CameraRig';
 import type { ProbeFlight, ProbePreset } from '../simulation/Probe';
 import { ProbePanel, probeContent } from './ProbePanel';
+import { modelDialog } from './ScoutView';
 
 const icons = { Aperture, ArrowDownToLine, ArrowLeft, Camera, Check, ChevronDown, CircleHelp, Compass, Expand, Focus, Gauge, Info, Link2, Minus, Orbit, Pause, Play, Plus, Rocket, RotateCcw, SlidersHorizontal, X };
 const icon = (name: string) => `<i data-lucide="${name}" aria-hidden="true"></i>`;
@@ -28,6 +29,7 @@ export interface UIActions {
   probeEnabled: (enabled: boolean, launch?: boolean) => void;
   probeRefresh: () => void;
   probeCollapsed: () => void;
+  inspectScout: (open: boolean) => void;
   probeRun: () => void;
   probeReset: (preset?: ProbePreset) => void;
 }
@@ -87,6 +89,7 @@ export class ObservatoryUI {
         <button data-view="top"><span class="view-number">04</span><div>俯瞰<span>旋转中的盘面</span></div>${icon('compass')}</button>
         </div>
       </section>
+      ${modelDialog}
       <aside id="probe-panel" class="side-panel" role="dialog" aria-labelledby="probe-title" hidden>
         <div class="panel-header"><h1 id="probe-title">飞船掉进黑洞会怎样？</h1>
           ${button('hide-probe','minus','收起','title="收起面板，保留飞船"')}
@@ -141,7 +144,7 @@ export class ObservatoryUI {
         </div>
       </aside>`;
     createIcons({ icons, attrs: { 'stroke-width': 1.55 } });
-    this.probe = new ProbePanel(document.getElementById('probe-panel')!);
+    this.probe = new ProbePanel(document.getElementById('probe-panel')!, actions.inspectScout, this.events.signal);
     const on = (id: string, callback: () => void) => document.getElementById(id)!.addEventListener('click', callback, { signal: this.events.signal });
     on('settings-button', () => this.togglePanel('settings'));
     on('science-button', () => this.togglePanel('science'));
@@ -294,6 +297,7 @@ export class ObservatoryUI {
   }
 
   private keyDown = (event: KeyboardEvent) => {
+    if (document.querySelector<HTMLDialogElement>('#scout-view')?.open) return;
     const key = event.key.toLowerCase();
     if (key === 'escape' && this.activePanel) { event.preventDefault(); this.closePanel(); return; }
     if (key === 'escape' && this.root.classList.contains('has-sector')) { this.actions.clearSector(); return; }

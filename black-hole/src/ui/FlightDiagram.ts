@@ -1,4 +1,3 @@
-import { scoutArtwork } from '../rendering/Scout';
 import { PROBE_PRESETS, type ProbeFlight } from '../simulation/Probe';
 
 const turn = Math.PI * 2;
@@ -55,7 +54,7 @@ function backdrop(orbit: boolean, cx: number, cy: number, rim: number) {
   return canvas;
 }
 
-export function drawFlight(canvas: HTMLCanvasElement, flight: ProbeFlight) {
+export function drawFlight(canvas: HTMLCanvasElement, flight: ProbeFlight, stamp?: HTMLCanvasElement) {
   const c = canvas.getContext('2d')!;
   const { current, radii, preset } = flight;
   const orbit = preset === 'isco';
@@ -89,7 +88,7 @@ export function drawFlight(canvas: HTMLCanvasElement, flight: ProbeFlight) {
   c.save();
   c.translate(x, y); c.rotate(heading);
   c.shadowColor = '#000'; c.shadowBlur = 11; c.shadowOffsetY = 5;
-  c.drawImage(scoutArtwork(), -size / 2, -size / 2, size, size);
+  if (stamp) c.drawImage(stamp, -size / 2, -size / 2, size, size);
   c.restore();
   // At the ship the lamp remains lit, even when the distant signal fades.
   glow(c, x, y, .45 * size, '#00cfff');

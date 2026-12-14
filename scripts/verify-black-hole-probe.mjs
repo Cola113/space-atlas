@@ -67,6 +67,53 @@ async function directPlay(name, width, height) {
     assert.ok(first > .7);
     await wait(() => !window.observatory.getState().transitioning && window.observatory.getState().probe.tau > 2);
     await shot('departure');
+    // A genuine model view must reveal a different underside, accept
+    // orbital input and hold the experiment at exactly its opening time.
+    await hit('probe-inspect');
+    const frozen = await state();
+    const model = page.locator('#scout-canvas');
+    const pose = async name => {
+      const button = page.locator(`[data-scout="${name}"]`);
+      if (touch) await button.tap(); else await button.click();
+      return model.screenshot({path:`${out}/${touch?'phone':'desktop'}-scout-${name}.png`});
+    };
+    const bow = await pose('bow'), belly = await pose('belly'), aft = await pose('aft');
+    const box = await model.boundingBox();
+    const modelPixels = box.width * box.height;
+    const requireNewView = (a,b) => assert.ok(pixelDiff(a,b).changed > .015 * modelPixels);
+    requireNewView(bow,belly);
+    requireNewView(belly,aft);
+    const mx = Math.round(box.x + box.width*.48), my = Math.round(box.y+box.height*.5);
+    if (touch) {
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type, points) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+      await send('touchStart',[{id:1,x:mx,y:my}]);
+      for (const d of [16,28,54,76]) await send('touchMove',[{id:1,x:mx+d,y:my+Math.round(d*.4)}]);
+      await send('touchEnd',[]);
+      requireNewView(aft,await model.screenshot());
+      await pose('aft'); // clear damping before the pinch test
+      const fingers = d => [{id:1,x:mx-d,y:my},{id:2,x:mx+d,y:my}];
+      await send('touchStart',fingers(64));
+      for (const d of [55,48,43]) await send('touchMove',fingers(d));
+      await send('touchEnd',[]);
+    } else {
+      await page.mouse.move(mx,my);
+      await page.mouse.down();
+      await page.mouse.move(mx+92,my+82,{steps:6});
+      await page.mouse.up();
+      requireNewView(aft,await model.screenshot());
+      await pose('aft');
+      await page.mouse.move(mx,my);
+      await page.mouse.wheel(0,-240);
+    }
+    requireNewView(aft,await model.screenshot());
+    const inspected = await state();
+    assert.equal(inspected.probe.tau,frozen.probe.tau);
+    assert.deepEqual(inspected.camera,frozen.camera);
+    if (touch) await hit('scout-return'); else await page.keyboard.press('Escape');
+    await page.locator('#scout-view').waitFor({state:'hidden'});
+    assert.ok(await page.locator('#probe-panel').isVisible());
+    await page.waitForFunction(t => window.observatory.getState().probe.tau > t,frozen.probe.tau);
     await wait(() => window.observatory.getState().probe.radius < 4.7);
     await hit('probe-run');
     const paused = (await state()).probe;
@@ -122,7 +169,7 @@ async function directPlay(name, width, height) {
     assert.equal(after.cruise,false);
     assert.deepEqual(after.shaderErrors,[]);
     assert.deepEqual(errors,[]);
-    return {first,dimmer,final:0,manualControl:true};
+    return {first,dimmer,final:0,manualControl:true,model:{poses:3,drag:true,zoom:true,heldTau:frozen.probe.tau}};
   } finally { await page.close(); }
 }
 
@@ -137,7 +184,17 @@ async function verifyOcclusion() {
           // Bypass preceding disk intersections for probe light only. Leave
           // local opacity, ray paths, disk/sky light and capture unchanged.
           const marker='hit.probeLight += hit.transmittance * (1. - disk.a * .53) * glow;';
-          if(source.includes(marker)){
+          const hull='hit.probeLight += hit.transmittance * surface.rgb;';
+          // With a solid ship the underside can be below the disk, even
+          // on the front side. Keep the local slab inside the mesh bound,
+          // and remove only earlier crossings outside it from the control.
+          const transfer='hit.transmittance *= 1. - disk.a;';
+          if(source.includes(marker)&&source.includes(hull)&&source.includes(transfer)){
+            source=source.replace('struct RayResult {','float localSlab; struct RayResult {')
+              .replace('RayResult emptyRay() {','RayResult emptyRay() {localSlab=1.;')
+              .replace(transfer,transfer+
+                'if(distance(r*vec2(cos(phi),sin(phi)),uScoutCentre.xz)<1.27*uScout.z) localSlab*=1.-disk.a;')
+              .replace(hull,'hit.probeLight += localSlab * surface.rgb;');
             window.probeForegroundControl=true;
             source=source.replace(marker,'hit.probeLight += (1. - disk.a * .53) * glow;');
           }
@@ -231,7 +288,7 @@ try {
       await screenshot('ready');
 
       const layout = await page.evaluate(() => {
-        const ids = ['probe-button', 'settings-button', 'close-probe', 'hide-probe', 'probe-run', 'probe-alternate', 'probe-data'];
+        const ids = ['probe-button', 'settings-button', 'close-probe', 'hide-probe', 'probe-inspect', 'probe-run', 'probe-alternate', 'probe-data'];
         const boxes = Object.fromEntries(ids.map(id => {
           const { x, y, width, height } = document.getElementById(id).getBoundingClientRect();
           return [id, { x, y, width, height }];
@@ -250,6 +307,21 @@ try {
       assert.ok(layout.panelBottom <= height - 7.95);
       assert.ok(await page.locator('#probe-inspector').isHidden());
       assert.equal((await read()).probe.phase, 'ready', 'A paused clock must stay paused on entry');
+      await page.keyboard.press('Tab');
+      assert.ok(await page.locator('#probe-inspect').evaluate(el => el === document.activeElement && parseFloat(getComputedStyle(el).outlineWidth) >= 2));
+      // Reduced-motion + a stopped simulation: no unsolicited turntable
+      // motion and no automatic launch when the modal releases focus.
+      await page.keyboard.press('Enter');
+      const closeUp = page.locator('#scout-canvas');
+      await frames();
+      const still = await closeUp.screenshot();
+      await frames();
+      assert.equal(pixelDiff(still,await closeUp.screenshot()).changed,0);
+      await page.keyboard.press('Escape');
+      await page.locator('#scout-view').waitFor({state:'hidden'});
+      await frames();
+      assert.equal((await read()).probe.phase,'ready');
+      assert.ok(await page.locator('#probe-inspect').evaluate(el => el === document.activeElement));
       await page.keyboard.press('Tab');
       assert.ok(await page.locator('#probe-run').evaluate(el => el === document.activeElement && parseFloat(getComputedStyle(el).outlineWidth) >= 2));
       await page.locator('#probe-data').click();

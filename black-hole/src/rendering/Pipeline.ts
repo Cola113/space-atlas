@@ -9,6 +9,8 @@ import fragment from '../shaders/blackhole.frag.glsl?raw';
 import disk from '../shaders/disk.glsl?raw';
 import stars from '../shaders/stars.glsl?raw';
 import geodesic from '../shaders/geodesic.glsl?raw';
+import scoutFinish from '../shaders/scout-material.glsl?raw';
+import scoutRay from '../shaders/scout-trace.glsl?raw';
 import { BloomPyramid, hdrTarget } from '../../../platform/bloom';
 import { clampSpin, kerrRadii } from '../simulation/kerr';
 import { diskProfile, DISK_SAMPLES } from '../simulation/disk-profile';
@@ -79,7 +81,8 @@ export class RenderPipeline {
     this.geometry.setAttribute('uv', new Float32BufferAttribute([0,0, 2,0, 0,2], 2));
     const options = { vertexShader: vertex, glslVersion: GLSL3, depthTest: false, depthWrite: false, blending: NoBlending, toneMapped: false };
     const shared = { ...options,
-      fragmentShader: fragment.replace('/*__DISK__*/', disk).replace('/*__STARS__*/', stars).replace('/*__GEODESIC__*/', geodesic),
+      fragmentShader: fragment.replace('/*__DISK__*/', disk).replace('/*__STARS__*/', stars).replace('/*__GEODESIC__*/', geodesic)
+        .replace('/*__SCOUT_FINISH__*/', scoutFinish).replace('/*__SCOUT_RAY__*/', scoutRay),
       uniforms: {
         uEye: { value: new Vector3() }, uCameraBasis: { value: new Matrix3() },
         uAspect: { value: 1 }, uFilmShift: { value: new Vector2() }, uTanHalfFov: { value: Math.tan(Math.PI / 8) },
@@ -88,7 +91,8 @@ export class RenderPipeline {
         uEddies: { value: this.eddies }, uFieldLod: { value: 0 }, uSector: { value: new Vector2() },
         uSpin: { value: 0 }, uIsco: { value: 3 }, uRadii: { value: new Vector3(1, 1.5, 1.5) },
         uDiskFill: { value: 0 },
-        uScout: { value: this.probeOverlay.scout }, uScoutMap: { value: null },
+        uScout: { value: this.probeOverlay.scout }, uScoutTree: { value: null },
+        uScoutCentre: { value: this.probeOverlay.centre }, uScoutBand: { value: this.probeOverlay.band },
         uProbeCount: { value: 0 }, uProbe: { value: this.probeOverlay.buffer },
         uPixelNdc: { value: new Vector2() },
         uFlow: { value: 0 }, uPulse: { value: 0 }, uDiskIntensity: { value: 1 },
@@ -210,7 +214,7 @@ export class RenderPipeline {
     this.hole.uniforms.uSector.value.set(sector?.radius ?? 0, sector?.angle ?? 0);
     const probeCount = this.probeOverlay.update(probe);
     this.hole.uniforms.uProbeCount.value = probeCount;
-    if (probeCount) this.hole.uniforms.uScoutMap.value = this.probeOverlay.texture;
+    if (probeCount) this.hole.uniforms.uScoutTree.value = this.probeOverlay.geometryData;
     this.pass(this.hole, this.sceneTarget);
     const amount = PROFILES[this.quality].bloom ? appearance.bloom : 0;
     this.bloom.render(this.sceneTarget, appearance.exposure, amount, .12, this.pass.bind(this), destination);
@@ -244,7 +248,7 @@ export class RenderPipeline {
     // Three.js recreates the reusable targets, geometry and materials on the next render.
     this.starTexture?.dispose(); this.starTexture = null;
     this.probeOverlay.dispose();
-    this.hole.uniforms.uScoutMap.value = null;
+    this.hole.uniforms.uScoutTree.value = null;
     this.geometry.dispose();
     this.holes.forEach(material => material.dispose()); this.bloom.dispose(); this.eddies.dispose();
     this.thermal.dispose(); this.blackbody.dispose();
@@ -253,7 +257,7 @@ export class RenderPipeline {
 
   dispose() {
     this.probeOverlay.dispose();
-    this.hole.uniforms.uScoutMap.value = null;
+    this.hole.uniforms.uScoutTree.value = null;
     this.geometry.dispose();
     this.holes.forEach(material => material.dispose()); this.bloom.dispose(); this.eddies.dispose();
     this.thermal.dispose(); this.blackbody.dispose();
