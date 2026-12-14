@@ -865,3 +865,8 @@ MK2 加入后，固定开普勒模型验收共覆盖 28 颗天体、252 个独�
 - [NASA/Shoemaker–Levy 9 回顾](https://science.nasa.gov/science-research/planetary-science/the-lasting-impacts-comet-shoemaker-levy-9/)记述羽流曾升至云顶以上约 3,000 公里。这里用约 0.041 倍木星赤道半径为高度尺度，体积密度与粒子只是形态示意，非流体模拟或实测喷流高度曲线。G 的厚暗环采用约 12,000 公里内径这一影像约束。云层纹理来自已有木星底图，并未复原 1994 年的全部云带状态。云顶视角提高了背光区的可见度。
 - 增加 [HST/WFPC2 的 G 演变序列](https://science.nasa.gov/asset/hubble/comet-fragment-slams-into-jupiter/)（R. Evans, J. Trauger, H. Hammel and the HST Comet Science Team / NASA）。07:38 和 09:19 对应照片时刻，两个视角使用同一时钟。实拍可单独点开放大。
 - 阿波菲斯跟飞使用 Astronomy Engine 的 J2000 日照方向、同一时刻的地球姿态和既有地球昼夜底图。云层、夜灯、翻滚与小行星放大比例不代表 2029 年的实况。塞拉姆借两瓣近似遮挡改善背光面，粒状起伏仍为示意；三维彗核的尘气、喷流和尾部以太阳方向为参照，大小、颜色、转速及活跃度都不用于定量判断。3I 入场与哈雷近观为各自的跟随画面，只有「一起快进」按同一日期比较两条路径。
+
+### 其他近观场景
+
+- 实拍对照：[卡西尼 PIA21056](https://science.nasa.gov/resource/daphnis-up-close/)（NASA/JPL-Caltech/Space Science Institute）、[NEAR PIA03137](https://science.nasa.gov/photojournal/a-southern-hemisphere-overview/)（NASA/JPL/JHUAPL）、[新视野号](https://science.nasa.gov/resource/kuiper-belt-object-arrokoth-2014-mu69/)（NASA/Johns Hopkins APL/SwRI）。阿罗科斯保留观测反照率，局部增强的色差和几何自阴影并不反演背面；爱神星保留 NEAR 网格。
+- 基勒缝波形和冰粒运动、海王星风带为模拟。流星雨使用项目原有艺术银河底图而非观测星图。2016 HO3 的地球昼夜外观、两条彗尾、近看彗核均为示意。

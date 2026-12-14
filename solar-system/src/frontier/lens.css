@@ -151,7 +151,7 @@
 }
 .wl-immersive .wl-readout { font-weight: 540; margin-bottom: 7px; }
 .wl-immersive .wl-note { color: #b4c1d1; }
-.wl-immersive .wl-option[aria-pressed=true],.wl-immersive .wl-play {background:#ffdfb7; border-color:#fff0de;}
+.wl-immersive .wl-option[aria-pressed=true],.wl-immersive .wl-play {background:var(--ice); border-color:#fff6;}
 .wl-immersive .wl-evidence { top: max(103px,calc(env(safe-area-inset-top) + 82px)); left: 5%; }
 @media(max-width:620px) {
   .wl-immersive .wl-evidence { top: max(77px,calc(env(safe-area-inset-top) + 63px)); left: 4%; }

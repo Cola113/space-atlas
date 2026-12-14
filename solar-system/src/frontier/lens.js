@@ -63,6 +63,7 @@ export function createLens({ id, objects, vector, onClose }) {
     controls?.dispose();
     scene.traverse(item => {
       if (item.geometry && !borrowedGeometry.has(item.geometry)) item.geometry.dispose();
+      if (item.isLight) item.dispose?.();
       for (const mat of [item.material].flat().filter(Boolean)) {
         mat.userData.ownedMap?.dispose();
         mat.dispose();
@@ -107,6 +108,16 @@ export function createLens({ id, objects, vector, onClose }) {
         dialog.style.setProperty('--ice',color);
         dialog.classList.toggle('wl-immersive', visible);
         resize();
+      },
+      selfShadow(mesh) {
+        renderer.shadowMap.enabled=true;
+        renderer.shadowMap.type=T.PCFShadowMap;
+        mesh.receiveShadow=mesh.castShadow=light.castShadow=true;
+        light.shadow.mapSize.set(1024,1024);
+        Object.assign(light.shadow.camera,{left:-1.21,right:1.21,top:1.21,bottom:-1.21,near:.15,far:9});
+        light.shadow.normalBias=.0026;
+        light.shadow.bias=-.00018;
+        light.shadow.camera.updateProjectionMatrix();
       },
       map(key) { return objects.get(key).mesh.material.map; },
       earthLayers() {

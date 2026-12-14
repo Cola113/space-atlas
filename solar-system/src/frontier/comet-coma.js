@@ -84,10 +84,11 @@ void main(){
 export function cometMagnifier(ui){
   const ice=new T.Group();ui.scene.add(ice);
   const noise=turbulence(31003);
-  const atlas=granular(ui.mesh('atlas3i',.33),noise,.28);
+  const atlas=ui.id==='halley'?null:granular(ui.mesh('atlas3i',.33),noise,.28);
   const halley=granular(ui.mesh('halley',.419),noise,.26);
-  atlas.material.userData.ownedMap=noise;
-  ice.add(atlas,halley);
+  halley.material.userData.ownedMap=noise;
+  if(atlas)ice.add(atlas);
+  ice.add(halley);
   const coma=glow(ice,0x87e5ff,2.75,.45);
   const light=glow(ice,0xd1f3ff,1.66,.22);
   light.position.set(-.13,0,0);
@@ -114,8 +115,9 @@ export function cometMagnifier(ui){
     const active=kind!==0;
     ice.visible=rim.visible=active;
     if(!active)return;
-    atlas.visible=kind===1;halley.visible=!atlas.visible;
-    const stone=atlas.visible?atlas:halley;
+    if(atlas)atlas.visible=kind===1;
+    halley.visible=kind===2;
+    const stone=kind===1?atlas:halley;
     stone.rotation.set(.29+t*5.31,t*11.31,1.1-t*5.22);
     const strength=.14+.86/(1+Math.pow(distance/(kind===1?2.82:1.73),2.15));
     uniforms.uActivity.value=strength;

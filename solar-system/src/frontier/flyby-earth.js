@@ -88,9 +88,10 @@ export function lightEarth(ui,globe,start,stop) {
     const {x,y,z}=HelioState('Earth',new Date(T.MathUtils.lerp(start,stop,i/12)));
     return new T.Vector3(-x,-z,y).normalize();
   });
-  return (t,frame)=>{
+  return (t,frame,direction)=>{
     const k=t*12,i=Math.min(11,Math.floor(k));
-    sun.copy(dirs[i]).lerp(dirs[i+1],k-i).normalize().applyQuaternion(frame);
+    if(direction)sun.copy(direction).normalize();
+    else sun.copy(dirs[i]).lerp(dirs[i+1],k-i).normalize().applyQuaternion(frame);
     ui.light.position.copy(sun).multiplyScalar(3);
   };
 }

@@ -14,7 +14,7 @@ try {
     const page=await browser.newPage({viewport:{width,height},hasTouch:name!=='wide',isMobile:name!=='wide'});
     page.setDefaultTimeout(30000);
     page.on('pageerror',e=>{errors.push(String(e));console.log('pageerror',e.stack||String(e))});
-    page.on('console',m=>{if (['warning','error'].includes(m.type())) console.log(m.text().slice(0,200))});
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text());if (['warning','error'].includes(m.type())) console.log(m.text().slice(0,1400))});
     page.on('response',r=>{if(r.status()>=400) errors.push(r.status()+' '+r.url())});
     const snap=()=>page.evaluate(()=>window.solarAtlas.snapshot());
     const wait=()=>page.waitForFunction(()=>{const s=window.solarAtlas?.snapshot();return s?.ready&&!s.flight&&!s.ephemeris.blocked&&document.querySelector('#loading-screen').hidden;},null,{timeout:100000});
@@ -61,11 +61,31 @@ try {
           assert.deepEqual(issue,[]);
           if(!i || name==='wide'||(id==='phaethon'&&i===1)) await shot(id+'-'+i);
         }
+        if(['daphnis','eros','arrokoth'].includes(id)){
+          await page.locator('.wl-evidence').click();
+          await page.waitForFunction(()=>document.querySelector('.wl-gallery img')?.naturalWidth>250);
+          await shot(id+'-observation');
+          await page.locator('.wl-zoom-image').first().click();
+          await page.locator('.wl-gallery-return').click();
+          await page.locator('.wl-gallery').waitFor({state:'detached'});
+        }
         const area=await page.locator('.wl-canvas').boundingBox();
         assert.ok(area.height>120);
         const x=area.x+area.width*.53,y=area.y+area.height*.48;
-        await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+50,y-26,{steps:4});await page.mouse.up();
-        await page.mouse.wheel(0,-120);
+        if(name==='wide'){
+          await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+50,y-26,{steps:4});await page.mouse.up();
+          await page.mouse.wheel(0,-120);
+        }else{
+          const cdp=await page.context().newCDPSession(page);
+          const send=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+          await send('touchStart',{x,y,id:1});
+          await send('touchMove',{x:x+52,y:y-23,id:1});
+          await send('touchEnd');
+          await send('touchStart',{x:x-25,y,id:1},{x:x+25,y,id:2});
+          await send('touchMove',{x:x-42,y,id:1},{x:x+42,y,id:2});
+          await send('touchEnd');
+          await cdp.detach();
+        }
         await page.locator('.wl-range').fill('670');
         await page.waitForTimeout(150);
         assert.equal(await page.locator('.wl-play').getAttribute('aria-label'),'播放');
