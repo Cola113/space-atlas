@@ -595,6 +595,30 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+#jovian-sky-label:not([hidden]) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  width: 120px;
+  line-height: 24px;
+  font-size: 11px;
+  text-align: center;
+  color: #ffdead;
+  background: radial-gradient(ellipse, #110e0bee 38%, transparent 72%);
+  text-shadow: 0 1px 6px #000, 0 1px 3px #000;
+  white-space: nowrap;
+}
+@media (max-width: 559px) {
+  #jovian-sky-label:not([hidden]) { width: 96px; font-size: 10px; }
+}
+.selected-identity:has(#jovian-event:not([hidden])) #selected-english { display: none; }
+#jovian-event:not([hidden]) {
+  color: #ffe2b9;
+  font-size: 12px;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px #000, 0 1px 18px #513428;
+}
 .landing-badge {
   display: inline-flex;
   align-items: center;

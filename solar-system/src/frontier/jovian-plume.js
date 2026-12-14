@@ -76,7 +76,7 @@ void main(){
 // The approach is a single extended fragment and its associated dust.
 // The next named fragment is many hours away, not a train of rocks that
 // would fall into the very same cloud at one instant.
-function brokenIce(root,noise) {
+function brokenIce(root,noise,ambient) {
   const seed=random(1994);
   const geo=new T.IcosahedronGeometry(1,14);
   const xyz=geo.attributes.position;
@@ -94,6 +94,7 @@ function brokenIce(root,noise) {
   root.add(stone);
   const leading=glow(root,0xffad55,.095,0);
   const thin=glow(root,0xe8f5ff,.132,.24);
+  const coma=ambient?glow(root,0xb6eaff,.109,.76):null;
   const grit=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
     new T.MeshStandardMaterial({color:0xa89c8d,roughness:1}),220);
   grit.frustumCulled=false;
@@ -106,17 +107,32 @@ function brokenIce(root,noise) {
   return (seconds,heat)=>{
     const approach=T.MathUtils.clamp(-seconds/165,0,1);
     const size=.006+.009*approach;
-    const r=.112*approach;
+    // A full-globe view uses an extended flight path and an enlarged nucleus.
+    // Keep the original close-up's scale and timing for the 1994 reconstruction.
+    const r=ambient?ambient.reach*approach*(1.17-.17*approach):.112*approach;
     root.position.set(r,r*1.025-.004,0);
     root.visible=seconds<.8 && seconds>-195;
     if(!root.visible)return;
-    root.scale.setScalar(T.MathUtils.smoothstep(-seconds,.0,5.));
+    const scale=ambient?ambient.scale*2.55:1;
+    root.scale.setScalar(scale*T.MathUtils.smoothstep(-seconds,.0,5.));
+    if(coma){
+      coma.material.opacity=(.86+.13*approach)*(1.-heat);
+      // A billboard centred on the rock intersects its front hemisphere;
+      // suppress self-occlusion only when safely in front of the cloud deck.
+      for(const glow of [leading,thin,coma]){
+        glow.material.depthTest=ambient.face<.04;
+        glow.renderOrder=5;
+      }
+      coma.scale.setScalar(.116*ambient.bloom);
+      thin.material.color.setRGB(.46+.54*heat,.78-.23*heat,1.-.84*heat);
+      leading.scale.setScalar(.112+.069*heat);
+    }
     stone.scale.setScalar(size);
     stone.rotation.set(seconds*.006,.55+seconds*.015,.45+seconds*.008);
     stone.material.emissiveIntensity=heat*1.4;
     leading.position.set(-size*.64,-size*.65,0);
     leading.material.opacity=heat*.98;
-    thin.material.opacity=.24+.5*heat;
+    thin.material.opacity=(ambient ? .39 : .24)+.5*heat;
     for(const [i,b] of debris.entries()){
       const dis=(b.f+1+seconds*.0007)%1;
       const along=.009+.134*dis*dis;
@@ -133,38 +149,56 @@ function brokenIce(root,noise) {
 }
 
 const stream=volumeGLSL+`
-uniform float uHeat;
+uniform float uHeat,uSeconds,uAmbient;
 void main(){
   vec3 rd=normalize(vPoint-uEye);
   float run=rayExit(vPoint,rd,vec3(-.022,-.022,-.063),vec3(.196,.196,.063));
   if(run<.0001)discard;
-  float ds=run/19., a=0., ember=0.;
+  float ds=run/(19.+21.*uAmbient), a=0., ember=0., ice=0.;
   vec3 p=vPoint+rd*ds*dither(gl_FragCoord.xy);
-  for(int i=0;i<19;i++){
+  for(int i=0;i<40;i++){
+    if(i>=19&&uAmbient<.5)break;
     float reach=(p.x+p.y)*.5;
-    float r=length(vec2((p.x-p.y)*.707,p.z));
-    float plume=.006+max(0.,reach)*.131;
-    float n=fbm(p*123.5);
+    vec2 side=vec2((p.x-p.y)*.707,p.z);
+    float t=uAmbient*uSeconds;
+    side.x+=uAmbient*reach*reach*.61;
+    float r=length(side);
+    float plume=mix(.006+max(0.,reach)*.131,.004+max(0.,reach)*.103,uAmbient);
+    float n=fbm(p*123.5-vec3(t*.053,t*.053,0.));
     float d=bell(r,plume*(.55+n))*bell(reach,.107)*smoothstep(-.012,.022,reach);
+    // Tapering filaments of entrained dust in the wider field.
+    float strand=bell(side.x+.017*reach*sin(t*.052+reach*33.),plume*.25);
+    float filaments=fog3(vec3(side*vec2(995.,352.)/(1.+reach*6.),reach*21.-t*.003));
+    d*=1.+uAmbient*(strand*.69+filaments*1.09-.47);
+    float ribbon=length(side-vec2(reach*reach*.84,reach*.016));
+    ice+=ds*bell(ribbon,.0023+.022*max(reach,0.))*bell(reach,.151)
+       *smoothstep(-.003,.008,reach)*(.25+1.15*filaments);
     a+=ds*d*(.19+1.53*n);
     ember+=ds*d*bell(r,plume*.45);
     p+=ds*rd;
   }
-  a=1.-exp(-a*19.);
+  ice=(1.-exp(-ice*137.))*uAmbient;
+  a=1.-exp(-a*(19.+uAmbient*27.));
+  a=mix(a,1.,.8*ice);
+  a*=1.-uAmbient*smoothstep(-3.,48.,uSeconds);
   if(a<.003)discard;
-  gl_FragColor=vec4(mix(vec3(.6,.69,.79),vec3(1.,.47,.13),uHeat)+ember*24.*uHeat,a);
+  vec3 cold=mix(vec3(.6,.69,.79),vec3(.35,.59,.83)+vec3(.4,.85,1.1)*ice,uAmbient);
+  gl_FragColor=vec4(mix(cold,vec3(1.,.47,.13),uHeat)+ember*24.*uHeat,a);
   #include <colorspace_fragment>
 }
 `;
 
-export function jovianPlume(frame,noise) {
+export function jovianPlume(frame,noise,ambient=null) {
   const u={uNoise:{value:noise},uSeconds:{value:0},uHeight:{value:0},uSpread:{value:0},uHeat:{value:0}};
-  const fan=ejectaFan(frame);
-  const air=volume(frame,[.152,.045,.126],[.023,.033,0],u,ejecta);
+  u.uAmbient={value:ambient?1:0};
+  const fountain=new T.Group();
+  frame.add(fountain);
+  const fan=ejectaFan(fountain);
+  const air=volume(fountain,[.152,.045,.126],[.023,.033,0],u,ejecta);
   air.renderOrder=4;
   const object=new T.Group();frame.add(object);
-  const fragment=brokenIce(object,noise);
-  const vapor=volume(object,[.109,.109,.063],[.087,.087,0],u,stream);
+  const fragment=brokenIce(object,noise,ambient);
+  const vapor=volume(ambient?.wake||object,[.109,.109,.063],[.087,.087,0],u,stream);
   vapor.renderOrder=3;
   const bloom=glow(frame,0xff963c,.18,1);
   const core=glow(frame,0xffedb7,.044,1);
@@ -177,6 +211,8 @@ export function jovianPlume(frame,noise) {
     const early=T.MathUtils.smoothstep(seconds,-12,12)*Math.exp(-Math.max(0,seconds-12)/102);
     const fallback=T.MathUtils.smoothstep(seconds,430,640)*(1-T.MathUtils.smoothstep(seconds,640,975));
     const heat=early+.13*fallback;
+    const scale=ambient?2.35*Math.sqrt(ambient.scale):1;
+    fountain.scale.setScalar(scale);
     core.material.depthTest=bloom.material.depthTest=!local;
     const high=.041*rise;
     u.uSeconds.value=seconds;
@@ -185,15 +221,26 @@ export function jovianPlume(frame,noise) {
     u.uHeat.value=heat;
     air.visible=seconds>=-1 && seconds<1520;
     fan(seconds,local);
-    fragment(seconds,T.MathUtils.smoothstep(seconds,-21,0));
+    fragment(seconds,T.MathUtils.smoothstep(seconds,ambient?-42:-21,0));
     object.visible=object.visible&&local;
+    if(ambient){
+      // The luminous wake persists briefly along the flight path, not on the
+      // spinning planet. It decays independently of the shrinking nucleus.
+      vapor.visible=seconds<48;
+      vapor.position.copy(object.position);
+      vapor.scale.setScalar(2.22*ambient.trail*2.55*ambient.scale);
+    }
     core.visible=bloom.visible=seconds>=-7&&seconds<1010;
-    core.position.set(0,.004+.18*high,0);
+    core.position.set(0,(.004+.18*high)*scale,0);
     bloom.position.copy(core.position);
-    core.scale.setScalar(.038+.036*early);
-    bloom.scale.setScalar(.143+.121*heat);
-    core.material.opacity=early;
-    bloom.material.opacity=.68*early+.20*fallback;
+    core.scale.setScalar((.038+.036*early)*scale);
+    bloom.scale.setScalar((.143+.121*heat)*scale);
+    const facing=ambient?T.MathUtils.smoothstep(ambient.face,-.015,.07):1;
+    const radius=ambient?ambient.bloom:1;
+    core.scale.multiplyScalar(radius);
+    bloom.scale.multiplyScalar(radius);
+    core.material.opacity=early*facing;
+    bloom.material.opacity=(.68*early+.20*fallback)*facing;
     return {rise,bright:heat};
   };
 }

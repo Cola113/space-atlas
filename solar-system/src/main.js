@@ -190,6 +190,7 @@ const surfaceShaderJobs = new Map();
 let orbitFrame = 0;
 let observationLab = null;
 let frontierLens = null;
+let jovianImpact = null, jovianLoading = false, jovianRetry = 0;
 let observationLabOpening = false;
 let observationLabActive = false;
 let firstFrameAt = null;
@@ -2435,6 +2436,7 @@ function selectBody(id) {
   $("planet-title").textContent = body.name;
   $("selected-name").textContent = body.name;
   $("sl9-button").hidden = id !== "jupiter";
+  $("jovian-event").hidden = true;
   $("selected-english").textContent = body.english;
   $("planet-english").textContent = body.english;
   $("planet-description").textContent = body.description;
@@ -2628,15 +2630,19 @@ function updateActivityUi() {
   if (!dynamics || !state.selected) return;
   const profile = activityProfiles[state.selected];
   const status = dynamics.status();
+  const impact = state.selected === 'jupiter' && state.dynamics && jovianImpact?.label;
+  const caption = $('jovian-event');
+  if (impact && caption.textContent !== impact + ' · 模拟') caption.textContent = impact + ' · 模拟';
+  if (caption.hidden === Boolean(impact)) caption.hidden = !impact;
   const label = !state.playing
     ? "已暂停"
     : state.system
       ? "卫星绕行"
-    : status?.label || profile.idle;
+    : impact || status?.label || profile.idle;
   if ($("activity-state").textContent !== label) $("activity-state").textContent = label;
   $("activity-state").classList.toggle(
     "event-active",
-    Boolean(status?.event && state.playing && state.dynamics),
+    Boolean((status?.event || impact) && state.playing && state.dynamics),
   );
   if ($("event-label").textContent !== profile.trigger) $("event-label").textContent = profile.trigger;
   $("event-trigger").disabled =
@@ -3396,6 +3402,7 @@ function bindEvents() {
     state.dynamics = !state.dynamics;
     updateDisplaySettings();
     dynamics.setEnabled(state.dynamics);
+    requestOrbitFrame();
     $("activity-toggle").classList.toggle("active", state.dynamics);
     $("activity-toggle").setAttribute("aria-pressed", String(state.dynamics));
     updateActivityUi();
@@ -3906,15 +3913,16 @@ function bindCanvas() {
   );
 }
 
-function labelPosition({ x, y, radius }, disks, reserved) {
-  const w = mobile ? 55 : 63,
-    h = 28;
+function labelPosition({ x, y, radius }, disks, reserved, w = mobile ? 55 : 63, h = 28, side = 0) {
   const candidates = [
     [x - w / 2, y + radius + 4],
     [x - w / 2, y - radius - h - 4],
     [x + radius + 4, y - h / 2],
     [x - radius - w - 4, y - h / 2],
   ];
+  // Prefer the side opposite a comet's approach so the label cannot hide it.
+  if (side) candidates.unshift(...candidates.splice(side > 0 ? 2 : 3, 1));
+  if (Math.abs(side) === 2) candidates.unshift([side > 0 ? x + radius + 4 : x - radius - w - 4, y + radius + 5]);
   for (const dx of [-Math.SQRT1_2, Math.SQRT1_2]) {
     for (const dy of [-Math.SQRT1_2, Math.SQRT1_2])
       candidates.push([
@@ -3964,7 +3972,10 @@ function updateLabels() {
           item.radius + 6,
     );
   caption.style.visibility = captionOccluded ? "hidden" : "";
-  if (state.atlas || !state.labels) {
+  const marker = $('jovian-sky-label');
+  const notice = !state.atlas && !state.selected && state.dynamics && jovianImpact?.label;
+  if (!notice && !marker.hidden) marker.hidden = true;
+  if (state.atlas || (!state.labels && !notice)) {
     for (const body of objects.values()) body.label.hidden = true;
     return;
   }
@@ -3981,6 +3992,24 @@ function updateLabels() {
   });
   if (!caption.hidden && !captionOccluded)
     reserved.push({ x: captionRect.left, y: captionRect.top, w: captionRect.width, h: captionRect.height });
+  // Only during an overview event, annotate the affected planet unobtrusively.
+  // Reserve space like any other body label and never block pointer input.
+  if (notice) {
+    const target = bodyBounds.find(item => item.body.id === 'jupiter');
+    // Invisible subpixel moons can surround a tiny overview planet on all
+    // sides. Do not let their projected points veto every possible position.
+    const narrow = width < 560;
+    const tagWidth = narrow ? 96 : 120;
+    const position = target && labelPosition(target, bodyBounds.filter(d => d.radius >= 1), reserved, tagWidth, 24, jovianImpact.labelSide);
+    if (marker.hidden === Boolean(position)) marker.hidden = !position;
+    if (position) {
+      const [x, y] = position;
+      const text = narrow ? '木星·' + notice + '·模拟' : '木星 · ' + notice + '（模拟）';
+      if (marker.textContent !== text) marker.textContent = text;
+      marker.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+      occupied.push({x, y, w: tagWidth, h: 24});
+    }
+  }
   const canvasEnd = height - (mobile ? 190 : 211);
   const priority = (body) =>
     body.id === state.selected
@@ -3995,6 +4024,7 @@ function updateLabels() {
   for (const item of projections) {
     const { body, x, y } = item;
     if (
+      !state.labels || (notice && !marker.hidden && body.id === "jupiter") ||
       !item.inView ||
       item.occluded ||
       (body.id === state.selected && !state.system)
@@ -4041,6 +4071,45 @@ function brightSkyOccupancy() {
     occupancy += visibleWidth * visibleHeight * Math.PI / 4 / (width * height) * phase;
   }
   return Math.min(1, occupancy);
+}
+
+function impactSkyBounds() {
+  const compact = compactSceneBounds();
+  if (compact && state.selected) return compact;
+  return {
+    left: mobile ? 12 : 322,
+    right: width - 18,
+    top: mobile ? 148 : 78,
+    bottom: mobile && state.selected ? observationInfoBounds().top - 21 : height - 199,
+  };
+}
+
+// Ambient events live in the main WebGL scene. They never open a lens,
+// switch focus or write to the date, camera or simulated weather clock.
+function updateJovianImpact(dt, moving) {
+  const body = objects.get('jupiter');
+  const focused = state.selected === 'jupiter';
+  const bounds = bodyScreenBounds(body, camera);
+  const { x, y, radius, depth } = bounds;
+  const visible = body.root.visible && depth > body.radius && radius > 1.1 &&
+    x + radius > 0 && x - radius < width && y + radius > 0 && y - radius < height;
+  if (jovianImpact) {
+    jovianImpact.update({
+      enabled: state.dynamics, visible, focused, moving: moving && !flight,
+      dt, rate: state.activityRate,
+    }, camera, {x, y, radius, narrowOverview: !state.selected && width < 560, safeArea: impactSkyBounds});
+  } else if (visible && state.dynamics && moving && !flight && !jovianLoading &&
+             backgroundStarted && performance.now() >= jovianRetry) {
+    jovianLoading = true;
+    void import('./jupiter-impacts.js').then(({ createJovianImpact }) => {
+      if (disposed) return;
+      jovianImpact = createJovianImpact(body);
+      requestOrbitFrame();
+    }).catch(error => {
+      jovianRetry = performance.now() + 30000;
+      console.warn('Jupiter activity unavailable', error);
+    }).finally(() => { jovianLoading = false; });
+  }
 }
 
 function requestOrbitFrame() {
@@ -4138,10 +4207,12 @@ function animate(now) {
       largeTextureKeys.has(focused.high) && highTextures.get(focused.id)?.image.width < 8192 &&
       !highInFlight.has(focused.id) && !failedTextures.has(focused.high) && wantsFullTexture(focused))
     void loadHighTexture(focused, false, true);
+  const moving = state.playing && !observationGate?.blocked && !state.atlas && !infoDialogOpen();
+  updateJovianImpact(dt, moving);
   dynamics.update({
     date: state.date,
     dt,
-    moving: state.playing && !observationGate?.blocked && !state.atlas && !infoDialogOpen(),
+    moving,
     selected: state.system ? null : state.selected,
     isMobile: mobile,
     pixelScale: height * renderer.getPixelRatio(),
@@ -4615,6 +4686,7 @@ async function init() {
           cameraLightsVisible: keyLight.visible || fillLight.visible,
         },
         dynamics: dynamics.snapshot(),
+        jovianImpact: jovianImpact?.snapshot() ?? null,
         moments: CELESTIAL_MOMENTS.map((m) => ({ id: m.id, group: m.group, bodyId: m.bodyId, category: m.category, date: m.date, siteId: m.siteId || null })),
         moonTransits: moonTransits?.snapshot({ camera, width: innerWidth, height: innerHeight }) || null,
         moonTransitDiscs: moonTransitDiscs?.snapshot({ camera, width: innerWidth, height: innerHeight }) || [],
