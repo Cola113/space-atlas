@@ -8,7 +8,7 @@ export function bodyType(body) {
   return 'planets';
 }
 
-const distance = body => body.parent ? physicalData[body.id]?.orbitKm : physicalData[body.id]?.orbitAU;
+const distance = body => body.openOrbit ? Infinity : body.parent ? physicalData[body.id]?.orbitKm : physicalData[body.id]?.orbitAU;
 const byDistance = (a, b) => (distance(a) ?? Infinity) - (distance(b) ?? Infinity) || a.id.localeCompare(b.id);
 const byId = new Map(bodies.map(body => [body.id, body]));
 export function satelliteNumber(name) {
@@ -31,7 +31,7 @@ export const satelliteSystems = bodies.filter(body => !body.parent && bodies.som
 // and every body's stable ID remain independent of the catalogue layout.
 export const catalogSections = [
   ...[['planets', '太阳与行星'], ['dwarfs', '矮行星'], ['asteroids', '小天体与彗星']].map(([type, title]) => ({
-    id: type, type, title, order: '按距太阳由近到远', items: bodies.filter(body => bodyType(body) === type).sort(byDistance),
+    id: type, type, title, order: type === 'asteroids' ? '按轨道半长轴排序，星际天体列末尾' : '按距太阳由近到远', items: bodies.filter(body => bodyType(body) === type).sort(byDistance),
   })),
   ...satelliteSystems.map(parent => ({
     id: `moons-${parent.id}`, type: 'moons', title: `${systemName(parent)} · 卫星`,

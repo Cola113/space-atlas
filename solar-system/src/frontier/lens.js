@@ -5,11 +5,17 @@ import { buildScene } from './scenes.js';
 import './lens.css';
 
 export function lensBodies(id) {
+  if (id === 'dinkinesh' || id === 'selam') return ['dinkinesh', 'selam'];
+  if (id === 'atlas3i') return ['atlas3i', 'halley'];
   if (id === 'naiad' || id === 'thalassa') return ['naiad', 'thalassa', 'neptune'];
-  return [id, ...(['kamo', 'phaethon'].includes(id) ? ['earth'] : [])];
+  return [id, ...(['kamo', 'phaethon', 'apophis'].includes(id) ? ['earth'] : [])];
 }
 
 export async function prepareLens(id, store) {
+  if (id === 'apophis') return import('./apophis.js');
+  if (id === 'dinkinesh' || id === 'selam') return import('./lucy.js');
+  if (id === 'atlas3i') return import('./comet-crossing.js');
+  if (id === 'jupiter') return import('./jupiter-1994.js');
   if (['arrokoth', 'eros', 'daphnis'].includes(id)) return null;
   return eventTracks(store, id);
 }
@@ -94,7 +100,34 @@ export function createLens({ id, objects, vector, onClose }) {
     const buttonList = [];
     const temp = new T.Vector3();
     const ui = {
-      id, scene, camera, light, area, vector,
+      id, scene, camera, light, area, vector, encounter: vector?.buildEncounter,
+      photos(label, images) {
+        const open = element('button', 'wl-evidence', area, label + ' ↗');
+        open.setAttribute('aria-haspopup', 'dialog');
+        open.onclick = () => {
+          const resume = !paused;
+          setPlay(false);
+          const gallery = element('dialog', 'wl-gallery', dialog);
+          gallery.setAttribute('aria-label', label);
+          const back = element('button','wl-gallery-return',gallery,'返回演示 ×');
+          back.onclick = () => gallery.close();
+          const strip = element('div','wl-strip',gallery);
+          for (const [src, caption, credit] of images) {
+            const frame = element('figure','',strip);
+            const image = element('img','',frame);
+            image.alt = caption;
+            image.onerror = () => { image.hidden = true; element('p','',frame,'照片加载失败，请稍后重新打开。'); };
+            image.src = '/solar-system/textures/frontier/reference/' + src;
+            element('figcaption','',frame,caption);
+            element('small','',frame,credit);
+          }
+          gallery.addEventListener('close', () => {
+            gallery.remove();
+            if (!closed) { setPlay(resume); open.focus(); }
+          }, {once:true});
+          gallery.showModal();
+        };
+      },
       get mode() { return mode; },
       get time() { return time; },
       get paused() { return paused; },
@@ -167,6 +200,7 @@ export function createLens({ id, objects, vector, onClose }) {
       dirty = true;
     }
     function setPlay(active) {
+      if (active && content.once && time >= 1) time = 0;
       paused = !active;
       toggle.textContent = paused ? '▶' : 'Ⅱ';
       toggle.setAttribute('aria-label', paused ? '播放' : '暂停');
@@ -205,7 +239,11 @@ export function createLens({ id, objects, vector, onClose }) {
       }
       controls.update();
       if (paused && !dirty && !content.redraw?.()) return;
-      if (!paused) time = (time + speed * dt) % 1;
+      if (!paused) {
+        time += speed * dt;
+        if (content.once && time >= 1) { time = 1; setPlay(false); }
+        else time %= 1;
+      }
       content.update(time);
       range.value = String(Math.round(1000 * time));
       range.style.setProperty('--fraction', (time * 100) + '%');

@@ -140,6 +140,7 @@ export const bodies = [
   },
   {
     id: "jupiter",
+    aliases: "苏梅克–列维 9 号 苏梅克-列维9号 苏梅克列维9号 舒梅克–莱维 9号 SL9 Shoemaker-Levy 9 1994 彗星撞木星",
     body: "Jupiter",
     name: "木星",
     english: "JUPITER",

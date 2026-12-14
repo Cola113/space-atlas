@@ -1,6 +1,6 @@
 # 天体运动与外形模型
 
-2026-12-14。目录包含 69 个天体，其中 47 颗为卫星。以下说明当前实现及其限制，完整改造和发布验收仍在进行。
+2026-12-14。目录包含 73 个天体，其中 48 颗为卫星。以下说明当前实现及其限制，完整改造和发布验收仍在进行。
 
 2026-09-15 数据补齐轮次改动了外形、环系、环的反射率与相函数四项，每一项的来源、检索日期与残留近似都写在对应小节；
 来源质量审计（轨道与自转、程序示意地标、大气与云层）另见[来源审计](SOURCE_AUDIT.md)。
@@ -843,3 +843,18 @@ MK2 加入后，固定开普勒模型验收共覆盖 28 颗天体、252 个独�
 - scripts/build-frontier-ephemeris.py --refresh 从 Horizons SPK 和 NEP098 提取 J2000、TDB、km 坐标。五颗日心小天体共用 visitors 年包（1900—2100），两颗海王星内卫星共用 inner-neptune 年包（2020—2035）。局部 Chebyshev 多项式与独立检查网格的最大差异小于 20 米，是编码/拟合误差，不是轨道预测总误差。原轨道解 ID、SHA 和 3,111 个对照位置在 solar-system/tests/frontier-reference.json；未覆盖年份按最近的边界位置速度二体外推。海卫三、四星历单独取卫星中心相对于行星中心，避免从压缩总览反推。
 - scripts/build-frontier-shapes.py 使用 PDS 和 NAIF 的测量数据。其余六个轮廓是尺度约束下的程序起伏，保留专门的非测绘标记，不能把凹坑当作已命名地标。程序色彩图由 4096×2048 计算场下采样为 1536×768；双瓣反照率保留 600×1200 原投影。没有用其他天体的照片冒充实拍。
 - scripts/render-frontier-thumbs.mjs 从同一网格和材质离线渲染缩略图。scripts/verify-frontier.mjs 通过图鉴实际入口操作，覆盖桌面、触屏竖屏、短横屏、镜头拖动、缩放、进度条、暂停、返回与日期保留。
+
+## 近掠与相遇（2026-12-14，第二组）
+
+本组新增四个目录天体；1994 年事件从木星进入，不会出现一颗“今天仍在绕行”的 SL9。各入口都能直接拖动、缩放、暂停或拖时间。返回后保留原来的日期、播放状态和选中项。实拍在按下照片按钮后才加载，与模型同屏的数据不是从照片反演的完整三维测量。
+
+- **99942 阿波菲斯**：[NASA 概况](https://science.nasa.gov/solar-system/asteroids/apophis-facts/)。取 [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) 的 500@399 地心几何向量（ICRF，UTC，未作光行时修正），2029-04-13 18:45 至 04-14 00:45，每分钟一点，共 361 点。北京时间 4 月 14 日 05:45 的样本距地心约 38,011 km；减去 6,371 km 平均半径后离地约 31,640 km。非地表特定位置的精确高度。俯视全程的金环为赤道同步轨道，近掠特写则在飞越面内画等高截圆，二者半径均 42,164 km。并不表示小行星穿过了某颗卫星所在的位置。卫星相位、放大的小行星和翻滚示意；掠过是预报，不是录像。
+- **152830 丁基内什与塞拉姆**：[露西号研究，Nature 2024](https://doi.org/10.1038/s41586-024-07378-0)。主星等效直径约 719 m，自转约 3.74 h；两瓣直径约 212、234 m。近似圆轨道中心距 3.11 km、周期 52.67 h，方向按逆行处理，零相位与轨道面为示意。前两种视角改变的是相对视线，并非两瓣在 6 分钟内转了半周；第三种是绕行一圈。模型不是实测三角网，尤其两瓣接缝在阴影里。原图：[初见](https://www.nasa.gov/image-article/nasas-lucy-spacecraft-discovers-2nd-asteroid-during-dinkinesh-flyby/)（NASA/Goddard/SwRI/Johns Hopkins APL/NOIRLab）、[约 6 分钟后](https://science.nasa.gov/missions/lucy/nasas-lucy-surprises-again-observes-1st-ever-contact-binary-orbiting-asteroid/)（NASA/Goddard/SwRI/Johns Hopkins APL）。
+- **3I/ATLAS**：[NASA 观测资料及 2025-07-21 的 HST 原图](https://science.nasa.gov/solar-system/comets/3i-atlas/)（NASA, ESA, David Jewitt / UCLA, Joseph DePasquale / STScI）。[后续核提取研究](https://arxiv.org/abs/2601.21569)在假定几何反照率 0.04 时给出的等效半径约 1.3 km；形貌与自转示意。双曲轨道没有周期；总览轨迹不闭合，径向取对数压缩。与哈雷对照时同一日心时钟，飞越前后放慢，哈雷轨迹从 1986 年近日点画起，2061 年为预测。彗尾方向参考背日与滞后方向，粒子大小、亮度及长度仅作演示。
+- **苏梅克–列维 9 号撞击木星**：[NASA NSSDC 汇编的 Chodas / Yeomans 事后估计](https://nssdc.gsfc.nasa.gov/planetary/impact.html)，20 个有估计时刻的碎片，时间统一为地球接收到信号的 UTC，不是木星当地时刻。G 碎片对应 1994-07-18 07:32 UTC。用木星自转、约南纬 45° 与略过背缘的典型撞击位置演示暗斑何时转出；云层底图、碎片队列、光与残迹不是当年测得的实时状态，不反推轨道或能量，也不在气态行星上画岩石弹坑。HST 原图：[碎片列](https://science.nasa.gov/resource/comet-shoemaker-levy-9-fragments-1994/)（NASA/ESA/H. Weaver & E. Smith, STScI）、[D 与 G 两处痕迹](https://science.nasa.gov/resource/two-comet-shoemaker-levy-9-impact-sites-on-jupiter-1994/)（H. Hammel, MIT and NASA）。
+
+### 再现与验收
+
+- `scripts/build-encounter-tracks.py --refresh` 补齐缺失的 Horizons SPK 缓存，再用 CSPICE 取 99942、152830 和 3I 的 J2000 日心位置；`--events-only` 只重建近掠与两彗星的演示数据。三条星历共用 `encounters` 的 201 个年包（1900—2100），轨道包里的时间为 TDB 秒。检验网格上的最大编码差异低于 20 m，并非 1900—2100 年预测精度；SHA-256 和 1,809 处对照位置在 `tests/encounter-reference.json`。范围外使用边界二体外推；3I 的双曲异常量不取周期余数，该外推不能预测交会。比较用的稀疏日样本与线性插值仅供演示，不作定时依据。
+- `scripts/build-frontier-shapes.py --encounters-only` 重建四个尺度约束下的程序地貌；`scripts/render-frontier-thumbs.mjs` 渲染目录缩略图；`scripts/build-mean-reference.py` 更新含塞拉姆的平均轨道核验数据。
+- 运行 `npm run build`，以 `npm run preview -- --port 53193` 打开构建；`node scripts/verify-encounters.mjs` 在 Edge 桌面、手机竖屏与短横屏走搜索、近观、原图、时间轴、手势和返回检查，其他端口可用 `ATLAS_URL`。手机尺寸由浏览器模拟，未在实体手机上测试。

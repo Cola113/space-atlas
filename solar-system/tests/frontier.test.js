@@ -11,9 +11,9 @@ import { daphnisPosition } from '../src/physics/frontier.js';
 import { atUTC, eventTracks, cometGeometry, conjunctions, relativeToEarth } from '../src/frontier/events.js';
 import { localPhysics } from './physical-fixture.js';
 
-test('all eight are distinct, searchable, with Kamo and Arrokoth in heliocentric space',()=>{
+test('all twelve are distinct, searchable, with Kamo and Arrokoth in heliocentric space',()=>{
   const selected = bodies.filter(b=>b.frontier);
-  assert.equal(selected.length,8);
+  assert.equal(selected.length,12);
   for(const [q,id] of [['HO3','kamo'],['天问二号','kamo'],['Kamoʻoalewa','kamo'],['2016HO3','kamo'],['Keeler','daphnis'],
     ['MU69','arrokoth'],['土卫三十五','daphnis'],['Geminids','phaethon'],['1P/Halley','halley'],['433','eros']]) {
     assert.ok(selected.some(b=>b.id===id && matchesCatalog(b,{query:q})),q);

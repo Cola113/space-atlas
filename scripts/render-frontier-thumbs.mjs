@@ -27,7 +27,7 @@ try {
       map.wrapS = THREE.RepeatWrapping;
       const material = new THREE.MeshStandardMaterial({map, roughness:1, bumpMap:body.id==='arrokoth'?null:map, bumpScale:.008});
       const mesh = new THREE.Mesh(geometry,material);
-      const angles = {arrokoth:[-1.47,0,.38],eros:[2.68,0,-.51],daphnis:[.5,.1,-.34],halley:[.3,.1,.44]};
+      const angles = {selam:[.08,.13,-.33],dinkinesh:[.17,.29,-.33],apophis:[.3,.35,.44],atlas3i:[.19,-.36,-.21],arrokoth:[-1.47,0,.38],eros:[2.68,0,-.51],daphnis:[.5,.1,-.34],halley:[.3,.1,.44]};
       const [x,y,z] = angles[body.id] || [.45,1.3,-.38];
       mesh.rotation.set(x,y,z,'ZYX');
       scene.add(mesh);

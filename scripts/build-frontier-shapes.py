@@ -1,12 +1,13 @@
 """Regenerate meshes and lightweight derived colour maps (numpy/scipy/Pillow/spiceypy).
 
 No photo of another world is projected onto a moon. Only Arrokoth has a measured
-albedo product here. The six radial reliefs and ALL other surface colours are
+albedo product here. The ten radial reliefs and ALL other surface colours are
 illustrations; the Eros topography and Arrokoth dual-lobe outline are mission data.
 """
 from pathlib import Path
 from base64 import b64encode
 import hashlib
+import sys
 import json
 
 import numpy as np
@@ -113,7 +114,21 @@ def terrain(id, seed, axes, color, rough, source_key, note, basin=0):
     field = sum(noise(rng, h, scale) * scale**-.78 for scale in [2, 4, 8, 16, 32, 64, 128])
     # Smoothly suppress longitude-dependent terms at the poles.
     relief = field * np.cos(lat)**2 * rough
-    if id == 'daphnis':
+    if id == 'selam':
+        # Lucy measured both limbs, not the neck in shadow. Two mildly
+        # overlapping spheroids leave a smooth, explicitly schematic neck.
+        inner = -.100 * x + np.sqrt(.106**2 - .100**2 * (1 - x*x))
+        outer =  .111 * x + np.sqrt(.117**2 - .111**2 * (1 - x*x))
+        r = (inner + outer + np.sqrt((inner - outer)**2 + .00005)) / 2
+        relief -= .036 * z*z
+    elif id == 'dinkinesh':
+        relief += .127 * np.exp(-((y - .035 * x) / .132)**2)
+        relief -= .068 * np.exp(-((x - .35*y - .28) / .14)**2) * np.maximum(0, z)
+    elif id == 'apophis':
+        # Radar suggests elongation, not a confirmed contact binary.
+        relief -= .093 * np.exp(-((x + .13) / .31)**2)
+        relief += .08 * x*z
+    elif id == 'daphnis':
         relief += .08 * np.exp(-(y / .115)**2)
     elif id == 'phaethon':
         relief += .05 * np.exp(-(y / .19)**2) - .10 * y**2
@@ -155,16 +170,27 @@ def terrain(id, seed, axes, color, rough, source_key, note, basin=0):
     image.save(TEX / (id + '.webp'), quality=84)
 
 
+def encounters():
+    terrain('apophis', 99942, (.247,.157,.132), (168,143,125), .099, 'apophis-nasa', '约 340 米直径与雷达长轴约束；细节示意，并非雷达网格。', .41)
+    terrain('dinkinesh', 152830, (.369,.35,.302), (173,168,159), .064, 'lucy-selam', '约 719 米等效直径和赤道脊，起伏参考露西号影像，未实测背面。', .36)
+    terrain('selam', 152831, (.223,.113,.113), (175,169,157), .071, 'lucy-selam', '两瓣直径约 212 和 234 米；颈部在阴影中，连接处为模型假设。', .24)
+    terrain('atlas3i', 1004083, (1.63,1.28,1.03), (121,123,130), .145, 'atlas3i-hst', '彗核半径为反照率假设下的估计；色彩和轮廓均为示意。', .36)
+
+
 if __name__ == '__main__':
     DEFINITIONS = json.loads((SRC / 'body-definitions.json').read_text('utf8'))
-    arrokoth()
-    eros()
-    daphnis()
-    terrain('eros', 433, (17, 5.5, 5.5), (165, 147, 133), .05, 'eros-sbdb', '', .03)
-    terrain('daphnis', 635, (4.6, 4.5, 2.8), (209, 190, 157), .052, 'pck', 'IAU 三轴；环粒腰脊与表面起伏为示意。', .34)
-    terrain('halley', 1000036, (8, 4, 4), (109, 102, 97), .108, 'pck', '按 PCK 半轴，凹凸、煤黑表面和细节为示意。', .35)
-    terrain('naiad', 803, (38, 28, 23), (157, 155, 153), .125, 'pck', 'PCK 平均半径 29 km，非球形起伏为示意。', .92)
-    terrain('thalassa', 804, (50, 42, 30), (164, 159, 152), .083, 'pck', 'PCK 平均半径 40 km，非球形起伏为示意。', .74)
-    terrain('kamo', 469219, (.032, .026, .020), (158, 142, 122), .176, 'kamo-spectrum', '估计半径约 26 m；轮廓与地表为示意，未采用任务测绘数据。', .21)
-    terrain('phaethon', 3200, (3.125, 3.08, 2.92), (134, 141, 152), .071, 'phaethon-radar', '雷达约束的近球形；赤道脊、压扁程度与浅坑仅为示意。', .52)
+    if '--encounters-only' in sys.argv:
+        MODEL.update(json.loads((SRC/'frontier-shapes.json').read_text('utf8')))
+    else:
+        arrokoth()
+        eros()
+        daphnis()
+        terrain('eros', 433, (17, 5.5, 5.5), (165, 147, 133), .05, 'eros-sbdb', '', .03)
+        terrain('daphnis', 635, (4.6, 4.5, 2.8), (209, 190, 157), .052, 'pck', 'IAU 三轴；环粒腰脊与表面起伏为示意。', .34)
+        terrain('halley', 1000036, (8, 4, 4), (109, 102, 97), .108, 'pck', '按 PCK 半轴，凹凸、煤黑表面和细节为示意。', .35)
+        terrain('naiad', 803, (38, 28, 23), (157, 155, 153), .125, 'pck', 'PCK 平均半径 29 km，非球形起伏为示意。', .92)
+        terrain('thalassa', 804, (50, 42, 30), (164, 159, 152), .083, 'pck', 'PCK 平均半径 40 km，非球形起伏为示意。', .74)
+        terrain('kamo', 469219, (.032, .026, .020), (158, 142, 122), .176, 'kamo-spectrum', '估计半径约 26 m；轮廓与地表为示意，未采用任务测绘数据。', .21)
+        terrain('phaethon', 3200, (3.125, 3.08, 2.92), (134, 141, 152), .071, 'phaethon-radar', '雷达约束的近球形；赤道脊、压扁程度与浅坑仅为示意。', .52)
+    encounters()
     (SRC / 'frontier-shapes.json').write_text(json.dumps(MODEL, ensure_ascii=False, separators=(',', ':')), 'utf8')

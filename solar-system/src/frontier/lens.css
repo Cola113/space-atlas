@@ -88,3 +88,35 @@
   .wl-tip { display:none; }
   .wl-tag { font-size: 11px; }
 }
+
+/* Keep evidence optional: no setup screen and no raster assets until opened. */
+.world-lens .wl-evidence {
+  position: absolute; z-index: 3; top: 14px; left: 4%; padding: 0 13px;
+  font-size: 13px; min-height: 40px; letter-spacing: .03em; color: #c5eaff;
+}
+.world-lens .wl-gallery {
+  width: min(95vw,1120px); max-width: none; max-height: 92dvh;
+  padding: 18px; color: #f5f8ff; background: #06111c; margin: auto;
+  border-radius: 18px; border: 1px solid #acdef637; overflow-y: auto; overscroll-behavior: contain;
+}
+.wl-gallery::backdrop { background: #000b; backdrop-filter: blur(7px); }
+.wl-gallery .wl-gallery-return { display: flex; margin: 0 0 12px auto; }
+.wl-strip { display: flex; gap: 15px; justify-content: center; }
+.wl-strip figure { margin: 0; min-width: 0; flex: 1; }
+.wl-strip img { display: block; width: 100%; object-fit: contain; height: min(57dvh,500px); background: black; border-radius: 11px; }
+.wl-strip figcaption { font-size: 15px; margin: 10px 0 6px; }
+.wl-strip small { color: #a4b9cb; font-size: 11px; line-height: 1.3; }
+@media(max-width:640px) and (orientation:portrait) {
+  .world-lens .wl-evidence { top: 10px; font-size: 12px; }
+  .wl-strip { flex-direction: column; }
+  .wl-strip img { height: min(24dvh,220px); }
+  .wl-strip figure:only-child img { height: 55dvh; }
+  .wl-strip figcaption { font-size: 14px; margin: 7px 0 3px; }
+  .world-lens .wl-gallery { padding: 11px; }
+}
+@media(max-height:530px) and (min-width:540px) {
+  .world-lens .wl-evidence { top: 8px; min-height: 36px; font-size: 12px; }
+  .wl-strip img { height: 43dvh; }
+  .wl-strip figcaption { font-size: 13px; margin: 5px 0; }
+  .world-lens .wl-gallery { padding: 10px; }
+}

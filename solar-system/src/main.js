@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
   ArrowLeft,
   ScanSearch,
+  History,
   Tags,
   Plus,
   Minus,
@@ -115,6 +116,7 @@ const icons = {
   ArrowUpRight,
   ArrowLeft,
   ScanSearch,
+  History,
   Tags,
   Plus,
   Minus,
@@ -1486,8 +1488,13 @@ function attachBodyDetails(body, textures) {
   let orbitLine = null,
     orbitTrack = null;
   if (body.orbit) {
-    orbitTrack = createOrbitTrack(body, orbitSharedUniforms);
-    orbitLine = orbitTrack.mesh;
+    if (body.openOrbit) {
+      orbitLine = new THREE.Line(new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({color: 0x83d9da, transparent: true, depthWrite: false}));
+    } else {
+      orbitTrack = createOrbitTrack(body, orbitSharedUniforms);
+      orbitLine = orbitTrack.mesh;
+    }
     orbitLine.visible = false;
     scene.add(orbitLine);
   }
@@ -2427,6 +2434,7 @@ function selectBody(id) {
   $("planet-category").textContent = body.category;
   $("planet-title").textContent = body.name;
   $("selected-name").textContent = body.name;
+  $("sl9-button").hidden = id !== "jupiter";
   $("selected-english").textContent = body.english;
   $("planet-english").textContent = body.english;
   $("planet-description").textContent = body.description;
@@ -2529,7 +2537,7 @@ function goOverview() {
 async function openFrontierLens(body) {
   if (observationLabOpening || observationLabActive || landingBusy || disposed || !body.physicalAvailable) return;
   observationLabOpening = true;
-  const trigger = $('surface-button');
+  const trigger = $(body.id === 'jupiter' ? 'sl9-button' : 'surface-button');
   trigger.setAttribute('aria-busy', 'true');
   const release = () => {
     frontierLens = null;
@@ -3373,6 +3381,9 @@ function bindEvents() {
     lastRandomMomentId = chosen.id;
     $("moments-live-status").textContent = `随机直达：${chosen.title}（${chosen.meta || chosen.subtitle}）`;
     void applyCelestialMoment(chosen);
+  });
+  $("sl9-button").addEventListener("click", () => {
+    if (state.selected === 'jupiter') void openFrontierLens(objects.get('jupiter'));
   });
   $("surface-button").addEventListener("click", () => {
     const world = objects.get(state.selected);

@@ -679,6 +679,15 @@
 #app #planet-info .planet-info-actions {
   grid-template-columns: minmax(0, 1fr);
 }
+#app #planet-info .planet-info-actions:has(#sl9-button:not([hidden])) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#app #planet-info #sl9-button[hidden] { display: none; }
+#app #planet-info #sl9-button:not([hidden]) {
+  color: #ffddb8;
+  border-color: #ffca8b70;
+  background: #281c16d9;
+}
 #app #planet-info button svg {
   width: 15px;
   height: 15px;

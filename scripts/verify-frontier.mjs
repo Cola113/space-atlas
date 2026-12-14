@@ -28,12 +28,12 @@ try {
       await wait();
       console.log('ready',name);
       if ((await snap()).playing) await page.locator('#play-toggle').click();
-      const entries=['daphnis','arrokoth','phaethon','kamo','naiad','thalassa','halley','eros'];
+      const entries=['daphnis','arrokoth','phaethon','kamo','naiad','thalassa','halley','eros','apophis','dinkinesh','selam','atlas3i'];
       for (const id of entries) {
         if(process.env.ONLY&&!process.env.ONLY.split(',').includes(id))continue;
         await page.locator('#atlas-tab').click();
         const atlas = page.locator('#atlas-grid');
-        assert.equal(await atlas.locator('[data-body]').count(),69);
+        assert.equal(await atlas.locator('[data-body]').count(),73);
         await atlas.locator('[data-body="'+id+'"]').click();
         await wait();
         await page.waitForFunction(id=>{const b=window.solarAtlas.snapshot().bodies.find(b=>b.id===id);return b.detailReady&&b.shapeReady&&b.textureWidth>=500;},id);
