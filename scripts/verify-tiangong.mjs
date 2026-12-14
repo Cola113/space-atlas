@@ -67,13 +67,36 @@ async function touchGesture(page,pinch=false){
   for(let i=1;i<=10;i++){await send('touchMove',i/10);await page.waitForTimeout(24);}
   await send('touchEnd');await cdp.detach();await page.waitForTimeout(640);
 }
+async function restoreGraphics(page){
+  // Exercise a real browser context loss, not a synthetic DOM event. The old
+  // renderer must release all generation-specific resources before restoring.
+  const previous=await station(page);
+  const supported=await page.evaluate(()=>{
+    const gl=document.querySelector('.tg-orbit canvas').getContext('webgl2');
+    const ext=gl.getExtension('WEBGL_lose_context');
+    if(!ext)return false;
+    window.tgRestoreTest=()=>{ext.restoreContext();delete window.tgRestoreTest;};
+    ext.loseContext();return true;
+  });
+  if(!supported)return false;
+  await wait(page,()=>window.solarAtlas.snapshot().tiangong.lost);
+  await page.waitForTimeout(330);
+  await page.evaluate(()=>window.tgRestoreTest());
+  await ready(page,'mozambique');
+  const current=await station(page);
+  assert.equal(current.time,previous.time);
+  assert.deepEqual(current.pose,previous.pose);
+  assert.equal(current.triangles,previous.triangles);
+  return true;
+}
+
 async function probe(name,width,height,touch=false){
   const page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,
     deviceScaleFactor:touch?2:1,reducedMotion:'reduce'});
   const failures=[],requested=[];
   page.on('pageerror',e=>failures.push(e.message));
   page.on('response',r=>{if(r.status()>=400)failures.push(r.status()+' '+r.url());});
-  page.on('console',m=>{if(m.type()==='error')failures.push(m.text().slice(0,350));});
+  page.on('console',m=>{if(m.type()==='error'||m.text().includes('WebGL: INVALID_OPERATION'))failures.push(m.text().slice(0,350));});
   page.on('request',r=>requested.push(r.url()));
   const act=locator=>touch?locator.tap():locator.click();
   const press=key=>act(button(page,key));
@@ -90,6 +113,8 @@ async function probe(name,width,height,touch=false){
     assert.ok(!first.playing&&!first.port&&first.triangles>60000);
     assert.equal(first.time,1797239721000);
     const controls=await layout(page);
+    const recovered=name==='desktop'?await restoreGraphics(page):null;
+    await wait(page,()=>window.solarAtlas.snapshot().tiangong.stars===8920);
     const main=await shot(page,name+'-exterior');
     const x=width/2,y=height/2;
     if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
@@ -156,7 +181,7 @@ async function probe(name,width,height,touch=false){
     assert.equal(await page.locator('.tg-orbit').count(),0);
     assert.deepEqual(failures,[]);
     const entry={name,width,height,touch,zoom,windowChange,rotated,dawnChange,lightsChange,
-      controls:controls.length,triangles:first.triangles,errors:failures};
+      controls:controls.length,recovered,triangles:first.triangles,errors:failures};
     report.push(entry);console.log(entry);
   }finally{await page.close();}
 }

@@ -55,7 +55,11 @@ export function createStage({canvas,invalidate,onError}){
       camera.zoom=pose.zoom;
       camera.lookAt(dir.clone().negate());
     }else{
-      const fit=aspect<1?Math.max(1,.943/aspect):Math.max(1,Math.min(1.33,485/innerHeight));
+      // Leave room below the lower wing for the timeline, especially when
+      // the actions wrap on a short portrait window or a split-screen tablet.
+      const stacked=innerWidth<530||(innerWidth<710&&aspect<=.8);
+      const padding=stacked?727:innerHeight<480?485:568;
+      const fit=Math.max(1,.943/aspect,Math.min(1.47,padding/innerHeight));
       const base=pose.range*fit;
       const distance=clamp(base/Math.sqrt(pose.zoom),39,510);
       camera.fov=41;
@@ -93,9 +97,13 @@ export function createStage({canvas,invalidate,onError}){
     raycaster.setFromCamera(pointer,camera);
     return raycaster.intersectObject(craft.model,true).length>0;
   }
-  function dispose(){
+  let closed=false;
+  function dispose(lost=false){
+    if(closed)return;
+    closed=true;
     key.shadow.dispose();craft.dispose();horizon.dispose();port.dispose();
-    renderer.dispose();renderer.forceContextLoss();
+    renderer.dispose();
+    if(!lost)renderer.forceContextLoss();
   }
   const snapshot=()=>({
     triangles:craft.triangles,meshes:craft.draws,maps:horizon.status(),stars:horizon.starCount(),

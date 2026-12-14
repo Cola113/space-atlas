@@ -4,7 +4,7 @@ import { createStationUI, icon } from './ui.js';
 import { bindGestures } from './gestures.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const compact=()=>innerWidth/innerHeight<.92;
+const compact=()=>innerWidth/innerHeight<1.24;
 const startTimes={ocean:PASS.ocean, dawn:PASS.dawn+15800, city:PASS.city};
 
 // Frame presets are only bookmarks. They change neither orbital parameters
@@ -228,10 +228,21 @@ export function createStation({shot,onClose}){
     listen(motion,'change',e=>{if(e.matches){playing=false;updatePlayback();}});
     listen(viewport,'webglcontextlost',e=>{
       e.preventDefault();lost=true;previous=0;
+      cancelAnimationFrame(raf);raf=0;
+      // Release the old generation while its context is still lost. Otherwise
+      // cached Three.js listeners try to delete old buffers on the new context.
+      engine.dispose(true);
       report('图形显示中断，正在恢复。也可以返回地球后重试。');
     });
     listen(viewport,'webglcontextrestored',()=>{
-      lost=false;previous=0;ui.message.hidden=true;engine.resize();invalidate();
+      try{
+        engine=createStage({canvas:viewport,invalidate,onError:error});
+        lost=false;initialized=false;previous=0;
+        dialog.setAttribute('aria-busy','true');
+        report('正在准备地球影像…');invalidate();
+      }catch{
+        report('暂时无法恢复画面，请返回地球后重试。');
+      }
     });
     jump(shot==='dawn'||shot==='city'?shot:'ocean');
   }catch(error){
