@@ -1904,7 +1904,7 @@ dialog .dialog-close {
 .landing-marker:hover, .landing-marker:focus-visible { color: #fff3ce; }
 .landmark-name {
   position: absolute;
-  left: 33px;
+  left: calc(33px + var(--leader, 0px));
   top: 11px;
   padding: 3px 6px;
   font-size: 10px;
@@ -1915,6 +1915,20 @@ dialog .dialog-close {
   pointer-events: auto;
 }
 .landmark-marker.label-left .landmark-name {
+  left: auto;
+  right: calc(33px + var(--leader, 0px));
+}
+.landmark-marker.active[data-landmark$="-polar-cyclones"]::after {
+  content: "";
+  position: absolute;
+  left: 33px;
+  width: var(--leader, 0px);
+  height: 1px;
+  background: currentColor;
+  opacity: .32;
+  pointer-events: none;
+}
+.landmark-marker.active.label-left[data-landmark$="-polar-cyclones"]::after {
   left: auto;
   right: 33px;
 }

@@ -259,8 +259,9 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     // The same haze, solar limb darkening and polar morphology as the overview. Surface
     // skies show the representative baseline; demonstration weather events belong to the overview.
     if(isSun)patchSurfaceSunMaterial(material);
+    let jupWeather=null;
     if(id==='jupiter'){
-      const jupWeather=createJupiterWeatherUniforms();
+      jupWeather=createJupiterWeatherUniforms();
       jupWeather.uJupiterEnabled.value=0;
       jupWeather.uJupiterLightningEnabled.value=0;
       patchJupiterWeather(material,jupWeather);
@@ -342,7 +343,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     const scaleRadiusKm = bodyModels[id]?.shape
       ? (physicalDefinitions.bodies[id]?.radius?.semiAxesKm?.[0] || radiusKm)
       : radiusKm;
-    objects.set(name,{id,globe,radiusKm,scaleRadiusKm,textureRequested:Boolean(map),sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather});scene.add(globe);return globe;
+    objects.set(name,{id,globe,radiusKm,scaleRadiusKm,textureRequested:Boolean(map),sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,jupWeather,saturnWeather,uranusWeather});scene.add(globe);return globe;
   }
   // A neighbour is only worth a texture once it is more than a dot: the same key the
   // overview starts from is used, loaded here because this view owns its own sky.
@@ -603,7 +604,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     if (haumeaRing) depthTargets.push({ distanceKm: 1600, radiusKm: 0 });
     depthRange.value.fromArray(skyDepthParameters(depthTargets));
     for(const [name,entry] of objects){
-      const {id,globe,scaleRadiusKm,sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,saturnWeather,uranusWeather}=entry;
+      const {id,globe,scaleRadiusKm,sunlight,physicalScale,marsPolar,marsAtmo,surfaceAerial,jupWeather,saturnWeather,uranusWeather}=entry;
       const target=frame.targets[name];
       if(!target){globe.visible=false;continue;}
       globe.visible=true;
@@ -620,7 +621,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
         const basis=target.orientation;
         globe.setRotationFromMatrix(new THREE.Matrix4().makeBasis(frame.local(basis.prime),frame.local(basis.north),frame.local(basis.east).negate()));
       }
-      if(marsPolar||marsAtmo||surfaceAerial||saturnWeather||uranusWeather){
+      if(marsPolar||marsAtmo||surfaceAerial||jupWeather||saturnWeather||uranusWeather){
         globe.updateMatrixWorld(true);
         const invMat=new THREE.Matrix3().setFromMatrix4(globe.matrixWorld).invert();
         if(marsPolar){
@@ -634,6 +635,9 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
         }
         if(surfaceAerial){
           surfaceAerial.uSurfAtmoSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
+        }
+        if(jupWeather){
+          jupWeather.uJupiterSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();
         }
         if(saturnWeather){
           saturnWeather.uSaturnSunLocal.value.copy(sunlight).applyMatrix3(invMat).normalize();

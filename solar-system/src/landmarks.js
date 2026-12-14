@@ -121,18 +121,22 @@ export const landmarks = {
     {
       id: "north-polar-cyclones",
       name: "北极八边形气旋群",
+      zoom: .55,
+      labelClearance: .185,
       uv: geographic(90, 0),
       location: "北极 / 约 83°N 八边形气旋阵列（朱诺号 PIA24237）",
-      text: "朱诺号（JunoCam）实拍揭示木星北极由 1 枚中心气旋与 8 枚环极气旋构成稳定八边形阵列。此处采用 NASA/JPL PIA24237 极投影拼接图（本地像素保护蒙版保留约 93% 已观测气旋像素，仅对原图标注与中心极点缺口作局部参考修复）并叠加微幅程序旋动。",
-      source: "https://photojournal.jpl.nasa.gov/catalog/PIA24237",
+      text: "八个气旋环绕中央风暴。俯视北极，各自的云丝逆时针卷动，整组的位置变化慢得多。底图取自朱诺号四次飞掠的拼图，极点缺口和标注区经局部补绘。云流为加速示意。",
+      source: "https://science.nasa.gov/photojournal/all-eight-northern-circumpolar-cyclones-in-2020/",
     },
     {
       id: "south-polar-cyclones",
       name: "南极五边形气旋群",
+      zoom: .55,
+      labelClearance: .195,
       uv: geographic(-90, 0),
-      location: "南极 / 约 83.5°S 五边形气旋阵列（朱诺号 PIA21641）",
-      text: "朱诺号（JunoCam）实拍揭示木星南极由 1 枚中心气旋与 5 枚环极气旋构成稳定五边形阵列。此处直接将 NASA/JPL PIA21641 真实多轨极投影拼接图几何重投影至南极（零 AI 生成像素），仅做自然色温与外缘色调融合，并叠加微幅程序旋动。",
-      source: "https://photojournal.jpl.nasa.gov/catalog/PIA21641",
+      location: "南极 / 约 83°S 五边形气旋阵列（朱诺号 PJ1、PJ4）",
+      text: "五个气旋围着一个稍偏离南极点的中心气旋。俯视南极，每个气旋内部的云丝都顺时针卷动。底图采用朱诺号第 1 和第 4 次近木点飞掠的对齐拼图，位置近似，云流为加速示意。",
+      source: "https://www.missionjuno.swri.edu/junocam/processing?id=4245",
     },
   ],
   saturn: [
@@ -445,12 +449,17 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
             marker.button.hidden = false;
             const labelWidth = Math.ceil(marker.label.getBoundingClientRect().width) || marker.label.textContent.length * 11 + 12;
             const preferLeft = x + 11 + labelWidth > width - 16;
+            // Keep the pin on the true pole but move its label off the rotating
+            // clouds. Fall back to normal placement if either side is crowded.
+            const clearance = marker.feature === active && active?.labelClearance;
+            const gap = clearance ? Math.floor(Math.min(width/2 - labelWidth - 16,
+              clearance * body.radius * height * camera.projectionMatrix.elements[5] / (2 * towardCamera.length()))) : 11;
             const boxOverlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
             let chosen = null;
-            for (const leftLabel of [preferLeft, !preferLeft]) {
+            placement: for (const inset of gap > 11 ? [gap, 11] : [11]) for (const leftLabel of [preferLeft, !preferLeft]) {
               const fullBounds = {
-                left: x - (leftLabel ? 11 + labelWidth : 22),
-                right: x + (leftLabel ? 22 : 11 + labelWidth),
+                left: x - (leftLabel ? inset + labelWidth : 22),
+                right: x + (leftLabel ? 22 : inset + labelWidth),
                 top: y - 22,
                 bottom: y + 22,
               };
@@ -464,8 +473,8 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
                 continue;
               }
               const pillBounds = leftLabel
-                ? { left: x - 11 - labelWidth, right: x - 11, top: y - 14, bottom: y + 14 }
-                : { left: x + 11, right: x + 11 + labelWidth, top: y - 14, bottom: y + 14 };
+                ? { left: x - inset - labelWidth, right: x - inset, top: y - 14, bottom: y + 14 }
+                : { left: x + inset, right: x + inset + labelWidth, top: y - 14, bottom: y + 14 };
               const dotBounds = { left: x - 5, right: x + 5, top: y - 5, bottom: y + 5 };
               const collides = occupied.some((entry) => {
                 // Allow a landing pin and a distinct landmark on opposite label sides to
@@ -478,13 +487,14 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
               });
               if (!collides) {
                 chosen = {
+                  inset,
                   leftLabel,
                   full: fullBounds,
                   pill: pillBounds,
                   dot: dotBounds,
                   isSite: Boolean(marker.site),
                 };
-                break;
+                break placement;
               }
             }
             if (chosen) {
@@ -494,6 +504,8 @@ export function createLandmarks(objects, camera, onSelect, dynamicAnchor, {
               marker.y = y;
               marker.button.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
               marker.button.classList.toggle("label-left", chosen.leftLabel);
+              if (marker.feature?.labelClearance)
+                marker.button.style.setProperty('--leader', (chosen.inset - 11) + 'px');
               occupied.push(chosen);
             } else {
               marker.x = x;
