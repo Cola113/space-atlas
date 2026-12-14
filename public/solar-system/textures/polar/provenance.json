@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06",
+  "updated": "2026-12-14",
   "purpose": "Real NASA/JPL planetary azimuthal polar cap textures (JunoCam for Jupiter, Cassini ISS for Saturn) blended onto oblate poles in Cartesian polar coordinates, eliminating equirectangular pole pinching while preserving real observed polar vortex morphology.",
   "assets": [
     {
@@ -33,9 +33,9 @@
     {
       "file": "jupiter-north-pole.webp",
       "dimensions": [1024, 1024],
-      "projection": "Azimuthal equidistant polar projection centered at 90°N, spanning colatitude 0°–14.0° (76.0°N–90.0°N)",
-      "classification": "实拍保留 + 标注/中心缺口局部参考修复（本地像素保护蒙版合成）",
-      "preservedObservedFraction": "~93% of observed PIA24237 interior pixels preserved directly from NASA original",
+      "projection": "Approximate planetocentric azimuthal equidistant projection, 14.85 degrees centre to edge. PIA24237 scale bar ~60 original px/degree; 1780 px crop.",
+      "classification": "朱诺相机实拍拼图，旧版标注和极点缺口含局部 AI 补绘，本次仅作接缝处理和重新编码",
+      "sha256": "7cb18ecf651ac81d0fc09ba534ec4f394a4eef03171482afe07d934cc64060c4",
       "primarySource": {
         "id": "PIA24237",
         "title": "Composite north polar projection map, PJ25-PJ28",
@@ -50,20 +50,34 @@
           "role": "Morphological reference for the central North Polar Cyclone inside the ~2.5° center crosshair gap"
         }
       ],
-      "processing": "Cropped to calibrated 90°N crosshair square (1780×1780 -> 1024×1024); yellow labels (1–8 + arrows) and central ~2.5° dark crosshair gap restored via Vertex AI gemini-nano-banana-2.1 reference edit and composited strictly under a local pixel-preservation mask so all 8 observed circumpolar cyclones retain original PIA24237 pixels; radial-band quadrant exposure equalization & narrow seam feathering applied across the 4 Perijove stitch lines; outer 76°–80°N rim color-harmonized to global Jupiter texture."
+      "input": "git 76a5e4b:public/solar-system/textures/polar/jupiter-north-pole.webp",
+      "inputSha256": "95a29d7fe37eb656ad9c52d80e9fd847809e9a837ede8f1709b467ab7846669a",
+      "processing": "Earlier 1780-square crop, reduced to 1024 square; annotated areas and the dark pole gap repaired under a mask using gemini-nano-banana-2.1. The old ~93% mask statistic is not pixel retention in this delivery. The numbered NASA image was registered to the input WebP (SIFT scale ~0.5753, median inlier error ~0.19 output pixels). The 8 peripheral eyes are visual fits; the central swirl is reconstructed. scripts/prepare-jupiter-poles.mjs equalises the four joins and bridges their narrow cuts, followed by lossy WebP Q96."
     },
     {
       "file": "jupiter-south-pole.webp",
-      "dimensions": [1024, 1024],
-      "projection": "Azimuthal equidistant polar projection centered at 90°S, spanning colatitude 0°–25.0° (65.0°S–90.0°S)",
-      "classification": "纯实拍几何重投影（零 AI 生成像素）",
+      "dimensions": [720, 720],
+      "projection": "Local polar approximation, 18 degrees centre to edge at about 20 px/degree. Not a geodetic map. The polar cyclone is offset from the pole.",
+      "classification": "朱诺相机 PJ1 与 PJ4 对齐的可见光实拍拼图，原尺寸裁切、接缝均衡，无 AI 生成像素",
+      "sha256": "abfbc0f8cb065cdb3f999433ed17bff61efa07b42d35584c6f802e0a372a8a49",
       "primarySource": {
-        "id": "PIA21641",
-        "title": "Southern Storms",
-        "url": "https://images-assets.nasa.gov/image/PIA21641/PIA21641~orig.jpg",
-        "credit": "NASA/JPL-Caltech/SwRI/MSSS/Betsy Asher Hall/Gervasio Robles (Public Domain)"
+        "id": "JunoCam PJ1 + PJ4, BAA 2018 Fig. 1",
+        "title": "Jupiter’s south polar region from JunoCam",
+        "url": "https://britastro.org/section_information_/jupiter-section-overview/results-from-juno-jupiters-polar-regions/results-from-juno-jupiters-polar-polygons",
+        "archive": "https://britastro.org/wp-content/uploads/2018/03/CPCs_Figures-for-JunoCam-report.zip",
+        "file": "News-Fig1_PJ1+PJ4_S-Pole-images-by-Gerald-merged.jpg",
+        "dimensions": [1676,1849],
+        "sha256": "64d67301277fd4e96a96aefdaf32528434fd229f52bd2f1f34e5ace5f0a4ef57",
+        "credit": "NASA/JPL-Caltech/SwRI/MSSS, Gerald Eichstädt and John Rogers. See the team's CC BY polar maps and report at https://www.missionjuno.swri.edu/junocam/processing?id=4245"
       },
-      "processing": "Pure geometric perspective-to-azimuthal-equidistant reprojection from Juno altitude (~52,000 km) onto 1024×1024 (65°S–90°S), with moderate chroma moderation from enhanced-color source toward natural JunoCam slate-blue and outer collar color harmonization to global Jupiter texture. Zero AI-generated pixels."
+      "registration": {
+        "mapArchive": "https://junodownloads.s3.amazonaws.com/junocam_maps/S-polar-maps_JunoCam-RGB_PJ1-PJ26.zip",
+        "mapFile": "PJ4_S-polar-maps_60S.jpg",
+        "visibleGuide": "https://www.missionjuno.swri.edu/junocam/processing?id=4245",
+        "infraredGuide": "https://science.nasa.gov/photojournal/a-pentagon-of-jovian-cyclones/",
+        "method": "SIFT similarity fit to the right-hand PJ4 features, 528 inliers, ~1.976 PJ4 map pixels per source pixel, median residual ~2.55 map pixels. The archive map is 2400 px across 60 degrees, so the central scale is ~20.2 px/degree. Approximate midpoint of PJ1/PJ4 pole marks (826,1012). Eye fits follow the annotated visible pair, checked against the PJ4 JIRAM pentagon for topology only. No infrared pixels, grid, arrows or crosshairs used."
+      },
+      "processing": "PJ1 rotated 4 degrees by the source authors. scripts/prepare-jupiter-poles.mjs crops (466,652) at 720 square without enlargement, reduces the central exposure seam and encodes WebP Q96. The earlier three-orbit PIA21641 survives only as a gallery photograph, not as a source of eye positions."
     }
   ]
 }

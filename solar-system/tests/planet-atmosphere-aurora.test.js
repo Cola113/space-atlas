@@ -6,6 +6,7 @@ import { uvDirection } from '../src/feature-anchors.js';
 import { landmarks, landmarkFrame } from '../src/landmarks.js';
 import { bodyModels } from '../src/body-models.js';
 import { existsSync, statSync } from 'node:fs';
+import { JUPITER_POLES } from '../src/jupiter-poles.js';
 import {
   JUPITER_GRS_UV,
   JUPITER_NORTH_CYCLONE_COUNT,
@@ -53,7 +54,7 @@ test('Jupiter weather module patches Standard and Lambert materials and preserve
 
   for (const material of [new THREE.MeshStandardMaterial(), new THREE.MeshLambertMaterial()]) {
     patchJupiterWeather(material, uniforms);
-    assert.match(material.customProgramCacheKey(), /jupiter-weather-v1/);
+    assert.match(material.customProgramCacheKey(), /jupiter-weather-v2/);
     const mockShader = {
       uniforms: {},
       vertexShader: '#include <common>\n#include <begin_vertex>',
@@ -62,10 +63,14 @@ test('Jupiter weather module patches Standard and Lambert materials and preserve
     material.onBeforeCompile(mockShader, null);
     assert.ok(mockShader.fragmentShader.includes('jupiterAtmosphere(map, vMapUv)'));
     assert.ok(mockShader.fragmentShader.includes('jupiterNightLightning(vJupiterLocalPos)'));
-    assert.ok(mockShader.fragmentShader.includes('jupPolarFilamentDynamics('));
-    // Guard against two-phase rotated cross-fade ghosting: each real JunoCam polar map must be sampled once.
-    assert.equal(mockShader.fragmentShader.match(/texture2D\(\s*uJupiterNorthPoleMap\b/g)?.length, 1);
-    assert.equal(mockShader.fragmentShader.match(/texture2D\(\s*uJupiterSouthPoleMap\b/g)?.length, 1);
+    // One sharp sample per core. A second ambient sample is confined to
+    // the shoulder, never two displaced copies of the entire polar disc.
+    const glsl = mockShader.fragmentShader;
+    assert.equal(glsl.match(/jupCloudDeck\(uJupiterNorthPoleMap/g)?.length, 1);
+    assert.equal(glsl.match(/jupCloudDeck\(uJupiterSouthPoleMap/g)?.length, 1);
+    assert.equal(glsl.match(/jupCell\(field, p,/g)?.length, 15);
+    assert.doesNotMatch(glsl, /polarSpin/);
+    assert.match(glsl, /if \(weight > 0\.0 && weight < 1\.0\) \{\s*vec3 outside = textureGrad\(photo, ambient/);
     // Must leave lights_fragment_begin intact so moonTransitDirectLighting composes cleanly.
     assert.ok(mockShader.fragmentShader.includes('#include <lights_fragment_begin>'));
     assert.equal(mockShader.uniforms.uJupiterSunLocal, uniforms.uJupiterSunLocal);
@@ -85,6 +90,25 @@ test('Jupiter weather module patches Standard and Lambert materials and preserve
   const fS = landmarkFrame(south, body);
   assert.ok(fN.direction.y > 0.999, 'north polar cyclone landmark must aim straight along +Y pole');
   assert.ok(fS.direction.y < -0.999, 'south polar cyclone landmark must aim straight along -Y pole');
+});
+
+test('JunoCam eye fits stay separate, in the cap, and in the correct hemisphere', () => {
+  for (const [side, {size, cells, extentDeg, innerDeg}] of Object.entries(JUPITER_POLES)) {
+    const scale = extentDeg * 2 / size;
+    assert.equal(new Set(cells.map(cell=>cell[3])).size, cells.length);
+    const [cx,cy] = cells[0];
+    const polarOffset = Math.hypot(cx-size/2,cy-size/2)*scale;
+    if (side === 'south') assert.ok(polarOffset > 1 && polarOffset < 2.5);
+    else assert.ok(polarOffset < .2);
+    for (const [i,[x,y,r,rate,aspect,density]] of cells.entries()) {
+      const d = Math.hypot(x-size/2,y-size/2)*scale;
+      assert.ok(d < innerDeg && d + 1.1*r*scale < extentDeg);
+      assert.ok(rate > 0 && aspect > 0 && density > 0);
+      for (const [xx,yy,rr] of cells.slice(i+1)) {
+        assert.ok(Math.hypot(x-xx,y-yy) > .70*(r+rr), side+' cores overlap');
+      }
+    }
+  }
 });
 
 test('Earth 3D aurora aligns strictly to IGRF-14 geomagnetic dipole and shifts toward magnetic midnight', () => {
