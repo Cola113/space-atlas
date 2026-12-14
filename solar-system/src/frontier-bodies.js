@@ -2,6 +2,41 @@
 // follows the Sun (not the Moon), and the two resonant moons have distinct IDs.
 const worlds = [
   {
+    id: 'apophis', name: '阿波菲斯', english: 'APOPHIS', designation: '99942 / 2004 MN4',
+    aliases: '近地 阿登型 毁神星 阿波斐斯 2029 飞掠', category: '近地小行星 / 地球近掠',
+    color: '#bf9b86', radius: .147, orbit: 16.6, closeName: '看它掠过地球', feature: '从卫星轨道内侧经过',
+    description: '北京时间 2029 年 4 月 14 日清晨，阿波菲斯将安全飞过地球。最近时，离地表只有约 3.2 万公里。',
+    featureText: '把地球同步轨道当一把尺子。阿波菲斯离地球最近时，比这条轨道的高度还低。靠近时地球的引力也会改变它今后绕太阳的轨道。',
+    caption: '阿波菲斯 · 99942', detail: '近掠为预报 · 轮廓参考雷达资料', source: 'solar-system/asteroids/apophis/',
+    sizeFact: ['平均直径 · 约', '340', '米'], spinFact: ['姿态', '复杂翻滚', ''], lastFact: ['近地年份', '2029', '年'],
+    orbitFact: ['飞掠前公转 · 约', '324', '天'],
+  },
+  {
+    id:'dinkinesh', name:'丁基内什', english:'DINKINESH', designation:'152830 / 1999 VD57', aliases:'丁基尼什 露西号 Lucy 塞拉姆 Selam',
+    category:'主带小行星 / 双星系统', color:'#bdb4a7', radius:.195, orbit:29.3, closeName:'跟露西号换个角度', feature:'一颗卫星，还是两颗？',
+    description:'露西号从这颗小行星旁飞过时，看见了一颗小卫星。约 6 分钟后再回头看，竟然看见了两个圆圆的轮廓。',
+    featureText:'塞拉姆是一颗两瓣相接的卫星。换个角度能看见两瓣互相遮挡。丁基内什腰间还围着一条凸起的岩石脊。',
+    caption:'丁基内什 · 152830', detail:'据露西号影像重建外形 · 细节示意', source:'solar-system/asteroids/dinkinesh/',
+    sizeFact:['等效直径 · 约','719','米'], lastFact:['已知卫星','塞拉姆',''],
+  },
+  {
+    id:'selam', name:'塞拉姆', english:'SELAM', parent:'dinkinesh', aliases:'赛拉姆 露西号 Lucy 接触双星体 两瓣',
+    category:'丁基内什 / 接触双瓣卫星', color:'#c3b9a9', radius:.111, orbit:.798, closeName:'转出藏着的另一瓣', feature:'两块岩石贴在一起',
+    description:'这是一颗卫星，不是两颗。露西号最初看到它时，两瓣一前一后，正好叠在一起。',
+    featureText:'两瓣的直径约为 212 米和 234 米。露西号没有照亮它们之间的连接处，模型里的细腰不是实测地形。',
+    caption:'塞拉姆 · Selam', detail:'两瓣尺度来自露西号 · 接缝和轨道相位示意', source:'solar-system/asteroids/dinkinesh/',
+    sizeFact:['等效直径 · 约','282','米'], spinFact:['自转','近似同步',''], lastFact:['中心间距 · 约','3.11','km'],
+  },
+  {
+    id:'atlas3i', name:'3I/ATLAS', english:'INTERSTELLAR COMET', designation:'C/2025 N1 (ATLAS)', aliases:'3I ATLAS 3IATLAS 星际访客 星际彗星 阿特拉斯 阿特拉斯彗星',
+    category:'星际彗星 / 开放轨道', color:'#97cece', radius:.183, orbit:9, openOrbit:true,
+    closeName:'和哈雷一起快进', feature:'谁会回到太阳身边？',
+    description:'这颗彗星从太阳系外来，2025 年 10 月底掠过太阳。和哈雷彗星不同，它飞走之后不会再绕回来。',
+    featureText:'在同一时间轴上看两颗彗星。距离很远时轨迹做了压缩，保留方向。彗核大小依赖反照率假设，并没有看清表面。',
+    caption:'3I/ATLAS · 星际来客', detail:'日心双曲线 · 径向压缩 · 彗核示意', source:'solar-system/comets/3i-atlas/',
+    sizeFact:['彗核估计半径','1.3','km'], orbitFact:['绕日周期','没有',''], spinFact:['轨迹','双曲线',''], lastFact:['过近日点','2025','年'],
+  },
+  {
     id: 'daphnis', name: '土卫三十五', english: 'DAPHNIS', aliases: '达芙妮斯 达夫尼斯 达芙尼 基勒缝 Keeler',
     category: '土星 / 环内卫星', parent: 'saturn', radius: .033, orbit: 2.47, color: '#d1bc9f',
     closeName: '贴着土星环飞', feature: '冰环上的波浪',
@@ -76,9 +111,9 @@ const worlds = [
   },
 ];
 
-export const frontierBodies = worlds.map(({ sizeFact, spinFact, lastFact, ...body }) => ({
+export const frontierBodies = worlds.map(({ sizeFact, spinFact, lastFact, orbitFact, ...body }) => ({
   ...body, high: null, crossingOrbit: !body.parent, frontier: true,
   baseTexture: 'frontier/' + body.id + '.webp',
-  facts: [sizeFact || ['physical:radius'], ['physical:orbit', body.parent ? '小时' : '年'],
+  facts: [sizeFact || ['physical:radius'], orbitFact || ['physical:orbit', body.parent ? '小时' : '年'],
     spinFact || (body.id === 'daphnis' ? ['所属天体', '土星', ''] : ['physical:spin']), lastFact],
 }));

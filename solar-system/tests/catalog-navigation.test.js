@@ -19,7 +19,7 @@ test('selecting a primary opens its satellites; solitary bodies keep their main 
   assert.deepEqual(catalogSections.find(section => section.id === 'planets').items.map(body => body.id),
     ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
   assert.deepEqual(catalogSections.find(section => section.id === 'asteroids').items.map(body => body.id),
-    ['kamo', 'bennu', 'phaethon', 'eros', 'vesta', 'comet-67p', 'halley', 'arrokoth']);
+    ['apophis', 'kamo', 'bennu', 'phaethon', 'eros', 'dinkinesh', 'vesta', 'comet-67p', 'halley', 'arrokoth', 'atlas3i']);
 });
 
 test('camera proximity has separate entry and exit boundaries and restores the main category', () => {

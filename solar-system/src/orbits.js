@@ -4,6 +4,7 @@ import { skyRotation } from './sky-coordinates.js';
 import { physicalData } from './physical-scale.js';
 import { AU_KM, physicalNames } from './physics/state.js';
 import { orbitalElements } from './physics/kepler.js';
+import { openElements, atHyperbolicAnomaly } from './physics/open-conic.js';
 import anchors from './physics/kepler-anchors.json';
 
 // Display scales never feed back into the evaluated physical frame.
@@ -18,6 +19,12 @@ const _planeNormal = new Vector3();
 function scaleFor(body) {
   const definition = physicalData[body.id];
   return body.orbit / (definition.orbitKm || definition.orbitAU * AU_KM);
+}
+
+// An interstellar object crosses hundreds of AU in this date range. Compress
+// radius only, identically for the object and its non-closing reference curve.
+function openRadius(v, scale) {
+  return v.setLength(scale * Math.log1p(v.length() / AU_KM));
 }
 
 function clearanceRadiusFor(body) {
@@ -59,6 +66,8 @@ export function updateDisplayState(objects, frame, { guides = true, visibleOnly 
     } else if (body.parent && parent) {
       const center = physical.orbitFrame === 'barycenter' ? parent.orbitCenter : parent.root.position;
       body.root.position.copy(physical.relativeKm).applyMatrix3(rotation).multiplyScalar(scaleFor(body)).add(center);
+    } else if (body.openOrbit) {
+      openRadius(body.root.position.copy(physical.positionKm).applyMatrix3(rotation), body.orbit);
     } else body.root.position.copy(physical.positionKm).applyMatrix3(rotation).multiplyScalar(scaleFor(body));
     body.orbitCenter.copy(body.id === 'pluto' && displayedBarycenter ? displayedBarycenter : body.root.position);
     const north=physical.orientation.north.clone().applyMatrix3(rotation);
@@ -109,6 +118,25 @@ function updateGuide(body, parent, physical, frame, rotation, { visibleOnly = fa
     return;
   }
 
+  if (body.openOrbit) {
+    const age = Math.abs(frame.time.tdbSeconds - (body.guideEpoch ?? -Infinity));
+    if (age > 21600 || body.guideScale !== body.orbit) {
+      const conic = openElements(physical.relativeKm.toArray(), physical.relativeVelocityKmS.toArray(), gmSun, frame.time.tdbSeconds);
+      const limit = Math.max(2000 * AU_KM, 1.3 * physical.relativeKm.length());
+      const span = Math.acosh((limit / conic.A + 1) / conic.e);
+      const arc = Array.from({ length: 301 }, (_, i) => {
+        const r = atHyperbolicAnomaly(conic, (i - 150) * span / 150);
+        return openRadius(r.applyMatrix3(rotation), body.orbit);
+      });
+      line.geometry.setFromPoints(arc);
+      line.geometry.computeBoundingSphere();
+      body.guideEpoch = frame.time.tdbSeconds;
+      body.guideScale = body.orbit;
+    }
+    body.guidePhaseEpoch = frame.time.tdbSeconds;
+    body.guideDirty = false;
+    return;
+  }
   // Instantaneous osculating ellipse: a guide, not a future ephemeris.
   const r = body.id === 'pluto' ? frame.barycenters.get('pluto') : physical.relativeKm;
   const v = body.id === 'pluto' ? frame.barycenterVelocities.get('pluto') : physical.relativeVelocityKmS;

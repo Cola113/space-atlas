@@ -1,6 +1,6 @@
 # 天体运动与外形模型
 
-2026-12-14。目录包含 69 个天体，其中 47 颗为卫星。以下说明当前实现及其限制，完整改造和发布验收仍在进行。
+2026-12-14。目录包含 73 个天体，其中 48 颗为卫星。以下说明当前实现及其限制，完整改造和发布验收仍在进行。
 
 2026-09-15 数据补齐轮次改动了外形、环系、环的反射率与相函数四项，每一项的来源、检索日期与残留近似都写在对应小节；
 来源质量审计（轨道与自转、程序示意地标、大气与云层）另见[来源审计](SOURCE_AUDIT.md)。
@@ -843,3 +843,48 @@ MK2 加入后，固定开普勒模型验收共覆盖 28 颗天体、252 个独�
 - scripts/build-frontier-ephemeris.py --refresh 从 Horizons SPK 和 NEP098 提取 J2000、TDB、km 坐标。五颗日心小天体共用 visitors 年包（1900—2100），两颗海王星内卫星共用 inner-neptune 年包（2020—2035）。局部 Chebyshev 多项式与独立检查网格的最大差异小于 20 米，是编码/拟合误差，不是轨道预测总误差。原轨道解 ID、SHA 和 3,111 个对照位置在 solar-system/tests/frontier-reference.json；未覆盖年份按最近的边界位置速度二体外推。海卫三、四星历单独取卫星中心相对于行星中心，避免从压缩总览反推。
 - scripts/build-frontier-shapes.py 使用 PDS 和 NAIF 的测量数据。其余六个轮廓是尺度约束下的程序起伏，保留专门的非测绘标记，不能把凹坑当作已命名地标。程序色彩图由 4096×2048 计算场下采样为 1536×768；双瓣反照率保留 600×1200 原投影。没有用其他天体的照片冒充实拍。
 - scripts/render-frontier-thumbs.mjs 从同一网格和材质离线渲染缩略图。scripts/verify-frontier.mjs 通过图鉴实际入口操作，覆盖桌面、触屏竖屏、短横屏、镜头拖动、缩放、进度条、暂停、返回与日期保留。
+
+## 近掠与相遇（2026-12-14，第二组）
+
+本组新增四个目录天体；1994 年事件从木星进入，不会出现一颗“今天仍在绕行”的 SL9。各入口都能直接拖动、缩放、暂停或拖时间。返回后保留原来的日期、播放状态和选中项。实拍在按下照片按钮后才加载，与模型同屏的数据不是从照片反演的完整三维测量。
+
+- **99942 阿波菲斯**：[NASA 概况](https://science.nasa.gov/solar-system/asteroids/apophis-facts/)。取 [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) 的 500@399 地心几何向量（ICRF，UTC，未作光行时修正），2029-04-13 18:45 至 04-14 00:45，每分钟一点，共 361 点。北京时间 4 月 14 日 05:45 的样本距地心约 38,011 km；减去 6,371 km 平均半径后离地约 31,640 km。非地表特定位置的精确高度。俯视全程的金环为赤道同步轨道，近掠特写则在飞越面内画等高截圆，二者半径均 42,164 km。并不表示小行星穿过了某颗卫星所在的位置。卫星相位、放大的小行星和翻滚示意；掠过是预报，不是录像。
+- **152830 丁基内什与塞拉姆**：[露西号研究，Nature 2024](https://doi.org/10.1038/s41586-024-07378-0)。主星等效直径约 719 m，自转约 3.74 h；两瓣直径约 212、234 m。近似圆轨道中心距 3.11 km、周期 52.67 h，方向按逆行处理，零相位与轨道面为示意。前两种视角改变的是相对视线，并非两瓣在 6 分钟内转了半周；第三种是绕行一圈。模型不是实测三角网，尤其两瓣接缝在阴影里。原图：[初见](https://www.nasa.gov/image-article/nasas-lucy-spacecraft-discovers-2nd-asteroid-during-dinkinesh-flyby/)（NASA/Goddard/SwRI/Johns Hopkins APL/NOIRLab）、[约 6 分钟后](https://science.nasa.gov/missions/lucy/nasas-lucy-surprises-again-observes-1st-ever-contact-binary-orbiting-asteroid/)（NASA/Goddard/SwRI/Johns Hopkins APL）。
+- **3I/ATLAS**：[NASA 观测资料及 2025-07-21 的 HST 原图](https://science.nasa.gov/solar-system/comets/3i-atlas/)（NASA, ESA, David Jewitt / UCLA, Joseph DePasquale / STScI）。[后续核提取研究](https://arxiv.org/abs/2601.21569)在假定几何反照率 0.04 时给出的等效半径约 1.3 km；形貌与自转示意。双曲轨道没有周期；总览轨迹不闭合，径向取对数压缩。与哈雷对照时同一日心时钟，飞越前后放慢，哈雷轨迹从 1986 年近日点画起，2061 年为预测。彗尾方向参考背日与滞后方向，粒子大小、亮度及长度仅作演示。
+- **苏梅克–列维 9 号撞击木星**：[NASA NSSDC 汇编的 Chodas / Yeomans 事后估计](https://nssdc.gsfc.nasa.gov/planetary/impact.html)，20 个有估计时刻的碎片，时间统一为地球接收到信号的 UTC，不是木星当地时刻。G 碎片对应 1994-07-18 07:32 UTC。用木星自转、约南纬 45° 与略过背缘的典型撞击位置演示暗斑何时转出；云层底图、碎片队列、光与残迹不是当年测得的实时状态，不反推轨道或能量，也不在气态行星上画岩石弹坑。HST 原图：[碎片列](https://science.nasa.gov/resource/comet-shoemaker-levy-9-fragments-1994/)（NASA/ESA/H. Weaver & E. Smith, STScI）、[D 与 G 两处痕迹](https://science.nasa.gov/resource/two-comet-shoemaker-levy-9-impact-sites-on-jupiter-1994/)（H. Hammel, MIT and NASA）。
+
+### 再现与验收
+
+- `scripts/build-encounter-tracks.py --refresh` 补齐缺失的 Horizons SPK 缓存，再用 CSPICE 取 99942、152830 和 3I 的 J2000 日心位置；`--events-only` 只重建近掠与两彗星的演示数据。三条星历共用 `encounters` 的 201 个年包（1900—2100），轨道包里的时间为 TDB 秒。检验网格上的最大编码差异低于 20 m，并非 1900—2100 年预测精度；SHA-256 和 1,809 处对照位置在 `tests/encounter-reference.json`。范围外使用边界二体外推；3I 的双曲异常量不取周期余数，该外推不能预测交会。比较用的稀疏日样本与线性插值仅供演示，不作定时依据。
+- `scripts/build-frontier-shapes.py --encounters-only` 重建四个尺度约束下的程序地貌；`scripts/render-frontier-thumbs.mjs` 渲染目录缩略图；`scripts/build-mean-reference.py` 更新含塞拉姆的平均轨道核验数据。
+- 运行 `npm run build`，以 `npm run preview -- --port 53193` 打开构建；`node scripts/verify-encounters.mjs` 在 Edge 桌面、手机竖屏与短横屏走搜索、近观、原图、时间轴、手势和返回检查，其他端口可用 `ATLAS_URL`。手机尺寸由浏览器模拟，未在实体手机上测试。
+
+### 云顶近景与观测对照
+
+- SL9 近景以碎片 G 的落点为原点，采用扁球面上的局部坐标系。前景为单块放大的碎片与伴随尘埃，下一块有独立时刻的碎片并未在几秒之内紧跟着落下。取 7 月 18 日 07:32 UTC 为 G 的地球接收时间估计（原表不确定性约 2 分钟）；显示到秒仅供动画定位，不代表观测精度。切换「飞近、入云、升腾、落回、暗斑」会暂停到对应阶段，可在任一阶段拖动视角。时轴分段变速，羽流前后比一周总览慢。
+- [NASA/Shoemaker–Levy 9 回顾](https://science.nasa.gov/science-research/planetary-science/the-lasting-impacts-comet-shoemaker-levy-9/)记述羽流曾升至云顶以上约 3,000 公里。这里用约 0.041 倍木星赤道半径为高度尺度，体积密度与粒子只是形态示意，非流体模拟或实测喷流高度曲线。G 的厚暗环采用约 12,000 公里内径这一影像约束。云层纹理来自已有木星底图，并未复原 1994 年的全部云带状态。云顶视角提高了背光区的可见度。
+- 增加 [HST/WFPC2 的 G 演变序列](https://science.nasa.gov/asset/hubble/comet-fragment-slams-into-jupiter/)（R. Evans, J. Trauger, H. Hammel and the HST Comet Science Team / NASA）。07:38 和 09:19 对应照片时刻，两个视角使用同一时钟。实拍可单独点开放大。
+- 阿波菲斯跟飞使用 Astronomy Engine 的 J2000 日照方向、同一时刻的地球姿态和既有地球昼夜底图。云层、夜灯、翻滚与小行星放大比例不代表 2029 年的实况。塞拉姆借两瓣近似遮挡改善背光面，粒状起伏仍为示意；三维彗核的尘气、喷流和尾部以太阳方向为参照，大小、颜色、转速及活跃度都不用于定量判断。3I 入场与哈雷近观为各自的跟随画面，只有「一起快进」按同一日期比较两条路径。
+
+### 其他近观场景
+
+- 实拍对照：[卡西尼 PIA21056](https://science.nasa.gov/resource/daphnis-up-close/)（NASA/JPL-Caltech/Space Science Institute）、[NEAR PIA03137](https://science.nasa.gov/photojournal/a-southern-hemisphere-overview/)（NASA/JPL/JHUAPL）、[新视野号](https://science.nasa.gov/resource/kuiper-belt-object-arrokoth-2014-mu69/)（NASA/Johns Hopkins APL/SwRI）。阿罗科斯保留观测反照率，局部增强的色差和几何自阴影并不反演背面；爱神星保留 NEAR 网格。
+- 基勒缝波形和冰粒运动、海王星风带为模拟。流星雨使用项目原有艺术银河底图而非观测星图。2016 HO3 的地球昼夜外观、两条彗尾、近看彗核均为示意。
+
+### 木星大气中的随机彗星撞击
+
+- 在太阳系总览或木星视图直接出现，无需打开对话框或点击播放。彗星沿入射方向接近，入云闪光后剩余尾迹短暂消散；喷出的物质升起、回落，留下随木星自转的弯月状暗斑。合成层不替换木星底图、云带、闪电和卫星过境。落点以前景木星的三轴尺度和实际姿态计算；相机可自由转动、缩放。
+- 这是随机的演示，不是 1994 年的另一段记录，不会在所选日期预测撞击。飞行方位按视野选取，彗核、尾迹、羽流、闪光等为清晰度而放大。时间依照「动态活动」速度而非星历倍速；在镜头稳定、开启动态活动并正常播放时，首次约 2 至 4 个活动秒（木星）或 4 至 8 个活动秒（总览），此后通常间隔 40 至 72 个活动秒再次出现。暂停、关动态、离开视野、切换后台或打开资料页不会偷偷推进事件或改变观测日期。单独的「1994 撞击档案」仍保留实拍与按日期重建的苏梅克–列维 9 号序列。
+- 可运行 node scripts/verify-jupiter-impacts.mjs，在桌面、竖屏和短横屏分别检查总览与木星画面、五个阶段、暂停与恢复、拖动缩放、动态开关和二次入场。脚本用浏览器触屏模拟，未在实体手机上测试。
+
+### 主场景中的天象
+
+无需打开实验室。日期、角度合适时，效果直接出现在相应天体上；拖转、放大、暂停和「动态活动」开关仍用主场景原来的控件。首次选中活跃彗星、达芙妮斯、发生日食或主要流星雨时的地球，会为该天象留出观看空间。此后不会自动切换目标、时间或镜头。手动实验、实拍对比和历史档案仍可独立进入。
+
+- **地球夜侧流星**：按模拟日的太阳视黄经切换双子座、猎户座、宝瓶座 η 流星雨与零星流星。峰值黄经和辐射点参考 [IMO 2026 流星雨年历表 5](https://www.imo.net/files/meteor-shower/cal2026.pdf#page=25)。以峰值辐射点近似整段活动，不预报实际流量及逐年峰值。大气中的短弧随球面弯曲；数量、轨迹长度、亮度与消散时间经过演示性调整。地球实况云图模式不叠加模拟流星。
+- **三颗彗星的双尾**：哈雷、67P、3I/ATLAS 的彗发和两条尾随日距变化；离子尾主轴背向太阳，尘尾向速度在轨道面内的反方向弯曲。参照 [NASA 彗星说明](https://science.nasa.gov/solar-system/comets/facts/)。颜色、喷流、强度包络、尾长和曲率均为示意，不用来推测气体丰度或可见星等。
+- **基勒缝边缘的冰环波浪**：土卫三十五达芙妮斯移动时，内缘物质向前超越，外缘物质向后落下；近处有冰粒、立体波峰、低角度明暗和卫星投影。参考 [NASA 达芙妮斯介绍](https://science.nasa.gov/saturn/moons/daphnis/)与[卡西尼实拍](https://science.nasa.gov/resource/wave-maker/)。程序化波形和移动速度不是引力积分结果。仅局部放大该卫星附近的环缝和波高，不改变下述掩星光深剖面。
+- **日食、月食及火卫一进出火星阴影**：沿用同一时刻的物理星历、天体姿态和公里尺度，不拿示意轨道判定是否对齐。逐片元近似计算太阳圆盘被遮住的比例，月食保留铜红色及月面起伏。颜色和地球大气折射为示意，未精算月缘地形、光时、大气与观测接触时刻。参考 [NASA 日月食说明](https://science.nasa.gov/moon/eclipses/)。主场景表现的是火星遮住火卫一的阳光，不是从火星地表看火卫一过日。
+- **土星环掩星**：沿用同一 HYG v4.1 星空的真实恒星方向，按浏览相机的视线与环面交点，复用实验室的卡西尼 UVIS 1 公里光深剖面（含插值点）计算直达光比例 exp(−τ / |sin B|)。只增强对比，不移动恒星；未对齐时不造出掩星。图鉴采用放大的展示尺度，拖动镜头即可改变对齐关系，这不是从地球观测的历史掩星事件或预测表。
+
+可运行 node scripts/verify-ambient-events.mjs 检查模拟时间下的直接入场、触屏与鼠标转动缩放、暂停、动态开关及火卫一恢复受光。运行前设置 ATLAS_URL 指向本地预览，默认 http://127.0.0.1:53193 。屏幕取样仅用于检查演示画面，不是测光。

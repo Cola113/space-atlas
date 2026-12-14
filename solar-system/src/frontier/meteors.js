@@ -1,6 +1,6 @@
 // A schematic zenith-facing view. All streaks extrapolate back toward the same
 // small patch of sky, not toward the instantaneous direction of Phaethon.
-export function meteors(area) {
+export function meteors(area,refresh) {
   const canvas = document.createElement('canvas');
   canvas.className = 'wl-meteors';
   canvas.setAttribute('aria-label', '双子座流星雨示意，轻点夜空发出流星');
@@ -12,6 +12,10 @@ export function meteors(area) {
   const rng = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   const trails = Array.from({length:62}, () => [rng(), rng()*Math.PI*2, rng(), rng()]);
   let w=0,h=0,r=0,cx=0,cy=0;
+  const galaxy=new Image();
+  galaxy.onload=()=>{if(canvas.isConnected){w=0;refresh();}};
+  // Reuse the atlas' acknowledged artistic Milky Way, not a sky survey.
+  galaxy.src='/solar-system/sky/milky-way-2k.webp';
   function background() {
     seed=2026;
     const ratio=Math.min(window.devicePixelRatio||1,2);
@@ -24,7 +28,17 @@ export function meteors(area) {
     sky.addColorStop(0,'#030913'); sky.addColorStop(.6,'#122341');
     sky.addColorStop(.82,'#294564'); sky.addColorStop(1,'#aa7161');
     bg.fillStyle=sky; bg.fillRect(0,0,w,h);
-    for(let k=0;k<165;k++) {
+    if(galaxy.naturalWidth){
+      bg.save();
+      bg.globalCompositeOperation='screen';
+      bg.translate(w*.52,h*.396);
+      bg.rotate(-.36);
+      bg.globalAlpha=.42;
+      const span=Math.max(w*1.36,h*2.2);
+      bg.drawImage(galaxy,-span*.5,-span*.25,span,span*.5);
+      bg.restore();
+    }
+    for(let k=0;k<(galaxy.naturalWidth?34:165);k++) {
       const x=rng()*w,y=h*(.75-.56*x/w+(rng()-.5)*.34),s=rng()*r*.31;
       const haze=bg.createRadialGradient(x,y,0,x,y,s);
       haze.addColorStop(0, k%3?'#91aef60d':'#d7b8ef17'); haze.addColorStop(1,'#7d86c600');
@@ -32,9 +46,14 @@ export function meteors(area) {
     }
     for(let i=0;i<Math.max(830,w*h/158);i++) {
       const x=rng()*w, y=rng()*h*.93;
-      const luminance = rng()**5;
+      const luminance = rng()**4;
       bg.fillStyle = 'rgba(210,226,255,'+(.16+luminance*.8)+')';
-      bg.beginPath();bg.arc(x,y,.23+luminance*.64,0,Math.PI*2);bg.fill();
+      bg.beginPath();bg.arc(x,y,.23+luminance*.73,0,Math.PI*2);bg.fill();
+      if(luminance>.963) {
+        const halo=bg.createRadialGradient(x,y,0,x,y,5);
+        halo.addColorStop(0,'#c6edff79');halo.addColorStop(1,'#71aeff00');
+        bg.fillStyle=halo;bg.fillRect(x-5,y-5,10,10);
+      }
     }
     const halo=bg.createRadialGradient(cx,cy,0,cx,cy,r*.21);
     halo.addColorStop(0,'#9bd4ff42');halo.addColorStop(1,'#9bd4ff00');
@@ -70,7 +89,10 @@ export function meteors(area) {
     paint.addColorStop(0,'#6cbaff00'); paint.addColorStop(.78,'#adf5ffac'); paint.addColorStop(1,'#fffff4');
     ctx.globalAlpha=lum; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x,y);
     ctx.strokeStyle=paint; ctx.lineWidth=1.8; ctx.shadowBlur=7; ctx.shadowColor='#70d4ff'; ctx.stroke();
-    ctx.lineWidth=.7; ctx.stroke(); ctx.shadowBlur=0; ctx.globalAlpha=1;
+    ctx.lineWidth=.7; ctx.stroke(); ctx.shadowBlur=0;
+    const halo=ctx.createRadialGradient(x,y,0,x,y,8);
+    halo.addColorStop(0,'#fff9d7');halo.addColorStop(.21,'#a1f3ffb6');halo.addColorStop(1,'#7099ff00');
+    ctx.fillStyle=halo;ctx.fillRect(x-8,y-8,16,16);ctx.globalAlpha=1;
   }
   const flashes=[];
   canvas.addEventListener('pointerdown',e=>{

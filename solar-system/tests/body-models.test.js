@@ -47,8 +47,8 @@ test('every catalogue body has valid motion, physical radius and readable surfac
     assert.ok(Number.isFinite(physicalData[b.id]?.radiusKm), `${b.id}: missing radius`);
     const facts = b.facts.find(([label]) => /半径|直径/.test(label));
     assert.ok(facts, `${b.id}: missing size on card`);
-    const radius = Number(facts[1].replaceAll(',', '')) / (facts[0].includes('直径') ? 2 : 1);
-    assert.ok(Math.abs(radius - physicalData[b.id].radiusKm) < 1, `${b.id}: incorrect radius on card`);
+    const radius = Number(facts[1].replaceAll(',', '')) / (facts[0].includes('直径') ? 2 : 1) / (facts[2] === '米' ? 1000 : 1);
+    assert.ok(Math.abs(radius - physicalData[b.id].radiusKm) < (facts[2] === '米' ? .001 : 1), `${b.id}: incorrect radius on card`);
     assert.ok([...b.root.position, ...b.mesh.quaternion].every(Number.isFinite), `${b.id}: invalid transform`);
     assert.ok(b.mesh.quaternion.angleTo(original.get(b.id).orientation) > 1e-7, `${b.id}: not rotating`);
     if (b.orbit) assert.ok(b.root.position.distanceTo(original.get(b.id).position) > 1e-7, `${b.id}: not orbiting`);
@@ -259,7 +259,7 @@ test('irregular and cratered bodies across all four shape tiers carry provenance
   const sphere = new THREE.SphereGeometry(1, 112, 80);
   const columns = 113;
   const irregularBodies = bodies.filter(b => b.radialShape);
-  assert.equal(irregularBodies.length, 29, 'expected 29 radial models (15 official + 4 image-inferred + 4 constrained + 6 illustrative)');
+  assert.equal(irregularBodies.length, 33, 'expected 33 radial models (15 official + 4 image-inferred + 4 constrained + 10 illustrative)');
   const byTier = { 'official-spacecraft': [], 'image-inferred': [], 'constrained-statistical': [], 'frontier-illustration': [] };
   const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180 / Math.PI;
   for (const body of irregularBodies) {
@@ -301,7 +301,7 @@ test('irregular and cratered bodies across all four shape tiers carry provenance
   }
   assert.equal(byTier['official-spacecraft'].length, 15, 'expected 15 official NASA PDS4/NAIF radialShape models');
   assert.deepEqual(byTier['image-inferred'].sort(), ['hydra', 'kerberos', 'metis', 'nix']);
-  assert.deepEqual(byTier['frontier-illustration'].sort(), ['daphnis','halley','kamo','naiad','phaethon','thalassa']);
+  assert.deepEqual(byTier['frontier-illustration'].sort(), ['apophis','atlas3i','daphnis','dinkinesh','halley','kamo','naiad','phaethon','selam','thalassa']);
   assert.deepEqual(byTier['constrained-statistical'].sort(), ['adrastea', 'himalia', 'nereid', 'styx']);
   sphere.dispose();
 });

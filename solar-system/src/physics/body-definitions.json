@@ -271,6 +271,22 @@
     "phaethon-sbdb": {
       "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=3200&phys-par=1",
       "retrieved": "2026-12-14"
+    },
+    "apophis-nasa": {
+      "url": "https://science.nasa.gov/solar-system/asteroids/apophis-facts/",
+      "retrieved": "2026-12-14"
+    },
+    "lucy-selam": {
+      "url": "https://doi.org/10.1038/s41586-024-07378-0",
+      "retrieved": "2026-12-14"
+    },
+    "atlas3i-hst": {
+      "url": "https://arxiv.org/abs/2601.21569",
+      "retrieved": "2026-12-14"
+    },
+    "atlas3i-nasa": {
+      "url": "https://science.nasa.gov/solar-system/comets/3i-atlas/",
+      "retrieved": "2026-12-14"
     }
   },
   "bodies": {
@@ -3984,6 +4000,203 @@
           "assumed": false
         },
         "validity": "Taylor 等 2019 雷达模型的极轴、周期；经线零点为示意。"
+      }
+    },
+    "apophis": {
+      "name": "阿波菲斯",
+      "parent": null,
+      "radius": {
+        "value": 0.17,
+        "unit": "km",
+        "type": "adopted",
+        "label": "估计半径",
+        "source": "apophis-nasa",
+        "epoch": null,
+        "validity": "雷达约束平均直径约 340 米，狭长，是否有双瓣尚不确定。",
+        "estimated": true
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "source": "horizons-visitors",
+        "stateSource": "horizons-visitors",
+        "validity": "1900—2100 年取 Horizons SPK；范围外从边界按二体外推。目录为参考历元的瞬时轨道，不预报交会。",
+        "a": {
+          "value": 0.9223211377225973,
+          "unit": "au"
+        },
+        "e": 0.19117224210715386,
+        "argumentPeriapsisDegrees": 126.68303987108202,
+        "meanAnomalyDegrees": 24.512570597835378,
+        "inclinationDegrees": 3.3411086790115267,
+        "ascendingNodeDegrees": 203.8920221303162,
+        "epochTdbJd": 2461388.5,
+        "referencePlane": "ecliptic",
+        "periodDays": 323.53529814649215,
+        "periodType": "Horizons osculating reference period",
+        "periodEpochTdbJd": 2461388.5,
+        "periodSource": "horizons-visitors",
+        "periodValidity": "2026-12-14 00:00 TDB 日心瞬时根数，阿波菲斯在 2029 年飞掠后周期将改变。"
+      },
+      "rotation": {
+        "provider": "illustrative-tumbling",
+        "source": "apophis-nasa",
+        "periodDays": 1.2916666666666667,
+        "epochTdbJd": 2461388.5,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "raDegrees": 90,
+          "decDegrees": -66.5607088888889,
+          "assumed": true
+        },
+        "validity": "约 31 小时的运动分量；翻滚示意，未求解地球近掠引起的姿态变化。"
+      }
+    },
+    "dinkinesh": {
+      "name": "丁基内什",
+      "parent": null,
+      "radius": {
+        "value": 0.3595,
+        "unit": "km",
+        "type": "adopted",
+        "label": "等效半径 · 约",
+        "source": "lucy-selam",
+        "epoch": null,
+        "validity": "Lucy 影像推算等体积直径 719 ± 24 米；赤道脊和凹槽重建非全表面测绘。",
+        "estimated": true
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "source": "horizons-visitors",
+        "stateSource": "horizons-visitors",
+        "validity": "1900—2100 年取 Horizons SPK；范围外从边界按二体外推。目录为参考历元的瞬时轨道，不预报交会。",
+        "a": {
+          "value": 2.1912237575490576,
+          "unit": "au"
+        },
+        "e": 0.11268671334506362,
+        "argumentPeriapsisDegrees": 66.77434771173635,
+        "meanAnomalyDegrees": 86.85920181377605,
+        "inclinationDegrees": 2.093374949407494,
+        "ascendingNodeDegrees": 21.343266393604445,
+        "epochTdbJd": 2461388.5,
+        "referencePlane": "ecliptic",
+        "periodDays": 1184.7549142789017,
+        "periodType": "Horizons osculating reference period",
+        "periodEpochTdbJd": 2461388.5,
+        "periodSource": "horizons-visitors",
+        "periodValidity": "2026-12-14 00:00 TDB 日心瞬时根数，阿波菲斯在 2029 年飞掠后周期将改变。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "source": "lucy-selam",
+        "periodDays": 0.15577916666666666,
+        "epochTdbJd": 2461388.5,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "raDegrees": 90,
+          "decDegrees": -66.5607088888889,
+          "assumed": true
+        },
+        "validity": "光变周期；极轴和经线相位示意。"
+      }
+    },
+    "selam": {
+      "name": "塞拉姆",
+      "parent": "dinkinesh",
+      "radius": {
+        "value": 0.14082218586026554,
+        "unit": "km",
+        "type": "adopted",
+        "label": "估计等效半径",
+        "source": "lucy-selam",
+        "epoch": null,
+        "validity": "以两瓣直径约 212、234 米的球体体积和估算，颈部在阴影中。",
+        "estimated": true
+      },
+      "orbit": {
+        "provider": "mean-kepler",
+        "center": "parent",
+        "source": "lucy-selam",
+        "stateSource": "lucy-selam",
+        "validity": "露西号飞掠时中心距约 3.11 km；采用逆行圆轨道，轨道平面与相位仅为示意，不能预报相互遮挡。",
+        "a": {
+          "value": 3.11,
+          "unit": "km"
+        },
+        "e": 0,
+        "argumentPeriapsisDegrees": 0,
+        "meanAnomalyDegrees": 0,
+        "inclinationDegrees": 180,
+        "ascendingNodeDegrees": 180,
+        "periodDays": 2.1945833333333336,
+        "periodType": "adopted photometric period",
+        "epochTdbJd": 2460250.5,
+        "periodEpochTdbJd": 2460250.5,
+        "referencePlane": "ecliptic",
+        "periodSource": "lucy-selam",
+        "periodValidity": "采用 2024 年论文的地基光变周期约 52.67 小时。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "source": "lucy-selam",
+        "periodDays": 2.1945833333333336,
+        "epochTdbJd": 2460250.5,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "raDegrees": 90,
+          "decDegrees": -66.5607088888889,
+          "assumed": true
+        },
+        "validity": "自转与绕行同步的示意；零相位和极轴未经精确测定。"
+      }
+    },
+    "atlas3i": {
+      "name": "3I/ATLAS",
+      "parent": null,
+      "radius": {
+        "value": 1.3,
+        "unit": "km",
+        "type": "adopted",
+        "label": "估计半径",
+        "source": "atlas3i-hst",
+        "epoch": null,
+        "validity": "假定几何反照率为 0.04；哈勃随访的等效半径估计 1.3 ± 0.2 公里。",
+        "estimated": true
+      },
+      "orbit": {
+        "provider": "jpl-year",
+        "center": "sun",
+        "source": "horizons-visitors",
+        "stateSource": "horizons-visitors",
+        "validity": "1900—2100 年取 Horizons SPK；范围外从边界按二体外推。目录为参考历元的瞬时轨道，不预报交会。",
+        "a": {
+          "value": -0.2638934447397651,
+          "unit": "au"
+        },
+        "e": 6.123546901787271,
+        "argumentPeriapsisDegrees": 128.79544185107815,
+        "meanAnomalyDegrees": 2984.9917305239774,
+        "inclinationDegrees": 175.24012750805232,
+        "ascendingNodeDegrees": 323.0232099977795,
+        "epochTdbJd": 2461388.5,
+        "referencePlane": "ecliptic",
+        "open": true,
+        "perihelionAU": 1.3520704411983933
+      },
+      "rotation": {
+        "provider": "illustrative-tumbling",
+        "source": "atlas3i-hst",
+        "periodDays": 0.6666666666666666,
+        "epochTdbJd": 2461388.5,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "raDegrees": 90,
+          "decDegrees": -66.5607088888889,
+          "assumed": true
+        },
+        "validity": "外形、自转速率和朝向仅为示意，不代表确定的彗核姿态。"
       }
     }
   }

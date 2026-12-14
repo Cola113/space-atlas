@@ -254,6 +254,8 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
   if (autoStart) loadBackground();
   return {
     group,
+    get equatorialFrame(){return rotation},
+    get catalogueAttributes(){return points.geometry.attributes},
     loadPreview,
     loadBackground,
     retryFailed,

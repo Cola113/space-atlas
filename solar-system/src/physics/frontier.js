@@ -2,6 +2,8 @@ import { Vector3 } from 'three';
 import { evaluateEphemeris, inEphemerisRange, ephemerisRangeFor } from './ephemeris.js';
 import { orbitalElements, keplerPosition } from './kepler.js';
 import anchors from './frontier-anchors.json';
+import encounterAnchors from './encounter-anchors.json';
+import { openElements, openPosition } from './open-conic.js';
 import daphnisElements from './daphnis-equinoctial.json';
 
 // JPL SAT393_DAPHNIS.BSP, three type-17 segments relative to Saturn (699).
@@ -31,13 +33,15 @@ export const visitorTargets = Object.freeze({
   eros: 20000433, arrokoth: 20486958, kamo: 20469219, halley: 1000036, phaethon: 20003200,
 });
 export const neptuneTargets = Object.freeze({ naiad: 803, thalassa: 804 });
+export const encounterTargets = Object.freeze({ apophis: 20099942, dinkinesh: 20152830, atlas3i: 1004083 });
 const groups = [
+  ['encounters', encounterTargets, 'sun', 10, 'JPL Horizons 日心 SPK'],
   ['visitors', visitorTargets, 'sun', 10, 'JPL Horizons 日心 SPK'],
   ['inner-neptune', neptuneTargets, 'neptune', 899, 'JPL NEP098 内卫星相对海王星'],
 ];
 
-const boundaryOrbits = Object.fromEntries(Object.entries(anchors).map(([id, edges]) =>
-  [id, edges.map(([epoch, x, y, z, vx, vy, vz, gm]) => orbitalElements([x, y, z], [vx, vy, vz], gm, epoch))]));
+const boundaryOrbits = Object.fromEntries(Object.entries({...anchors, ...encounterAnchors}).map(([id, edges]) =>
+  [id, edges.map(([epoch, x, y, z, vx, vy, vz, gm]) => (id === 'atlas3i' ? openElements : orbitalElements)([x, y, z], [vx, vy, vz], gm, epoch))]));
 
 export function addFrontierStates({ add, states, missing, time, ephemeris }) {
   const t = time.tdbSeconds;
@@ -58,7 +62,7 @@ export function addFrontierStates({ add, states, missing, time, ephemeris }) {
     for (const [id, target] of Object.entries(targets)) {
       const at = inRange
         ? seconds => new Vector3().fromArray(evaluateEphemeris(bundle, target, center, seconds))
-        : seconds => keplerPosition(boundaryOrbits[id][first ? 0 : 1], seconds);
+        : seconds => (id === 'atlas3i' ? openPosition : keplerPosition)(boundaryOrbits[id][first ? 0 : 1], seconds);
       include(id, parent, at, inRange ? model + ' · 分段多项式' : model + '范围外：边界二体轨道外推，不用于预测交会', !inRange);
     }
   }

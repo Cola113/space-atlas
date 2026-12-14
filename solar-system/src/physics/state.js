@@ -18,6 +18,7 @@ export const physicalNames = Object.freeze({ sun:'Sun', mercury:'Mercury', venus
   uranus:'Uranus', umbriel:'Umbriel', miranda:'Miranda',
   neptune:'Neptune', triton:'Triton', proteus:'Proteus',
   pluto:'Pluto', charon:'Charon', phobos:'Phobos', deimos:'Deimos', vesta:'Vesta', haumea:'Haumea',
+  apophis:'Apophis', dinkinesh:'Dinkinesh', selam:'Selam', atlas3i:'3I/ATLAS',
   eros:'Eros', arrokoth:'Arrokoth', kamo:'Kamoʻoalewa', halley:'1P/Halley', phaethon:'Phaethon',
   daphnis:'Daphnis', naiad:'Naiad', thalassa:'Thalassa',
   bennu:'Bennu', 'comet-67p':'67P' });

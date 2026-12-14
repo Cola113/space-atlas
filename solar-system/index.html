@@ -26,6 +26,7 @@
     <main id="app">
       <div id="universe" aria-label="可交互的三维太阳系"></div>
       <div id="planet-labels"></div>
+      <span id="jovian-sky-label" hidden></span>
       <div id="orbit-hover-tip" class="orbit-hover-tip" aria-hidden="true" hidden></div>
       <div id="landmark-markers" aria-label="星球地标"></div>
       <section id="landmark-brief" class="landmark-brief" role="region" aria-labelledby="landmark-brief-title" hidden>
@@ -151,12 +152,13 @@
       </section>
 
       <aside id="planet-info" class="planet-info" hidden aria-labelledby="selected-name">
-        <div class="selected-identity"><strong id="selected-name"></strong><span id="selected-english"></span></div>
+        <div class="selected-identity"><strong id="selected-name"></strong><span id="selected-english"></span><span id="jovian-event" hidden></span></div>
         <div class="planet-navigation">
           <button class="back-button" id="back-button"><i data-lucide="arrow-left"></i>返回太阳系</button>
           <button id="body-details-button" aria-haspopup="dialog" aria-controls="body-details-dialog">天体资料与活动</button>
         </div>
         <div class="planet-info-actions">
+          <button id="sl9-button" hidden aria-haspopup="dialog"><i data-lucide="history"></i><span>1994 撞击档案</span></button>
           <button class="primary-action" id="surface-button"><i data-lucide="scan-search"></i><span>近距离观测</span></button>
         </div>
       </aside>
