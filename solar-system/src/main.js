@@ -37,7 +37,8 @@ import {
   Shuffle,
   Link2,
 } from "lucide";
-import { bodies, ORBIT_SPACING, SYSTEM_RADIUS } from "./data.js";
+import { bodies } from "./data.js";
+import { MAX_ORBIT_DISTANCE, overviewFraming } from "./overview-camera.js";
 import { createDynamics, activityProfiles } from "./dynamics.js";
 import { createSolarCorona } from "./solar-corona.js";
 import { createLandmarks, landmarks } from "./landmarks.js";
@@ -248,6 +249,7 @@ let height = innerHeight;
 let mobile = width <= 760;
 let toastTimeout;
 let viewOffset = new THREE.Vector2();
+let viewBank = 0;
 let contextLost = false;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -1653,6 +1655,7 @@ function compactSceneBounds() {
 }
 
 function desiredOffset() {
+  if (!state.selected) return new THREE.Vector2(...overviewFraming(width, height).offset);
   const compact = compactSceneBounds();
   const plumeMargin = landmarkView?.active?.id === 'europa-plumes' ? 18 : 0;
   if (compact) {
@@ -1661,23 +1664,23 @@ function desiredOffset() {
       height / 2 - (compact.top + compact.bottom) / 2 + plumeMargin,
     );
   }
-  if (state.selected) {
-    const top = Math.max(mobile ? 128 : 156, $("observation-tools").hidden ? 0 : $("observation-tools").getBoundingClientRect().bottom + 12);
-    const bottom = mobile
-      ? observationInfoBounds().top - 14
-      : height - 232;
-    return new THREE.Vector2(
-      mobile ? 0 : -width * 0.115,
-      height / 2 - (top + bottom) / 2 + (mobile ? plumeMargin : 0),
-    );
-  }
+  const top = Math.max(mobile ? 128 : 156, $("observation-tools").hidden ? 0 : $("observation-tools").getBoundingClientRect().bottom + 12);
+  const bottom = mobile
+    ? observationInfoBounds().top - 14
+    : height - 232;
   return new THREE.Vector2(
-    mobile ? 0 : -width * 0.055,
-    mobile ? -height * 0.035 : height * (height < 800 ? 0.145 : 0.09),
+    mobile ? 0 : -width * 0.115,
+    height / 2 - (top + bottom) / 2 + (mobile ? plumeMargin : 0),
   );
 }
 
-function applyViewOffset() {
+function desiredBank() {
+  return state.selected ? 0 : overviewFraming(width, height).bank;
+}
+
+function applyViewOffset(bank = desiredBank()) {
+  viewBank = bank;
+  camera.up.set(viewBank, 1, 0).normalize();
   camera.setViewOffset(
     width,
     height,
@@ -1689,10 +1692,8 @@ function applyViewOffset() {
 }
 
 function overviewPosition() {
-  const distance = mobile
-    ? 205 / Math.max(camera.aspect, 0.45)
-    : Math.max(192, 186 / camera.aspect);
-  return new THREE.Vector3(0, 0.66, 1).normalize().multiplyScalar(distance * SYSTEM_RADIUS / 72);
+  const { bearing, distance } = overviewFraming(width, height);
+  return new THREE.Vector3(...bearing).setLength(distance);
 }
 
 function focusedOffset(body, close = false) {
@@ -1800,7 +1801,7 @@ function flyTo(target, offset, duration = 1700, kind = "travel") {
   camera.position.copy(startPosition);
   controls.target.copy(startTarget);
   controls.minDistance = 0.025;
-  controls.maxDistance = 800 * ORBIT_SPACING;
+  controls.maxDistance = MAX_ORBIT_DISTANCE;
   flight = {
     elapsed: 0,
     duration: reducedMotion ? 0 : duration,
@@ -1810,6 +1811,8 @@ function flyTo(target, offset, duration = 1700, kind = "travel") {
     endOffset: offset.clone(),
     startOffset: viewOffset.clone(),
     endViewOffset: desiredOffset(),
+    startBank: viewBank,
+    endBank: desiredBank(),
     position: cameraPath(startPosition, target.clone(), offset, [
       ...objects.values(),
     ]),
@@ -1821,7 +1824,7 @@ function applyDistanceLimits() {
   controls.minDistance = landmarkView?.active?.focusPoint
     ? 0.2
     : body ? (body.renderRadius || body.radius) * (body.id === "sun" ? 1.28 : 1.09) : 20;
-  controls.maxDistance = 600 * ORBIT_SPACING;
+  controls.maxDistance = MAX_ORBIT_DISTANCE;
 }
 
 function activeHoveredOrbitId() {
@@ -1988,7 +1991,7 @@ function setSceneVisibility(dt = 0) {
     if (!track) {
       if (body.orbitLine.material)
         body.orbitLine.material.opacity =
-          (body.parent ? 0.22 : 0.17) * (body._orbitVisibilityAlpha || 0);
+          (body.parent ? 0.22 : !state.selected && hoveredId !== body.id ? 0.052 : 0.17) * (body._orbitVisibilityAlpha || 0);
       continue;
     }
     if (!body.orbitLine.visible) {
@@ -2514,7 +2517,7 @@ function selectBody(id) {
     button.setAttribute("aria-pressed", String(selected));
   });
   controls.minDistance = body.id === "sun" ? body.radius * 1.28 : body.radius * 1.09;
-  controls.maxDistance = 600 * ORBIT_SPACING;
+  controls.maxDistance = MAX_ORBIT_DISTANCE;
   controls.enablePan = false;
   controls.rotateSpeed = 0.55;
   controls.maxPolarAngle = Math.PI - 0.05;
@@ -2576,7 +2579,7 @@ function goOverview() {
     button.setAttribute("aria-pressed", "false");
   });
   controls.minDistance = 20;
-  controls.maxDistance = 600 * ORBIT_SPACING;
+  controls.maxDistance = MAX_ORBIT_DISTANCE;
   controls.rotateSpeed = 0.45;
   controls.maxPolarAngle = Math.PI * 0.83;
   setSceneVisibility();
@@ -4237,7 +4240,7 @@ function animate(now) {
     if (flight.landmark && !flight.focusPoint && landmarkView.frame && focused)
       camera.position.addScaledVector(currentFocusOffset(focused).sub(flight.endOffset), eased);
     viewOffset.lerpVectors(flight.startOffset, flight.endViewOffset, eased);
-    applyViewOffset();
+    applyViewOffset(THREE.MathUtils.lerp(flight.startBank, flight.endBank, eased));
     camera.lookAt(controls.target);
     if (t === 1) {
       flight = null;
@@ -4258,7 +4261,19 @@ function animate(now) {
     camera.position.sub(controls.target).multiplyScalar(landmarkFrame.extent / landmarkTrackingExtent).add(controls.target);
   landmarkTrackingDirection = landmarkFrame?.direction.clone() || null;
   landmarkTrackingExtent = landmarkFrame?.extent || 1;
-  if (!flight && !photoGallery?.isOpen) controls.update(dt);
+  if (!flight && !photoGallery?.isOpen) {
+    // Return gently to world-up when looking straight down so a drag across
+    // the tilted up vector never flips the overview. Detail views stay level.
+    if (state.selected && viewBank) {
+      // A drag can interrupt the flight before the overview bank reaches zero.
+      viewBank = 0;
+      camera.up.set(0, 1, 0);
+    } else if (viewBank) {
+      const blend = THREE.MathUtils.smoothstep(controls.getPolarAngle(), 0.20, 0.45);
+      camera.up.set(viewBank * blend, 1, 0).normalize();
+    }
+    controls.update(dt);
+  }
   for (const body of objects.values()) {
     if(!body.physicalAvailable)continue;
     const away = camera.position.clone().sub(body.root.position);
@@ -4510,7 +4525,7 @@ async function init() {
     controls.rotateSpeed = 0.45;
     controls.zoomSpeed = 0.7;
     controls.minDistance = 20;
-    controls.maxDistance = 600 * ORBIT_SPACING;
+    controls.maxDistance = MAX_ORBIT_DISTANCE;
     controls.minPolarAngle = 0.08;
     controls.maxPolarAngle = Math.PI * 0.83;
     camera.position.copy(overviewPosition());

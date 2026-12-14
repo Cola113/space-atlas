@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { displayRadiusKm } from './overview-scale.js';
 
 const TWO_PI = Math.PI * 2;
 const IDLE_ARC_SPAN = 0.75; // ~3/4 of an orbit visible as a graceful trailing wake
@@ -61,8 +62,8 @@ export function isRetrogradeOrbit(body) {
 }
 
 export function orbitSegmentCount(body) {
-  if (HIGH_ECCENTRICITY_IDS.has(body.id) || (body.orbit || 0) >= 180) return 512;
-  if (MID_SEGMENT_IDS.has(body.id) || (body.orbit || 0) >= 55) return 384;
+  if (HIGH_ECCENTRICITY_IDS.has(body.id) || (body.orbit || 0) >= 243) return 512;
+  if (MID_SEGMENT_IDS.has(body.id) || (body.orbit || 0) >= 74) return 384;
   return 256;
 }
 
@@ -538,8 +539,8 @@ export function createOrbitTrack(body, sharedUniforms) {
     dimCurrent: 1,
     hasGeometry: false,
 
-    updateEllipse(elements, rotation, scale, planeNormal) {
-      const aDisplay = elements.aKm * scale;
+    updateEllipse(elements, rotation, planeNormal) {
+      const aDisplay = displayRadiusKm(body, elements.aKm);
       const e = elements.e;
       const bDisplay = aDisplay * Math.sqrt(Math.max(0, 1 - e * e));
 
@@ -552,8 +553,11 @@ export function createOrbitTrack(body, sharedUniforms) {
       // Sample N points in eccentric anomaly directly into preallocated samplePoints (zero GC).
       for (let i = 0; i < segments; i++) {
         const angle = (i / segments) * TWO_PI;
-        const c = aDisplay * (Math.cos(angle) - e);
-        const s = bDisplay * Math.sin(angle);
+        const cos = Math.cos(angle);
+        const radiusFactor = 1 - e * cos;
+        const gain = displayRadiusKm(body, elements.aKm * radiusFactor) / (aDisplay * radiusFactor);
+        const c = aDisplay * (cos - e) * gain;
+        const s = bDisplay * Math.sin(angle) * gain;
         const offset = i * 3;
         samplePoints[offset] = px * c + qx * s;
         samplePoints[offset + 1] = py * c + qy * s;
@@ -626,9 +630,10 @@ export function createOrbitTrack(body, sharedUniforms) {
         ? Math.max(14, Math.round(cumulativeArc / config.dashUnit))
         : 0;
 
-      // Exact analytic bounding sphere around the geometric ellipse center (-e*a*p).
-      geometry.boundingSphere.center.set(-e * aDisplay * px, -e * aDisplay * py, -e * aDisplay * pz);
-      geometry.boundingSphere.radius = aDisplay * (1 + e) + 1;
+      // The radial map is monotone; its apoapsis bounds the whole projected
+      // path even though that path no longer has an ellipse's geometric centre.
+      geometry.boundingSphere.center.set(0, 0, 0);
+      geometry.boundingSphere.radius = displayRadiusKm(body, track.apoapsisKm) + 1;
 
       // Reference-plane inclination (true 0..180 deg + acute tilt) & exact node intersections.
       uniforms.uPlaneNormal.value.copy(planeNormal);
@@ -642,8 +647,8 @@ export function createOrbitTrack(body, sharedUniforms) {
 
       // Exact osculating periapsis (E = 0) and apoapsis (E = pi).
       // All 8 major planets + bodies with e >= 0.005 display apsides; ultra-circular moons stay clean.
-      periapsisLocal.copy(pScene).multiplyScalar(aDisplay * (1 - e));
-      apoapsisLocal.copy(pScene).multiplyScalar(-aDisplay * (1 + e));
+      periapsisLocal.copy(pScene).multiplyScalar(displayRadiusKm(body, track.periapsisKm));
+      apoapsisLocal.copy(pScene).multiplyScalar(-displayRadiusKm(body, track.apoapsisKm));
       track.hasApsides = MAJOR_PLANETS.has(body.id) || e >= 0.005;
 
       // Exact intersections of ellipse with the reference plane: A*cos(E) + B*sin(E) = C.
@@ -662,6 +667,7 @@ export function createOrbitTrack(body, sharedUniforms) {
           const s = bDisplay * Math.sin(E);
           const target = deriv >= 0 ? ascNodeLocal : descNodeLocal;
           target.set(px * c + qx * s, py * c + qy * s, pz * c + qz * s);
+          target.setLength(displayRadiusKm(body, elements.aKm * (1 - e * Math.cos(E))));
           track.hasNodes = true;
         }
       } else {
@@ -839,6 +845,8 @@ export function createOrbitMarkers(sharedUniforms) {
 const _pickA = new THREE.Vector3();
 const _pickB = new THREE.Vector3();
 const _pickOrigin = new THREE.Vector3();
+const _pickPrev = new THREE.Vector3();
+const _pickNearest = new THREE.Vector3();
 
 function segmentDistanceSq2D(px, py, ax, ay, bx, by) {
   const dx = bx - ax;
@@ -874,6 +882,8 @@ export function pickOrbit(clientX, clientY, width, height, camera, objects, { ma
     const halfH = height * 0.5;
     const bodyPhase = track.uniforms.uBodyPhase.value;
     const fullPick = track.highlightCurrent >= 0.25;
+    const hiddenRadius = track.uniforms.uClearanceRadius.value * 0.88;
+    const center = track.uniforms.uBodyWorldPos.value;
 
     let prevValid = false;
     let prevX = 0, prevY = 0, prevZ = 0;
@@ -886,10 +896,10 @@ export function pickOrbit(clientX, clientY, width, height, camera, objects, { ma
         prevValid = false;
         continue;
       }
-      _pickA.project(camera);
-      const sx = (_pickA.x + 1) * halfW;
-      const sy = (1 - _pickA.y) * halfH;
-      const sz = _pickA.z;
+      _pickB.applyMatrix4(camera.projectionMatrix);
+      const sx = (_pickB.x + 1) * halfW;
+      const sy = (1 - _pickB.y) * halfH;
+      const sz = _pickB.z;
       const currValid = sz >= -1 && sz <= 1;
 
       if (prevValid && currValid) {
@@ -901,7 +911,10 @@ export function pickOrbit(clientX, clientY, width, height, camera, objects, { ma
         }
         if (segmentVisible) {
           const { distSq, t } = segmentDistanceSq2D(clientX, clientY, prevX, prevY, sx, sy);
-          if (distSq <= maxDistSq) {
+          // Do not let the hidden part of a locally magnified pass steal
+          // clicks from a visible orbit behind it. Match the shader's cutoff.
+          if (distSq <= maxDistSq &&
+              _pickNearest.lerpVectors(_pickPrev, _pickA, t).distanceToSquared(center) >= hiddenRadius ** 2) {
             const z = prevZ + (sz - prevZ) * t;
             if (!best || distSq < best.distSq - 1.5 || (Math.abs(distSq - best.distSq) <= 1.5 && z < best.clipZ)) {
               best = { id: body.id, distSq, distancePx: Math.sqrt(distSq), clipZ: z };
@@ -911,6 +924,7 @@ export function pickOrbit(clientX, clientY, width, height, camera, objects, { ma
       }
 
       prevValid = currValid;
+      _pickPrev.copy(_pickA);
       prevX = sx;
       prevY = sy;
       prevZ = sz;

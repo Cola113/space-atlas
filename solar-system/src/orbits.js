@@ -2,6 +2,7 @@ import { Vector3, Matrix4, Quaternion } from 'three';
 import { MassProduct } from 'astronomy-engine';
 import { skyRotation } from './sky-coordinates.js';
 import { physicalData } from './physical-scale.js';
+import { displayRadiusKm, magnifyEncounter } from './overview-scale.js';
 import { AU_KM, physicalNames } from './physics/state.js';
 import { orbitalElements } from './physics/kepler.js';
 import { openElements, atHyperbolicAnomaly } from './physics/open-conic.js';
@@ -16,21 +17,18 @@ const _p = new Vector3();
 const _q = new Vector3();
 const _planeNormal = new Vector3();
 
-function scaleFor(body) {
-  const definition = physicalData[body.id];
-  return body.orbit / (definition.orbitKm || definition.orbitAU * AU_KM);
-}
-
-// An interstellar object crosses hundreds of AU in this date range. Compress
-// radius only, identically for the object and its non-closing reference curve.
-function openRadius(v, scale) {
-  return v.setLength(scale * Math.log1p(v.length() / AU_KM));
+function projectOrbit(body, vector) {
+  return vector.setLength(displayRadiusKm(body, vector.length()));
 }
 
 function clearanceRadiusFor(body) {
   const baseRadius = body.renderRadius || body.radius || 0;
   const factor = body.id === 'saturn' ? 2.45 : body.id === 'haumea' ? 2.15 : 1.7;
-  return Math.min(baseRadius * factor, (body.orbit || 0) * 0.16);
+  const clearance = Math.min(baseRadius * factor, (body.orbit || 0) * 0.16);
+  // Fade the instantaneous conic where the local magnifier separates a small
+  // body from its heliocentric guide. Do not draw a fictitious detour.
+  const shift = body.guidePosition?.distanceTo(body.root.position) || 0;
+  return Math.max(clearance, shift * 1.15);
 }
 
 function phaseOnEllipse(r, elements) {
@@ -52,8 +50,8 @@ export function updateDisplayState(objects, frame, { guides = true, visibleOnly 
   const rotation = skyRotation(frame.time.astronomy);
   const barycenter = frame.barycenters.get('pluto');
   const pluto = objects.get('pluto'), charon = objects.get('charon');
-  const binaryScale = charon ? scaleFor(charon) : 1;
-  const displayedBarycenter = barycenter && pluto ? barycenter.clone().applyMatrix3(rotation).multiplyScalar(scaleFor(pluto)) : null;
+  const binaryScale = charon ? charon.orbit / physicalData.charon.orbitKm : 1;
+  const displayedBarycenter = barycenter && pluto ? projectOrbit(pluto, barycenter.clone().applyMatrix3(rotation)) : null;
   for (const body of objects.values()) {
     const physical = frame.bodies.get(body.id);
     body.physicalAvailable = Boolean(physical);
@@ -65,10 +63,13 @@ export function updateDisplayState(objects, frame, { guides = true, visibleOnly 
       body.root.position.copy(physical.positionKm).sub(barycenter).applyMatrix3(rotation).multiplyScalar(binaryScale).add(displayedBarycenter);
     } else if (body.parent && parent) {
       const center = physical.orbitFrame === 'barycenter' ? parent.orbitCenter : parent.root.position;
-      body.root.position.copy(physical.relativeKm).applyMatrix3(rotation).multiplyScalar(scaleFor(body)).add(center);
-    } else if (body.openOrbit) {
-      openRadius(body.root.position.copy(physical.positionKm).applyMatrix3(rotation), body.orbit);
-    } else body.root.position.copy(physical.positionKm).applyMatrix3(rotation).multiplyScalar(scaleFor(body));
+      projectOrbit(body, body.root.position.copy(physical.relativeKm).applyMatrix3(rotation)).add(center);
+    } else {
+      body.guidePosition ??= new Vector3();
+      projectOrbit(body, body.guidePosition.copy(physical.positionKm).applyMatrix3(rotation));
+      body.root.position.copy(body.guidePosition);
+      magnifyEncounter(body, objects, frame, rotation);
+    }
     body.orbitCenter.copy(body.id === 'pluto' && displayedBarycenter ? displayedBarycenter : body.root.position);
     const north=physical.orientation.north.clone().applyMatrix3(rotation);
     const prime=physical.orientation.prime.clone().applyMatrix3(rotation);
@@ -126,7 +127,7 @@ function updateGuide(body, parent, physical, frame, rotation, { visibleOnly = fa
       const span = Math.acosh((limit / conic.A + 1) / conic.e);
       const arc = Array.from({ length: 301 }, (_, i) => {
         const r = atHyperbolicAnomaly(conic, (i - 150) * span / 150);
-        return openRadius(r.applyMatrix3(rotation), body.orbit);
+        return projectOrbit(body, r.applyMatrix3(rotation));
       });
       line.geometry.setFromPoints(arc);
       line.geometry.computeBoundingSphere();
@@ -157,15 +158,15 @@ function updateGuide(body, parent, physical, frame, rotation, { visibleOnly = fa
     }
 
     if (track) {
-      track.updateEllipse(elements, rotation, scaleFor(body), referencePlaneNormal(body, parent));
+      track.updateEllipse(elements, rotation, referencePlaneNormal(body, parent));
     } else {
       const p = _p.fromArray(elements.p), q = _q.fromArray(elements.q);
-      const scale = scaleFor(body);
       const points = Array.from({ length: 256 }, (_, i) => {
         const e = i / 256 * TWO_PI;
-        return p.clone().multiplyScalar(elements.aKm * (Math.cos(e) - elements.e))
+        const point = p.clone().multiplyScalar(elements.aKm * (Math.cos(e) - elements.e))
           .addScaledVector(q, elements.aKm * Math.sqrt(1 - elements.e ** 2) * Math.sin(e))
-          .applyMatrix3(rotation).multiplyScalar(scale);
+          .applyMatrix3(rotation);
+        return projectOrbit(body, point);
       });
       line.geometry.setFromPoints(points);
       line.geometry.computeBoundingSphere();

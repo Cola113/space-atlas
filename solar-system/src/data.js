@@ -2,6 +2,7 @@ import { resolvePhysicalFacts } from './catalog-facts.js';
 import { additionalBodies } from "./additional-bodies.js";
 import { bodyModels } from './body-models.js';
 import { overviewRingSystemFor as ringSystemFor, ringSpan } from './ring-overview.js';
+import { overviewOrbit } from './overview-scale.js';
 
 export const ORBIT_SPACING = 2;
 
@@ -254,19 +255,16 @@ export const bodies = [
     // Ring radii for camera framing and system extent come from the declared region
     // list, so a new ring system cannot disagree with the mesh that is drawn.
     ...(system ? { rings: ringSpan(system) } : {}),
-    facts: resolvePhysicalFacts(body), orbit: body.orbit * ORBIT_SPACING };
+    facts: resolvePhysicalFacts(body), orbit: overviewOrbit(body, ORBIT_SPACING) };
 });
 
-// Reserve the full moon system, so neighbouring systems cannot intersect at conjunction.
-// Eccentric crossing small bodies (NEAs, comets) keep their proportional heliocentric
-// scale without pushing major planet systems outward.
+// Nominal catalogue extent, not a camera multiplier or a bound on open orbits.
 let outerEdge = 0;
-for (const body of bodies.filter((body) => !body.parent && !body.crossingOrbit).sort((a, b) => a.orbit - b.orbit)) {
-  const extent = Math.max(
-    body.radius * (body.id === "saturn" ? 2.35 : body.rings?.outer || 1),
-    ...bodies.filter((moon) => moon.parent === body.id).map((moon) => moon.orbit + moon.radius),
-  );
-  if (body.orbit) body.orbit = Math.max(body.orbit, outerEdge + extent + 1);
-  outerEdge = body.orbit + extent;
+for (const body of bodies.filter(body => !body.parent && !body.openOrbit)) {
+  const satellites = bodies.filter(moon => moon.parent === body.id);
+  const outer = satellites.sort((a, b) => (b.orbit + b.radius) - (a.orbit + a.radius))[0];
+  if (outer) body.outerMoonId = outer.id;
+  const radius = Math.max(body.radius * (body.rings?.outer || 1), outer ? outer.orbit + outer.radius : 0);
+  outerEdge = Math.max(outerEdge, body.orbit + radius);
 }
 export const SYSTEM_RADIUS = outerEdge;

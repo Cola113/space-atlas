@@ -14,7 +14,7 @@ function scene(){return new Map(bodies.map(b=>{
   return [b.id,{...b,root,tilted,mesh,orbitCenter:new Vector3(),orbitLine:new Line()}];
 }));}
 
-test('overview preserves physical latitude, eccentricity, orientation and Sun direction across display scales',async()=>{
+test('overview preserves orbital directions, orientation and Sun direction across display scales',async()=>{
   const provider=localPhysics(),objects=scene();
   // Every catalogue body must be present in the frame, so all dated systems are loaded here.
   await provider.ensure(new Date('2000-01-01'),[...ephemerisBodyIds],{prefetch:false});
@@ -32,8 +32,20 @@ test('overview preserves physical latitude, eccentricity, orientation and Sun di
       assert.ok(body.sunDirection.distanceTo(physical.positionKm.clone().negate().normalize().applyMatrix3(rotation))<1e-12,body.id);
       if(body.id==='pluto')continue; // its orbit scale and binary scale intentionally differ.
       const center=body.parent ? (physical.orbitFrame==='barycenter'?objects.get(body.parent).orbitCenter:objects.get(body.parent).root.position) : new Vector3();
-      const shownPosition=body.root.position.clone().sub(center);
+      // The heliocentric guide keeps the physical bearing. Inside the local
+      // magnifier the body is instead positioned relative to the nearby host.
+      const shownPosition=(body.guidePosition ?? body.root.position).clone().sub(center);
       assert.ok(shownPosition.normalize().distanceTo(physical.relativeKm.clone().normalize().applyMatrix3(rotation))<1e-9,body.id);
+      if(body.guidePosition && !body.guidePosition.equals(body.root.position)){
+        // At these four epochs only Kamoʻoalewa and Bennu enter Earth's lens.
+        assert.ok(['kamo','bennu'].includes(body.id),body.id);
+        const earth=objects.get('earth'),r=body.guidePosition.clone().sub(earth.root.position);
+        const t=Math.max(0,Math.min(1,(r.length()-10.4)/2.6));
+        const expected=physical.positionKm.clone().sub(earth.physical.positionKm).applyMatrix3(rotation)
+          .normalize().lerp(r.normalize(),t*t*(3-2*t)).normalize();
+        const actual=body.root.position.clone().sub(earth.root.position).normalize();
+        assert.ok(actual.distanceTo(expected)<1e-9,body.id);
+      }
     }
     for(const site of Object.values(landingSites))assert.equal(surfaceFrame(site,new Date(stamp),provider).physical,frame);
     const earth=objects.get('earth'),old=earth.root.position.clone();earth.orbit*=1.7;

@@ -2176,6 +2176,81 @@ dialog::backdrop {
 #app .view-switch .solar-observatory-trigger { color:#c2f0de; }
 #app .view-switch .solar-observatory-trigger:hover { color:#fff; }
 @media(max-width:580px) {
-  #app .view-switch .solar-observatory-trigger { min-width:44px; padding-inline:6px; }
+  #app .view-switch .solar-observatory-trigger { flex: 0 0 44px; min-width:44px; padding-inline:6px; }
   #app .view-switch .solar-observatory-trigger span { display:none; }
+  #app .view-switch #topbar-moments { flex: 1.25; }
+}
+@media (max-width: 359px) {
+  #app .view-switch button:not(.solar-observatory-trigger) svg,
+  #app .intro .text-action svg { display: none; }
+}
+
+/* Leave the centre of the planetary disc free for dragging and picking.
+   Keep both entry points within reach, without a scrollable overlay. */
+@media (max-width: 559px), (max-aspect-ratio: 1/1), (max-width: 760px) and (min-height: 541px) {
+  #app .intro {
+    top: calc(var(--safe-top, 0px) + 119px);
+    left: max(16px, var(--safe-left));
+    right: max(16px, var(--safe-right));
+    width: auto;
+    bottom: auto;
+    margin-top: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  #app .intro :is(.eyebrow, .overview-stats, p, .spotlight-count) { display: none; }
+  #app .intro h1 { font-size: 27px; margin: 0; line-height: 1.35; }
+  #app .intro h1 span { display: inline-block; margin: 0 0 0 12px; font-size: 10px; }
+  #app .intro .intro-actions {
+    flex-direction: row;
+    margin-top: 10px;
+    width: min(350px, calc(100% - 55px));
+  }
+  #app .intro .intro-actions .text-action {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 10px;
+    gap: 5px;
+    font-size: 12px;
+    white-space: nowrap;
+    flex: 1;
+  }
+  #app .intro .intro-actions .text-action-spotlight { flex: 1.13; }
+  #app .intro .spotlight-copy { gap: 7px; }
+}
+@media (max-width: 559px) and (max-height: 701px),
+       (max-width: 760px) and (min-height: 541px) and (max-height: 701px) {
+  #app .intro { top: calc(var(--safe-top, 0px) + 110px); }
+  #app .intro h1 { display: none; }
+  #app .intro .intro-actions { margin-top: 0; width: min(100%, 350px); }
+}
+@media (min-width: 560px) and (max-aspect-ratio: 1/1) {
+  #app .intro h1 { font-size: 34px; }
+  #app .intro .spotlight-count { display: inline; }
+  #app .view-switch button { padding: 0 7px; gap: 3px; font-size: 11px; }
+  #app .topbar { left: max(15px, var(--safe-left)); right: max(15px, var(--safe-right)); gap: 8px; }
+}
+@media (min-width: 560px) and (max-height: 540px) {
+  #app .intro { width: 154px; bottom: auto; pointer-events: none; overflow: visible; }
+  #app .intro p, #app .intro h1 span { display: none; }
+  #app .intro .intro-actions { flex-direction: column; gap: 8px; margin-top: 9px; }
+  #app .intro .intro-actions .text-action { width: 137px; padding: 0 10px; min-height: 44px; }
+}
+@media (min-width: 761px) and (min-height: 541px) and (max-height: 800px) and (orientation: landscape) {
+  #app .intro {
+    top: calc(var(--safe-top, 0px) + 96px);
+    bottom: auto;
+    pointer-events: none;
+    overflow: visible;
+  }
+}
+@media (min-width: 761px) and (min-height: 541px) and (max-height: 740px) {
+  #app .intro .overview-stats { display: none; }
+  #app .intro h1 { margin: 10px 0; }
+  #app .intro .intro-actions { margin-top: 10px; }
+}
+@media (min-width: 761px) and (min-height: 541px) and (max-height: 640px) {
+  #app .intro :is(.eyebrow, p) { display: none; }
 }
