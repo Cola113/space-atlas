@@ -1,0 +1,31 @@
+[Unit]
+Description=Space Atlas HTTP/3 with QUIC BBR
+Requires=space-atlas-http3.socket
+After=space-atlas-http3.socket nginx.service
+
+[Service]
+ExecStart=/opt/space-atlas/http3/atlas-http3
+DynamicUser=yes
+LoadCredential=cert:/etc/letsencrypt/live/space-atlas/fullchain.pem
+LoadCredential=key:/etc/letsencrypt/live/space-atlas/privkey.pem
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=18s
+Environment=GOMEMLIMIT=192MiB
+MemoryMax=384M
+TasksMax=64
+LimitNOFILE=8192
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
