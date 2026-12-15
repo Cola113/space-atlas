@@ -1,0 +1,9 @@
+[Unit]
+Description=Space Atlas HTTP/3 socket
+[Socket]
+ListenDatagram=444
+BindIPv6Only=both
+ReceiveBuffer=16M
+SendBuffer=16M
+[Install]
+WantedBy=sockets.target
