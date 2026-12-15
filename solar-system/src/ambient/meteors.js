@@ -8,33 +8,40 @@ const vertex=`
   attribute vec3 aStart,aIncoming;
   attribute vec4 aClock;
   uniform float uNow;
+  uniform float uScale;
   uniform vec2 uPixel;
   uniform vec3 uSun;
   varying vec4 vTail;
   varying float vLife;
   vec3 place(float t) {
-    // Compress the projected path onto a thin atmospheric band, maintaining
-    // the radiant bearing along the Earth's curvature. Not a measured trail.
+    // Keep entries tightly bound to the upper atmosphere (mesopause/thermosphere)
+    // along the radiant bearing. Schematic orbital scale, not a measured trail.
     vec3 p=normalize(aStart+aIncoming*t);
-    p*=mix(1.033,1.012,t);
+    p*=mix(1.0168,1.0124,clamp(t,0.,1.));
     p.y*=.99665;
     return p;
   }
   void main(){
     float age=(uNow-aClock.x)/max(.01,aClock.y);
     float f=uv.x;
-    float t=age-f*.55+.073;
+    float t=age-f*.66;
     vec3 p=place(t);
     vec4 eye=projectionMatrix*modelViewMatrix*vec4(p,1.);
-    vec4 next=projectionMatrix*modelViewMatrix*vec4(place(t+.015),1.);
+    vec4 next=projectionMatrix*modelViewMatrix*vec4(place(t+.012),1.);
     vec2 dir=(next.xy*eye.w-eye.xy*next.w)/uPixel;
     float side=2.*uv.y-1.;
     vec2 transverse=vec2(-dir.y,dir.x)/max(.000001,length(dir));
-    eye.xy+=side*transverse*uPixel*(4.9+3.7*aClock.z)*eye.w;
+    // Crisp ~1.4px optical needle tapering smoothly into a slender wake.
+    float taper=.44+.56*exp(-f*1.65);
+    float halfWidth=(1.85+1.15*aClock.z)*taper;
+    eye.xy+=side*transverse*uPixel*halfWidth*eye.w;
     gl_Position=eye;
-    float shade=1.-smoothstep(-.085,.08,dot(normalize(p),uSun));
-    vLife=shade*smoothstep(0.,.09,t)*(1.-smoothstep(.87,1.,t))*
-      smoothstep(.0,.14,age)*(1.-smoothstep(.99,1.49,age));
+    float night=1.-smoothstep(-.06,.04,dot(normalize(p),uSun));
+    // Real meteor light curves brighten into denser air, peak near burnout,
+    // and leave a brief delicate ionized afterglow.
+    float entryCurve=smoothstep(0.,.12,t)*(.62+.38*smoothstep(.15,.68,t))*(1.-smoothstep(.88,1.,t));
+    float windowFade=smoothstep(0.,.07,age)*(1.-smoothstep(.96,1.45,age));
+    vLife=night*entryCurve*windowFade*uScale;
     vTail=vec4(side,f,aClock.z,aClock.w);
   }
 `;
@@ -42,15 +49,21 @@ const fragment=`
   varying vec4 vTail;
   varying float vLife;
   void main(){
-    float x=vTail.x,t=vTail.y-.1327;
-    float light=smoothstep(-.07,.0,t)*pow(max(0.,1.-max(0.,t)*1.16),2.);
-    float head=exp(-x*x*8.-t*t*404.);
-    float blade=exp(-x*x*117.)+.24*exp(-x*x*5.7);
-    float alpha=vLife*(light*blade+1.21*head)*vTail.z;
+    float x=vTail.x,u=vTail.y;
+    float lead=smoothstep(0.,.04,u);
+    float tail=lead*pow(max(0.,1.-u),1.75);
+    float filament=exp(-x*x*6.5)*tail;
+    float aura=exp(-x*x*1.8)*tail*.22;
+    float tip=exp(-x*x*10.-pow((u-.042)*11.,2.))*.44;
+    float intensity=filament*1.08+aura+tip;
+    float alpha=vLife*intensity*(.74+.56*vTail.z);
     if(alpha<.002)discard;
-    vec3 blue=mix(vec3(.34,.64,1.),vec3(.38,.96,.82),vTail.w);
-    vec3 c=mix(blue,vec3(1.,.83,.55),head*.91);
-    c+=vec3(.55,.6,.59)*light*exp(-x*x*65.);
+    // Natural incandescent ivory-white core with delicate [O I] pale emerald or
+    // warm amber atmospheric ionization tint in the slender wake.
+    vec3 wakeTint=mix(vec3(.98,.82,.58),vec3(.68,.96,.84),vTail.w);
+    vec3 coreTint=vec3(1.,.97,.90);
+    float hot=clamp(exp(-u*4.2)*.75+exp(-x*x*8.5)*.55,0.,1.);
+    vec3 c=mix(wakeTint,coreTint,hot);
     gl_FragColor=vec4(c,min(1.,alpha));
     #include <colorspace_fragment>
   }
@@ -70,7 +83,7 @@ function createRibbons(earth) {
   geometry.setAttribute('aIncoming',directions);
   geometry.setAttribute('aClock',times);
   geometry.instanceCount=count;
-  const uniforms={uNow:{value:0},uPixel:{value:new T.Vector2()},uSun:{value:earth.sunDirection}};
+  const uniforms={uNow:{value:0},uScale:{value:1},uPixel:{value:new T.Vector2()},uSun:{value:earth.sunDirection}};
   const ribbons=new T.Mesh(geometry,new T.ShaderMaterial({
     vertexShader:vertex,fragmentShader:fragment,uniforms,
     transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,
@@ -104,30 +117,35 @@ function createRibbons(earth) {
 }
 
 export function createMeteors(earth) {
-  let field,now=0,next=.23,day=null,stream=null,shown=0;
+  let field,now=0,next=.18,day=null,stream=null,shown=0;
   const rand=random(3200);
   const eye=new T.Vector3(),normal=new T.Vector3(),radiant=new T.Vector3();
   const across=new T.Vector3(),up=new T.Vector3(),delta=new T.Vector3(),end=new T.Vector3();
+  const tangent=new T.Vector3(),crossView=new T.Vector3();
   function launch(ctx) {
     eye.copy(ctx.camera.position).sub(earth.root.position);
     const minCos=earth.radius/eye.length();
     eye.normalize();
     across.set(1,0,0).applyQuaternion(ctx.camera.quaternion).projectOnPlane(eye).normalize();
     up.crossVectors(eye,across);
-    const shower=stream&&rand()<.91;
+    const shower=stream&&rand()<.9;
     if(shower)equatorialDirection(stream.ra*Math.PI/180,stream.dec*Math.PI/180,radiant).applyMatrix3(ctx.rotation);
-    for(let k=0;k<104;k++){
-      const az=rand()*Math.PI*2,cosine=Math.min(.99,minCos+rand()*(1-minCos)-.13);
-      const sine=Math.sqrt(1-cosine*cosine);
+    for(let k=0;k<120;k++){
+      const az=rand()*Math.PI*2,cosine=Math.min(.985,minCos+.06+rand()*(1-minCos-.09));
+      const sine=Math.sqrt(Math.max(0,1-cosine*cosine));
       normal.copy(eye).multiplyScalar(cosine).addScaledVector(across,sine*Math.cos(az)).addScaledVector(up,sine*Math.sin(az));
-      if(normal.dot(earth.sunDirection)>.012)continue;
+      if(normal.dot(earth.sunDirection)>-.045)continue;
       if(!shower)radiant.copy(across).multiplyScalar(rand()-.5).addScaledVector(up,rand()-.5).addScaledVector(eye,rand()-.5).normalize();
       const incidence=normal.dot(radiant);
-      if(incidence<.028||incidence>.88)continue;
-      delta.copy(radiant).multiplyScalar(-(.156+.29*rand()));
+      if(incidence<.06||incidence>.82)continue;
+      delta.copy(radiant).multiplyScalar(-(.13+.13*rand()));
       end.copy(normal).add(delta).normalize();
-      if(end.dot(earth.sunDirection)>.025 || end.dot(eye)<minCos-.105)continue;
-      field.launch(normal,delta,now,.56+.64*rand(),.64+.45*rand()+.66*rand()**5,rand());
+      if(end.dot(earth.sunDirection)>-.02 || end.dot(eye)<minCos+.035)continue;
+      // Reject strongly foreshortened paths that collapse into hovering dots.
+      tangent.copy(end).sub(normal).normalize();
+      if(crossView.crossVectors(tangent,eye).length()<.52)continue;
+      const power=.42+.38*rand()+.45*rand()**2.8;
+      field.launch(normal,delta,now,.50+.38*rand(),power,rand());
       return true;
     }
     return false;
@@ -136,7 +154,7 @@ export function createMeteors(earth) {
     update(ctx){
       if(field)field.ribbons.visible=false;
       shown=0;
-      if(!ctx.enabled||ctx.observed||!ctx.seen(earth,7))return '';
+      if(!ctx.enabled||ctx.observed||!ctx.seen(earth,14))return '';
       if(!field)field=createRibbons(earth);
       const nextDay=Math.floor(ctx.date/86400000);
       if(nextDay!==day){
@@ -148,14 +166,16 @@ export function createMeteors(earth) {
         now+=ctx.step;
         if(now>=next){
           const good=launch(ctx);
-          next=now+(good?(.63+.77*rand())/(.36+5.34*(stream?.strength||0)):.15);
+          next=now+(good?(.58+.66*rand())/(.22+3.4*(stream?.strength||0)):.12);
         }
       }
       shown=field.active(now);
-      field.ribbons.visible=shown>0;
+      const scale=T.MathUtils.smoothstep(ctx.bounds(earth).radius,14,56);
+      field.ribbons.visible=shown>0&&scale>.01;
       field.uniforms.uNow.value=now;
+      field.uniforms.uScale.value=scale;
       field.uniforms.uPixel.value.set(2/ctx.width,2/ctx.height);
-      return shown&&ctx.selected==='earth'?(stream?stream.name+'流星雨 · 示意':'偶发流星 · 示意'):'';
+      return shown&&scale>.01&&ctx.selected==='earth'?(stream?stream.name+'流星雨 · 示意':'偶发流星 · 示意'):'';
     },
     snapshot:()=>({shower:stream?.name??null,shown,now})
   };

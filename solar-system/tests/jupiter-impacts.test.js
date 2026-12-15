@@ -8,22 +8,22 @@ const running={enabled:true,visible:true,focused:false,moving:true,rate:1,dt:.05
 test('ambient Jupiter impacts start and repeat in the overview without a trigger',()=>{
   const clock=createImpactClock(()=>.5);
   const seen=new Set();
-  for(let i=0;i<1500;i++){
+  for(let i=0;i<1800;i++){
     const phase=clock.step(running);
     if(phase)seen.add(phase.stage);
   }
   assert.deepEqual([...seen],['approach','flash','plume','rain','scar']);
   assert.equal(clock.snapshot().count,2);
   const early=createImpactClock(()=>0),late=createImpactClock(()=>.999);
-  for(let i=0;i<100;i++){early.step(running);late.step(running)}
+  for(let i=0;i<140;i++){early.step(running);late.step(running)}
   assert.equal(early.snapshot().count,1);
   assert.equal(late.snapshot().count,0);
 });
 
-test('the portrait schedules quickly while pause, loss of view, disable and speed are honoured',()=>{
+test('the portrait schedules after a calm beat while pause, loss of view, disable and speed are honoured',()=>{
   const clock=createImpactClock(()=>.5);
   const portrait={...running,focused:true};
-  for(let i=0;i<65;i++)clock.step(portrait);
+  for(let i=0;i<120;i++)clock.step(portrait);
   const start=clock.snapshot();
   assert.equal(start.stage,'approach');
   for(let i=0;i<65;i++)clock.step({...portrait,moving:false});

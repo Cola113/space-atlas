@@ -102,3 +102,23 @@ test('the three-dimensional wake follows the real moon, not a fixed point on a s
   assert.equal(wake.snapshot().shown,false);
   assert.equal(ring.children[0].visible,false);
 });
+
+test('the Daphnis wake stays closed during Saturn wide views so the global ring never splits',()=>{
+  const ring=new Group();
+  ring.userData.ambientGap=new Vector4(0,0,0,0);
+  const moon={root:new Group(),radius:.033};
+  const saturn={ring,radius:2.18,sunDirection:new Vector3(1,0,0)};
+  moon.root.position.set(-2.26,.01,0);
+  const wake=createWake(saturn,moon);
+  const wideCtx={
+    selected:'saturn',
+    seen:(_,minPx)=>2.5>=minPx,
+    bounds:()=>({radius:2.5}),
+    enabled:true,
+    time:3,
+    mobile:false,
+  };
+  assert.equal(wake.update(wideCtx),'');
+  assert.equal(wake.snapshot().shown,false);
+  assert.equal(ring.userData.ambientGap.z,0);
+});

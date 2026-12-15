@@ -23,15 +23,20 @@ export function ringRay(eye,dir,depth){
 
 const vertex=`
   uniform mat3 uSky;
+  uniform float uPixelRatio;
   attribute vec3 aTint;
   attribute float aFlux;
+  attribute float aSize;
   varying vec3 vTint;
   varying float vLight;
+  varying float vRadius;
   void main(){
     vec3 direction=mat3(viewMatrix)*uSky*position;
     gl_Position=projectionMatrix*vec4(direction,1.);
     gl_Position.z=gl_Position.w*.999999;
-    gl_PointSize=29.;
+    float extent=mix(3.4,7.4,aSize);
+    gl_PointSize=extent*uPixelRatio;
+    vRadius=extent/mix(.48,.78,aSize);
     vLight=aFlux;
     vTint=aTint;
   }
@@ -39,34 +44,41 @@ const vertex=`
 const fragment=`
   varying vec3 vTint;
   varying float vLight;
+  varying float vRadius;
   void main(){
-    vec2 p=(gl_PointCoord-.5)*2.;
-    float r=dot(p,p);
-    float diffraction=exp(-min(abs(p.x),abs(p.y))*52.)*exp(-r*8.);
-    float flux=exp(-r*95.)+.18*exp(-r*8.)+.19*diffraction;
-    gl_FragColor=vec4(vTint,clamp(vLight*flux,0.,1.));
+    vec2 offset=(gl_PointCoord-.5)*vRadius;
+    float r2=dot(offset,offset);
+    float core=exp(-.58*r2)+.08*exp(-.09*r2);
+    float alpha=clamp(vLight*core,0.,1.);
+    if(alpha<.003)discard;
+    gl_FragColor=vec4(vTint,alpha);
     #include <colorspace_fragment>
   }
 `;
 
-// Enhance a small subset of exactly the same HYG stars the orbit renderer
-// draws. Never introduce a test star, move the sky or alter apparent dates.
+// Gently recover natural starlight for bright HYG stars seen directly through
+// Saturn's visible ring bands (C ring through A ring) without synthetic spikes
+// or blowing up faint stars in the empty gaps around the planet.
+const VISIBLE_RING_INNER_KM=74491;
+const VISIBLE_RING_OUTER_KM=136770;
 const maxStars=64;
 function glints(ring,rotation){
   const positions=new T.BufferAttribute(new Float32Array(3*maxStars),3);
   const colours=new T.BufferAttribute(new Float32Array(3*maxStars),3);
   const flux=new T.BufferAttribute(new Float32Array(maxStars),1);
+  const sizes=new T.BufferAttribute(new Float32Array(maxStars),1);
   const geometry=new T.BufferGeometry().setAttribute('position',positions)
-    .setAttribute('aTint',colours).setAttribute('aFlux',flux);
+    .setAttribute('aTint',colours).setAttribute('aFlux',flux).setAttribute('aSize',sizes);
   const points=new T.Points(geometry,new T.ShaderMaterial({
-    uniforms:{uSky:{value:rotation}},vertexShader:vertex,fragmentShader:fragment,
+    uniforms:{uSky:{value:rotation},uPixelRatio:{value:typeof window!=='undefined'?Math.min(window.devicePixelRatio||1,2):1}},
+    vertexShader:vertex,fragmentShader:fragment,
     transparent:true,depthWrite:false,blending:T.AdditiveBlending
   }));
   points.name='Ring occultation · catalogue contrast';
   points.renderOrder=6;
   points.frustumCulled=false;
   ring.add(points);
-  return {points,positions,colours,flux,geometry};
+  return {points,positions,colours,flux,sizes,geometry};
 }
 
 export function createOccultation(saturn,sky){
@@ -84,19 +96,16 @@ export function createOccultation(saturn,sky){
       if(catalogue!==source){
         catalogue=source;
         bright=[];
-        for(let i=0;i<source.position.count;i++)if(source.starSize.getX(i)>1.301)bright.push(i);
+        for(let i=0;i<source.position.count;i++)if(source.starSize.getX(i)>1.34)bright.push(i);
         bright.sort((a,b)=>source.starSize.getX(b)-source.starSize.getX(a));
       }
       ring.updateWorldMatrix(true,false);
       ring.worldToLocal(eye.copy(ctx.camera.position));
       local.setFromMatrix4(m.makeRotationFromQuaternion(ring.getWorldQuaternion(rot).invert())).multiply(ctx.rotation);
       view.setFromMatrix4(ctx.camera.matrixWorldInverse).multiply(ctx.rotation);
-      // In a narrow portrait view the rings cover much less sky. Admit
-      // some fainter catalogue members there instead of adding a fake star.
-      const aperture=ctx.selected==='saturn'?T.MathUtils.smoothstep(ctx.bounds(saturn).radius/ctx.height,.08,.156):1;
-      const minimum=1.301+aperture*.079;
+      let drawn=0,notable=false;
       for(const i of bright){
-        if(source.starSize.getX(i)<=minimum)break;
+        const starSize=source.starSize.getX(i);
         dir.fromBufferAttribute(source.position,i).applyMatrix3(view);
         if(dir.z>=0)continue;
         dir.applyMatrix4(ctx.camera.projectionMatrix);
@@ -105,21 +114,29 @@ export function createOccultation(saturn,sky){
         dir.fromBufferAttribute(source.position,i).applyMatrix3(local);
         const hit=ringRay(eye,dir,saturn.opticalDepthAt);
         if(!hit)continue;
-        const n=stars.length;
-        const brightness=T.MathUtils.smoothstep(source.starSize.getX(i),minimum,minimum+.216);
-        marks.positions.copyAt(n,source.position,i);
-        tint.fromBufferAttribute(source.starColour,i);
-        tint.multiplyScalar(1/Math.max(tint.x,tint.y,tint.z));
-        marks.colours.setXYZ(n,tint.x,tint.y,tint.z);
-        marks.flux.setX(n,hit.transmission*brightness*hit.edge*2.68);
         stars.push({index:i,x,y,...hit});
+        // Only lift stars inside the actual C–A ring span, preserving real
+        // magnitude ordering and avoiding glaring halos in empty gaps.
+        const band=T.MathUtils.smoothstep(hit.radiusKm,VISIBLE_RING_INNER_KM-1400,VISIBLE_RING_INNER_KM+1200)
+          *(1-T.MathUtils.smoothstep(hit.radiusKm,VISIBLE_RING_OUTER_KM-1200,VISIBLE_RING_OUTER_KM+1400));
+        const magWeight=T.MathUtils.smoothstep(starSize,1.42,1.72);
+        const lift=hit.transmission*band*magWeight*.55;
+        if(lift>.015&&drawn<maxStars){
+          marks.positions.copyAt(drawn,source.position,i);
+          tint.fromBufferAttribute(source.starColour,i);
+          marks.colours.setXYZ(drawn,tint.x,tint.y,tint.z);
+          marks.flux.setX(drawn,lift);
+          marks.sizes.setX(drawn,T.MathUtils.clamp((starSize-1.42)/.4,0,1));
+          drawn++;
+          if(lift>.14&&band>.5&&hit.transmission>.08&&hit.transmission<.96)notable=true;
+        }
         if(stars.length===maxStars)break;
       }
-      if(!stars.length)return '';
-      marks.positions.needsUpdate=marks.colours.needsUpdate=marks.flux.needsUpdate=true;
-      marks.geometry.setDrawRange(0,stars.length);
+      if(!drawn)return '';
+      marks.positions.needsUpdate=marks.colours.needsUpdate=marks.flux.needsUpdate=marks.sizes.needsUpdate=true;
+      marks.geometry.setDrawRange(0,drawn);
       marks.points.visible=true;
-      return ctx.selected==='saturn'&&stars.some(s=>s.edge===1)?'星环掩星 · 对比增强':'';
+      return ctx.selected==='saturn'&&notable?'星环掩星 · 对比增强':'';
     },
     snapshot:()=>stars
   };

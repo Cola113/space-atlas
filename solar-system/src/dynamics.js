@@ -823,13 +823,21 @@ function createParticles(record, kind) {
     positionCode = /* glsl */ `
       float radius = 1.29 + aSeed.x * 1.045;
       float angle = aSeed.y * 6.2831853 + uActivityTime * .24 / pow(radius / 1.29, 1.5);
-      vec3 p = vec3(cos(angle) * radius, (aSeed.z - .5) * .008, sin(angle) * radius);
-      vAlpha = (.30 + uActivityEvent * .55) * (.5 + aSeed.z * .5);
-      float along = dot(p,uSurfaceSun);
-      float closest = sqrt(max(dot(p,p) - along * along,0.0));
-      float feather = .008 + max(-along,0.0) * tan(uSunAngularRadius);
-      float visibility = along < 0.0 ? smoothstep(1.0-feather,1.0+feather,closest) : 1.0;
-      vAlpha *= mix(1.0,.06 + .94 * visibility,uShadowEnabled);
+      vec3 p = vec3(cos(angle) * radius, (aSeed.z - .5) * .006, sin(angle) * radius);
+      vRingUv = (radius - uRingSpan.x) / max(uRingSpan.y - uRingSpan.x, .0001);
+      float detailGain = mix(.045, .135, smoothstep(.35, 1.0, uActivityDetail));
+      float ringFace = uRingSun.z * uRingCamera.z;
+      float faceGain = mix(.16, 1.0, smoothstep(-.02, .05, ringFace));
+      float sunGain = .35 + .65 * sqrt(clamp(abs(uRingSun.z), 0.0, 1.0));
+      vAlpha = detailGain * faceGain * sunGain * (.45 + aSeed.z * .55);
+      vec3 pScaled = vec3(p.x, p.y / uBodyPolarRatio, p.z);
+      vec3 sunScaled = vec3(uSurfaceSun.x, uSurfaceSun.y / uBodyPolarRatio, uSurfaceSun.z);
+      float sunLen = length(sunScaled);
+      float along = dot(pScaled, sunScaled) / max(sunLen, .0001);
+      float closest = length(cross(pScaled, sunScaled)) / max(sunLen, .0001);
+      float feather = .008 + max(-along, 0.0) * tan(uSunAngularRadius);
+      float visibility = along < 0.0 ? smoothstep(1.0 - feather, 1.0 + feather, closest) : 1.0;
+      vAlpha *= mix(1.0, visibility, uShadowEnabled);
     `;
   } else if (kind === "solar") {
     positionCode = /* glsl */ `
@@ -932,6 +940,7 @@ function createParticles(record, kind) {
       uniform float uSunAngularRadius;
       uniform vec3 uEruptionAxis;
       uniform float uBodyPolarRatio;
+      ${kind === "rings" ? `uniform float uActivityDetail;\nuniform vec2 uRingSpan;\nuniform vec3 uRingSun;\nuniform vec3 uRingCamera;\nvarying float vRingUv;` : ""}
       ${kind === "dust" ? `uniform vec2 uMarsDustCenter;\nuniform float uMarsDustProgress;` : ""}
       varying float vAlpha;
       varying float vHeat;
@@ -941,18 +950,25 @@ function createParticles(record, kind) {
         vec4 viewPosition = modelViewMatrix * vec4(p,1.0);
         gl_Position = projectionMatrix * viewPosition;
         float modelScale = length(modelMatrix[0].xyz);
-        gl_PointSize = clamp(uParticleScale * modelScale * (${kind === "ice" ? ".005 + aSeed.w * .006" : kind === "solar" ? ".0024 + aSeed.w * .0036" : ".0018 + aSeed.w * .0024"})
-          / max(-viewPosition.z, .000000001), .6, ${kind === "solar" ? "5.2" : "4.0"});
+        gl_PointSize = clamp(uParticleScale * modelScale * (${kind === "ice" ? ".005 + aSeed.w * .006" : kind === "solar" ? ".0024 + aSeed.w * .0036" : kind === "rings" ? ".0012 + aSeed.w * .0016" : ".0018 + aSeed.w * .0024"})
+          / max(-viewPosition.z, .000000001), ${kind === "rings" ? ".5, 2.2" : `.6, ${kind === "solar" ? "5.2" : "4.0"}`});
       }
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uParticleColor;
       uniform float uSolarFilter;
+      ${kind === "rings" ? `uniform sampler2D uRingOpticalDepth;\nvarying float vRingUv;` : ""}
       varying float vAlpha;
       varying float vHeat;
       void main() {
         float r = length(gl_PointCoord - .5) * 2.0;
         if (r > 1.0) discard;
+        float alpha = (1.0 - smoothstep(.20, 1.0, r)) * vAlpha;
+        ${kind === "rings" ? `
+          float ringTau = texture2D(uRingOpticalDepth, vec2(clamp(vRingUv, 0.0, 1.0), 0.5)).r;
+          alpha *= smoothstep(.14, .72, ringTau);
+          if (alpha < .002) discard;
+        ` : ""}
         vec3 col = uParticleColor;
         ${kind === "solar" ? `
           vec3 cool = mix(vec3(0.90, 0.14, 0.02), vec3(0.86, 0.05, 0.08), uSolarFilter);
@@ -963,7 +979,7 @@ function createParticles(record, kind) {
         ` : kind === "dust" ? `
           col *= mix(vec3(0.74, 0.42, 0.26), vec3(1.08, 0.92, 0.78), vHeat);
         ` : ""}
-        gl_FragColor = vec4(col, (1.0-smoothstep(.20,1.0,r)) * vAlpha);
+        gl_FragColor = vec4(col, alpha);
         #include <colorspace_fragment>
       }
     `,
@@ -1681,7 +1697,8 @@ export function createDynamics(objects, { defer = false } = {}) {
             if (moon?.physicalAvailable) {
               const fade = 1 - THREE.MathUtils.smoothstep(cameraWorld.distanceTo(moon.root.position) / moon.radius, 13, 37);
               ringCamera.copy(moon.root.position).applyMatrix4(inverseRingMatrix);
-              displayGap.set(ringCamera.x, ringCamera.y, fade * 4.55 * moon.radius / body.radius, 0);
+              const unit = moon.radius / body.radius;
+              displayGap.set(ringCamera.x, ringCamera.y, fade * 4.55 * unit, unit);
             }
           }
         }

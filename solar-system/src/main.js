@@ -4118,7 +4118,10 @@ function updateLabels() {
     );
   caption.style.visibility = captionOccluded ? "hidden" : "";
   const marker = $('jovian-sky-label');
-  const notice = !state.atlas && !state.selected && state.dynamics && jovianImpact?.label;
+  // In the whole-system overview Jupiter is only a few pixels across: only
+  // surface the unobtrusive sky tag during the visible approach/flash stages.
+  const overviewNotice = jovianImpact?.stage === 'approach' || jovianImpact?.stage === 'flash';
+  const notice = !state.atlas && !state.selected && state.dynamics && overviewNotice && jovianImpact?.label;
   if (!notice && !marker.hidden) marker.hidden = true;
   if (state.atlas || (!state.labels && !notice)) {
     for (const body of objects.values()) body.label.hidden = true;
