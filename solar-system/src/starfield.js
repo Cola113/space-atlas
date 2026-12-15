@@ -259,6 +259,7 @@ export function createStarfield(renderer, { resources, frameWork, autoStart = tr
     loadPreview,
     loadBackground,
     retryFailed,
+    get hasFailures() { return catalogueFailed || galaxyFailed; },
     prewarmOrbit(camera, scene) {
       if (surface || disposed || !renderer.extensions?.has?.('KHR_parallel_shader_compile') ||
           typeof renderer.compileAsync !== 'function') return null;

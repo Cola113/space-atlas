@@ -15,6 +15,32 @@ export const firstScreenIds = new Set(firstScreenTextures.slice(0, 9).map(item =
 // maps can claim a slot even if both background downloads are stalled.
 const foregroundPriority = 85;
 
+// Reset the idle watchdog on incoming bytes. The queue still owns the hard
+// deadline and can preempt this stream when a different world takes focus.
+export async function downloadDetail(url, signal, priority, idleMs = 20000) {
+  const idle = new AbortController();
+  const attempt = AbortSignal.any([signal, idle.signal]);
+  let timer;
+  function progress() {
+    clearTimeout(timer);
+    timer = setTimeout(() => idle.abort(new Error('Texture transfer stalled')), idleMs);
+  }
+  progress();
+  try {
+    const response = await fetch(url, { signal: attempt, priority });
+    if (!response.ok || !response.body) throw new Error(`Resource HTTP ${response.status}`);
+    const stream = response.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        if (chunk.byteLength) progress();
+        controller.enqueue(chunk);
+      },
+    }), { signal: attempt });
+    return await new Response(stream, { headers: { 'Content-Type': response.headers.get('Content-Type') || '' } }).blob();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createTextureResources(configure) {
   const queue = new ResourceQueue(4, { foregroundPriority });
   const thumbQueue = new ResourceQueue(4);
@@ -27,9 +53,10 @@ export function createTextureResources(configure) {
     if (!response.ok) throw new Error(`Resource HTTP ${response.status}`);
     return response.blob();
   }
-  function texture(url, { priority = 0, timeout = 15000, longitude = true, color = true, preempt = false, fallbacks = [] } = {}) {
+  function texture(url, { priority = 0, timeout = 15000, longitude = true, color = true, preempt = false, detail = false, fallbacks = [] } = {}) {
     async function decode(source, signal, priority) {
-      const imageUrl = URL.createObjectURL(await blob(source, signal, priority));
+      const download = detail ? downloadDetail : blob;
+      const imageUrl = URL.createObjectURL(await download(source, signal, priority));
       const image = new Image();
       const abort = () => { image.src = ''; };
       signal.addEventListener('abort', abort, { once: true });
@@ -54,7 +81,7 @@ export function createTextureResources(configure) {
       const fetchPriority = admittedPriority >= foregroundPriority ? 'high' : admittedPriority <= 0 ? 'low' : 'auto';
       let failure;
       for (const source of [url, ...fallbacks]) {
-        const attempt = fallbacks.length
+        const attempt = !detail && fallbacks.length
           ? AbortSignal.any([signal, AbortSignal.timeout(Math.floor(timeout / (fallbacks.length + 1)))])
           : signal;
         try { return await decode(source, attempt, fetchPriority); }

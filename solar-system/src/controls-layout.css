@@ -1806,6 +1806,11 @@ dialog::backdrop {
 #app.has-resource-notice .observation-tools {
   top: calc(var(--safe-top) + var(--header-height) + 72px);
 }
+@media (min-width: 761px) and (min-height: 541px) {
+  #app.has-resource-notice .scene-toolbar {
+    top: calc(var(--safe-top) + var(--header-height) + 128px);
+  }
+}
 
 /* =========================================================================
    Responsive Breakpoints (Phone Portrait & Short Landscape — All Contracts Preserved)

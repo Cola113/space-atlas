@@ -105,6 +105,7 @@ import {
 } from './celestial-moments.js';
 import { FrameWorkQueue } from './resource-queue.js';
 import { createTextureResources, firstScreenTextures, firstScreenIds, textureRoot } from './texture-resources.js';
+import { ResourceRetries } from './resource-retries.js';
 import { highTextureCandidates, largeTextureKeys, optimizedBaseTextures } from './texture-variants.js';
 import { simulationElapsed, simulationRates, defaultSimulationRate, restoreSimulationRate,
   initialSimulationDate, restoreSimulationDate, formatSimulationRate, simulationRateEquivalent, restoreSimulationDirection, simulationDirectionLabel } from "./simulation-time.js";
@@ -172,7 +173,9 @@ const highInFlight = new Map();
 const failedTextures = new Set();
 const textureResources = createTextureResources(configureTexture);
 const frameWork = new FrameWorkQueue(requestOrbitFrame);
-const textureFailures = new Map();
+const textureFailures = new ResourceRetries();
+const backgroundRetries = new ResourceRetries();
+let retryTimer, retryGate;
 const baseJobs = new Map();
 const baseTextureJobs = new Map();
 const loadedBaseTextures = new Set();
@@ -449,6 +452,7 @@ function disposeScene() {
   if (disposed) return;
   disposed = true;
   contextLost = true;
+  clearInterval(retryTimer);
   if (onlineRetryHandler) {
     window.removeEventListener('online', onlineRetryHandler);
     onlineRetryHandler = null;
@@ -522,12 +526,17 @@ function startThumbnails() {
         // Retry transiently failed thumbnails with bounded backoff instead of leaving grey circles.
         const count = (attempts.get(element) || 0) + 1;
         attempts.set(element, count);
-        if (disposed || count > 3) return;
-        const timer = setTimeout(() => {
-          thumbnailRetryTimers.delete(timer);
-          if (!disposed && !element.style.getPropertyValue('--texture')) thumbnailObserver?.observe(element);
-        }, 1500 * count);
-        thumbnailRetryTimers.add(timer);
+        if (disposed) return;
+        const schedule = () => {
+          const timer = setTimeout(() => {
+            thumbnailRetryTimers.delete(timer);
+            if (disposed || !element.isConnected || element.style.getPropertyValue('--texture')) return;
+            if (document.hidden || !navigator.onLine) schedule();
+            else thumbnailObserver?.observe(element);
+          }, Math.min(60000, 1500 * 2 ** Math.min(count - 1, 6)));
+          thumbnailRetryTimers.add(timer);
+        };
+        schedule();
       });
     }
   }, { rootMargin: '0px' });
@@ -730,7 +739,7 @@ async function loadBaseTextures() {
   await Promise.all(firstScreenTextures.map(async item => {
     const retry = () => loadPreview(item);
     try { await retry(); }
-    catch { recordTextureFailure(item.file, retry); }
+    catch { recordTextureFailure(item.file, retry, () => !state.selected || needsBaseMap(item.key)); }
     finally {
       loaded++;
       const ratio = 0.05 + (loaded / firstScreenTextures.length) * 0.50;
@@ -770,7 +779,7 @@ function loadTitanLakeMask(priority = -5, preempt = false) {
       return lakeMask;
     })
     .catch(() => {
-      recordTextureFailure(TITAN_LAKE_MASK_KEY, retry);
+      recordTextureFailure(TITAN_LAKE_MASK_KEY, retry, () => needsBody(objects.get('titan')));
       return null;
     })
     .finally(() => {
@@ -813,7 +822,7 @@ function loadJupiterPolarMap(side, priority = -5, preempt = false) {
       return map;
     })
     .catch(() => {
-      recordTextureFailure(failureKey, retry);
+      recordTextureFailure(failureKey, retry, () => needsBody(objects.get('jupiter')));
       return null;
     })
     .finally(() => {
@@ -863,7 +872,7 @@ function loadSaturnPolarMap(season, priority = -5, preempt = false) {
       return map;
     })
     .catch(() => {
-      recordTextureFailure(failureKey, retry);
+      recordTextureFailure(failureKey, retry, () => needsBody(objects.get('saturn')));
       return null;
     })
     .finally(() => {
@@ -892,17 +901,52 @@ async function loadPreview(item) {
   clearTextureFailure(item.file);
 }
 
-function recordTextureFailure(key, retry) {
+function needsBody(body) {
+  if (!body) return false;
+  if (body.id === state.selected || body.transitVisible) return true;
+  if (!state.selected && firstScreenIds.has(body.id)) return true;
+  const projected = projectBody(body);
+  return projected.onScreen && !projected.occluded && projected.radius >= 2;
+}
+
+function needsBaseMap(key) {
+  if (key === '2k_venus_surface.jpg' && objects.get('venus')?.layerVisible) return false;
+  return bodiesForTexture(key).some(needsBody);
+}
+
+function recordTextureFailure(key, retry, needed) {
   if (disposed) return;
   failedTextures.add(key);
-  textureFailures.set(key, retry);
+  textureFailures.record(key, retry, needed);
   updateResourceStatus();
 }
 
 function clearTextureFailure(key) {
   failedTextures.delete(key);
-  textureFailures.delete(key);
+  textureFailures.clear(key);
   updateResourceStatus();
+}
+
+// Poll the view even when the simulation clock is paused. Retrying downloads
+// from the animation loop would couple request frequency to frame rate.
+function retryCurrentView(immediate = false) {
+  if (disposed || !state.ready || document.hidden || !navigator.onLine || contextLost ||
+      surfaceView || observationLabActive || state.atlas) return;
+  if (retryGate !== observationGate) {
+    backgroundRetries.clear('ephemeris');
+    retryGate = observationGate;
+  }
+  if (observationGate?.error) {
+    const gate = observationGate;
+    backgroundRetries.record('ephemeris', () => gate.retry(), () => gate === observationGate && !!gate.error);
+  } else if (!observationGate?.pending) backgroundRetries.clear('ephemeris');
+  if (starfield?.hasFailures)
+    backgroundRetries.record('sky', () => starfield.retryFailed(), () => starfield.hasFailures);
+  else if (!backgroundRetries.running('sky')) backgroundRetries.clear('sky');
+  void backgroundRetries.run(immediate);
+  if (!failedTextures.size) return;
+  if (visibleFailures !== textureFailures.current().length) updateResourceStatus();
+  void textureFailures.run(immediate);
 }
 
 function detailPending(body) {
@@ -910,21 +954,23 @@ function detailPending(body) {
     baseJobs.has(body.id) || highInFlight.has(body.id);
 }
 
+let visibleFailures = 0;
 function updateResourceStatus() {
   const body = objects.get(state.selected);
+  visibleFailures = state.ready ? textureFailures.current().length : 0;
   if (body) {
     $('planet-english').textContent = body.english + (detailPending(body) ? ' · 细节加载中' : '');
   }
   const wasFocused = [ $('resource-retry'), $('ephemeris-retry') ].includes(document.activeElement);
-  $('resource-status').hidden = !state.ready || (!textureFailures.size && !observationGate?.blocked);
-  $('resource-message').textContent = observationGate?.blocked ? (observationGate.error ? '星历加载失败，时间已暂缓。' : '正在加载当前年份星历，时间暂缓。') : `${textureFailures.size} 项资源未加载，可继续观测。`;
+  $('resource-status').hidden = !state.ready || (!visibleFailures && !observationGate?.blocked);
+  $('resource-message').textContent = observationGate?.blocked ? (observationGate.error ? '星历加载失败，时间已暂缓。' : '正在加载当前年份星历，时间暂缓。') : `${visibleFailures} 项资源未加载，将自动重试。`;
   $('ephemeris-retry').hidden = !observationGate?.error;
   $('surface-button').disabled = Boolean(body && !body.physicalAvailable);
   for (const id of ['zoom-in', 'zoom-out']) $(id).disabled = Boolean(body && !body.physicalAvailable);
   if (body && landableBodyIds.includes(body.id)) {
     landmarkView?.setLandingAvailable(body.physicalAvailable && !observationGate?.blocked);
   }
-  $('resource-retry').hidden = !textureFailures.size;
+  $('resource-retry').hidden = !visibleFailures;
   $('app').classList.toggle('has-resource-notice', !$('resource-status').hidden);
   if (wasFocused && $('resource-status').hidden)
     document.querySelector(`.planet-choice[data-body="${state.selected || 'sun'}"]`)?.focus({ preventScroll: true });
@@ -1034,7 +1080,7 @@ function requestBaseTexture(key, priority = 0, preempt = false) {
     void queueTextureUpload(key, texture, uploadPriority).catch(() => {});
     return texture;
   }).catch(() => {
-    recordTextureFailure(key, retry);
+    recordTextureFailure(key, retry, () => needsBaseMap(key));
   }).finally(() => {
     if (baseTextureJobs.get(key) === promise) baseTextureJobs.delete(key);
   });
@@ -1141,7 +1187,7 @@ function prepareBody(body, priority = 0) {
       // Re-evaluate focus after download, including rapid back-and-forth clicks.
       return prepareBody(body, body.id === state.selected ? selectedBasePriority : 0);
     }, error => {
-      recordTextureFailure(url, retry);
+      recordTextureFailure(url, retry, () => needsBody(body));
       throw error;
     });
   }
@@ -1339,7 +1385,8 @@ function loadRingDetails() {
       clearTextureFailure('ring-details');
     }, { priority: 85 });
   }).catch(() => {
-    recordTextureFailure('ring-details', () => { ringDetailJob = null; return loadRingDetails(); });
+    recordTextureFailure('ring-details', () => { ringDetailJob = null; return loadRingDetails(); },
+      () => needsRingDetails(objects.get(state.selected)));
   });
   return ringDetailJob;
 }
@@ -2349,15 +2396,16 @@ async function loadHighTexture(body, retry = false, fullResolution = false) {
   }
   const [preferred, ...fallbacks] = highTextureCandidates(body.high, fullResolution);
   const priority = retry ? 100 : selectedHighPriority;
+  const options = {
+    priority, detail: true, timeout: 180000, preempt: retry,
+    fallbacks: fallbacks.map(key => textureRoot + key),
+  };
   if (highInFlight.has(body.id)) {
     const active = highInFlight.get(body.id);
     if (active.preferred === preferred) {
       textureResources.queue.reprioritize(textureRoot + preferred, priority);
       if (retry) {
-        void textureResources.texture(textureRoot + preferred, {
-          priority, timeout: 30000, preempt: true,
-          fallbacks: fallbacks.map(key => textureRoot + key),
-        }).catch(() => {});
+        void textureResources.texture(textureRoot + preferred, options).catch(() => {});
       }
     }
     return active.promise;
@@ -2365,11 +2413,9 @@ async function loadHighTexture(body, retry = false, fullResolution = false) {
   const failureKey = fullResolution ? body.high : preferred;
   const promise = (async () => {
     try {
-      const loaded = await textureResources.texture(textureRoot + preferred, {
-        priority, timeout: 30000, preempt: retry,
-        fallbacks: fallbacks.map(key => textureRoot + key),
-      });
+      const loaded = await textureResources.texture(textureRoot + preferred, options);
       if (disposed) return;
+      clearTextureFailure(failureKey);
       if (highTextureBytes(loaded) > highTextureBudget() ||
           (fullResolution && (state.selected !== body.id || !wantsFullTexture(body)))) {
         releaseUnusedHighTexture(loaded);
@@ -2377,11 +2423,11 @@ async function loadHighTexture(body, retry = false, fullResolution = false) {
       }
       highTextures.delete(body.id);
       highTextures.set(body.id, loaded);
-      clearTextureFailure(failureKey);
       trimHighTextures();
       void queueHighTexture(body, loaded).finally(() => releaseUnusedHighTexture(previous));
     } catch {
-      recordTextureFailure(failureKey, () => loadHighTexture(body, true, fullResolution));
+      recordTextureFailure(failureKey, () => loadHighTexture(body, true, fullResolution),
+        () => state.selected === body.id && (!fullResolution || wantsFullTexture(body)));
     } finally {
       if (highInFlight.get(body.id)?.promise === promise) highInFlight.delete(body.id);
       updateResourceStatus();
@@ -4681,28 +4727,24 @@ async function init() {
     window.addEventListener("pageshow", event => { if (event.persisted && disposed) location.reload(); });
     updateResourceStatus();
     $('resource-retry').addEventListener('click', async () => {
-      const retries = [...textureFailures.values()];
       $('resource-retry').disabled = true;
       $('resource-retry').textContent = '正在重试';
       document.querySelectorAll('[data-thumbnail]').forEach(element => {
         if (!element.style.getPropertyValue('--texture')) thumbnailObserver?.observe(element);
       });
-      await Promise.allSettled([...retries.map(retry => retry()), starfield?.retryFailed?.()]);
+      await Promise.allSettled([textureFailures.run(true), starfield?.retryFailed?.()]);
       $('resource-retry').disabled = false;
       $('resource-retry').textContent = '重试资源';
       updateResourceStatus();
     });
-    onlineRetryHandler = () => {
-      if (disposed || document.hidden) return;
-      const retries = [...textureFailures.values()];
-      if (retries.length) void Promise.allSettled(retries.map(retry => retry()));
-      void starfield?.retryFailed?.();
-    };
+    retryTimer = setInterval(retryCurrentView, 1000);
+    onlineRetryHandler = () => retryCurrentView(true);
     window.addEventListener('online', onlineRetryHandler);
     document.addEventListener('visibilitychange', () => {
       textureResources.queue.setPaused(document.hidden);
       textureResources.thumbQueue.setPaused(document.hidden);
       shapeQueue.setPaused(document.hidden);
+      if (!document.hidden) retryCurrentView();
       lastFrame = performance.now();
       requestOrbitFrame();
     });
