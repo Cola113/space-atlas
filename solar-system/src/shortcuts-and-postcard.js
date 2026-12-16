@@ -23,6 +23,7 @@ export const SHORTCUT_GROUPS = Object.freeze([
     title: '天球与任务层',
     items: [
       ['K', '开关全天 88 座 IAU 星座、网格与深空门'],
+      ['G', '银河系三维漫游'],
       ['V', '开关深空探测器实时轨迹层'],
       ['F', '切换跟随目标自转镜头'],
       ['R', '重置当前视角'],
