@@ -1,7 +1,7 @@
 {
   "name": "星际图鉴 · Space Atlas",
   "short_name": "星际图鉴",
-  "description": "可交互的太阳系、44 处地表观景、14 项观测实验室、Kerr 旋转黑洞、猎户座星云 M42 与涡状星系 M51 天文观测站。",
+  "description": "可交互的太阳系、47 处地表观景、18 项观测实验室、Kerr 旋转黑洞、猎户座星云 M42、涡状星系 M51 与创生之柱 M16 / TRAPPIST-1 天文观测站。",
   "start_url": "/solar-system/",
   "scope": "/",
   "display": "standalone",
@@ -47,6 +47,11 @@
       "name": "涡状星系 M51",
       "short_name": "涡状星系",
       "url": "/whirlpool-galaxy/"
+    },
+    {
+      "name": "创生之柱 · TRAPPIST-1",
+      "short_name": "创生之柱",
+      "url": "/pillars-of-creation/"
     }
   ]
 }

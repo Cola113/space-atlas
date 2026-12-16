@@ -2206,9 +2206,9 @@
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；1900—2100 真实日期状态由随站 JPL SAT441（NAIF 604）星历提供，范围外采用边界二体外推。",
         "a": {
           "value": 377700,
           "unit": "km"
@@ -2231,7 +2231,8 @@
         },
         "periodSource": "nasa-saturnian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "sat441"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -2263,9 +2264,9 @@
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；1900—2100 真实日期状态由随站 JPL SAT441（NAIF 605）星历提供，范围外采用边界二体外推。",
         "a": {
           "value": 527200,
           "unit": "km"
@@ -2288,7 +2289,8 @@
         },
         "periodSource": "nasa-saturnian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "sat441"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -2843,9 +2845,9 @@
         "semiAxesNote": "PCK00011 的三轴半径按体固坐标 X、Y、Z 排列，Z 为自转轴；此处按 a、b、c 顺序记录。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；1900—2100 真实日期状态由随站 JPL URA184（NAIF 701）星历提供，范围外采用边界二体外推。",
         "a": {
           "value": 190929,
           "unit": "km"
@@ -2863,7 +2865,8 @@
         "reference": "URA182; table ref. 45",
         "periodSource": "nasa-uranian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "ura184"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -2948,9 +2951,9 @@
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；1900—2100 真实日期状态由随站 JPL URA184（NAIF 703）星历提供，范围外采用边界二体外推。",
         "a": {
           "value": 436298,
           "unit": "km"
@@ -2968,7 +2971,8 @@
         "reference": "URA182; table ref. 45",
         "periodSource": "nasa-uranian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "ura184"
       },
       "rotation": {
         "provider": "iau-pck",
@@ -3000,9 +3004,9 @@
         "semiAxesNote": "PCK00011 对该天体只给三个相等的半径，即按球面采用；没有可用的三轴测量，不得据此外推扁率。"
       },
       "orbit": {
-        "provider": "mean-kepler",
+        "provider": "jpl-year",
         "center": "parent",
-        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "validity": "轨道尺寸/周期仅用于目录与显示尺度；1900—2100 真实日期状态由随站 JPL URA184（NAIF 704）星历提供，范围外采用边界二体外推。",
         "a": {
           "value": 583511,
           "unit": "km"
@@ -3020,7 +3024,8 @@
         "reference": "URA182; table ref. 45",
         "periodSource": "nasa-uranian-periods",
         "periodEpochTdbJd": null,
-        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。"
+        "periodValidity": "NASA 目录公转周期摘要，未给独立历元或误差；不视为 JPL 元素历元的拟合平均运动。固定椭圆以此近似传播，不用于绝对相位或交会预报。",
+        "stateSource": "ura184"
       },
       "rotation": {
         "provider": "iau-pck",

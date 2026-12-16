@@ -42,5 +42,8 @@
   "/surface/titan-moray.webp": "/surface/optimized/titan-moray-preview.webp",
   "/surface/bennu-nightingale.webp": "/surface/optimized/bennu-preview.webp",
   "/surface/comet-abydos.webp": "/surface/optimized/comet-67p-preview.webp",
-  "/surface/moon-tycho.webp": "/surface/optimized/moon-tycho-preview.webp"
+  "/surface/moon-tycho.webp": "/surface/optimized/moon-tycho-preview.webp",
+  "/surface/ariel.webp": "/surface/ariel-preview.webp",
+  "/surface/dione.webp": "/surface/dione-preview.webp",
+  "/surface/earth-aurora.webp": "/surface/earth-aurora-preview.webp"
 }

@@ -50,12 +50,16 @@ export class ProbeOverlay {
       angle + (flight.preset === 'radial' ? Math.PI : Math.PI / 2);
     // This is a diagrammatic marker, not a ship of radius 1 Rₛ. Shrink
     // before the boundary: its enlarged outline must not straddle the horizon.
-    const size = Math.min(.98, .54 * (radius - flight.radii.horizon));
+    const retarded = flight.clockMode === 'retarded';
+    const gap = Math.max(0, radius - flight.radii.horizon);
+    const size = Math.min(.98, Math.max(retarded ? .06 : 0, .54 * gap));
     this.centre.set(radius * Math.cos(angle), 0, radius * Math.sin(angle));
-    this.band.set(1 / (radius + 1.27 * size), 1 / (radius - 1.27 * size));
-    const signal = Math.min(1, 1.26 / redshift);
+    this.band.set(1 / (radius + 1.27 * size), 1 / Math.max(1e-4, radius - 1.27 * size));
+    const signal = retarded
+      ? Math.min(1, Math.max(redshift < 160 ? 0.045 : 0, 1.45 / Math.pow(Math.max(1, redshift), 0.72)))
+      : Math.min(1, 1.26 / redshift);
     this.scout.set(Math.cos(heading), Math.sin(heading), size, signal);
-    put(count - 1, flight.current, Math.min(.30, size + .01), 3.8 * Math.sqrt(signal));
+    put(count - 1, flight.current, Math.min(.30, size + .01), (retarded ? 4.4 : 3.8) * Math.sqrt(signal));
     return count;
   }
 }

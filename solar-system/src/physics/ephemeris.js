@@ -7,12 +7,12 @@ export const SYSTEM_EPHEMERIS_YEARS = Object.freeze({
   bennu: Object.freeze({ first: 2016, last: 2022 }),
 });
 export const EPHEMERIS_SYSTEMS = Object.freeze({
-  mimas: 'saturn', enceladus: 'saturn', tethys: 'saturn', titan: 'saturn', hyperion: 'saturn', iapetus: 'saturn',
+  mimas: 'saturn', enceladus: 'saturn', tethys: 'saturn', dione: 'saturn', rhea: 'saturn', titan: 'saturn', hyperion: 'saturn', iapetus: 'saturn',
   pan: 'pan',
   apophis: 'encounters', dinkinesh: 'encounters', atlas3i: 'encounters',
   eros: 'visitors', arrokoth: 'visitors', kamo: 'visitors', halley: 'visitors', phaethon: 'visitors',
   naiad: 'inner-neptune', thalassa: 'inner-neptune',
-  umbriel: 'uranus', miranda: 'uranus',
+  ariel: 'uranus', umbriel: 'uranus', titania: 'uranus', oberon: 'uranus', miranda: 'uranus',
   triton: 'neptune', proteus: 'proteus',
   pluto: 'pluto', charon: 'pluto',
   ceres: 'ceres', vesta: 'vesta', haumea: 'haumea',

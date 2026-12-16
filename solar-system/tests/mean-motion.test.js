@@ -23,7 +23,7 @@ test('all adopted mean ellipses agree with independent CSPICE conics across peri
   assert.ok(!fixtures.some(f=>f.id==='phobos'),'Phobos now uses MAR099 dated states');
   assert.ok(!fixtures.some(f=>f.id==='triton'),'Triton now uses NEP098 dated states');
   assert.ok(!fixtures.some(f=>f.id==='iapetus'),'Iapetus now uses SAT441 dated states');
-  for (const id of ['mimas','hyperion','pan','amalthea','metis','proteus','vesta','haumea']) {
+  for (const id of ['mimas','hyperion','pan','amalthea','metis','proteus','vesta','haumea','dione','rhea','ariel','titania','oberon']) {
     assert.ok(!fixtures.some(f=>f.id===id),`${id} now uses dated JPL ephemerides`);
   }
   let directionError=0,relativePositionError=0;
@@ -55,7 +55,7 @@ test('Haumea satellite positions and mutual plane angle match published 2009 sta
 
 test('retrograde orbital motion is independent of IAU spin',()=>{
   const time=physicalTime(new Date('2000-01-01T12:00:00Z'));
-  for(const id of ['phoebe','dione']){
+  for(const id of ['phoebe','janus']){
     const state=meanMotion(id,time),orientation=bodyOrientation(id,time);
     assert.ok(state.orientation.quaternion.angleTo(orientation.quaternion)<1e-7,id);
   }

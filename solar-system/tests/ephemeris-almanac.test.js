@@ -39,6 +39,29 @@ test('Live Ephemeris Almanac predicts verified 2026 solar/lunar eclipses, opposi
   assert.ok(transit, 'found Galilean shadow transit');
   assert.ok(transit.daysAway <= 4.1);
 
+  // Planet-Moon conjunction within ~33 days
+  const moonConj = events.find((e) => e.id.startsWith('almanac-moon-conj-'));
+  assert.ok(moonConj, 'found planet-moon conjunction');
+  assert.ok(moonConj.daysAway <= 34);
+
+  // Perseids peak around 2026-08-12/13 (solar longitude 140 deg)
+  const meteor = events.find((e) => e.kind === 'meteor');
+  assert.ok(meteor, 'found meteor shower peak');
+  assert.match(meteor.title, /英仙座流星雨/);
+  assert.ok(meteor.date.startsWith('2026-08-12') || meteor.date.startsWith('2026-08-13'), `unexpected Perseids peak ${meteor.date}`);
+
+  // Saturn ring tilt window
+  const rings = events.find((e) => e.kind === 'saturn-rings');
+  assert.ok(rings, 'found Saturn ring tilt event');
+  assert.equal(rings.bodyId, 'saturn');
+
   assert.equal(formatDaysAway(0.25), '约 6 小时后');
   assert.equal(formatDaysAway(15), '约 15 天后');
+});
+
+test('Live Ephemeris Almanac detects 2025-03-23 Saturn ring-plane crossing', () => {
+  const events = computeLiveAlmanac(new Date('2025-01-15T00:00:00Z'));
+  const crossing = events.find((e) => e.id.startsWith('almanac-saturn-rings-crossing-'));
+  assert.ok(crossing, 'expected Saturn ring-plane crossing in March 2025');
+  assert.ok(crossing.date.startsWith('2025-03-23'), `expected 2025-03-23, got ${crossing.date}`);
 });

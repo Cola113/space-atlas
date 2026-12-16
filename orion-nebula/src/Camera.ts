@@ -57,6 +57,7 @@ export class NebulaCamera{
  get time(){return this.elapsed;}
  get shot(){return Math.floor(this.elapsed/CRUISE_DURATION*positions.length);}
  get view(){return this.free?{...this.free}:undefined;}
+ get targetPoint(){return this.target;}
  get moving(){return this.playing||Boolean(this.transition||this.goal);}
  pose():Pose{return {position:this.camera.position.toArray(),target:this.target.toArray()};}
  private startTransition(){

@@ -706,6 +706,99 @@
       "highBytes": 2790530,
       "longitudeEdgeMeanDifferenceAfter": 0.0,
       "mode": "original artistic terrain (unmapped Kuiper-belt moon S/2015 (136472) 1; DP-wrapped and downsampled from 5440x3060, zero upscaling)"
+    },
+    {
+      "id": "hiiaka",
+      "processingVersion": 3,
+      "base": "hiiaka-1920.webp",
+      "high": "hiiaka-3840.webp",
+      "provider": "RouteK",
+      "model": "gemini-nano-banana-3",
+      "generatedOn": "2026-12-16",
+      "generatedDimensions": [
+        5440,
+        3060
+      ],
+      "deliveredDimensions": [
+        3840,
+        1920
+      ],
+      "baseDimensions": [
+        1920,
+        960
+      ],
+      "sourceReference": null,
+      "generatedSha256": "b3be86e1b1cb43e99c913e9eaac63787ba1ba790c7a60bbea007174adf208421",
+      "baseSha256": "ca650769154d459229984deb642549b430745f861ab8432ef4a7ddb2e13662a2",
+      "highSha256": "293ad0871f1738a229f3f6af0fab90935a8cbf53c3da42aa945d6af6bff8472d",
+      "baseBytes": 258812,
+      "highBytes": 7879284,
+      "longitudeEdgeMeanDifferenceBefore": 8.423,
+      "longitudeEdgeMaxDifferenceAfter": 0,
+      "lowestCoverageTileMean": 210.12,
+      "mode": "original artistic terrain (text-to-image, downsampled from 5440x3060)"
+    },
+    {
+      "id": "namaka",
+      "processingVersion": 3,
+      "base": "namaka-1920.webp",
+      "high": "namaka-3840.webp",
+      "provider": "RouteK",
+      "model": "gemini-nano-banana-3",
+      "generatedOn": "2026-12-16",
+      "generatedDimensions": [
+        5440,
+        3060
+      ],
+      "deliveredDimensions": [
+        3840,
+        1920
+      ],
+      "baseDimensions": [
+        1920,
+        960
+      ],
+      "sourceReference": null,
+      "generatedSha256": "182e6adb134ebae7deb78b226641c987516f8c59e632004339713fd258a54723",
+      "baseSha256": "13241d90a9850cfd747312af606cb40bf4dcf3f9554179b0b5f29dffc751f6e9",
+      "highSha256": "fdf73e3f8c0fdf7899f95fa6a7fc272a450cb655c1f0cb5235e411dbf4c4f30d",
+      "baseBytes": 288736,
+      "highBytes": 8019088,
+      "longitudeEdgeMeanDifferenceBefore": 8.199,
+      "longitudeEdgeMaxDifferenceAfter": 0,
+      "lowestCoverageTileMean": 196.91,
+      "mode": "original artistic terrain (text-to-image, downsampled from 5440x3060)"
+    },
+    {
+      "id": "dysnomia",
+      "processingVersion": 3,
+      "base": "dysnomia-1920.webp",
+      "high": "dysnomia-3840.webp",
+      "provider": "RouteK",
+      "model": "gemini-nano-banana-3",
+      "generatedOn": "2026-12-16",
+      "generatedDimensions": [
+        5440,
+        3060
+      ],
+      "deliveredDimensions": [
+        3840,
+        1920
+      ],
+      "baseDimensions": [
+        1920,
+        960
+      ],
+      "sourceReference": null,
+      "generatedSha256": "fb6e48cbf818bccc9e384f39bdd1ae1f724a2b2910a917761d8b909d7974f997",
+      "baseSha256": "ec0b578990d1a5469d25b65d9c974d3ddc554a3b446e34293fa3ecd09b48e81e",
+      "highSha256": "1ee438f1705ab544ac2472afd08b5f6480fea5439beedf2949086b016481e4aa",
+      "baseBytes": 311630,
+      "highBytes": 7972240,
+      "longitudeEdgeMeanDifferenceBefore": 9.923,
+      "longitudeEdgeMaxDifferenceAfter": 0,
+      "lowestCoverageTileMean": 59.74,
+      "mode": "original artistic terrain (text-to-image, downsampled from 5440x3060)"
     }
   ]
 }

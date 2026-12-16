@@ -3,7 +3,7 @@ const PC_TO_AU = 206264.806247;
 const ARCMIN_TO_RAD = Math.PI / (180 * 60);
 
 export interface DeepSkyPlateSpec {
-  id: 'orion-nebula' | 'whirlpool-galaxy';
+  id: 'orion-nebula' | 'whirlpool-galaxy' | 'pillars-of-creation';
   fovWidthArcmin: number;
   fovHeightArcmin: number;
   distancePc: number;
@@ -27,6 +27,15 @@ export const WHIRLPOOL_RULER_SPEC: DeepSkyPlateSpec = Object.freeze({
   distancePc: 8_580_000,
   distanceLabel: '约 8.58 Mpc（约 2,800 万光年；文献范围 2,300–3,100 万光年）',
   citation: 'McQuinn 等 (2016) TRGB 测距 · ESA/Hubble heic0506a 视场',
+});
+
+export const PILLARS_RULER_SPEC: DeepSkyPlateSpec = Object.freeze({
+  id: 'pillars-of-creation',
+  fovWidthArcmin: 2.28,
+  fovHeightArcmin: 2.28,
+  distancePc: 1993,
+  distanceLabel: '约 2.0 kpc（约 6,500 光年）',
+  citation: 'Kuhn 等 (2019) Gaia 测距 ~2.0 kpc · 哈勃 WFC3 / 韦布 NIRCam 2.28′ 配准视场',
 });
 
 export interface DeepSkyMeasurement {

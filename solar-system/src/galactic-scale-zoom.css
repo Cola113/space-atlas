@@ -1,0 +1,89 @@
+.galactic-zoom-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+  overflow: hidden;
+}
+
+.galactic-star-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(6, 10, 18, 0.72);
+  border: 1px solid rgba(155, 200, 255, 0.24);
+  color: #e4efff;
+  font: 500 11px/1.2 var(--font-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.galactic-star-tag small {
+  font: 500 10px/1 var(--font-mono, monospace);
+  color: #8cb4e8;
+}
+
+.galactic-star-tag.is-portal {
+  pointer-events: auto;
+  cursor: pointer;
+  border-color: rgba(252, 61, 33, 0.55);
+  background: rgba(16, 12, 22, 0.86);
+}
+
+.galactic-star-tag.is-portal:hover {
+  border-color: #fc3d21;
+}
+
+.galactic-scale-hud {
+  position: fixed;
+  left: 50%;
+  top: max(68px, calc(env(safe-area-inset-top) + 60px));
+  transform: translateX(-50%);
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(158, 200, 255, 0.25);
+  background: rgba(6, 10, 18, 0.84);
+  backdrop-filter: blur(12px);
+  color: #e7f0ff;
+  font: 500 11.5px/1.2 var(--font-mono, monospace);
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.galactic-scale-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #67e8f9;
+  box-shadow: 0 0 8px #67e8f9;
+}
+
+.galactic-scale-hud strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.galactic-scale-hud span {
+  color: #93b4dc;
+}
+
+@media (max-width: 640px) {
+  .galactic-scale-hud {
+    font-size: 10.5px;
+    padding: 5px 10px;
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

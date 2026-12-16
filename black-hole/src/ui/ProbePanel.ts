@@ -29,6 +29,18 @@ export const probeContent = `
     <button id="probe-alternate" class="icon-button">换成绕着飞</button>
     <button id="probe-data" class="icon-button" aria-controls="probe-inspector" aria-expanded="false">看数据</button>
   </div>
+  <div class="probe-mode-rows">
+    <div class="probe-mode-group" role="group" aria-label="观察视角">
+      <span class="probe-mode-label">视角</span>
+      <button type="button" id="probe-view-distant" class="probe-pill" aria-pressed="true">远方观测</button>
+      <button type="button" id="probe-view-fp" class="probe-pill" aria-pressed="false">第一人称</button>
+    </div>
+    <div class="probe-mode-group" role="group" aria-label="主视图时间基准">
+      <span class="probe-mode-label">时钟</span>
+      <button type="button" id="probe-clock-proper" class="probe-pill" aria-pressed="true">固有时 τ</button>
+      <button type="button" id="probe-clock-retarded" class="probe-pill" aria-pressed="false">远方迟滞时</button>
+    </div>
+  </div>
   <section id="probe-inspector" hidden>
   <div class="probe-controls">
     <select aria-label="轨道预设" id="probe-preset">${Object.entries(PROBE_PRESETS).map(([id, preset]) => `<option value="${id}">${preset.label}</option>`).join('')}</select>
@@ -102,24 +114,29 @@ export class ProbePanel {
     const orbit = flight.preset === 'isco';
     const reading = flight.current;
     const arrived = phase === 'arrived';
+    const retarded = flight.clockMode === 'retarded';
     this.set('#probe-title', orbit ? '绕着黑洞飞会怎样？' : flight.preset === 'spiral' ? '飞船会掉进去吗？' : '飞船掉进黑洞会怎样？');
     this.set('#probe-run', phase === 'ready' ? '让飞船出发' : phase === 'running' ? '暂停飞船' :
       arrived ? '再飞一次' : '继续飞');
     this.set('#probe-alternate', orbit ? '让它掉下去' : '换成绕着飞');
-    const result = phase === 'ready' ? orbit ? '让飞船沿着圆形轨道出发，看看它会不会落下去。' : '飞船上的蓝灯亮着。掉下去后，还看得见吗？' :
+    const result = phase === 'ready' ? orbit ? '让飞船沿着圆形轨道出发，看看它会不会落下去。' :
+      retarded ? '已切换至远方迟滞光行时：放飞后观察飞船如何在视界边缘变慢、红移并“冻结”。' :
+      '飞船上的蓝灯亮着。掉下去后，还看得见吗？' :
       orbit ? '飞船一直绕着黑洞转，没有掉下去。' :
+      retarded && (reading.zone === 'freeze' || reading.radius - flight.radii.horizon < 0.08)
+        ? `远方视角中飞船已近乎定格在 r = ${reading.radius.toFixed(4)} Rₛ，红移 1+z 飙升至 ${display(reading.redshift, 1)} 并渐暗消失。` :
       arrived ? '飞船到了黑洞边界。我们永远看不到它穿过去。' :
       reading.radialVelocity > .00001 ? '飞船转了个弯，又离黑洞远了。' :
       reading.zone === 'freeze' || reading.zone === 'photon' ? '快到边界了。远处几乎看不见蓝灯了。' :
-      reading.radius < 5.4 ? '船上的灯还亮着，我们看到的光却越来越暗。' :
+      reading.radius < 5.4 ? (retarded ? '光行时延迟与引力红移加剧，远方看见飞船减速并泛红。' : '船上的灯还亮着，我们看到的光却越来越暗。') :
       '飞船正靠近黑洞。注意看它的蓝灯。';
     this.set('#probe-result', result);
-    this.set('#probe-caption', orbit ? '绕行示意' : '距离示意 · 飞船已放大');
+    this.set('#probe-caption', orbit ? '绕行示意' : retarded ? '远方迟滞像示意 · 红移渐暗' : '距离示意 · 飞船已放大');
     this.element.querySelector<HTMLElement>('#probe-boundary')!.hidden = orbit;
-    // Fourth-root tone map of g⁴, not a second independent clock or a
-    // simulated arrival time. Keep a dark socket when the signal vanishes.
     const signal = arrived ? 0 : Math.min(1, Math.pow(reading.brightness, .25));
-    this.element.querySelector<HTMLElement>('#probe-lamp')!.style.setProperty('--lamp', signal.toFixed(3));
+    const lamp = this.element.querySelector<HTMLElement>('#probe-lamp')!;
+    lamp.style.setProperty('--lamp', signal.toFixed(3));
+    lamp.classList.toggle('is-redshifted', retarded && reading.redshift > 1.35);
     if (this.inspector.hidden) drawFlight(this.diagram, flight, this.viewer.stamp);
   }
 
@@ -136,6 +153,9 @@ export class ProbePanel {
     }
     const current = flight.current;
     const phase = clockPaused && flight.phase === 'running' ? 'clock-paused' : flight.phase;
+    const clockMode = flight.clockMode;
+    this.element.querySelector('#probe-clock-proper')?.setAttribute('aria-pressed', String(clockMode === 'proper'));
+    this.element.querySelector('#probe-clock-retarded')?.setAttribute('aria-pressed', String(clockMode === 'retarded'));
     if (this.lastReading === current && this.lastPhase === phase && this.mass === mass) return;
     const updateData = this.lastData !== current || this.mass !== mass || this.lastPhase !== phase;
     this.mass = mass;
@@ -162,7 +182,8 @@ export class ProbePanel {
       label.textContent = `${name} ${Number(radius).toFixed(2)}`;
     }
     const arrived = flight.phase === 'arrived';
-    this.set('#probe-time', arrived ? '趋于无穷' : display(current.time));
+    this.set('#probe-time', arrived ? '趋于无穷' :
+      clockMode === 'retarded' ? `${display(flight.observerTime)} (T_obs)` : display(current.time));
     this.set('#probe-radius', display(current.radius));
     this.set('#probe-dilation', arrived ? '趋于无穷' : display(current.dilation));
     this.set('#probe-redshift', arrived ? '趋于无穷' : display(current.redshift));

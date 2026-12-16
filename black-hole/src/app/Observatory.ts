@@ -8,13 +8,29 @@ import { clampSpin, kerrRadii, MASS_SOLAR, type MassScale } from '../simulation/
 import { formatRelativisticDelay, secondaryImageDelayRs } from '../simulation/light-echo';
 import { ScienceOverlay } from '../rendering/ScienceOverlay';
 import { ProbeFlight } from '../simulation/Probe';
+import {
+  DEFAULT_ADVANCED_VIEWS,
+  freefallAberratedShadowHalfAngle,
+  isDiskStructure,
+  isObservationMode,
+  isProbeClockMode,
+  isProbeViewMode,
+  probeLocalVelocity,
+  type AdvancedViewState,
+  type DiskStructure,
+  type ObservationMode,
+  type ProbeClockMode,
+  type ProbeViewMode,
+} from '../simulation/advanced-views';
 import { ObservatoryUI } from '../ui/Interface';
 import { mountNavigation } from '../../../platform/navigation';
 import { readSession, rememberScene } from '../../../platform/session';
 import { mountSceneLoader, type LoaderController } from '../../../platform/loader';
 import { copyObservationLink, observationURL, readObservationShare } from '../../../platform/share-state';
 import type { CameraPose } from '../camera/CameraRig';
-import { Quaternion, Vector3 } from 'three';
+import { PerspectiveCamera, Quaternion, Vector3, Vector4 } from 'three';
+
+const ZERO_BETA = new Vector4(0, 0, 0, 0);
 
 export class Observatory {
   private readonly canvas = document.querySelector<HTMLCanvasElement>('#universe')!;
@@ -22,6 +38,12 @@ export class Observatory {
   private readonly clock = new SimulationClock();
   private readonly probe = new ProbeFlight();
   private readonly appearance = { ...DEFAULT_APPEARANCE };
+  private readonly views: AdvancedViewState = { ...DEFAULT_ADVANCED_VIEWS };
+  private readonly cockpitCamera = new PerspectiveCamera(64, 1, 0.01, 1000);
+  private readonly observerBeta = new Vector4(0, 0, 0, 0);
+  private cockpitYaw = 0;
+  private cockpitPitch = 0;
+  private cockpitDrag: { id: number; x: number; y: number } | null = null;
   private readonly science = new ScienceOverlay();
   private mass: MassScale = 'geometric';
   private guides = false;
@@ -80,11 +102,20 @@ export class Observatory {
       mass: value => { this.mass = value; this.refreshSectorDelay(); this.syncUI(); },
       guides: value => { this.guides = value; this.invalidate(); },
       skyMotion: moving => { this.pipeline.sky.set(moving,this.clock.time); this.invalidate(); },
+      observationMode: mode => this.setAdvancedViews({ observationMode: mode }),
+      ehtPsf: enabled => this.setAdvancedViews({ ehtPsf: enabled }),
+      ehtPolarization: enabled => this.setAdvancedViews({ ehtPolarization: enabled }),
+      diskStructure: mode => this.setAdvancedViews({ diskStructure: mode }),
+      probeView: mode => this.setAdvancedViews({ probeView: mode }),
+      probeClock: mode => this.setAdvancedViews({ probeClock: mode }),
       capture: specified => this.download(specified),
       share: () => void this.shareObservation(),
       probeEnabled: (enabled, userOpened) => {
         const firstOpen = !this.probe.enabled;
         this.probe.enabled = enabled;
+        if (!enabled && this.views.probeView === 'first-person') {
+          this.setAdvancedViews({ probeView: 'distant' });
+        }
         // A direct tap launches the flight. Never resume a paused clock or
         // replace the exact camera from a shared link on passive navigation.
         if (enabled && firstOpen && userOpened && !this.clock.paused &&
@@ -93,7 +124,7 @@ export class Observatory {
           if (this.probe.phase === 'running') this.camera.frameProbe();
         }
         if (!enabled) this.camera.releaseProbe(this.clock.paused);
-        else if (!firstOpen) this.camera.showProbeFrame(true);
+        else if (!firstOpen && this.views.probeView !== 'first-person') this.camera.showProbeFrame(true);
         this.syncProbe();
         this.invalidate();
       },
@@ -107,12 +138,15 @@ export class Observatory {
       },
       probeCollapsed: () => { this.camera.showProbeFrame(false); this.invalidate(); },
       probeRun: () => {
-        if (this.probe.phase === 'ready' || this.probe.phase === 'arrived' || !this.camera.framingProbe) this.camera.frameProbe();
+        if (this.views.probeView !== 'first-person' && (this.probe.phase === 'ready' || this.probe.phase === 'arrived' || !this.camera.framingProbe)) {
+          this.camera.frameProbe();
+        }
         if (this.probe.phase !== 'running' || !this.clock.paused) this.probe.toggle();
         if (this.probe.phase === 'running' && this.clock.paused) this.togglePause();
         this.syncProbe();
+        this.invalidate();
       },
-      probeReset: preset => { this.probe.reset(preset); this.syncProbe(); this.invalidate(); },
+      probeReset: preset => { this.probe.reset(preset); this.cockpitYaw = 0; this.cockpitPitch = 0; this.syncProbe(); this.invalidate(); },
     });
     this.science.mount();
     this.detachNavigation = mountNavigation('black-hole');
@@ -181,12 +215,35 @@ export class Observatory {
       } catch (error) { this.fail(error); }
     }, { signal });
     this.canvas.addEventListener('pointerdown', event => {
+      if (this.views.probeView === 'first-person' && event.isPrimary && event.button === 0) {
+        this.cockpitDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        return;
+      }
       this.pointers.add(event.pointerId);
       if (this.pointers.size > 1 && this.press) this.press.multi = true;
       else this.press = { x: event.clientX, y: event.clientY, time: performance.now(), multi: false };
     }, { signal });
+    this.canvas.addEventListener('pointermove', event => {
+      if (!this.cockpitDrag || event.pointerId !== this.cockpitDrag.id) return;
+      const dx = event.clientX - this.cockpitDrag.x;
+      const dy = event.clientY - this.cockpitDrag.y;
+      this.cockpitDrag.x = event.clientX;
+      this.cockpitDrag.y = event.clientY;
+      this.cockpitYaw = ((this.cockpitYaw - dx * 0.005 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      this.cockpitPitch = Math.max(-1.25, Math.min(1.25, this.cockpitPitch - dy * 0.005));
+      this.invalidate();
+    }, { signal });
+    this.canvas.addEventListener('dblclick', () => {
+      if (this.views.probeView === 'first-person') {
+        this.cockpitYaw = 0;
+        this.cockpitPitch = 0;
+        this.invalidate();
+      }
+    }, { signal });
     this.canvas.addEventListener('pointerup', event => {
+      if (this.cockpitDrag?.id === event.pointerId) { this.cockpitDrag = null; return; }
       this.pointers.delete(event.pointerId);
+      if (this.views.probeView === 'first-person') { if (!this.pointers.size) this.press = null; return; }
       if (event.button === 0 && this.ui.canSelect && this.press && !this.press.multi && performance.now() - this.press.time < 450 && Math.hypot(event.clientX-this.press.x,event.clientY-this.press.y) < 6) {
         const rect = this.canvas.getBoundingClientRect();
         const pick = this.pipeline.pick((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2,this.camera.camera,this.clock.time,this.appearance);
@@ -205,7 +262,11 @@ export class Observatory {
       }
       if (!this.pointers.size) this.press = null;
     }, { signal });
-    this.canvas.addEventListener('pointercancel', event => { this.pointers.delete(event.pointerId); this.press = null; }, { signal });
+    this.canvas.addEventListener('pointercancel', event => {
+      if (this.cockpitDrag?.id === event.pointerId) this.cockpitDrag = null;
+      this.pointers.delete(event.pointerId);
+      this.press = null;
+    }, { signal });
   }
 
   private sectorDelayText(radiusRs: number) {
@@ -313,11 +374,90 @@ export class Observatory {
       this.paintedPosition.copy(this.camera.camera.position);
       this.paintedRotation.copy(this.camera.camera.quaternion);
       const appearance = this.comparing ? { ...this.appearance, spin: this.displaySpin } : this.appearance;
-      this.pipeline.render(this.camera.camera, this.clock.time, appearance, null,
-        this.comparing ? undefined : this.probe, this.sector?.hit, Boolean(this.sector?.echo));
-      this.science.update(this.camera.camera, this.comparing ? kerrRadii(this.displaySpin) : this.probe.radii,
-        this.displaySpin, this.guides);
+      const inCockpit = this.views.probeView === 'first-person' && this.probe.enabled && !this.comparing;
+      if (inCockpit) {
+        const reading = this.probe.current;
+        const r = Math.max(this.probe.radii.horizon + 0.035, reading.radius);
+        const phi = reading.angle;
+        const c = Math.cos(phi), s = Math.sin(phi);
+        this.cockpitCamera.aspect = this.camera.camera.aspect;
+        this.cockpitCamera.updateProjectionMatrix();
+        this.cockpitCamera.position.set(r * c, 0.045, r * s);
+        // Forward inward toward the black hole: (-c, 0, -s); right: (s, 0, -c)
+        const cosP = Math.cos(this.cockpitPitch), sinP = Math.sin(this.cockpitPitch);
+        const cosY = Math.cos(this.cockpitYaw), sinY = Math.sin(this.cockpitYaw);
+        const lx = (-c * cosY + s * sinY) * cosP;
+        const ly = sinP;
+        const lz = (-s * cosY - c * sinY) * cosP;
+        this.cockpitCamera.lookAt(
+          this.cockpitCamera.position.x + lx,
+          this.cockpitCamera.position.y + ly,
+          this.cockpitCamera.position.z + lz,
+        );
+        this.cockpitCamera.updateMatrixWorld();
+        const vel = probeLocalVelocity(reading, this.probe.energy, this.probe.angularMomentum, this.displaySpin);
+        this.observerBeta.set(
+          vel.betaRadial * c - vel.betaAzimuthal * s,
+          0,
+          vel.betaRadial * s + vel.betaAzimuthal * c,
+          1,
+        );
+        this.pipeline.render(this.cockpitCamera, this.clock.time, appearance, null,
+          this.probe, this.sector?.hit, Boolean(this.sector?.echo), this.views, this.observerBeta);
+        this.science.update(this.cockpitCamera, this.probe.radii, this.displaySpin, false);
+        const shadowDeg = freefallAberratedShadowHalfAngle(r, Math.max(0, -vel.betaRadial)) * 180 / Math.PI;
+        this.ui.syncCockpitHud(true, {
+          radiusRs: reading.radius,
+          beta: vel.beta,
+          shadowHalfDeg: shadowDeg,
+          arrived: this.probe.phase === 'arrived',
+          clockMode: this.probe.clockMode,
+        });
+      } else {
+        this.pipeline.render(this.camera.camera, this.clock.time, appearance, null,
+          this.comparing ? undefined : this.probe, this.sector?.hit, Boolean(this.sector?.echo), this.views, ZERO_BETA);
+        this.science.update(this.camera.camera, this.comparing ? kerrRadii(this.displaySpin) : this.probe.radii,
+          this.displaySpin, this.guides);
+        this.ui.syncCockpitHud(false);
+      }
     }
+  }
+
+  private setAdvancedViews(partial: Partial<AdvancedViewState>) {
+    if (partial.observationMode !== undefined && isObservationMode(partial.observationMode)) {
+      this.views.observationMode = partial.observationMode;
+    }
+    if (typeof partial.ehtPsf === 'boolean') this.views.ehtPsf = partial.ehtPsf;
+    if (typeof partial.ehtPolarization === 'boolean') this.views.ehtPolarization = partial.ehtPolarization;
+    if (partial.diskStructure !== undefined && isDiskStructure(partial.diskStructure)) {
+      this.views.diskStructure = partial.diskStructure;
+    }
+    if (partial.probeClock !== undefined && isProbeClockMode(partial.probeClock)) {
+      this.views.probeClock = partial.probeClock;
+      this.probe.setClockMode(partial.probeClock);
+    }
+    if (partial.probeView !== undefined && isProbeViewMode(partial.probeView)) {
+      const entering = partial.probeView === 'first-person' && this.views.probeView !== 'first-person';
+      const leaving = partial.probeView === 'distant' && this.views.probeView === 'first-person';
+      this.views.probeView = partial.probeView;
+      if (entering) {
+        if (!this.probe.enabled) this.probe.enabled = true;
+        this.cockpitYaw = 0;
+        this.cockpitPitch = 0;
+        this.camera.controls.enabled = false;
+        this.camera.showProbeFrame(false);
+        this.clearSector();
+      } else if (leaving) {
+        this.cockpitDrag = null;
+        this.camera.controls.enabled = true;
+        if (this.probe.enabled && !document.getElementById('probe-panel')?.hidden) {
+          this.camera.showProbeFrame(true);
+        }
+      }
+    }
+    this.syncProbe();
+    this.syncUI();
+    this.invalidate();
   }
 
   private setSpin(value: number) {
@@ -349,7 +489,7 @@ export class Observatory {
     this.syncProbe();
     this.ui?.sync({ paused: this.clock.paused, cruise: this.camera.cruising, speed: this.clock.speed, view: this.camera.view,
       fps: this.quality.fps, quality: PROFILES[this.quality.current].label, qualityMode: this.quality.mode, distance: this.camera.camera.position.length(), time: this.clock.time,
-      spin: this.appearance.spin, mass: this.mass, guides: this.guides, radii: this.probe.radii });
+      spin: this.appearance.spin, mass: this.mass, guides: this.guides, radii: this.probe.radii, views: { ...this.views } });
   }
 
   private async download(specified: boolean) {
@@ -363,7 +503,7 @@ export class Observatory {
       // Let the busy state paint before synchronous GPU readback and encoding.
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       if (this.disposed) return;
-      this.capture.download(options, specified ? undefined : this.probe, specified ? undefined : this.sector?.hit);
+      this.capture.download(options, specified ? undefined : this.probe, specified ? undefined : this.sector?.hit, this.views);
       this.clock.resetDelta(); this.quality.resetSampling();
       this.ui.notice('画面已保存为 PNG。');
     } catch(error) { this.ui.notice(error instanceof Error ? error.message : '画面导出失败。'); }
@@ -377,10 +517,19 @@ export class Observatory {
       position: this.camera.camera.position.toArray(), target: this.camera.controls.target.toArray(),
       quality: this.quality.current, qualityMode: this.quality.mode, fps: this.quality.fps, frameMs: this.quality.frameMs,
       qualityHistory: [...this.quality.history], appearance: { ...this.appearance }, mass: this.mass, guides: this.guides,
+      views: { ...this.views },
       sector: this.sector ? { ...this.sector.hit, reversed: this.sector.reversed, echo: this.sector.echo } : null,
       displaySpin: this.displaySpin, comparing: this.comparing,
       sky: this.pipeline.sky.state(this.clock.time),
-      probe: { ...this.probe.current, enabled: this.probe.enabled, preset: this.probe.preset, phase: this.probe.phase }, ...this.pipeline.info() };
+      probe: {
+        ...this.probe.current,
+        enabled: this.probe.enabled,
+        preset: this.probe.preset,
+        phase: this.probe.phase,
+        clockMode: this.probe.clockMode,
+        observerTime: this.probe.observerTime,
+        apparentRadialVelocity: this.probe.apparentRadialVelocity,
+      }, ...this.pipeline.info() };
   }
 
   private restoreObservation() {
@@ -433,9 +582,10 @@ export class Observatory {
       setSpin: (spin: number) => this.setSpin(spin),
       setQuality: (mode: QualityMode) => this.quality.setMode(mode),
       setView: (view: ViewName, immediate = false) => this.camera.goTo(view,immediate),
+      setAdvancedViews: (partial: Partial<AdvancedViewState>) => this.setAdvancedViews(partial),
       toggleCruise: () => this.camera.toggleCruise(),
       renderAt: (options: CaptureOptions) => {
-        const result=this.capture.renderAt(options);
+        const result=this.capture.renderAt(options, undefined, undefined, this.views);
         this.clock.resetDelta(); this.quality.resetSampling();
         return result;
       },
@@ -482,6 +632,7 @@ declare global {
       setSpin: (spin: number) => void;
       setQuality: (mode: QualityMode) => void;
       setView: (view: ViewName, immediate?: boolean) => void;
+      setAdvancedViews: (partial: Partial<AdvancedViewState>) => void;
       toggleCruise: () => void;
       renderAt: (options: CaptureOptions) => ReturnType<CaptureController['renderAt']>;
       pick: (x: number,y: number) => ReturnType<RenderPipeline['pick']>;

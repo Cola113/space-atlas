@@ -12,8 +12,8 @@ const altitudeOf=(site,target,offsetMs=0)=>
   horizonAngles(surfaceFrame(site,new Date(Date.parse(site.date)+offsetMs)).targets[target].direction).altitude;
 
 test('every landing site has a decodable local image and never draws the observer body in the sky',async()=>{
-  assert.equal(landableBodyIds.length,31);
-  assert.equal(Object.keys(landingSites).length,44);
+  assert.equal(landableBodyIds.length,33);
+  assert.equal(Object.keys(landingSites).length,47);
   for(const [siteId,site] of Object.entries(landingSites)){
     assert.equal(site.siteId,siteId,'a site id must match its key');
     const frame=surfaceFrame(site);

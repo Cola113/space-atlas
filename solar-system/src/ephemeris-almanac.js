@@ -1,13 +1,18 @@
 import {
+  AngleBetween,
   Body,
+  Elongation,
   GeoMoon,
+  GeoVector,
   HelioVector,
+  Illumination,
   MakeTime,
   SearchGlobalSolarEclipse,
   SearchLunarEclipse,
   SearchMaxElongation,
   SearchMoonPhase,
   SearchRelativeLongitude,
+  SearchSunLongitude,
   Seasons,
 } from 'astronomy-engine';
 import { AU_KM } from './physics/definitions.js';
@@ -46,6 +51,194 @@ function earthPlanetDistanceAu(bodyEnum, time) {
   const e = HelioVector(Body.Earth, time);
   const p = HelioVector(bodyEnum, time);
   return Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z);
+}
+
+const METEOR_SHOWERS = Object.freeze([
+  { id: 'quadrantids', name: '象限仪座流星雨', lonDeg: 283.15, zhr: '80–120', parent: '小行星 2003 EH1', note: '极大期仅约 6 小时，冬季北半球后半夜观测最佳' },
+  { id: 'perseids', name: '英仙座流星雨', lonDeg: 140.0, zhr: '约 100', parent: '109P/斯威夫特-塔特尔彗星', note: '北半球夏季最稳定活跃的三大流星雨之一，亮流星多' },
+  { id: 'orionids', name: '猎户座流星雨', lonDeg: 208.0, zhr: '约 20', parent: '1P/哈雷彗星', note: '哈雷彗星留下的高速尘埃流，流星速度约 66 km/s' },
+  { id: 'leonids', name: '狮子座流星雨', lonDeg: 235.27, zhr: '约 15', parent: '55P/坦普尔-塔特尔彗星', note: '以高速流星（71 km/s）及历史流星暴闻名的周期性流星群' },
+  { id: 'geminids', name: '双子座流星雨', lonDeg: 262.2, zhr: '120–150', parent: '小行星 3200 法厄同', note: '全年最可靠且流量最高的流星雨，母体为近地岩质小行星' },
+]);
+
+// IAU 2015 / Archinal et al. (2018) Saturn J2000 north pole direction (RA 40.589°, Dec 83.537°)
+const SATURN_POLE_RA = 40.589 * Math.PI / 180;
+const SATURN_POLE_DEC = 83.537 * Math.PI / 180;
+const SATURN_POLE_J2000 = [
+  Math.cos(SATURN_POLE_DEC) * Math.cos(SATURN_POLE_RA),
+  Math.cos(SATURN_POLE_DEC) * Math.sin(SATURN_POLE_RA),
+  Math.sin(SATURN_POLE_DEC),
+];
+
+function saturnRingTiltDeg(time) {
+  const g = GeoVector(Body.Saturn, time, true);
+  const len = Math.hypot(g.x, g.y, g.z);
+  if (!(len > 0)) return 0;
+  // Saturn -> Earth unit vector dot Saturn North Pole
+  const dot = (-g.x * SATURN_POLE_J2000[0] - g.y * SATURN_POLE_J2000[1] - g.z * SATURN_POLE_J2000[2]) / len;
+  return Math.asin(Math.max(-1, Math.min(1, dot))) * 180 / Math.PI;
+}
+
+function geocentricSeparationDeg(bodyA, bodyB, time) {
+  const va = bodyA === Body.Moon ? GeoMoon(time) : GeoVector(bodyA, time, true);
+  const vb = bodyB === Body.Moon ? GeoMoon(time) : GeoVector(bodyB, time, true);
+  return AngleBetween(va, vb);
+}
+
+function refineMinimum(fn, loMs, hiMs, iterations = 14) {
+  let a = loMs;
+  let b = hiMs;
+  const invPhi = (Math.sqrt(5) - 1) / 2;
+  let c = b - (b - a) * invPhi;
+  let d = a + (b - a) * invPhi;
+  let fc = fn(c);
+  let fd = fn(d);
+  for (let i = 0; i < iterations; i++) {
+    if (fc < fd) {
+      b = d;
+      d = c;
+      fd = fc;
+      c = b - (b - a) * invPhi;
+      fc = fn(c);
+    } else {
+      a = c;
+      c = d;
+      fc = fd;
+      d = a + (b - a) * invPhi;
+      fd = fn(d);
+    }
+  }
+  const mid = (a + b) / 2;
+  return { ms: mid, val: fn(mid) };
+}
+
+function findNextMoonPlanetConjunction(startMs) {
+  const planets = [
+    { body: Body.Venus, id: 'venus', name: '金星' },
+    { body: Body.Mars, id: 'mars', name: '火星' },
+    { body: Body.Jupiter, id: 'jupiter', name: '木星' },
+    { body: Body.Saturn, id: 'saturn', name: '土星' },
+  ];
+  const stepMs = 4 * 3600_000;
+  const totalSteps = 200; // ~33 days (covers a full sidereal month)
+  let best = null;
+  for (const p of planets) {
+    let prev = geocentricSeparationDeg(Body.Moon, p.body, MakeTime(new Date(startMs)));
+    let curr = geocentricSeparationDeg(Body.Moon, p.body, MakeTime(new Date(startMs + stepMs)));
+    for (let i = 2; i <= totalSteps; i++) {
+      const tMs = startMs + i * stepMs;
+      const next = geocentricSeparationDeg(Body.Moon, p.body, MakeTime(new Date(tMs)));
+      if (curr <= prev && curr <= next && curr < 6.0) {
+        const min = refineMinimum(
+          (ms) => geocentricSeparationDeg(Body.Moon, p.body, MakeTime(new Date(ms))),
+          tMs - 2 * stepMs,
+          tMs,
+          12,
+        );
+        if (min.ms > startMs + 600_000 && min.val < 5.5) {
+          const elong = Elongation(p.body, MakeTime(new Date(min.ms))).elongation;
+          if (elong >= 10 && (!best || min.ms < best.ms)) {
+            best = { ...p, ms: min.ms, sepDeg: min.val, elong };
+          }
+          break;
+        }
+      }
+      prev = curr;
+      curr = next;
+    }
+  }
+  return best;
+}
+
+function findNextPlanetConjunction(startMs) {
+  const pairs = [
+    { a: Body.Venus, aId: 'venus', aName: '金星', b: Body.Jupiter, bId: 'jupiter', bName: '木星' },
+    { a: Body.Venus, aId: 'venus', aName: '金星', b: Body.Saturn, bId: 'saturn', bName: '土星' },
+    { a: Body.Venus, aId: 'venus', aName: '金星', b: Body.Mars, bId: 'mars', bName: '火星' },
+    { a: Body.Mars, aId: 'mars', aName: '火星', b: Body.Jupiter, bId: 'jupiter', bName: '木星' },
+    { a: Body.Mars, aId: 'mars', aName: '火星', b: Body.Saturn, bId: 'saturn', bName: '土星' },
+    { a: Body.Jupiter, aId: 'jupiter', aName: '木星', b: Body.Saturn, bId: 'saturn', bName: '土星' },
+  ];
+  const stepMs = 24 * 3600_000;
+  const totalDays = 400;
+  let best = null;
+  for (const pair of pairs) {
+    let prev = geocentricSeparationDeg(pair.a, pair.b, MakeTime(new Date(startMs)));
+    let curr = geocentricSeparationDeg(pair.a, pair.b, MakeTime(new Date(startMs + stepMs)));
+    for (let i = 2; i <= totalDays; i++) {
+      const tMs = startMs + i * stepMs;
+      const next = geocentricSeparationDeg(pair.a, pair.b, MakeTime(new Date(tMs)));
+      if (curr <= prev && curr <= next && curr < 4.5) {
+        const min = refineMinimum(
+          (ms) => geocentricSeparationDeg(pair.a, pair.b, MakeTime(new Date(ms))),
+          tMs - 2 * stepMs,
+          tMs,
+          12,
+        );
+        if (min.ms > startMs + 3600_000 && min.val < 3.8) {
+          const elong = Elongation(pair.b, MakeTime(new Date(min.ms))).elongation;
+          if (elong >= 10 && (!best || min.ms < best.ms)) {
+            best = { ...pair, ms: min.ms, sepDeg: min.val, elong };
+          }
+          break;
+        }
+      }
+      prev = curr;
+      curr = next;
+    }
+  }
+  return best;
+}
+
+function findSaturnRingMilestone(startMs) {
+  const stepDays = 10;
+  const stepMs = stepDays * 86400_000;
+  const maxSteps = 55; // ~1.5 years
+  const b0 = saturnRingTiltDeg(MakeTime(new Date(startMs)));
+  let prev = b0;
+  let prevMs = startMs;
+  let maxAbs = { ms: startMs, tilt: b0 };
+  for (let i = 1; i <= maxSteps; i++) {
+    const tMs = startMs + i * stepMs;
+    const tilt = saturnRingTiltDeg(MakeTime(new Date(tMs)));
+    if (Math.abs(tilt) > Math.abs(maxAbs.tilt)) {
+      maxAbs = { ms: tMs, tilt };
+    }
+    if ((prev <= 0 && tilt >= 0) || (prev >= 0 && tilt <= 0)) {
+      const cross = refineMinimum(
+        (ms) => Math.abs(saturnRingTiltDeg(MakeTime(new Date(ms)))),
+        prevMs,
+        tMs,
+        14,
+      );
+      if (cross.ms > startMs + 3600_000) {
+        return { kind: 'crossing', ms: cross.ms, tilt: saturnRingTiltDeg(MakeTime(new Date(cross.ms))), currentTilt: b0 };
+      }
+    }
+    prev = tilt;
+    prevMs = tMs;
+  }
+  // Find first local peak of |tilt| within 1.5 years (seasonal maximum ring opening)
+  let p = Math.abs(saturnRingTiltDeg(MakeTime(new Date(startMs))));
+  let c = Math.abs(saturnRingTiltDeg(MakeTime(new Date(startMs + stepMs))));
+  for (let i = 2; i <= maxSteps; i++) {
+    const tMs = startMs + i * stepMs;
+    const n = Math.abs(saturnRingTiltDeg(MakeTime(new Date(tMs))));
+    if (c >= p && c >= n) {
+      const peak = refineMinimum(
+        (ms) => -Math.abs(saturnRingTiltDeg(MakeTime(new Date(ms)))),
+        tMs - 2 * stepMs,
+        tMs,
+        12,
+      );
+      if (peak.ms > startMs + 86400_000) {
+        return { kind: 'opening', ms: peak.ms, tilt: saturnRingTiltDeg(MakeTime(new Date(peak.ms))), currentTilt: b0 };
+      }
+    }
+    p = c;
+    c = n;
+  }
+  return { kind: 'opening', ms: maxAbs.ms, tilt: maxAbs.tilt, currentTilt: b0 };
 }
 
 function fmtLatLon(lat, lon) {
@@ -253,6 +446,102 @@ export function computeLiveAlmanac(fromDate, provider = null) {
       }
     } catch { /* ignore */ }
   }
+
+  // 8. Next Bright Planet–Moon Conjunction (行星合月)
+  try {
+    const mc = findNextMoonPlanetConjunction(clampedMs);
+    if (mc) {
+      const d = new Date(mc.ms);
+      pushEvent({
+        id: `almanac-moon-conj-${mc.id}-${d.getTime()}`,
+        kind: 'conjunction',
+        title: `下一次${mc.name}合月`,
+        meta: `${mc.name} · 月球 · ${d.toISOString().slice(0, 10)}`,
+        subtitle: fmtUtc(d),
+        bodyId: mc.id,
+        date: d.toISOString(),
+        brief: `地心最小角距 ${mc.sepDeg.toFixed(1)}° · 距太阳角距 ${mc.elong.toFixed(0)}°`,
+        summary: `月球与${mc.name}在地球天球上相距仅 ${mc.sepDeg.toFixed(1)}°（${fmtUtc(d)}），双星伴月易于肉眼与双筒辨识。`,
+        provenance: 'Astronomy Engine 2.1.19 · VSOP87 / ELP2000 实时行星合月搜索',
+      });
+    }
+  } catch { /* ignore */ }
+
+  // 9. Next Bright Planet–Planet Conjunction (行星相合)
+  try {
+    const pc = findNextPlanetConjunction(clampedMs);
+    if (pc) {
+      const d = new Date(pc.ms);
+      pushEvent({
+        id: `almanac-planet-conj-${pc.aId}-${pc.bId}-${d.getTime()}`,
+        kind: 'conjunction',
+        title: `下一次${pc.aName}合${pc.bName}`,
+        meta: `${pc.aName} · ${pc.bName} · ${d.toISOString().slice(0, 10)}`,
+        subtitle: fmtUtc(d),
+        bodyId: pc.bId,
+        date: d.toISOString(),
+        brief: `最小视夹角 ${pc.sepDeg.toFixed(2)}° · 距太阳约 ${pc.elong.toFixed(0)}°`,
+        summary: `${pc.aName}与${pc.bName}在地心天球上近距离交会，最小角距仅 ${pc.sepDeg.toFixed(2)}°（${fmtUtc(d)}）。`,
+        provenance: 'Astronomy Engine 2.1.19 · VSOP87 实时行星相合搜索',
+      });
+    }
+  } catch { /* ignore */ }
+
+  // 10. Next Major Annual Meteor Shower Peak (五大流星雨极大)
+  try {
+    let soonestShower = null;
+    for (const shower of METEOR_SHOWERS) {
+      const t = SearchSunLongitude(shower.lonDeg, startTime, 370);
+      if (t?.date && (!soonestShower || t.date.getTime() < soonestShower.time.date.getTime())) {
+        soonestShower = { shower, time: t };
+      }
+    }
+    if (soonestShower) {
+      const { shower, time } = soonestShower;
+      const moonIllum = Math.round(Illumination(Body.Moon, time).phase_fraction * 100);
+      const moonNote = moonIllum <= 25 ? `月相照明 ${moonIllum}%（干扰低）`
+        : moonIllum >= 75 ? `月相照明 ${moonIllum}%（强月光干扰）`
+        : `月相照明 ${moonIllum}%（中等月光）`;
+      pushEvent({
+        id: `almanac-meteor-${shower.id}-${time.date.getTime()}`,
+        kind: 'meteor',
+        title: `下一次${shower.name}极大`,
+        meta: `地球 · λ☉ ${shower.lonDeg}° · ${time.date.toISOString().slice(0, 10)}`,
+        subtitle: fmtUtc(time.date),
+        bodyId: 'earth',
+        date: time.date.toISOString(),
+        brief: `预计 ZHR ${shower.zhr} · ${moonNote}`,
+        summary: `地球穿过${shower.parent}轨道尘埃带核心（太阳黄经 ${shower.lonDeg}°），${shower.note}。`,
+        provenance: 'Astronomy Engine 2.1.19 太阳黄经求解 · IMO 流星雨历表',
+      });
+    }
+  } catch { /* ignore */ }
+
+  // 11. Saturn Ring Tilt / Opening Window (土星环倾角与环面穿越)
+  try {
+    const ring = findSaturnRingMilestone(clampedMs);
+    if (ring && ring.ms > clampedMs + 3600_000) {
+      const d = new Date(ring.ms);
+      const side = ring.tilt >= 0 ? '北面朝向地球' : '南面朝向地球';
+      const isCross = ring.kind === 'crossing';
+      pushEvent({
+        id: `almanac-saturn-rings-${ring.kind}-${d.getTime()}`,
+        kind: 'saturn-rings',
+        title: isCross ? '下一次土星环面侧向穿越（环“消失”）' : '下一次土星环年度最大张角',
+        meta: `土星 · ${d.toISOString().slice(0, 10)}`,
+        subtitle: fmtUtc(d),
+        bodyId: 'saturn',
+        date: d.toISOString(),
+        brief: isCross
+          ? `环面倾角趋近 0°（当前 ${ring.currentTilt.toFixed(1)}°）`
+          : `最大环倾角 ${Math.abs(ring.tilt).toFixed(1)}°（${side} · 当前 ${ring.currentTilt.toFixed(1)}°）`,
+        summary: isCross
+          ? `地球穿过土星光环平面（${fmtUtc(d)}），厚度仅数十米的光环呈极细亮线，是观测土卫凌与环影的罕见窗口。`
+          : `土星环对地球视倾角在该周期达到局部极大值 ${Math.abs(ring.tilt).toFixed(1)}°（${side}），便于望远镜分辨卡西尼缝。`,
+        provenance: 'Astronomy Engine 2.1.19 + IAU 2015 土星北极指向计算',
+      });
+    }
+  } catch { /* ignore */ }
 
   events.sort((a, b) => a.daysAway - b.daysAway);
   return events;

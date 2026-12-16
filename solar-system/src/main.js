@@ -140,6 +140,7 @@ const refreshIcons = () =>
   createIcons({ icons, attrs: { "aria-hidden": "true" } });
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const initialDate = initialSimulationDate();
+const GALACTIC_MAX_DISTANCE = 3600;
 const state = {
   selected: null,
   close: false,
@@ -149,6 +150,7 @@ const state = {
   orbits: true,
   labels: false,
   constellations: false,
+  spacecraft: false,
   liveClock: false,
   atlas: false,
   date: initialDate,
@@ -194,6 +196,11 @@ const surfaceShaderJobs = new Map();
 let orbitFrame = 0;
 let constellationOverlay = null;
 let constellationLoading = false;
+let spacecraftLayer = null;
+let spacecraftLoading = false;
+let galacticZoom = null;
+let galacticZoomLoading = false;
+let shortcutsDialog = null;
 let scaleComparator = null;
 let commandPalette = null;
 let observationLab = null;
@@ -489,6 +496,9 @@ function disposeScene() {
   surfaceView?.dispose();
   observedClouds?.dispose();
   constellationOverlay?.dispose();
+  spacecraftLayer?.dispose();
+  galacticZoom?.dispose();
+  shortcutsDialog?.dispose();
   starfield?.dispose();
   controls?.dispose();
   solarCorona?.dispose();
@@ -1961,7 +1971,7 @@ function flyTo(target, offset, duration = 1700, kind = "travel") {
   camera.position.copy(startPosition);
   controls.target.copy(startTarget);
   controls.minDistance = 0.025;
-  controls.maxDistance = MAX_ORBIT_DISTANCE;
+  controls.maxDistance = GALACTIC_MAX_DISTANCE;
   flight = {
     elapsed: 0,
     duration: reducedMotion ? 0 : duration,
@@ -1984,7 +1994,7 @@ function applyDistanceLimits() {
   controls.minDistance = landmarkView?.active?.focusPoint
     ? 0.2
     : body ? (body.renderRadius || body.radius) * (body.id === "sun" ? 1.28 : 1.09) : 20;
-  controls.maxDistance = MAX_ORBIT_DISTANCE;
+  controls.maxDistance = GALACTIC_MAX_DISTANCE;
 }
 
 function activeHoveredOrbitId() {
@@ -2408,12 +2418,124 @@ function closeSettings() {
   }
 }
 function updateDisplaySettings() {
-  for (const [id, key, name] of [['activity-toggle','dynamics','动态活动'],['orbit-toggle','orbits','轨道线'],['label-toggle','labels','天体名称'],['constellation-toggle','constellations','星座与深空']]) {
+  for (const [id, key, name] of [
+    ['activity-toggle','dynamics','动态活动'],
+    ['orbit-toggle','orbits','轨道线'],
+    ['label-toggle','labels','天体名称'],
+    ['constellation-toggle','constellations','星座与深空'],
+    ['spacecraft-toggle','spacecraft','深空探测器'],
+  ]) {
     const button = $(id);
     if (!button) continue;
     button.querySelector('span').textContent = `${name} · ${state[key] ? '开' : '关'}`;
     button.classList.toggle('active', Boolean(state[key]));
     button.setAttribute('aria-pressed', String(Boolean(state[key])));
+  }
+}
+
+async function setSpacecraft(next) {
+  const target = Boolean(next);
+  state.spacecraft = target;
+  updateDisplaySettings();
+  if (!target) {
+    spacecraftLayer?.setEnabled(false);
+    requestOrbitFrame();
+    return;
+  }
+  if (!spacecraftLayer) {
+    if (spacecraftLoading) return;
+    spacecraftLoading = true;
+    try {
+      const { createSpacecraftLayer } = await import('./spacecraft-layer.js');
+      if (disposed) return;
+      spacecraftLayer = createSpacecraftLayer({
+        scene,
+        host: $('app'),
+        objects,
+        eclipticRotation: starfield.equatorialFrame,
+        onFocusPosition(pos, mission) {
+          if (state.atlas) setAtlas(false);
+          const dir = pos.lengthSq() > 1 ? pos.clone().normalize() : new THREE.Vector3(0, 0.35, 1).normalize();
+          const dist = Math.max(48, Math.min(260, pos.length() * 0.42));
+          controls.target.copy(pos);
+          camera.position.copy(pos).addScaledVector(dir, dist * 0.6).add(new THREE.Vector3(0, dist * 0.45, dist * 0.65));
+          controls.update();
+          toast(`已聚焦 ${mission.name}`);
+          requestOrbitFrame();
+        },
+        onStateChange: requestOrbitFrame,
+      });
+    } catch (error) {
+      console.error('Spacecraft layer failed:', error);
+      state.spacecraft = false;
+      updateDisplaySettings();
+      toast('深空探测器层暂时无法载入，请重试。');
+      return;
+    } finally {
+      spacecraftLoading = false;
+    }
+  }
+  spacecraftLayer.setEnabled(state.spacecraft);
+  requestOrbitFrame();
+}
+
+async function ensureGalacticZoom() {
+  if (galacticZoom || galacticZoomLoading || disposed || !starfield) return;
+  galacticZoomLoading = true;
+  try {
+    const { createGalacticScaleZoom } = await import('./galactic-scale-zoom.js');
+    if (disposed) return;
+    galacticZoom = createGalacticScaleZoom({
+      scene,
+      host: $('app'),
+      eclipticRotation: starfield.equatorialFrame,
+    });
+    requestOrbitFrame();
+  } catch (error) {
+    console.error('Galactic zoom layer failed:', error);
+  } finally {
+    galacticZoomLoading = false;
+  }
+}
+
+async function openShortcutsDialog(source = null) {
+  if (disposed) return;
+  closeSettings();
+  try {
+    if (!shortcutsDialog) {
+      const { createShortcutsDialog } = await import('./shortcuts-and-postcard.js');
+      if (disposed) return;
+      shortcutsDialog = createShortcutsDialog();
+    }
+    shortcutsDialog.toggle(source);
+  } catch (error) {
+    console.error('Shortcuts dialog failed:', error);
+  }
+}
+
+async function triggerPostcardExport() {
+  if (disposed || !renderer) return;
+  closeSettings();
+  try {
+    const { exportSolarPostcard } = await import('./shortcuts-and-postcard.js');
+    const focused = state.selected ? objects.get(state.selected) : null;
+    const distKm = focused?.physical?.positionKm?.length?.();
+    const distanceText = Number.isFinite(distKm) && distKm > 1000
+      ? `日心距 ${(distKm / AU_KM).toFixed(3)} AU · 单程光行时 ${(distKm / 299792.458 / 60).toFixed(1)} 分钟`
+      : '太阳系全景 · 银河系猎户旋臂';
+    const ok = exportSolarPostcard({
+      canvas: renderer.domElement,
+      renderNow: () => renderer.render(scene, camera),
+      targetName: focused ? focused.name : '太阳系总览',
+      targetEnglish: focused ? (focused.english || '') : 'SOLAR SYSTEM',
+      date: state.date,
+      fovDeg: camera.fov,
+      distanceText,
+    });
+    if (ok) toast('已导出天文观测明信片 PNG');
+  } catch (error) {
+    console.error('Postcard export failed:', error);
+    toast('观测明信片导出失败，请重试。');
   }
 }
 
@@ -2718,7 +2840,7 @@ function selectBody(id) {
     button.setAttribute("aria-pressed", String(selected));
   });
   controls.minDistance = body.id === "sun" ? body.radius * 1.28 : body.radius * 1.09;
-  controls.maxDistance = MAX_ORBIT_DISTANCE;
+  controls.maxDistance = GALACTIC_MAX_DISTANCE;
   controls.enablePan = false;
   controls.rotateSpeed = 0.55;
   controls.maxPolarAngle = Math.PI - 0.05;
@@ -2780,7 +2902,7 @@ function goOverview() {
     button.setAttribute("aria-pressed", "false");
   });
   controls.minDistance = 20;
-  controls.maxDistance = MAX_ORBIT_DISTANCE;
+  controls.maxDistance = GALACTIC_MAX_DISTANCE;
   controls.rotateSpeed = 0.45;
   controls.maxPolarAngle = Math.PI * 0.83;
   setSceneVisibility();
@@ -3715,7 +3837,14 @@ async function openCommandPalette({ source = null, initialQuery = '' } = {}) {
             openMomentsDialog($('topbar-moments'), 'almanac');
           } else if (entry.kind === 'constellations') {
             void setConstellations(!state.constellations);
-            toast(state.constellations ? '已开启星座连线与深空直达门' : '已关闭星座连线');
+            toast(state.constellations ? '已开启全天 88 座星座、网格与深空门' : '已关闭星座连线');
+          } else if (entry.kind === 'spacecraft') {
+            void setSpacecraft(!state.spacecraft);
+            toast(state.spacecraft ? '已开启深空探测器实时轨迹层' : '已关闭深空探测器层');
+          } else if (entry.kind === 'postcard') {
+            void triggerPostcardExport();
+          } else if (entry.kind === 'shortcuts') {
+            void openShortcutsDialog($('display-settings').querySelector('summary'));
           } else if (entry.kind === 'live') {
             toggleLiveClock();
           } else if (entry.kind === 'tiangong') {
@@ -4059,6 +4188,15 @@ function bindEvents() {
   $("constellation-toggle")?.addEventListener("click", () => {
     void setConstellations(!state.constellations);
   });
+  $("spacecraft-toggle")?.addEventListener("click", () => {
+    void setSpacecraft(!state.spacecraft);
+  });
+  $("postcard-button")?.addEventListener("click", () => {
+    void triggerPostcardExport();
+  });
+  $("shortcuts-button")?.addEventListener("click", (event) => {
+    void openShortcutsDialog(event.currentTarget);
+  });
   $("fullscreen").addEventListener("click", async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -4162,6 +4300,8 @@ function bindEvents() {
     if (lower === "o") $("orbit-toggle").click();
     else if (lower === "n") $("label-toggle").click();
     else if (lower === "k") void setConstellations(!state.constellations);
+    else if (lower === "v") void setSpacecraft(!state.spacecraft);
+    else if (event.key === "?") { event.preventDefault(); void openShortcutsDialog(); }
     else if (lower === "r" && !event.shiftKey) $("reset-camera").click();
     else if (lower === "f" && state.selected) $("rotation-toggle").click();
     else if (event.key === "[" || event.key === "]") {
@@ -4767,9 +4907,14 @@ function animate(now) {
   const nearGap=focused?.id==='daphnis' && focused.physicalAvailable;
   keelerApproach.update(camera,focused,objects.get('saturn'),
     nearGap && state.dynamics && !state.followRotation && (!flight || ringZoom),ringZoom,width<height);
-  const near=nearGap ? THREE.MathUtils.clamp((camera.position.distanceTo(focused.root.position)-focused.radius)*.006,.00065,.025) : .025;
-  if(camera.near!==near){
+  const camOriginDist = camera.position.length();
+  const near = nearGap
+    ? THREE.MathUtils.clamp((camera.position.distanceTo(focused.root.position)-focused.radius)*.006,.00065,.025)
+    : camOriginDist > 1650 ? 2.5 : .025;
+  const far = camOriginDist > 1650 ? Math.max(2400, camOriginDist + 4800) : 2400;
+  if(camera.near!==near || camera.far!==far){
     camera.near=near;
+    camera.far=far;
     camera.updateProjectionMatrix();
   }
   for (const body of objects.values()) {
@@ -4823,6 +4968,24 @@ function animate(now) {
     safeTop: mobile ? 68 : 78,
     safeBottom: mobile ? 196 : 186,
     safeSide: 20,
+  });
+  spacecraftLayer?.update({
+    date: state.date,
+    physicalFrame: sharedFrame,
+    camera,
+    width,
+    height,
+    hidden: state.atlas || infoDialogOpen() || Boolean(surfaceView),
+  });
+  if (!state.selected && camOriginDist > 1580 && !galacticZoom && !galacticZoomLoading) {
+    void ensureGalacticZoom();
+  }
+  galacticZoom?.update({
+    camera,
+    width,
+    height,
+    hidden: state.atlas || infoDialogOpen() || Boolean(surfaceView),
+    focusedBodyId: state.selected,
   });
   updateAmbientEvents(dt, moving);
   const processedResources = frameWork.drainOne();
@@ -5037,7 +5200,7 @@ async function init() {
     controls.rotateSpeed = 0.45;
     controls.zoomSpeed = 0.7;
     controls.minDistance = 20;
-    controls.maxDistance = MAX_ORBIT_DISTANCE;
+    controls.maxDistance = GALACTIC_MAX_DISTANCE;
     controls.minPolarAngle = 0.08;
     controls.maxPolarAngle = Math.PI * 0.83;
     camera.position.copy(overviewPosition());
@@ -5229,6 +5392,8 @@ async function init() {
         hoveredMarker: hoveredMarker?.kind || null,
         labels: state.labels,
         constellations: state.constellations,
+        spacecraft: state.spacecraft,
+        galacticScale: camera.position.length() >= 1650,
         starfield: starfield.snapshot(),
         asteroidBelt: belt?.snapshot() || null,
         kuiperBelt: kuiperBelt?.snapshot() || null,

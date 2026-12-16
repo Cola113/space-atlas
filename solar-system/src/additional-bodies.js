@@ -20,6 +20,7 @@ const artisticTextures = new Set([
   "makemake", "haumea", "eris", "deimos", "amalthea", "thebe", "adrastea", "metis",
   "himalia", "janus", "epimetheus", "prometheus", "pandora", "atlas", "pan", "nereid",
   "styx", "nix", "kerberos", "hydra",
+  "hiiaka", "namaka", "dysnomia",
 ]);
 
 export const additionalBodies = [
@@ -568,9 +569,9 @@ export const additionalBodies = [
     description: `${name}是${parent === "uranus" ? "天王星" : parent === "neptune" ? "海王星" : "冥王星"}系统中的小型卫星，表面资料有限。`, facts: [["physical:radius"], ["physical:orbit", "天"], ["所属天体", parent === "uranus" ? "天王星" : parent === "neptune" ? "海王星" : "冥王星", ""], ["资料状态", "有限", ""]], feature: "撞击地貌与冰质表面", featureText: "该卫星缺少完整全球测绘，当前以低对比度程序化表面表达其已知外观。", caption: `${name}轨道`, detail: "观测资料有限 / 程序化补全", source: `${parent}/moons/${id}/`
   })),
   ...[
-    ['hiiaka', '妊卫一', "HIʻIAKA", 'haumea', .105, 3.55, 'haumea', '妊神星较大的外侧卫星，遥感光谱显示丰富的水冰，旋转明显快于绕行。'],
-    ['namaka', '妊卫二', 'NAMAKA', 'haumea', .07, 2.4, 'haumea', '妊神星较小的内侧卫星。画面以倾斜轨道展示它与妊卫一不同的运行平面。'],
-    ['dysnomia', '阋卫一', 'DYSNOMIA', 'eris', .15, 2.4, 'umbriel', '阋神星的卫星，约每 15.8 天完成一次绕行；主星采用相同自转周期；初始经线和极轴为示意。'],
+    ['hiiaka', '妊卫一', "HIʻIAKA", 'haumea', .105, 3.55, 'hiiaka', '妊神星较大的外侧卫星，遥感光谱显示丰富的水冰，旋转明显快于绕行。'],
+    ['namaka', '妊卫二', 'NAMAKA', 'haumea', .07, 2.4, 'namaka', '妊神星较小的内侧卫星。画面以倾斜轨道展示它与妊卫一不同的运行平面。'],
+    ['dysnomia', '阋卫一', 'DYSNOMIA', 'eris', .15, 2.4, 'dysnomia', '阋神星的卫星，约每 15.8 天完成一次绕行；主星采用相同自转周期；初始经线和极轴为示意。'],
   ].map(([id, name, english, parent, radius, orbit, texture, description]) => catalogSatellite({
     id, name, english, parent, radius, orbit,
     category: `${parent === 'haumea' ? '妊神星' : '阋神星'} / 天然卫星`, color: '#c9c7c3', texture,

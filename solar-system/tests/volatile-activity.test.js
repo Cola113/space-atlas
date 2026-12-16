@@ -48,7 +48,7 @@ test('Occator haze is dark below the horizon, continuous and bounded in daylight
 
 test('Europa shows a finite candidate demonstration and discloses the non-detections', () => {
   assert.match(EUROPA_PLUME.text, /JWST 2023.*未检出.*哈勃.*候选.*重分析.*仍待确认/);
-  assert.equal(landmarks.europa[0].dynamic, 'europa-plumes');
+  assert.ok(landmarks.europa.some(item => item.dynamic === 'europa-plumes'));
   assert.deepEqual(candidatePlumeStage(-0.1), { height: 0, strength: 0 });
   assert.deepEqual(candidatePlumeStage(1), { height: 0, strength: 0 });
   assert.deepEqual(candidatePlumeStage(0.32, false), { height: 0, strength: 0 });

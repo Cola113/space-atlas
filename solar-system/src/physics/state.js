@@ -14,8 +14,8 @@ export { AU_KM } from './definitions.js';
 export const physicalNames = Object.freeze({ sun:'Sun', mercury:'Mercury', venus:'Venus', earth:'Earth',
   moon:'Moon', mars:'Mars', jupiter:'Jupiter', io:'Io', europa:'Europa', ganymede:'Ganymede', callisto:'Callisto',
   amalthea:'Amalthea', metis:'Metis',
-  saturn:'Saturn', mimas:'Mimas', enceladus:'Enceladus', tethys:'Tethys', titan:'Titan', hyperion:'Hyperion', iapetus:'Iapetus', pan:'Pan',
-  uranus:'Uranus', umbriel:'Umbriel', miranda:'Miranda',
+  saturn:'Saturn', mimas:'Mimas', enceladus:'Enceladus', tethys:'Tethys', dione:'Dione', rhea:'Rhea', titan:'Titan', hyperion:'Hyperion', iapetus:'Iapetus', pan:'Pan',
+  uranus:'Uranus', ariel:'Ariel', umbriel:'Umbriel', titania:'Titania', oberon:'Oberon', miranda:'Miranda',
   neptune:'Neptune', triton:'Triton', proteus:'Proteus',
   pluto:'Pluto', charon:'Charon', phobos:'Phobos', deimos:'Deimos', vesta:'Vesta', haumea:'Haumea',
   apophis:'Apophis', dinkinesh:'Dinkinesh', selam:'Selam', atlas3i:'3I/ATLAS',
@@ -71,8 +71,8 @@ export class PhysicalState {
     const inRange = inEphemerisRange(date);
     const extrapolation = inRange ? null : anchors.anchors[date.getUTCFullYear()<1900?'first':'last'].elements;
     const systems = [
-      ['saturn',['mimas','enceladus','tethys','titan','hyperion','iapetus']],
-      ['uranus',['umbriel','miranda']],
+      ['saturn',['mimas','enceladus','tethys','dione','rhea','titan','hyperion','iapetus']],
+      ['uranus',['ariel','umbriel','titania','oberon','miranda']],
       ['neptune',['triton']],
       ['proteus',['proteus']],
       ['jupiter',['amalthea','metis']],
@@ -122,7 +122,7 @@ export class PhysicalState {
             .sub(keplerPosition(sysAnchors[system],time.tdbSeconds-1)).multiplyScalar(.5);
         add(system,heliocentric,'sun',heliocentric.clone(),model,{velocityKmS:v,relativeVelocityKmS:v.clone(),approximate:!sysInRange});
       } else for (const id of ids) {
-        const target = {mimas:601,enceladus:602,tethys:603,titan:606,hyperion:607,iapetus:608,pan:618,umbriel:702,miranda:705,triton:801,proteus:808,phobos:401,deimos:402,amalthea:505,metis:516}[id];
+        const target = {mimas:601,enceladus:602,tethys:603,dione:604,rhea:605,titan:606,hyperion:607,iapetus:608,pan:618,ariel:701,umbriel:702,titania:703,oberon:704,miranda:705,triton:801,proteus:808,phobos:401,deimos:402,amalthea:505,metis:516}[id];
         const parentId = {saturn:'saturn',pan:'saturn',uranus:'uranus',neptune:'neptune',proteus:'neptune',jupiter:'jupiter',phobos:'mars'}[system];
         const parent = {saturn:699,pan:699,uranus:799,neptune:899,proteus:899,jupiter:599,phobos:499}[system];
         const center = {saturn:6,pan:6,uranus:7,neptune:8,proteus:8,jupiter:5,phobos:4}[system];

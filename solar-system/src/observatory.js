@@ -9,6 +9,8 @@ const modules = import.meta.glob([
   "./mars-samples/index.js", "./sky-lab/mars-loop.js", "./sky-lab/venus-phases.js", "./sky-lab/analemma.js",
   "./sky-lab/lunar-libration.js", "./sky-lab/gravity-assist.js",
   "./sky-lab/laplace-resonance.js", "./sky-lab/earth-seasons.js",
+  "./sky-lab/horseshoe-orbit.js", "./sky-lab/mercury-resonance.js",
+  "./sky-lab/lagrange-jwst.js", "./sky-lab/kepler-area.js",
   "./mars-echo/index.js", "./eclipse-2027/index.js",
 ]);
 
@@ -27,6 +29,10 @@ const experiments = [
   ["gravity-assist", "旅行者 2 号怎样借力飞出", "引力弹弓大巡游", "./sky-lab/gravity-assist.js", "openGravityAssist", "不靠木星借力，能飞到海王星吗？"],
   ["laplace-resonance", "木卫一二三的 1:2:4 节拍", "拉普拉斯轨道共振", "./sky-lab/laplace-resonance.js", "openLaplaceResonance", "为何三颗伽利略卫星永远不会同侧连珠？"],
   ["earth-seasons", "为什么夏天热不是离太阳近", "23.4° 黄赤交角与四季", "./sky-lab/earth-seasons.js", "openEarthSeasons", "1 月地球离太阳最近，北半球为何最冷？"],
+  ["horseshoe-orbit", "土卫十与十一的换轨之舞", "马蹄形共轨交换", "./sky-lab/horseshoe-orbit.js", "openHorseshoeOrbit", "两颗共享同一轨道的卫星，为何擦肩而不相撞？"],
+  ["mercury-resonance", "水星上的两次日出", "3:2 自转共振", "./sky-lab/mercury-resonance.js", "openMercuryResonance", "为何在水星赤道，太阳升起后还会倒退落下再升起？"],
+  ["lagrange-jwst", "引力平衡处的太空望远镜", "拉格朗日点与 JWST", "./sky-lab/lagrange-jwst.js", "openLagrangeJwst", "JWST 为什么能一直背对太阳停在日地 L2？"],
+  ["kepler-area", "靠近太阳为什么跑得更快", "开普勒第二定律", "./sky-lab/kepler-area.js", "openKeplerArea", "哈雷彗星为何在近日点飞驰，远日点却漫步数十年？"],
 ];
 
 function card([id, title, fallback, , , question]) {

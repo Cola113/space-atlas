@@ -41,6 +41,7 @@ import { venusAtmosphereGLSL } from './venus-atmosphere.js';
 import { cryoAtmosphereGLSL } from './cryo-atmosphere.js';
 import { createSurfaceCryoPlumes } from './cryo-plume.js';
 import { createGanymedeSurfaceAurora } from './ganymede-surface-aurora.js';
+import { createEarthSurfaceAurora } from './earth-surface-aurora.js';
 import { createHaumeaSurfaceRing } from './haumea-surface-ring.js';
 import { createPanEnckeRings } from './pan-encke-rings.js';
 import {
@@ -512,6 +513,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
   const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cryoPlumes = site.activity === 'ice' ? createSurfaceCryoPlumes({ site, scene, reducedMotion }) : null;
   const ganymedeAurora = site.id === 'ganymede' ? createGanymedeSurfaceAurora({ scene, reducedMotion }) : null;
+  const earthAurora = site.activity === 'earth-aurora' ? createEarthSurfaceAurora({ scene, reducedMotion }) : null;
 
   // Use a camera-facing disc with a soft exposure halo + delicate totality corona ring.
   const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({
@@ -763,6 +765,13 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     if(ganymedeAurora){
       ganymedeAurora.update({
         date:frame.date,
+        hours:((frame.date.getTime()-epoch)/3600000)%1440,
+        sunAlt:illumination.altitude,
+        eclipse:illumination.eclipse,
+      });
+    }
+    if(earthAurora){
+      earthAurora.update({
         hours:((frame.date.getTime()-epoch)/3600000)%1440,
         sunAlt:illumination.altitude,
         eclipse:illumination.eclipse,

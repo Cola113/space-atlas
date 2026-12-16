@@ -236,15 +236,68 @@ input[type=range] { width: 100%; margin: 4px 0 8px; height: 44px; }
  #orion-scale,.dual-credit #orion-scale { bottom:calc(264px + var(--safe-bottom)); }
  .orion-pin { white-space:nowrap; }
 }
-#measure-button { margin-top:8px; }
-#measure-button[aria-pressed=true] { border-color:rgba(252,61,33,.72);background:rgba(252,61,33,.16);color:#fff; }
-#orion-ruler-svg { position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2; }
+#measure-button { margin-top:0; }
+#measure-button[aria-pressed=true], #moon-ref-button[aria-pressed=true], #catalog-stars-button[aria-pressed=true] { border-color:rgba(252,61,33,.72);background:rgba(252,61,33,.16);color:#fff; }
+.landmark-tools { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px; }
+.landmark-tools .text-button { justify-content:center;padding:0 8px; }
+.panel-subhead { margin:8px 0 6px;font-family:var(--nasa-font-mono);font-size:10px;letter-spacing:.08em;color:var(--nasa-text-muted);text-transform:uppercase; }
+#catalog-stars-list { display:grid;gap:6px;margin-bottom:12px; }
+.catalog-star-option { justify-content:space-between;width:100%; }
+.star-opt-name { font-weight:600;color:#eef4fc; }
+.star-opt-meta { font-family:var(--nasa-font-mono);font-size:10.5px;color:#98b4d4; }
+#orion-moon-svg, #orion-stars-svg, #orion-ruler-svg { position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2; }
+#orion-star-markers { position:absolute;inset:0;pointer-events:none;z-index:3; }
+.orion-star-pin {
+ position:absolute;transform:translate(-50%,-50%);pointer-events:auto;
+ width:auto;min-width:44px;min-height:44px;padding:0 10px 0 8px;gap:6px;
+ border-radius:999px;background:rgba(6,10,18,.78);border:1px solid rgba(142,200,255,.42);
+ font-size:11px;font-family:var(--nasa-font-mono);white-space:nowrap;
+}
+.orion-star-pin.spectral-o { border-color:rgba(142,200,255,.72);color:#d7ebff; }
+.orion-star-pin.spectral-b { border-color:rgba(186,216,255,.56);color:#e4effd; }
+.orion-star-pin.spectral-a { border-color:rgba(232,238,252,.52);color:#f3f6fc; }
+.orion-star-pin[aria-pressed="true"] {
+ background:rgba(8,12,22,.92);color:#ffffff;border-color:#fc3d21;
+ box-shadow:0 0 0 1px rgba(252,61,33,.45),0 6px 18px rgba(0,0,0,.72);
+}
+.star-reticle-dot { width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor;flex:none; }
+#orion-moon-hud {
+ left:calc(var(--edge) + var(--safe-left));right:auto;
+ max-width:min(346px,calc(100% - 2 * var(--edge) - var(--safe-left) - var(--safe-right)));
+ border-top:2px solid rgba(228,238,250,.72);
+}
+#interface:has(.panel:not(#landmark-brief):not(#orion-ruler-hud):not(#orion-moon-hud):not(#star-card):not([hidden])) #orion-moon-hud { visibility:hidden; }
+.moon-mini-row { display:flex;align-items:center;gap:12px;margin-bottom:8px; }
+.moon-mini-diagram { width:56px;height:56px;flex:none; }
+#orion-moon-readout { display:block;font-family:var(--nasa-font-mono);font-size:13px;color:#fff;margin-bottom:4px; }
+#orion-moon-detail { margin:0;font-size:12px;line-height:1.5;color:var(--nasa-text-soft); }
+#orion-moon-live { display:block;font-family:var(--nasa-font-mono);font-size:11px;color:#a8c8ea; }
+#star-card {
+ left:calc(var(--edge) + var(--safe-left));right:auto;
+ max-width:min(358px,calc(100% - 2 * var(--edge) - var(--safe-left) - var(--safe-right)));
+ border-top:2px solid #8ec8ff;
+}
+#interface:has(.panel:not(#landmark-brief):not(#orion-ruler-hud):not(#orion-moon-hud):not(#star-card):not([hidden])) #star-card { visibility:hidden; }
+.star-card-heading { min-width:0; }
+#star-card-kicker { display:block;font-family:var(--nasa-font-mono);font-size:10px;color:#8ec8ff;letter-spacing:.05em;margin-bottom:3px;word-break:break-word; }
+.star-facts { display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0 0 10px;padding:10px 0;border-bottom:1px solid var(--nasa-border-subtle); }
+.star-facts div { min-width:0; }
+.star-fact-wide { grid-column:1 / -1; }
+.star-facts dt { font-size:10px;color:var(--nasa-text-muted);margin-bottom:2px; }
+.star-facts dd { margin:0;font-family:var(--nasa-font-mono);font-size:12px;color:#f3f6fb;line-height:1.45; }
+#star-card-role { font-size:12px;line-height:1.6;color:var(--nasa-text-soft);margin:0 0 10px; }
+.star-siblings { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px; }
+.star-sibling-btn { min-height:36px;height:36px;padding:0 10px;font-size:11px;font-family:var(--nasa-font-mono); }
+.star-card-actions { display:flex;align-items:center;gap:8px;margin-bottom:8px; }
+.star-card-actions a { margin-left:auto;color:#8ec8ff;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 6px; }
+.star-card-actions a:hover { color:#fff;text-decoration:underline; }
+#star-card-disclaimer { display:block;font-size:11px;line-height:1.45;color:var(--nasa-text-muted); }
 #orion-ruler-hud {
  left:calc(var(--edge) + var(--safe-left));right:auto;
  max-width:min(340px,calc(100% - 2 * var(--edge) - var(--safe-left) - var(--safe-right)));
  border-top:2px solid var(--nasa-signal);
 }
-#interface:has(.panel:not(#landmark-brief):not(#orion-ruler-hud):not([hidden])) #orion-ruler-hud { visibility:hidden; }
+#interface:has(.panel:not(#landmark-brief):not(#orion-ruler-hud):not(#orion-moon-hud):not(#star-card):not([hidden])) #orion-ruler-hud { visibility:hidden; }
 #orion-ruler-readout { display:block;font-family:var(--nasa-font-mono);font-size:15px;color:#fff;margin-bottom:4px; }
 #orion-ruler-detail { color:var(--nasa-text-soft);font-size:12px;line-height:1.5;margin:0 0 8px; }
 .orion-ruler-actions { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px; }

@@ -22,6 +22,10 @@ export const OBSERVATORY_LAB_ENTRIES = Object.freeze([
   ['gravity-assist', '旅行者 2 号怎样借力飞出太阳系？', '复原 1977–1989 四大行星引力弹弓大巡游与逃逸速度跃升', 'voyager gravity assist 旅行者 引力弹弓 借力 大巡游'],
   ['laplace-resonance', '木卫一二三的 1:2:4 拉普拉斯共振', 'IMCCE L1.2 实历检验相位角 Φ = 180° 与潮汐加热机制', 'laplace resonance io europa ganymede 拉普拉斯 共振 木卫 节拍 潮汐'],
   ['earth-seasons', '为什么夏天热不是因为离太阳近？', '23.4° 黄赤交角、正午入射角与 1 月近日点/7 月远日点实历对比', 'seasons tilt obliquity insolation 四季 黄赤交角 近日点 远日点 夏至 冬至'],
+  ['horseshoe-orbit', '土卫十与十一的马蹄形共轨交换', '相距仅 50 km 的共轨卫星每 4 年引力互换内外轨道而不相撞', 'janus epimetheus horseshoe coorbital 土卫十 土卫十一 马蹄 共轨 换轨'],
+  ['mercury-resonance', '水星 3:2 自转共振与二次日出', '近日点公转角速度反超自转导致太阳在赤道东地平线倒退再升', 'mercury resonance double sunrise 水星 共振 二次日出 近日点'],
+  ['lagrange-jwst', '日地拉格朗日点与 JWST L2 晕轨道', '限制性三体洛希势能、L1–L5 稳定性与韦布望远镜避影晕轨', 'lagrange jwst l2 halo roche 拉格朗日点 韦布 晕轨道'],
+  ['kepler-area', '开普勒第二定律：等面积扫掠', '地球、火星与哈雷彗星等时间窗近日/远日扇形面积严格守恒', 'kepler second law equal area halley 开普勒 第二定律 面积 哈雷'],
 ]);
 
 const normalize = (value) => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -33,7 +37,10 @@ export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = []
   items.push(
     { id: 'tool:almanac', group: 'portal', kind: 'almanac', title: '实时星历天象预报（日食·月食·冲日·大距）', subtitle: '太阳系星历 · 从当前日期即时推算未来真实天象并一键直达', keywords: 'almanac eclipse opposition elongation full moon 日食 月食 冲日 大距 满月 预报 天象' },
     { id: 'tool:scale', group: 'portal', kind: 'scale', title: '1:1 真实物理尺度与测距对比', subtitle: '太阳系工具 · 任意双星真实直径、扁率、环跨度与实时光行时', keywords: 'scale size compare distance light time 尺度 大小 对比 距离 光行时' },
-    { id: 'tool:constellations', group: 'portal', kind: 'constellations', title: '切换星座连线与深空直达门', subtitle: '天球工具 · 28 座 IAU 星座、20 颗亮星与 M42/M51/Sgr A*/M87*', keywords: 'constellation star sky m42 m51 sgra 星座 星空 深空 猎户座' },
+    { id: 'tool:constellations', group: 'portal', kind: 'constellations', title: '切换全天 88 座 IAU 星座、网格与梅西耶目录', subtitle: '天球工具 · 全天 88 星座、天球网格、30 处梅西耶深空与传送门', keywords: 'constellation star sky messier grid m42 m51 m16 sgra 星座 星空 梅西耶 网格 深空 猎户座 创生之柱' },
+    { id: 'tool:spacecraft', group: 'portal', kind: 'spacecraft', title: '切换深空探测器实时轨迹层', subtitle: '太阳系任务 · 旅行者 1/2 号、新视野号、帕克、JWST、朱诺与欧罗巴快船', keywords: 'spacecraft voyager new horizons parker jwst juno europa clipper 探测器 航天器 旅行者 新视野 帕克 韦布' },
+    { id: 'tool:postcard', group: 'portal', kind: 'postcard', title: '导出天文观测明信片（PNG 截图）', subtitle: '观测工具 · 带日期 UTC、坐标、视直径与科学数据声明角标', keywords: 'postcard screenshot export photo capture 截图 明信片 导出 拍照' },
+    { id: 'tool:shortcuts', group: 'portal', kind: 'shortcuts', title: '打开全站键盘快捷键速查（?）', subtitle: '交互帮助 · 轨道、星空、实验室与深空观测快捷键一览', keywords: 'shortcuts keyboard help 快捷键 键盘 帮助' },
     { id: 'tool:live-1x', group: 'portal', kind: 'live', title: '切换此刻实时同步（1×）', subtitle: '时间工具 · 按当前 UTC 真实时钟推进太阳系与日照', keywords: 'live now realtime today 实时 此刻 今天 1x' },
     { id: 'tool:tiangong', group: 'portal', kind: 'tiangong', title: '天宫空间站轨道过境', subtitle: '地球近地轨道 · 3D 空间站、舷窗日出与双实验舱', keywords: 'tiangong css station space 天宫 空间站 中国 舷窗' },
     { id: 'tool:sl9', group: 'portal', kind: 'sl9', title: '1994 苏梅克-列维 9 号撞击木星档案', subtitle: '历史撞击演示 · 哈勃观测时刻与云顶羽流', keywords: 'sl9 shoemaker levy jupiter 1994 彗星 撞击 木星' },

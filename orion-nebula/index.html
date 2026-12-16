@@ -18,7 +18,24 @@
 <button id="landmarks-button" class="icon-button text-button" aria-controls="landmarks-panel" aria-expanded="false">导览</button>
 </nav>
 <div id="orion-pins" aria-label="场景地标"></div>
+<svg id="orion-moon-svg" aria-hidden="true" hidden></svg>
+<svg id="orion-stars-svg" aria-hidden="true" hidden></svg>
+<div id="orion-star-markers" aria-label="认证亮星标注" hidden></div>
 <svg id="orion-ruler-svg" aria-hidden="true" hidden></svg>
+<aside id="orion-moon-hud" class="panel" role="region" aria-label="满月视场参照" hidden>
+<div class="panel-header"><h2>满月视场参照</h2><button id="orion-moon-close" class="icon-button" aria-label="关闭满月参照"><i data-lucide="x"></i></button></div>
+<div class="moon-mini-row">
+<svg class="moon-mini-diagram" viewBox="0 0 60 60" aria-hidden="true">
+<circle cx="30" cy="30" r="24" fill="rgba(218,230,246,0.14)" stroke="rgba(226,236,248,0.82)" stroke-width="1.2"/>
+<rect x="6.8" y="6.8" width="46.4" height="46.4" fill="none" stroke="#fc3d21" stroke-width="1.15" stroke-dasharray="3 2"/>
+</svg>
+<div>
+<strong id="orion-moon-readout">满月 31.1′ ≈ M42 全幅 30.03′</strong>
+<p id="orion-moon-detail">满月平均视直径 31.1′（约 0.518°），M42+M43 全画幅约 30.03′，肉眼所见星云与满月相当。</p>
+</div>
+</div>
+<small id="orion-moon-live"></small>
+</aside>
 <aside id="orion-ruler-hud" class="panel" role="region" aria-label="猎户座天体测距标尺" hidden>
 <div class="panel-header"><h2>M42 天体标尺</h2><button id="orion-ruler-close" class="icon-button" aria-label="关闭标尺"><i data-lucide="x"></i></button></div>
 <strong id="orion-ruler-readout">在星云上点选两点测距</strong>
@@ -52,13 +69,41 @@
 </aside>
 <aside id="landmarks-panel" class="panel" role="dialog" aria-labelledby="landmarks-title" hidden>
 <div class="panel-header"><h2 id="landmarks-title">天文地标</h2><button class="icon-button close-panel" aria-label="关闭导览"><i data-lucide="x"></i></button></div>
+<div class="landmark-tools">
 <button id="show-pins" class="icon-button text-button" aria-pressed="true">场景图钉</button>
 <button id="measure-button" class="icon-button text-button" aria-pressed="false">天体测距标尺 (M)</button>
+<button id="moon-ref-button" class="icon-button text-button" aria-pressed="false">满月参照 (L)</button>
+<button id="catalog-stars-button" class="icon-button text-button" aria-pressed="false">认证亮星 (S)</button>
+</div>
+<div id="catalog-stars-section" hidden>
+<p class="panel-subhead">Gaia DR3 / SIMBAD 认证亮星（10 颗）</p>
+<div id="catalog-stars-list"></div>
+</div>
 <div id="landmark-options"></div>
 </aside>
 <aside id="landmark-brief" class="panel" role="dialog" aria-labelledby="landmark-title" hidden>
 <div class="panel-header"><h2 id="landmark-title"></h2><button id="close-brief" class="icon-button" aria-label="关闭地标简介"><i data-lucide="x"></i></button></div>
 <p id="landmark-detail"></p><p id="landmark-band"></p><a id="landmark-source" target="_blank" rel="noreferrer"></a>
+</aside>
+<aside id="star-card" class="panel" role="dialog" aria-labelledby="star-card-title" hidden>
+<div class="panel-header">
+<div class="star-card-heading"><span id="star-card-kicker"></span><h2 id="star-card-title"></h2></div>
+<button id="close-star-card" class="icon-button" aria-label="关闭恒星资料"><i data-lucide="x"></i></button>
+</div>
+<dl class="star-facts">
+<div><dt>光谱型</dt><dd id="star-card-spec"></dd></div>
+<div><dt>视星等</dt><dd id="star-card-mag"></dd></div>
+<div class="star-fact-wide"><dt>J2000 坐标</dt><dd id="star-card-coords"></dd></div>
+<div class="star-fact-wide"><dt>距离参考</dt><dd id="star-card-distance"></dd></div>
+</dl>
+<p id="star-card-role"></p>
+<div id="star-card-trapezium" class="star-siblings" hidden aria-label="梯形四合星切换"></div>
+<div class="star-card-actions">
+<button type="button" id="star-prev" class="icon-button text-button" aria-label="上一颗认证亮星">‹ 上一颗</button>
+<button type="button" id="star-next" class="icon-button text-button" aria-label="下一颗认证亮星">下一颗 ›</button>
+<a id="star-card-source" target="_blank" rel="noreferrer">SIMBAD ↗</a>
+</div>
+<small id="star-card-disclaimer"></small>
 </aside>
 <aside id="science-panel" class="panel science-panel" role="dialog" aria-labelledby="science-title" hidden>
 <div class="panel-header"><h2 id="science-title">猎户座星云</h2><button class="icon-button close-panel" aria-label="关闭资料"><i data-lucide="x"></i></button></div>

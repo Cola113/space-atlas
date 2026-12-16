@@ -55,6 +55,9 @@ vec4 intersectScout(vec3 start, vec3 end) {
   vec3 normal=scoutData(face+3).xyz*(1.-bary.x-bary.y)
      +scoutData(face+4).xyz*bary.x+scoutData(face+5).xyz*bary.y;
   vec3 color=scoutFinish(a+nearest*d,normal,normalize(-d),int(scoutData(face).w));
+  if (uProbeRedshift.x > .5) {
+    color *= probeRedshiftTint(uProbeRedshift.y);
+  }
   return vec4(color*.74*uScout.w,nearest);
 }
 

@@ -41,6 +41,24 @@
       <a href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noreferrer">查看哈勃影像来源 ↗</a>
     </div>
   </section>
+  <section id="moon-hud" hidden aria-label="满月视场参照">
+    <div class="ruler-head">
+      <span class="kicker">M51 / 满月视场参照</span>
+      <button id="moon-close" aria-label="关闭满月参照"><i data-icon="close"></i></button>
+    </div>
+    <div class="moon-mini-row">
+      <svg class="moon-mini-diagram" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" fill="rgba(218,230,246,0.12)" stroke="rgba(226,236,248,0.8)" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <circle cx="32" cy="32" r="6.75" fill="none" stroke="rgba(252,85,59,0.75)" stroke-width="1" stroke-dasharray="2 2"/>
+        <rect x="23.6" y="26.1" width="16.7" height="11.8" fill="rgba(252,61,33,0.18)" stroke="#fc3d21" stroke-width="1.2"/>
+      </svg>
+      <div>
+        <strong id="moon-readout">满月 31.1′ ≈ 3.24 × M51 全幅（9.6′）</strong>
+        <p id="moon-detail">图中内虚线圆为 1/4 满月（7.8′），整座涡状星系主盘在地球夜空中仅占约四分之一满月宽。</p>
+      </div>
+    </div>
+    <small id="moon-live"></small>
+  </section>
   <section id="ruler-hud" hidden aria-label="星系天体测距标尺">
     <div class="ruler-head">
       <span class="kicker">M51 / 星系标尺</span>
@@ -64,6 +82,7 @@
     </div>
     <button id="reset" aria-label="回到全景"><i data-icon="reset"></i><span>全景</span></button>
     <button id="pins" aria-label="显示标注" aria-pressed="true"><i data-icon="pins"></i><span>标注</span></button>
+    <button id="moon-ref" aria-label="满月视场参照 (L)" aria-pressed="false" title="叠加满月视直径参照 (L)"><i data-icon="moon"></i><span>满月</span></button>
     <button id="compare" class="primary" aria-haspopup="dialog"><i data-icon="compare"></i>尘埃对照</button>
   </nav>
 

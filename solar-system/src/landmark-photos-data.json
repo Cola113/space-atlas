@@ -326,7 +326,10 @@
     },
     {
       "key": "mercury/caloris",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "mercury",
+        "landmarkId": "caloris"
+      },
       "appBodyId": "mercury",
       "inCatalog": true,
       "systemGroup": "inner",
@@ -389,7 +392,10 @@
     },
     {
       "key": "mercury/discovery-rupes",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "mercury",
+        "landmarkId": "discovery-rupes"
+      },
       "appBodyId": "mercury",
       "inCatalog": true,
       "systemGroup": "inner",
@@ -424,7 +430,10 @@
     },
     {
       "key": "mercury/hollows",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "mercury",
+        "landmarkId": "hollows"
+      },
       "appBodyId": "mercury",
       "inCatalog": true,
       "systemGroup": "inner",
@@ -483,7 +492,10 @@
     },
     {
       "key": "venus/ishtar-terra",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "venus",
+        "landmarkId": "ishtar-terra"
+      },
       "appBodyId": "venus",
       "inCatalog": true,
       "systemGroup": "inner",
@@ -523,7 +535,10 @@
     },
     {
       "key": "venus/maat-mons",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "venus",
+        "landmarkId": "maat-mons"
+      },
       "appBodyId": "venus",
       "inCatalog": true,
       "systemGroup": "inner",
@@ -592,7 +607,10 @@
     },
     {
       "key": "venus/maxwell-montes",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "venus",
+        "landmarkId": "maxwell-montes"
+      },
       "appBodyId": "venus",
       "inCatalog": true,
       "systemGroup": "inner",
@@ -2394,7 +2412,10 @@
     },
     {
       "key": "phobos/stickney",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "phobos",
+        "landmarkId": "stickney"
+      },
       "appBodyId": "phobos",
       "inCatalog": true,
       "systemGroup": "mars",
@@ -2817,7 +2838,10 @@
     },
     {
       "key": "jupiter/io-loki",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "io",
+        "landmarkId": "io-loki"
+      },
       "appBodyId": "io",
       "inCatalog": true,
       "systemGroup": "jupiter",
@@ -2882,7 +2906,10 @@
     },
     {
       "key": "jupiter/europa-chaos",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "europa",
+        "landmarkId": "europa-chaos"
+      },
       "appBodyId": "europa",
       "inCatalog": true,
       "systemGroup": "jupiter",
@@ -3073,7 +3100,10 @@
     },
     {
       "key": "jupiter/ganymede-galileo",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "ganymede",
+        "landmarkId": "ganymede-galileo"
+      },
       "appBodyId": "ganymede",
       "inCatalog": true,
       "systemGroup": "jupiter",
@@ -3134,7 +3164,10 @@
     },
     {
       "key": "jupiter/callisto-craters",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "callisto",
+        "landmarkId": "callisto-craters"
+      },
       "appBodyId": "callisto",
       "inCatalog": true,
       "systemGroup": "jupiter",
@@ -3197,7 +3230,10 @@
     },
     {
       "key": "jupiter/callisto-valhalla",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "callisto",
+        "landmarkId": "callisto-valhalla"
+      },
       "appBodyId": "callisto",
       "inCatalog": true,
       "systemGroup": "jupiter",
@@ -4138,7 +4174,10 @@
     },
     {
       "key": "saturn/titan-lakes",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "titan",
+        "landmarkId": "titan-lakes"
+      },
       "appBodyId": "titan",
       "inCatalog": true,
       "systemGroup": "saturn",
@@ -4708,7 +4747,10 @@
     },
     {
       "key": "uranus/ariel",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "ariel",
+        "landmarkId": "ariel"
+      },
       "appBodyId": "ariel",
       "inCatalog": true,
       "systemGroup": "uranus",
@@ -4767,7 +4809,10 @@
     },
     {
       "key": "uranus/umbriel",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "umbriel",
+        "landmarkId": "umbriel"
+      },
       "appBodyId": "umbriel",
       "inCatalog": true,
       "systemGroup": "uranus",
@@ -4802,7 +4847,10 @@
     },
     {
       "key": "uranus/titania",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "titania",
+        "landmarkId": "titania"
+      },
       "appBodyId": "titania",
       "inCatalog": true,
       "systemGroup": "uranus",
@@ -4864,7 +4912,10 @@
     },
     {
       "key": "uranus/oberon",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "oberon",
+        "landmarkId": "oberon"
+      },
       "appBodyId": "oberon",
       "inCatalog": true,
       "systemGroup": "uranus",
@@ -5424,7 +5475,10 @@
     },
     {
       "key": "pluto/charon-mordor",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "charon",
+        "landmarkId": "charon-mordor"
+      },
       "appBodyId": "charon",
       "inCatalog": true,
       "systemGroup": "pluto",
@@ -5621,7 +5675,10 @@
     },
     {
       "key": "vesta/rheasilvia",
-      "landmarkRef": null,
+      "landmarkRef": {
+        "bodyId": "vesta",
+        "landmarkId": "rheasilvia"
+      },
       "appBodyId": "vesta",
       "inCatalog": true,
       "systemGroup": "dwarf-and-small",

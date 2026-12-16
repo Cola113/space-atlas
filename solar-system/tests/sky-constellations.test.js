@@ -1,15 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CONSTELLATIONS, NAMED_STARS, DEEP_SKY_PORTALS, buildConstellationLineGeometry, skyDirectionWorld } from '../src/sky-constellations-data.js';
+import {
+  CONSTELLATIONS,
+  NAMED_STARS,
+  MESSIER_OBJECTS,
+  DEEP_SKY_PORTALS,
+  buildConstellationLineGeometry,
+  buildCelestialGridGeometries,
+  skyDirectionWorld,
+} from '../src/sky-constellations-data.js';
 import { skyRotation, equatorialDirection, galacticUv } from '../src/sky-coordinates.js';
 
 const hyg = JSON.parse(readFileSync(new URL('../../public/solar-system/sky/hyg-v41-mag65.json', import.meta.url), 'utf8')).stars;
 const hygById = new Map(hyg.map(row => [row[0], row]));
 
 test('every IAU constellation segment vertex and named guide star locks onto an exact HYG v4.1 catalogue entry', () => {
-  assert.ok(CONSTELLATIONS.length >= 25);
-  assert.ok(NAMED_STARS.length >= 16);
+  assert.equal(CONSTELLATIONS.length, 88, 'must cover all 88 IAU constellations');
+  assert.ok(NAMED_STARS.length >= 25);
+  assert.ok(MESSIER_OBJECTS.length >= 20);
   let totalSegments = 0;
   for (const c of CONSTELLATIONS) {
     assert.ok(c.segments.length >= 1, c.code);
@@ -40,7 +49,7 @@ test('every IAU constellation segment vertex and named guide star locks onto an 
 
 test('deep-sky portals sit at real J2000 coordinates and map to valid Space Atlas destinations', () => {
   const byId = new Map(DEEP_SKY_PORTALS.map(p => [p.id, p]));
-  assert.deepEqual([...byId.keys()].sort(), ['m87-star', 'orion-m42', 'sgra-star', 'whirlpool-m51']);
+  assert.deepEqual([...byId.keys()].sort(), ['m87-star', 'orion-m42', 'pillars-m16', 'sgra-star', 'trappist-1', 'whirlpool-m51']);
 
   // Sgr A* must sit within ~0.2 deg of the Galactic Center (u=0.5, v=0.5).
   const sgr = byId.get('sgra-star');
@@ -61,4 +70,19 @@ test('deep-sky portals sit at real J2000 coordinates and map to valid Space Atla
     assert.ok(Math.abs(dir.length() - 1) < 1e-12);
     assert.ok(portal.href.startsWith('/'));
   }
+
+  // J2000 celestial grid geometries stay unit length and ecliptic circle lies in the ecliptic plane.
+  const { eqGeo, eclGeo } = buildCelestialGridGeometries();
+  assert.ok(eqGeo.attributes.position.count > 1000);
+  assert.equal(eclGeo.attributes.position.count, 288);
+  const j2000Rot = skyRotation(new Date('2000-01-01T12:00:00Z'));
+  const pos = eclGeo.attributes.position;
+  for (let i = 0; i < pos.count; i += 12) {
+    const v = equatorialDirection(0, 0).set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    assert.ok(Math.abs(v.length() - 1) < 1e-6);
+    v.applyMatrix3(j2000Rot);
+    assert.ok(Math.abs(v.y) < 0.002, `ecliptic vertex left J2000 ecliptic plane: y=${v.y}`);
+  }
+  eqGeo.dispose();
+  eclGeo.dispose();
 });

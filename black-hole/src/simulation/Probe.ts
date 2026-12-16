@@ -1,5 +1,6 @@
 import { MODEL } from './model';
 import { circularEquatorial, clampSpin, kerrRadii } from './kerr';
+import { probeRetardedLightDelayRs } from './light-echo';
 
 export const PROBE_PRESETS = {
   radial: { label: '自由落下（零角动量）', radius: 6.8, radialVelocity: 0, angularMomentum: 0, angle: 1.79 },
@@ -10,6 +11,7 @@ export const PROBE_PRESETS = {
 export type ProbePreset = keyof typeof PROBE_PRESETS;
 export type ProbePhase = 'ready' | 'running' | 'paused' | 'arrived';
 export type ProbeZone = 'outer' | 'isco' | 'photon' | 'freeze' | 'horizon' | 'circular';
+export type ProbeClockMode = 'proper' | 'retarded';
 
 const EXTERIOR_LIMIT = MODEL.horizon + 1e-7;
 const STEP = 0.006;
@@ -114,6 +116,13 @@ export class TimelikeGeodesic {
   private get horizon() { return this.spin === 0 ? MODEL.horizon : this.radii.horizon * 2; }
   get arrived() { return this.orbit[0] === this.horizon; }
 
+  clone(): TimelikeGeodesic {
+    const copy = new TimelikeGeodesic(this.preset, this.spin);
+    copy.orbit = [...this.orbit] as Orbit;
+    copy.tau = this.tau;
+    return copy;
+  }
+
   advance(delta: number) {
     if (!(delta > 0) || !Number.isFinite(delta)) return;
     const step = (h: number) => this.spin === 0 ? rk4(this.orbit, h, this.energy, this.angularMomentum) :
@@ -190,6 +199,11 @@ export class ProbeFlight {
   private reading = this.orbit.read();
   private trail: ProbeReading[] = [this.reading];
   private lastSample = 0;
+  private _clockMode: ProbeClockMode = 'proper';
+  private _observerTime = 0;
+  private initialDelay = probeRetardedLightDelayRs(this.reading.radius, this.orbit.spin, 26);
+  private retardedVel = this.reading.radialVelocity / Math.max(1, this.reading.redshift);
+  private freezeBase?: { reading: ProbeReading; observerTime: number };
   fade = 1;
 
   get preset() { return this.orbit.preset; }
@@ -197,12 +211,72 @@ export class ProbeFlight {
   get samples(): readonly ProbeReading[] { return this.trail; }
   get spin() { return this.orbit.spin; }
   get radii() { return this.orbit.radii; }
+  get energy() { return this.orbit.energy; }
+  get angularMomentum() { return this.orbit.angularMomentum; }
+  get clockMode(): ProbeClockMode { return this._clockMode; }
+  get observerTime() { return this._observerTime; }
+  get apparentRadialVelocity() {
+    return this._clockMode === 'retarded' ? this.retardedVel : this.reading.radialVelocity;
+  }
+
+  private arrivalElapsed(reading: ProbeReading) {
+    const delay = probeRetardedLightDelayRs(reading.radius, this.spin, 26);
+    if (!Number.isFinite(delay)) return Infinity;
+    return Math.max(0, reading.time + delay - this.initialDelay);
+  }
+
+  setClockMode(mode: ProbeClockMode) {
+    if (this._clockMode === mode) return;
+    this._clockMode = mode;
+    this.freezeBase = undefined;
+    if (mode === 'retarded') {
+      if (this.orbit.arrived) {
+        // Distant observer still sees the infaller asymptotically frozen just outside r_+.
+        const fresh = new TimelikeGeodesic(this.preset, this.spin);
+        const samples: ProbeReading[] = [fresh.read()];
+        let lastTau = 0;
+        const stopRadius = fresh.radii.horizon + 0.04;
+        for (let i = 0; i < 6000 && !fresh.arrived; i++) {
+          const cur = fresh.read();
+          if (cur.radius <= stopRadius) break;
+          const step = Math.min(0.08, Math.max(0.0005, (cur.radius - fresh.radii.horizon) * 0.25));
+          fresh.advance(step);
+          const next = fresh.read();
+          if (next.tau - lastTau >= 0.11) {
+            samples.push(next);
+            if (samples.length > 360) samples.shift();
+            lastTau = next.tau;
+          }
+        }
+        this.orbit = fresh;
+        this.reading = fresh.read();
+        this.trail = samples;
+        this.lastSample = lastTau;
+        this.phase = 'paused';
+        this.fade = 1;
+      }
+      this._observerTime = this.arrivalElapsed(this.reading);
+      if (!Number.isFinite(this._observerTime)) this._observerTime = 0;
+      this.retardedVel = this.reading.radialVelocity / Math.max(1, this.reading.redshift);
+      if (this.preset !== 'isco' && this.reading.radius - this.radii.horizon < 0.08) {
+        this.reading = { ...this.reading, zone: 'freeze' };
+      }
+    } else {
+      this.reading = this.orbit.read();
+      this.lastSample = this.reading.tau;
+      this.retardedVel = this.reading.radialVelocity / Math.max(1, this.reading.redshift);
+    }
+  }
 
   reset(preset = this.preset, spin = this.spin) {
     this.orbit = new TimelikeGeodesic(preset, spin);
     this.reading = this.orbit.read();
     this.trail = [this.reading];
     this.lastSample = 0;
+    this._observerTime = 0;
+    this.initialDelay = probeRetardedLightDelayRs(this.reading.radius, this.orbit.spin, 26);
+    this.retardedVel = this.reading.radialVelocity / Math.max(1, this.reading.redshift);
+    this.freezeBase = undefined;
     this.phase = 'ready';
     this.fade = 1;
   }
@@ -212,8 +286,98 @@ export class ProbeFlight {
     this.phase = this.phase === 'running' ? 'paused' : 'running';
   }
 
+  private tickRetarded(simulationDelta: number) {
+    this._observerTime += simulationDelta * 4.5;
+    const horizon = this.radii.horizon;
+    const targetT = this._observerTime;
+
+    if (!this.freezeBase) {
+      const floorDelta = 2e-5;
+      for (let iter = 0; iter < 500; iter++) {
+        const cur = this.orbit.read();
+        const curT = this.orbit.arrived ? Infinity : this.arrivalElapsed(cur);
+        if (curT >= targetT) break;
+        const gap = cur.radius - horizon;
+        if (gap <= floorDelta) {
+          this.freezeBase = { reading: cur, observerTime: Number.isFinite(curT) ? curT : targetT };
+          break;
+        }
+        const dtau = Math.min(0.18, Math.max(1e-5, gap * 0.22));
+        const nextOrbit = this.orbit.clone();
+        nextOrbit.advance(dtau);
+        const nextReading = nextOrbit.read();
+        const nextT = nextOrbit.arrived ? Infinity : this.arrivalElapsed(nextReading);
+        if (nextT >= targetT && nextReading.radius > horizon + 1e-6) {
+          let lo = 0;
+          let hi = dtau;
+          for (let b = 0; b < 24; b++) {
+            const mid = 0.5 * (lo + hi);
+            const probeMid = this.orbit.clone();
+            probeMid.advance(mid);
+            const rMid = probeMid.read();
+            const tMid = probeMid.arrived ? Infinity : this.arrivalElapsed(rMid);
+            if (tMid < targetT) lo = mid;
+            else hi = mid;
+          }
+          this.orbit.advance(0.5 * (lo + hi));
+          break;
+        }
+        if (nextOrbit.arrived || nextReading.radius <= horizon + floorDelta) {
+          if (nextReading.radius > horizon + 1e-6 && Number.isFinite(nextT) && nextT < targetT) {
+            this.orbit = nextOrbit;
+            this.freezeBase = { reading: nextReading, observerTime: nextT };
+          } else {
+            this.freezeBase = { reading: cur, observerTime: Number.isFinite(curT) ? curT : targetT };
+          }
+          break;
+        }
+        this.orbit = nextOrbit;
+        if (nextReading.tau - this.lastSample >= 0.11) {
+          this.trail.push(nextReading);
+          if (this.trail.length > 360) this.trail.shift();
+          this.lastSample = nextReading.tau;
+        }
+      }
+    }
+
+    if (this.freezeBase) {
+      const a = this.spin;
+      const decayTau = (2 * horizon) / Math.sqrt(Math.max(1e-6, 1 - a * a));
+      const dt = Math.max(0, targetT - this.freezeBase.observerTime);
+      const factor = Math.exp(-dt / decayTau);
+      const gap = Math.max(1e-15, (this.freezeBase.reading.radius - horizon) * factor);
+      const appRedshift = Math.min(1e15, this.freezeBase.reading.redshift / Math.max(factor, 1e-15));
+      const appDilation = Math.min(1e15, this.freezeBase.reading.dilation / Math.max(factor, 1e-15));
+      this.reading = {
+        ...this.freezeBase.reading,
+        time: this.freezeBase.reading.time + 0.5 * dt,
+        radius: horizon + gap,
+        dilation: appDilation,
+        redshift: appRedshift,
+        brightness: appRedshift ** -4,
+        zone: 'freeze',
+      };
+      this.retardedVel = -gap / decayTau;
+    } else {
+      const raw = this.orbit.read();
+      const frozen = this.preset !== 'isco' && raw.radius - horizon < 0.08;
+      this.reading = frozen ? { ...raw, zone: 'freeze' } : raw;
+      this.retardedVel = raw.radialVelocity / Math.max(1, raw.redshift);
+      if (this.reading.tau - this.lastSample >= 0.11) {
+        this.trail.push(this.reading);
+        if (this.trail.length > 360) this.trail.shift();
+        this.lastSample = this.reading.tau;
+      }
+    }
+  }
+
   tick(simulationDelta: number) {
     if (!this.enabled || simulationDelta <= 0) return;
+    if (this._clockMode === 'retarded') {
+      if (this.phase !== 'running') return;
+      this.tickRetarded(simulationDelta);
+      return;
+    }
     if (this.phase === 'arrived') this.fade = Math.max(0, this.fade - simulationDelta * 0.45);
     if (this.phase !== 'running') return;
     // Demonstration pacing stretches the final exterior segment long enough to read.
@@ -230,6 +394,8 @@ export class ProbeFlight {
       }
       simulationDelta -= dt;
     }
+    this._observerTime = this.orbit.arrived ? Infinity : this.arrivalElapsed(this.reading);
+    this.retardedVel = this.reading.radialVelocity / Math.max(1, this.reading.redshift);
     if (this.orbit.arrived) this.phase = 'arrived';
   }
 }

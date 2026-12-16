@@ -6,6 +6,58 @@ import { OCCATOR, EUROPA_PLUME } from './volatile-activity.js';
 import { createLandmarkPreview } from './landmark-preview.js';
 
 export const landmarks = {
+  mercury: [
+    {
+      id: "caloris",
+      name: "卡洛里斯盆地",
+      uv: geographic(30.5, 189.8),
+      location: "30.5°N / 189.8°E · 直径约 1,550 km 巨型撞击盆地",
+      text: "水星最壮观的年轻多环撞击盆地，坑底被明亮平滑的火山熔岩平原填充，中心辐射出蜘蛛状潘提翁槽沟。",
+      source: "https://planetarynames.wr.usgs.gov/Feature/975",
+    },
+    {
+      id: "discovery-rupes",
+      name: "发现号断崖",
+      uv: geographic(-56.3, 321.7),
+      location: "56.3°S / 321.7°E · 长约 650 km 逆冲断层",
+      text: "水星铁核在数十亿年间冷却收缩挤压地壳形成的巨大逆冲叶状悬崖，落差最高可达约 2 千米。",
+      source: "https://planetarynames.wr.usgs.gov/Feature/1540",
+    },
+    {
+      id: "hollows",
+      name: "亮缘凹地",
+      uv: geographic(-14.6, 204.2),
+      location: "拉德特拉迪等坑内 / 信使号发现的亮蓝凹地群",
+      text: "信使号在水星撞击坑壁与中央峰发现的浅平亮边凹地，被认为由富挥发分矿物在强烈日照下升华退缩形成。标记指向代表性分布区。",
+      source: "https://science.nasa.gov/mercury/",
+    },
+  ],
+  venus: [
+    {
+      id: "ishtar-terra",
+      name: "伊什塔尔高地",
+      uv: geographic(70.4, 27.5),
+      location: "70.4°N / 27.5°E · 北半球高原大陆（厚云层下雷达实测）",
+      text: "面积接近澳大利亚的北纬高地，麦哲伦号雷达穿透浓厚硫酸云测绘出拉克希米高原及边缘造山带；光学视图中位于厚云之下。",
+      source: "https://planetarynames.wr.usgs.gov/Feature/2723",
+    },
+    {
+      id: "maxwell-montes",
+      name: "麦克斯韦山",
+      uv: geographic(65.2, 3.3),
+      location: "65.2°N / 3.3°E · 高约 11 km 金星最高峰（雷达实测）",
+      text: "矗立在伊什塔尔高地东缘的金星最高山脉，比金星平均半径高出约 11 千米，山顶因高温高压下的金属化合物霜层呈现极高雷达反射率。",
+      source: "https://planetarynames.wr.usgs.gov/Feature/3755",
+    },
+    {
+      id: "maat-mons",
+      name: "玛阿特火山",
+      uv: geographic(0.5, 194.6),
+      location: "0.5°N / 194.6°E · 高约 8 km 盾状火山（雷达实测）",
+      text: "阿特拉区巨大的盾状火山，麦哲伦号 1991 年多次雷达重访影像对比揭示其北侧火山口在 8 个月内出现形变，为金星近期火山活动提供直接证据。",
+      source: "https://planetarynames.wr.usgs.gov/Feature/3549",
+    },
+  ],
   sun: [
     { id: 'sunspot-group', name: '太阳黑子群', dynamic: 'sunspot-group', zoom: 1.05, location: '中低纬活动带 / 差动自转示意', text: '黑子群在南北纬活动带内浮现并按纬度差动自转（赤道约 24.5 天，高纬更慢）。自转率采用 Snodgrass & Ulrich (1990) 经验公式，黑子位置与 11 年活动周为程序示意，非实时太阳观测或 MHD 模拟。', source: 'https://ui.adsabs.harvard.edu/abs/1990ApJ...351..309S/abstract' },
     { id: 'prominence', name: '日珥', dynamic: 'prominence', zoom: 1.5, location: '太阳边缘 / 磁场活动示意', text: '等离子体沿磁场形成拱环。标记对应当前模拟日珥，不代表实时太阳活动。', source: 'https://science.nasa.gov/blogs/the-sun-spot/2019/07/03/fridays-solar-prominence/' },
@@ -168,15 +220,30 @@ export const landmarks = {
     { id: 'neptune-vortex', name: '新生暗斑涡旋', dynamic: 'neptune-vortex', location: '南北半球交替生成 / 经度与演变为示意', text: '参考哈勃 2016 与 2018 年拍到的短期暗斑：伴生卷云先于暗核出现，暗核西移、偏向赤道并消散后卷云仍短暂残留。这里自动间歇演示，也可手动触发；位置、时刻与频率均为示意。', source: 'https://news.agu.org/press-release/hubble-captures-birth-of-giant-storm-on-neptune/' },
   ],
   io: [
+    { id: 'io-loki', name: '洛基火山口', uv: geographic(13.0, 51.2), location: '13.0°N / 51.2°E · 直径约 200 km 熔岩湖', text: '太阳系热辐射最强的活火山洼地，周期性出现地壳倾覆更新并贡献木卫一总内热输出的重要份额。', source: 'https://planetarynames.wr.usgs.gov/Feature/3457' },
     { id: 'volcanic-plume', name: '火山喷发', dynamic: 'volcanic-plume', zoom: 1.3, location: '模拟热点 / 火山喷发', text: '喷发物从当前演示热点拱起并散落。此位置不指代某座已命名火山，强度与时间均为示意。', source: 'https://science.nasa.gov/jupiter/moons/io/' },
+  ],
+  phobos: [
+    { id: 'stickney', name: '斯蒂克尼撞击坑', uv: geographic(1.0, 311.0), location: '1.0°N / 311.0°E · 直径约 9 km 巨坑', text: '占据火卫一近半宽度的巨型撞击坑，周围辐射出延伸数千米的并行沟槽与滚动砾石链。', source: 'https://planetarynames.wr.usgs.gov/Feature/5712' },
+  ],
+  vesta: [
+    { id: 'rheasilvia', name: '雷亚西尔维娅盆地', uv: geographic(-71.9, 86.3), location: '71.9°S / 86.3°E · 直径约 505 km 南极盆地', text: '横跨灶神星南极的巨型撞击盆地，中央峰高达约 22 千米，与火星奥林帕斯山比肩，是灶神星族小行星与 HED 陨石的母源。', source: 'https://planetarynames.wr.usgs.gov/Feature/14965' },
   ],
   ceres: [
     { id: 'occator', name: '奥卡托亮斑', uv: geographic(OCCATOR.latitude, OCCATOR.longitude),
       location: '19.7°N / 239.6°E · 中央盐类亮斑', text: OCCATOR.text, source: OCCATOR.source },
   ],
   europa: [
+    { id: 'europa-chaos', name: '康纳马拉混沌区', uv: geographic(9.7, 87.3), location: '9.7°N / 87.3°E · 冰壳破裂漂移带', text: '冰壳碎裂成数公里宽的浮冰块并在温暖次表层泥冰中旋转重组，指示下方存在全球液态海洋与热交换。', source: 'https://planetarynames.wr.usgs.gov/Feature/1287' },
     { id: 'europa-plumes', name: EUROPA_PLUME.title, dynamic: 'europa-plumes', zoom: 1.58, trackDirection: true,
       location: '南部高纬 / 喷口经度和可见光外观为示意', text: EUROPA_PLUME.text, source: EUROPA_PLUME.source },
+  ],
+  callisto: [
+    { id: 'callisto-valhalla', name: '瓦尔哈拉多环盆地', uv: geographic(14.7, 304.0), location: '14.7°N / 304.0°E · 直径约 3,800 km 同心环', text: '太阳系已知最大的多环撞击构造，由古老冰岩地壳遭受剧烈撞击后产生数十道同心断层槽构成。', source: 'https://planetarynames.wr.usgs.gov/Feature/6287' },
+    { id: 'callisto-craters', name: '吉普尔撞击坑链', uv: geographic(35.6, 311.3), location: '35.6°N / 311.3°E · 古老稠密撞击坑与坑链', text: '木卫四保存着太阳系最古老的高密度撞击坑地表，由分裂彗星连续撞击刻出的直线状坑链（Catena）清晰可见。', source: 'https://planetarynames.wr.usgs.gov/Feature/2172' },
+  ],
+  titan: [
+    { id: 'titan-lakes', name: '克拉肯海与北极湖区', uv: geographic(68.0, 50.0), location: '68.0°N / 50.0°E · 液态甲烷/乙烷海（雷达实测）', text: '卡西尼号合成孔径雷达穿透浓厚橙色雾霾测绘出的北极液态碳氢化合物海洋，克拉肯海面积超越地球里海；太阳掠射时可见镜面反光。', source: 'https://planetarynames.wr.usgs.gov/Feature/14451' },
   ],
   enceladus: [
     { id: 'south-pole', name: '南极虎纹区', uv: geographic(-90, 0), location: '南极 / 虎纹裂缝区域', text: '南极裂缝向外输送水蒸气和冰粒，标记指向南极区域而非单条裂缝的测量坐标。', source: 'https://science.nasa.gov/mission/cassini/science/enceladus/' },
@@ -186,7 +253,11 @@ export const landmarks = {
     { id: 'nitrogen-plume', name: '南极氮气喷流', dynamic: 'ice-plume', zoom: 1.4, location: '南纬约 55°–60° / 喷流示意', text: '旅行者 2 号 1989 年在海卫一南极区拍到约 8 km 高的氮气喷流，横向被风吹弯。喷口经度当时未确定，此处按同一机制重建，位置与强度为示意，不表示当前正在喷发。', source: 'https://science.nasa.gov/neptune/moons/triton/' },
   ],
   ganymede: [
+    { id: 'ganymede-galileo', name: '伽利略暗区', uv: geographic(47.0, 230.4), location: '47.0°N / 230.4°E · 古老暗色高地', text: '木卫三最宽广的暗色古老冰岩地体，保留密集撞击坑与古老弧形槽沟（Furrows），与周围年轻明亮的构造槽带形成强烈对比。', source: 'https://planetarynames.wr.usgs.gov/Feature/2075' },
     { id: 'auroral-ovals', name: '极光卵', dynamic: 'auroral-ovals', zoom: 1.35, location: '南北中纬约 35°–50° / 羽状断续极光幕示意', text: '哈勃（STIS）与朱诺号（UVS）观测到木卫三南北中纬各悬有一圈由断续亮斑与光弧组成的极光卵，随木星 9.925 小时 System III 磁层周期来回摇摆，是其内禀磁场与地下咸水海洋的关键证据。实测辐射以远紫外（135.6 nm）与极暗可见氧线为主，此处三维羽状蓝紫光幕为科普展示增强，非同期观测重演。', source: 'https://esahubble.org/images/opo1509b/' },
+  ],
+  charon: [
+    { id: 'charon-mordor', name: '莫多尔极区', uv: geographic(78.0, 0.0), location: '北极附近 / 红褐色托林沉积极冠', text: '新视野号发现冥卫一北极覆盖着绵延数百千米的深红褐色暗斑，被认为由冥王星逸散的甲烷分子在寒冷极夜凝结并经紫外辐照化为托林而成。', source: 'https://science.nasa.gov/dwarf-planets/pluto/moons/charon/' },
   ],
   pluto: [
     {
@@ -215,6 +286,18 @@ export const landmarks = {
   ],
   miranda: [
     { id: "verona-rupes", name: "维罗纳断崖", uv: geographic(-18, 316), location: "南半球 / 巨型断崖", text: "维罗纳断崖是太阳系最高的已知悬崖之一，冰质断层在斜射光下呈现出清晰阴影。", source: "https://science.nasa.gov/uranus/moons/miranda/" },
+  ],
+  ariel: [
+    { id: "ariel", name: "卡奇纳大峡谷", uv: geographic(-33.7, 246.0), location: "33.7°S / 246.0°E · 绵延约 620 km 冰裂谷", text: "天卫一拥有天王星五大卫星中最年轻明亮的水冰地表，卡奇纳等深邃构造峡谷与平滑谷底显示曾发生剧烈冰壳扩张与低温冰火山重塑。", source: "https://planetarynames.wr.usgs.gov/Feature/2878" },
+  ],
+  umbriel: [
+    { id: "umbriel", name: "Wunda 亮环坑", uv: geographic(-7.9, 273.6), location: "7.9°S / 273.6°E · 暗冰地表中的亮冰环", text: "天卫二是天王星五大卫星中最暗的一颗，唯独赤道附近的 Wunda 撞击坑内悬有一圈耀眼的明亮水冰/二氧化碳霜环。", source: "https://planetarynames.wr.usgs.gov/Feature/6580" },
+  ],
+  titania: [
+    { id: "titania", name: "墨西拿大峡谷", uv: geographic(-33.3, 335.0), location: "33.3°S / 335.0°E · 长约 1,492 km 断层裂谷", text: "天卫三是天王星最大的卫星，墨西拿峡谷绵延近 1,500 千米、深达数千米，见证了冰壳冻结膨胀导致的全球撕裂。", source: "https://planetarynames.wr.usgs.gov/Feature/3867" },
+  ],
+  oberon: [
+    { id: "oberon", name: "哈姆雷特撞击坑", uv: geographic(-46.1, 44.4), location: "46.1°S / 44.4°E · 暗坑底古老大撞击坑", text: "天卫四最醒目的大撞击坑之一（直径约 206 km），坑底被深暗未知沉积物填平，周围交织明亮辐射纹。", source: "https://planetarynames.wr.usgs.gov/Feature/2341" },
   ],
 };
 

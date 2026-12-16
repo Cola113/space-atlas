@@ -4,12 +4,22 @@ import { equatorialDirection } from './sky-coordinates.js';
 import {
   CONSTELLATIONS,
   NAMED_STARS,
+  MESSIER_OBJECTS,
   DEEP_SKY_PORTALS,
   skyDirectionWorld,
   buildConstellationLineGeometry,
+  buildCelestialGridGeometries,
 } from './sky-constellations-data.js';
 
-export { CONSTELLATIONS, NAMED_STARS, DEEP_SKY_PORTALS, skyDirectionWorld, buildConstellationLineGeometry };
+export {
+  CONSTELLATIONS,
+  NAMED_STARS,
+  MESSIER_OBJECTS,
+  DEEP_SKY_PORTALS,
+  skyDirectionWorld,
+  buildConstellationLineGeometry,
+  buildCelestialGridGeometries,
+};
 
 const LINE_VERTEX = `
   uniform mat3 uSkyRotation;
@@ -22,9 +32,10 @@ const LINE_VERTEX = `
 
 const LINE_FRAGMENT = `
   uniform float uOpacity;
+  uniform vec3 uColor;
   void main() {
     if (uOpacity <= 0.004) discard;
-    gl_FragColor = vec4(0.56, 0.78, 0.98, uOpacity);
+    gl_FragColor = vec4(uColor, uOpacity);
   }
 `;
 
@@ -45,11 +56,11 @@ export function createConstellationOverlay({
   group.visible = false;
 
   const rotation = new THREE.Matrix3();
-  const geometry = buildConstellationLineGeometry();
-  const material = new THREE.ShaderMaterial({
+  const makeLineMaterial = (r, g, b) => new THREE.ShaderMaterial({
     uniforms: {
       uSkyRotation: { value: rotation },
       uOpacity: { value: 0 },
+      uColor: { value: new THREE.Vector3(r, g, b) },
     },
     vertexShader: LINE_VERTEX,
     fragmentShader: LINE_FRAGMENT,
@@ -59,11 +70,30 @@ export function createConstellationOverlay({
     blending: THREE.AdditiveBlending,
     toneMapped: false,
   });
+
+  const geometry = buildConstellationLineGeometry();
+  const material = makeLineMaterial(0.56, 0.78, 0.98);
   const lines = new THREE.LineSegments(geometry, material);
   lines.name = 'IAU Constellation Lines';
   lines.frustumCulled = false;
   lines.renderOrder = -998;
   group.add(lines);
+
+  const { eqGeo, eclGeo } = buildCelestialGridGeometries();
+  const eqMat = makeLineMaterial(0.45, 0.66, 0.90);
+  const eqLines = new THREE.LineSegments(eqGeo, eqMat);
+  eqLines.name = 'J2000 Equatorial Grid';
+  eqLines.frustumCulled = false;
+  eqLines.renderOrder = -999;
+  group.add(eqLines);
+
+  const eclMat = makeLineMaterial(0.96, 0.74, 0.36);
+  const eclLines = new THREE.LineSegments(eclGeo, eclMat);
+  eclLines.name = 'J2000 Ecliptic Circle';
+  eclLines.frustumCulled = false;
+  eclLines.renderOrder = -998;
+  group.add(eclLines);
+
   scene.add(group);
 
   const layer = document.createElement('div');
@@ -154,6 +184,15 @@ export function createConstellationOverlay({
     return { entry, el, eq: equatorialDirection(entry.ra, entry.dec) };
   });
 
+  const messierNodes = MESSIER_OBJECTS.filter((entry) => !entry.portalId).map((entry) => {
+    const el = document.createElement('span');
+    el.className = 'sky-atlas-messier';
+    el.textContent = `${entry.id} ${entry.name}`;
+    el.hidden = true;
+    layer.append(el);
+    return { entry, el, eq: equatorialDirection(entry.ra, entry.dec) };
+  });
+
   const portalNodes = DEEP_SKY_PORTALS.map((entry) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -214,7 +253,9 @@ export function createConstellationOverlay({
     group.visible = true;
     layer.hidden = false;
     rotation.copy(skyRotation);
-    material.uniforms.uOpacity.value = (isSurface ? 0.38 : 0.24) * alpha;
+    material.uniforms.uOpacity.value = (isSurface ? 0.36 : 0.24) * alpha;
+    eqMat.uniforms.uOpacity.value = (isSurface ? 0.14 : 0.08) * alpha;
+    eclMat.uniforms.uOpacity.value = (isSurface ? 0.24 : 0.16) * alpha;
 
     camera.getWorldDirection(camForward);
     camera.getWorldPosition(camPos);
@@ -280,7 +321,7 @@ export function createConstellationOverlay({
     }
 
     // 3. Brightest navigational stars (shown cleanly where space permits)
-    const maxStars = compact ? 6 : 14;
+    const maxStars = compact ? 6 : 16;
     let starsShown = 0;
     for (const node of starNodes) {
       if (starsShown >= maxStars) { node.el.hidden = true; continue; }
@@ -296,7 +337,24 @@ export function createConstellationOverlay({
       }
     }
 
-    return { portalsVisible, constellationsVisible, starsShown };
+    // 4. Classic Messier / NGC deep-sky catalog targets (where space permits)
+    const maxMessier = compact ? 5 : 12;
+    let messierShown = 0;
+    for (const node of messierNodes) {
+      if (messierShown >= maxMessier) { node.el.hidden = true; continue; }
+      const pt = projectInfinity(node.eq);
+      if (pt && canPlace(pt.x, pt.y, compact ? 48 : 58, 12)) {
+        node.el.hidden = false;
+        node.el.style.left = `${pt.x.toFixed(1)}px`;
+        node.el.style.top = `${pt.y.toFixed(1)}px`;
+        node.el.style.opacity = String((0.78 * alpha).toFixed(2));
+        messierShown++;
+      } else {
+        node.el.hidden = true;
+      }
+    }
+
+    return { portalsVisible, constellationsVisible, starsShown, messierShown };
   }
 
   return {
@@ -313,6 +371,10 @@ export function createConstellationOverlay({
       scene.remove(group);
       geometry.dispose();
       material.dispose();
+      eqGeo.dispose();
+      eqMat.dispose();
+      eclGeo.dispose();
+      eclMat.dispose();
       layer.remove();
       card.remove();
     },

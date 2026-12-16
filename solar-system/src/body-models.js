@@ -67,6 +67,29 @@ export function shapeDataUrl(body) {
   return body?.radialShape?.dataUrl || body?.plateMesh?.dataUrl;
 }
 
+function decodeBinaryShape(buffer) {
+  if (buffer.byteLength < 20) throw new Error('Truncated binary shape header');
+  const view = new DataView(buffer);
+  // Magic "SHP1" = 0x31504853 little-endian
+  if (view.getUint32(0, true) !== 0x31504853) throw new Error('Invalid binary shape magic');
+  const kind = view.getUint32(4, true);
+  const lenA = view.getUint32(8, true);
+  const lenB = view.getUint32(12, true);
+  const lenC = view.getUint32(16, true);
+  if (20 + lenA + lenB + lenC > buffer.byteLength) throw new Error('Truncated binary shape payload');
+  let offset = 20;
+  if (kind === 1) {
+    return { radiiU16: new Uint8Array(buffer, offset, lenA) };
+  }
+  const positionsI16 = new Uint8Array(buffer, offset, lenA);
+  offset += lenA;
+  const indicesU16 = new Uint8Array(buffer, offset, lenB);
+  offset += lenB;
+  const out = { positionsI16, indicesU16 };
+  if (lenC > 0) out.uvU16 = new Uint8Array(buffer, offset, lenC);
+  return out;
+}
+
 export async function loadBodyShape(body, priority) {
   const url = shapeDataUrl(body);
   if (!url) return;
@@ -74,7 +97,9 @@ export async function loadBodyShape(body, priority) {
   const data = await shapeQueue.run(url, async (signal, admittedPriority) => {
     const response = await fetch(url, { signal, priority: admittedPriority >= 85 ? 'high' : 'low' });
     if (!response.ok) throw new Error(`Shape HTTP ${response.status}`);
-    const payload = await response.json();
+    const payload = url.endsWith('.bin')
+      ? decodeBinaryShape(await response.arrayBuffer())
+      : await response.json();
     if (body.radialShape ? !payload.radiiU16 : !payload.positionsI16 || !payload.indicesU16 || (body.id === 'arrokoth' && !payload.uvU16))
       throw new Error('Incomplete body shape');
     return payload;

@@ -6,6 +6,7 @@ import { NebulaCamera, type FreeView } from './Camera';
 import { Vector3 } from 'three';
 import { NebulaUI } from './Interface';
 import { LANDMARKS, type LandmarkId } from './Landmarks';
+import { getCatalogStar, type CatalogStarId } from './CatalogStars';
 import { M43, ORION_BAR, TRAPEZIUM, referencePosition, referenceUv } from './Field';
 import { ORION_RULER_SPEC, measureDeepSkySpan } from '../../platform/deep-sky-ruler';
 import { copyObservationLink, observationURL, readObservationShare, type OrionShare } from '../../platform/share-state';
@@ -19,11 +20,14 @@ let raf=0, previous=0, ready=false, disposed=false, contextLost=false;
 let detachNavigation=()=>{},detachSession=()=>{};
 let uiTime=0;
 let landmark:LandmarkId|undefined;
+let selectedStar:CatalogStarId|undefined;
+let moonRefActive=false;
+let catalogStarsActive=false;
 let rulerActive=false;
 let rulerA:[number,number]|null=null;
 let rulerB:[number,number]|null=null;
 const events=new AbortController();
-const state=()=>({version:5,ready,disposed,mode:rig.view?'free':'cruise',cruise:rig.cruising,cruiseTime:rig.time,shot:rig.shot,pose:rig.pose(),view:rig.view,landmark,ruler:rulerActive?{a:rulerA,b:rulerB,span:rulerA&&rulerB?measureDeepSkySpan(ORION_RULER_SPEC,rulerA,rulerB):null}:null,infrared:pipeline.band,split:pipeline.split,aspect:rig.camera.aspect,quality:pipeline.quality,currentQuality:pipeline.current,exposure:pipeline.exposure,stars:pipeline.starBrightness,frames:pipeline.frames,fps:pipeline.adaptive.fps,rendering:pipeline.diagnostics(),errors:pipeline.errors});
+const state=()=>({version:5,ready,disposed,mode:rig.view?'free':'cruise',cruise:rig.cruising,cruiseTime:rig.time,shot:rig.shot,pose:rig.pose(),view:rig.view,landmark,selectedStar,moonRef:moonRefActive,catalogStars:catalogStarsActive,ruler:rulerActive?{a:rulerA,b:rulerB,span:rulerA&&rulerB?measureDeepSkySpan(ORION_RULER_SPEC,rulerA,rulerB):null}:null,infrared:pipeline.band,split:pipeline.split,aspect:rig.camera.aspect,quality:pipeline.quality,currentQuality:pipeline.current,exposure:pipeline.exposure,stars:pipeline.starBrightness,frames:pipeline.frames,fps:pipeline.adaptive.fps,rendering:pipeline.diagnostics(),errors:pipeline.errors});
 function sync(){
  if(!ready)return;
  ui.sync(rig.cruising,rig.shot,pipeline.quality,pipeline.current,pipeline.adaptive.fps);
@@ -37,10 +41,38 @@ function clearLandmark(){
  if(!landmark)return;
  landmark=undefined;ui.closeBrief(false,true);
 }
+function clearStar(){
+ if(!selectedStar)return;
+ selectedStar=undefined;ui.closeStarCard(false,true);
+}
 function focusLandmark(id:LandmarkId,opener?:HTMLElement){
  const entry=LANDMARKS.find(item=>item.id===id);
  if(!entry)return;
+ clearStar();
  landmark=id;rig.focus(entry.view);ui.showBrief(id,opener,Boolean(opener));
+ sync();requestRender();
+}
+function toggleMoonRef(force?:boolean){
+ moonRefActive=force===undefined?!moonRefActive:force;
+ ui.setMoonRef(moonRefActive);
+ ui.project(rig.camera,rig.targetPoint);
+ sync();requestRender();
+}
+function toggleCatalogStars(force?:boolean){
+ catalogStarsActive=force===undefined?!catalogStarsActive:force;
+ if(!catalogStarsActive)selectedStar=undefined;
+ ui.setCatalogStars(catalogStarsActive);
+ ui.project(rig.camera,rig.targetPoint);
+ sync();requestRender();
+}
+function selectStar(id:CatalogStarId,opener?:HTMLElement){
+ const star=getCatalogStar(id);
+ if(!star)return;
+ clearLandmark();
+ if(!catalogStarsActive){catalogStarsActive=true;ui.setCatalogStars(true);}
+ selectedStar=id;
+ rig.focus(star.view);
+ ui.showStarCard(id,opener,Boolean(opener));
  sync();requestRender();
 }
 async function share(){
@@ -140,7 +172,7 @@ function frame(now:number){
  if(disposed||document.hidden||contextLost)return;
  const elapsed=previous?now-previous:1000/60;previous=now;
  if(rig.cruising&&elapsed>0)pipeline.sample(elapsed,now);
- rig.update(Math.min(.07,elapsed/1000));pipeline.render(rig.camera);ui.project(rig.camera);projectRuler();
+ rig.update(Math.min(.07,elapsed/1000));pipeline.render(rig.camera);ui.project(rig.camera,rig.targetPoint);projectRuler();
  if(now-uiTime>450){uiTime=now;sync();}
  if(rig.moving)requestRender();else previous=0;
 }
@@ -186,12 +218,15 @@ async function start(){
  pipeline=new NebulaRenderer(canvas);
  rig=new NebulaCamera();
  ui=new NebulaUI({
-  cruise:()=>{rig.toggleCruise();if(rig.cruising)clearLandmark();previous=0;pipeline.adaptive.exclude(performance.now());sync();requestRender();},capture:()=>{void capture();},
+  cruise:()=>{rig.toggleCruise();if(rig.cruising){clearLandmark();clearStar();}previous=0;pipeline.adaptive.exclude(performance.now());sync();requestRender();},capture:()=>{void capture();},
   band, switchBand:()=>band(pipeline.band>=.5?0:1), toggleSplit:()=>band(pipeline.band,!pipeline.split),
   landmark:focusLandmark,zoom:factor=>{rig.zoom(factor);requestRender();},refresh:requestRender,share:()=>{void share();},
   quality:value=>{pipeline.setQuality(value);previous=0;sync();requestRender();},
   exposure:value=>{pipeline.exposure=value;requestRender();},stars:value=>{pipeline.starBrightness=value;requestRender();},
   toggleRuler,
+  toggleMoonRef,
+  toggleCatalogStars,
+  selectStar,
   clearRuler:()=>{rulerA=null;rulerB=null;syncRulerHud();projectRuler();requestRender();},
   rulerPreset:(preset)=>{
    rulerA=[TRAPEZIUM[0],TRAPEZIUM[1]];
@@ -275,7 +310,7 @@ async function start(){
    if(before>5)rig.zoom(after/before);
   }else if(moved)rig.drag(x-previous.x,y-previous.y);
   pointers.set(event.pointerId,{...previous,x,y,moved});
-  if(moved){clearLandmark();sync();requestRender();}
+  if(moved){clearLandmark();clearStar();sync();requestRender();}
  },{signal});
  for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(event,release,{signal});
  canvas.addEventListener('wheel',event=>{
@@ -286,8 +321,8 @@ async function start(){
  },{signal,passive:false});
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;cancelAnimationFrame(raf);raf=0;ui.notice('图形资源暂时中断，正在恢复');},{signal});
  canvas.addEventListener('webglcontextrestored',()=>location.reload(),{signal});
- (window as unknown as {orionAtlas:unknown}).orionAtlas={snapshot:state,band,focus:focusLandmark,restore:(time:number,playing:boolean,view?:FreeView)=>{rig.restore(time,playing,view);sync();requestRender();},transmission:(from:number[],to:number[])=>pipeline.transmission(new Vector3().fromArray(from),new Vector3().fromArray(to))};
- sync();pipeline.render(rig.camera);ui.project(rig.camera);loader.finish();visibility();
+ (window as unknown as {orionAtlas:unknown}).orionAtlas={snapshot:state,band,focus:focusLandmark,toggleMoonRef,toggleCatalogStars,selectStar,restore:(time:number,playing:boolean,view?:FreeView)=>{rig.restore(time,playing,view);sync();requestRender();},transmission:(from:number[],to:number[])=>pipeline.transmission(new Vector3().fromArray(from),new Vector3().fromArray(to))};
+ sync();pipeline.render(rig.camera);ui.project(rig.camera,rig.targetPoint);loader.finish();visibility();
  if(shared?.warning)ui.notice(shared.warning);
 }
 void start().catch(fail);

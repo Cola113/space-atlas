@@ -1,0 +1,104 @@
+.atlas-shortcuts-dialog {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(82vh, 660px);
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: rgba(8, 12, 20, 0.94);
+  backdrop-filter: blur(22px);
+  color: #edf2fb;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+}
+
+.atlas-shortcuts-dialog::backdrop {
+  background: rgba(2, 5, 10, 0.68);
+  backdrop-filter: blur(4px);
+}
+
+.atlas-shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.atlas-shortcuts-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.atlas-shortcuts-close {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #b7c4d9;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.atlas-shortcuts-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.atlas-shortcuts-body {
+  padding: 16px 20px 22px;
+  overflow-y: auto;
+  max-height: calc(min(82vh, 660px) - 72px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.atlas-shortcuts-group h3 {
+  margin: 0 0 8px;
+  font: 600 11px/1.2 var(--font-mono, monospace);
+  letter-spacing: 0.1em;
+  color: #88aedc;
+  text-transform: uppercase;
+}
+
+.atlas-shortcuts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.atlas-shortcuts-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12.5px;
+  color: #d6e0f0;
+}
+
+.atlas-shortcuts-list kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  font: 600 11px/1.2 var(--font-mono, monospace);
+  color: #fff;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .atlas-shortcuts-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

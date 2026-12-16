@@ -1,4 +1,4 @@
-import { createElement, Orbit, Aperture, Sparkles, LoaderPinwheel, ChevronDown, Check } from 'lucide';
+import { createElement, Orbit, Aperture, Sparkles, LoaderPinwheel, Layers, ChevronDown, Check } from 'lucide';
 import { scenes, sceneById } from './scenes.js';
 import './tokens.css';
 import './style.css';
@@ -31,7 +31,7 @@ export function mountNavigation(id: string) {
     link.href = item.path;
     link.dataset.sceneLink = item.id;
     link.innerHTML = `<span class="space-atlas-destination-icon" aria-hidden="true"></span><span>${item.name}<small>${item.english}</small></span>`;
-    link.querySelector('.space-atlas-destination-icon')!.append(createElement(item.icon === 'aperture' ? Aperture : item.icon === 'sparkles' ? Sparkles : item.icon === 'spiral' ? LoaderPinwheel : Orbit));
+    link.querySelector('.space-atlas-destination-icon')!.append(createElement(item.icon === 'aperture' ? Aperture : item.icon === 'sparkles' ? Sparkles : item.icon === 'spiral' ? LoaderPinwheel : item.icon === 'layers' ? Layers : Orbit));
     if (item.id === id) { link.setAttribute('aria-current', 'page'); link.append(createElement(Check)); }
     menu.append(link);
   }
@@ -66,4 +66,11 @@ export function mountNavigation(id: string) {
     location.assign(link.href);
   }, options);
   return () => { events.abort(); menu.remove(); host.replaceChildren(); };
+}
+
+// Register the version-aware PWA Service Worker gently in production builds only (never blocks Vite HMR).
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  }, { once: true });
 }

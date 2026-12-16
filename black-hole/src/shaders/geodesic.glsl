@@ -1,4 +1,3 @@
-uniform mat3 uCameraBasis;
 uniform float uAspect;
 uniform float uTanHalfFov;
 uniform int uSteps;
@@ -9,6 +8,7 @@ uniform vec2 uPixelNdc;
 uniform int uProbeCount;
 uniform vec4 uProbe[24];
 uniform vec4 uScout;
+uniform vec2 uProbeRedshift;
 
 
 struct RayResult {
@@ -21,13 +21,19 @@ struct RayResult {
   float angle;
   float critical;
   float captured;
+  float obsEnergy;
   int crossings;
 };
+
+vec3 probeRedshiftTint(float z1) {
+  float g = 1. / max(1., z1);
+  return vec3(min(1., pow(g, .85) * (1. + .55 * (1. - g))), min(1., pow(g, 1.85)), min(1., pow(g, 3.1)));
+}
 
 /*__SCOUT_FINISH__*/
 /*__SCOUT_RAY__*/
 
-RayResult emptyRay() { return RayResult(vec3(0), vec3(0), vec3(0), 1., 0., 0., 0., 0., 0., 0); }
+RayResult emptyRay() { return RayResult(vec3(0), vec3(0), vec3(0), 1., 0., 0., 0., 0., 0., 1., 0); }
 
 RayResult captureRay(RayResult hit) {
   if (hit.structure < .5) hit.structure = 1.;
@@ -56,16 +62,66 @@ float probeGlow(vec2 point) {
   return beacon + trail;
 }
 
-void equator(inout RayResult hit, float r, float phi, float normal, float energy, float lambda, float travelTime) {
+void integrateThickSegment(inout RayResult hit, vec3 p0, vec3 p1, float energy, float lambda, float boost) {
+  float r0 = length(p0.xz), r1 = length(p1.xz);
+  if (min(r0, r1) > 16.2 || max(r0, r1) < uIsco * .95) return;
+  if (min(abs(p0.y), abs(p1.y)) > 5.0 && p0.y * p1.y > 0.) return;
+  float segLen = length(p1 - p0);
+  if (segLen < 1e-4) return;
+  int sub = segLen > .38 ? 3 : 2;
+  float ds = segLen / float(sub);
+  for (int k = 0; k < sub; k++) {
+    vec3 pt = mix(p0, p1, (float(k) + .5) / float(sub));
+    float rCyl = length(pt.xz);
+    vec4 s = thickDiskSample(rCyl, pt.y, atan(pt.z, pt.x), ds, energy, lambda, boost);
+    if (s.a > .0004) {
+      if (hit.structure < .5 && s.a > .05) {
+        hit.structure = hit.crossings == 0 ? 2. : 3.;
+        hit.radius = rCyl;
+        hit.angle = atan(pt.z, pt.x);
+      }
+      hit.diskLight += hit.transmittance * s.rgb;
+      hit.transmittance *= 1. - s.a;
+      if (hit.transmittance < .015) break;
+    }
+  }
+}
+
+void equator(inout RayResult hit, float r, float phi, float normal, float energy, float lambda, float travelTime, float boost) {
   int order=hit.crossings;
   hit.crossings++;
   if (r < uRadii.x || r > 16. || uPick == 2) return;
-  vec4 disk = diskEmission(r, phi, normal, energy, lambda, travelTime);
+  if (uDiskThick > .5 && uPick == 0) {
+    if (uProbeCount > 0) {
+      vec2 point = r * vec2(cos(phi), sin(phi));
+      vec3 beaconColor = uProbeRedshift.x > .5 ? probeRedshiftTint(uProbeRedshift.y) * vec3(1.15, .82, .95) : vec3(.015,.62,1.);
+      vec3 glow = beaconColor * probeGlow(point);
+      hit.probeLight += hit.transmittance * glow;
+    }
+    if (uSector.x > 0. && r >= uIsco && r < 16.) {
+      vec2 d = vec2((r - uSector.x) / (.16 + .041 * r), sin(.5 * (phi - uSector.y)) / .095);
+      float spot = exp(-dot(d, d));
+      if (spot > .02) {
+        float echoBoost = 1.;
+        if (uEcho.x > .5) {
+          float wave = fract((uEcho.y - travelTime) / 14.);
+          float flash = exp(-18. * wave * wave) + exp(-18. * (1. - wave) * (1. - wave));
+          echoBoost = .42 + 1.45 * flash;
+        }
+        float sm = smoothstep(.02, .66, spot);
+        vec3 mark = uObsMode > .5 ? vec3(.55 * echoBoost, 0., 0.) : vec3(.006, 1., .95) * .95 * echoBoost;
+        hit.diskLight += hit.transmittance * mark * sm * .65;
+      }
+    }
+    return;
+  }
+  vec4 disk = diskEmission(r, phi, normal, energy, lambda, travelTime, boost);
   // Trail and beacon are equatorial emitters. The same bent ray tests
   // their intersection and all foreground extinction/capture in depth order.
   if (uPick == 0 && uProbeCount > 0) {
     vec2 point = r * vec2(cos(phi), sin(phi));
-    vec3 glow = vec3(.015,.62,1.) * probeGlow(point);
+    vec3 beaconColor = uProbeRedshift.x > .5 ? probeRedshiftTint(uProbeRedshift.y) * vec3(1.15, .82, .95) : vec3(.015,.62,1.);
+    vec3 glow = beaconColor * probeGlow(point);
     hit.probeLight += hit.transmittance * (1. - disk.a * .53) * glow;
   }
   if (disk.a <= .001) return;
@@ -87,9 +143,10 @@ vec2 schStep(vec2 uv, float h) {
 
 // Spherical symmetry gives a faster orbit-plane integrator in public Rs units.
 // The local static tetrad is the zero-spin limit of the Kerr ZAMO tetrad.
-RayResult traceSchwarzschild(vec3 ray) {
+RayResult traceSchwarzschild(vec3 ray, float boost) {
   RayResult result=emptyRay();
-  float r0=length(uEye), energy=sqrt(1.-1./r0);
+  float r0=length(uEye), energy=sqrt(max(1e-6, 1.-1./r0));
+  result.obsEnergy=energy;
   vec3 er=uEye/r0;
   float cosine=clamp(dot(ray,er),-1.,1.);
   vec3 tangent=ray-cosine*er;
@@ -120,14 +177,21 @@ RayResult traceSchwarzschild(vec3 ray) {
       float uMid=clamp(.5*(prev.x+state.x),.002,.99);
       travel+=h/(max(impact,.05)*uMid*uMid*(1.-uMid));
     }
+    vec4 ship = vec4(0.);
+    vec3 s0 = vec3(0.), s1 = vec3(0.);
+    bool needSeg = (uDiskThick > .5 && uPick == 0) || scoutBand(prev.x,state.x);
+    if (needSeg) {
+      s0 = (er*cos(phi-h)+et*sin(phi-h))/max(prev.x,1.e-6);
+      s1 = (er*cos(phi)+et*sin(phi))/max(state.x,1.e-6);
+      if (scoutBand(prev.x,state.x)) ship = intersectScout(s0,s1);
+    }
+    if (uDiskThick > .5 && uPick == 0 && result.transmittance > .015) {
+      integrateThickSegment(result, s0, ship.w > 0. ? mix(s0, s1, ship.w) : s1, energy, lambda, boost);
+    }
     // The Schwarzschild step already stops at the equatorial crossing,
     // so any nearer solid surface precedes the next disk interaction.
-    if (scoutBand(prev.x,state.x)) {
-      vec3 s0 = (er*cos(phi-h)+et*sin(phi-h))/max(prev.x,1.e-6);
-      vec3 s1 = (er*cos(phi)+et*sin(phi))/max(state.x,1.e-6);
-      vec4 ship = intersectScout(s0,s1);
-      if(ship.w>0.) {shadeScout(result,ship);return result;}
-    }
+    if (ship.w > 0.) {shadeScout(result,ship);return result;}
+    if (result.transmittance < .015) return result;
     if(state.x>=1.)return captureRay(result);
     if(state.x<=0.){
       float p=phi-h+h*prev.x/max(prev.x-state.x,.00000001);
@@ -138,12 +202,12 @@ RayResult traceSchwarzschild(vec3 ray) {
       float r=1./state.x;
       vec3 p=er*cos(nextCross)+et*sin(nextCross);
       float normal=abs((-er*sin(phi)+et*cos(phi)).y)*impact*sqrt(max(0.,1.-1./r))/r;
-      equator(result,r,atan(p.z,p.x),normal,energy,lambda,travel);
+      equator(result,r,atan(p.z,p.x),normal,energy,lambda,travel,boost);
       if(result.transmittance<.015)return result;
       nextCross+=3.14159265359;
-    } else if (grazing && !slabSampled && state.x>1./12. && state.x<1./uIsco) {
+    } else if (grazing && !slabSampled && uDiskThick < .5 && state.x>1./12. && state.x<1./uIsco) {
       vec3 p=er*cos(phi)+et*sin(phi);
-      equator(result,1./state.x,atan(p.z,p.x),.04,energy,lambda,travel);
+      equator(result,1./state.x,atan(p.z,p.x),.04,energy,lambda,travel,boost);
       slabSampled=true;
     }
     if(phi>15.7)break;
@@ -193,7 +257,7 @@ vec3 kerrPoint(vec4 p,float angle) {
   return .5*vec3(c*p.y-s*p.w,p.z,s*p.y+c*p.w)/max(p.x,1.e-6);
 }
 
-RayResult traceKerr(vec3 direction, bool refineEdge) {
+RayResult traceKerr(vec3 direction, bool refineEdge, float boost) {
   RayResult result=emptyRay();
   float r=2.*length(uEye), r2=r*r, a2=uSpin*uSpin;
   vec3 er=normalize(uEye);
@@ -201,11 +265,13 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
   float phi=atan(er.z,er.x);
   vec3 ephi=vec3(-sin(phi),0.,cos(phi));
   vec3 etheta=vec3(mu*cos(phi),-sinTheta,mu*sin(phi));
-  float sigma=r2+a2*mu*mu, delta=r2-2.*r+a2;
+  float sigma=r2+a2*mu*mu, delta=max(1e-6,r2-2.*r+a2);
   float A=(r2+a2)*(r2+a2)-a2*delta*sinTheta*sinTheta;
   float lapse=sqrt(sigma*delta/A), omega=2.*uSpin*r/A;
   float L=-dot(direction,ephi)*sqrt(A/sigma)*sinTheta;
   float energy=lapse+omega*L;
+  if(energy<=1e-4) return captureRay(result);
+  result.obsEnergy=energy;
   float lambda=L/energy, pTheta=-dot(direction,etheta)*sqrt(sigma)/energy;
   float eta=pTheta*pTheta+mu*mu*(lambda*lambda/(sinTheta*sinTheta)-a2);
   KerrRay ray=KerrRay(energy,lambda,eta,eta+(lambda-uSpin)*(lambda-uSpin));
@@ -240,10 +306,18 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
       dTravel=.5*dtM*h;
     }
     vec4 ship=vec4(0.);
-    if(scoutBand(2.*before.x,2.*p.x)) {
-      ship=intersectScout(kerrPoint(before,drag),kerrPoint(p,drag+dDrag));
-      if(ship.w>0. && before.z*p.z>=0.) {shadeScout(result,ship);return result;}
+    vec3 k0=vec3(0.), k1=vec3(0.);
+    bool needSeg=(uDiskThick>.5 && uPick==0) || scoutBand(2.*before.x,2.*p.x);
+    if(needSeg) {
+      k0=kerrPoint(before,drag);
+      k1=kerrPoint(p,drag+dDrag);
+      if(scoutBand(2.*before.x,2.*p.x)) ship=intersectScout(k0,k1);
     }
+    if(uDiskThick>.5 && uPick==0 && result.transmittance>.015) {
+      integrateThickSegment(result, k0, ship.w>0. ? mix(k0,k1,ship.w) : k1, energy, lambda, boost);
+    }
+    if(ship.w>0. && before.z*p.z>=0.) {shadeScout(result,ship);return result;}
+    if(result.transmittance<.015) return result;
     if(p.x>=xHorizon-.0004) return captureRay(result);
     if(p.x<=0.){
       float t=before.x/max(.000001,before.x-p.x);
@@ -262,12 +336,12 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
       if(ship.w>0. && ship.w<=t) {shadeScout(result,ship);return result;}
       float rHit=.5/hit.x;
       float normal=abs(mix(startVelocity.z,v.z,t))*energy/(2.*rHit);
-      equator(result,rHit,atan(hit.w,hit.y)+drag+t*dDrag,normal,energy,lambda,travel+t*dTravel);
+      equator(result,rHit,atan(hit.w,hit.y)+drag+t*dDrag,normal,energy,lambda,travel+t*dTravel,boost);
       if(ship.w>0.) {shadeScout(result,ship);return result;}
       if(result.transmittance<.015)return result;
-    } else if(grazing && !slabSampled && abs(p.z)<.035 && abs(v.z*p.x*energy)<.07 &&
+    } else if(grazing && !slabSampled && uDiskThick<.5 && abs(p.z)<.035 && abs(v.z*p.x*energy)<.07 &&
         p.x>1./24. && p.x<.5/uIsco) {
-      equator(result,.5/p.x,atan(p.w,p.y)+drag+dDrag,.04,energy,lambda,travel+dTravel);
+      equator(result,.5/p.x,atan(p.w,p.y)+drag+dDrag,.04,energy,lambda,travel+dTravel,boost);
       slabSampled=true;
     }
     drag+=dDrag;
@@ -276,10 +350,10 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
   return captureRay(result);
 }
 
-RayResult traceRay(vec3 ray, bool refineEdge) {
+RayResult traceRay(vec3 ray, bool refineEdge, float boost) {
 #if KERR_RAY
-  return traceKerr(ray,refineEdge);
+  return traceKerr(ray,refineEdge,boost);
 #else
-  return traceSchwarzschild(ray);
+  return traceSchwarzschild(ray,boost);
 #endif
 }

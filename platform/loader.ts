@@ -1,6 +1,6 @@
 import './loader.css';
 
-export type LoaderTheme = 'solar-system' | 'black-hole' | 'orion-nebula' | 'whirlpool-galaxy' | 'surface';
+export type LoaderTheme = 'solar-system' | 'black-hole' | 'orion-nebula' | 'whirlpool-galaxy' | 'pillars-of-creation' | 'surface';
 
 export interface LoaderFact {
   tag: string;
@@ -154,6 +154,12 @@ function buildFacts(theme: LoaderTheme): LoaderFact[] {
       { tag: 'HUBBLE · 02', text: '选择「尘埃对照」，可以比较同一片天区的可见光影像和减去大部分星光的近红外图。', vignette: 'light-beam' },
     ];
   }
+  if (theme === 'pillars-of-creation') {
+    return [
+      { tag: 'M16 · 创生之柱', text: '哈勃可见光勾勒出致密冷尘柱的剪影，而韦布近红外穿透尘幕揭示出数百颗新生恒星与红宝石色原恒星喷流。', vignette: 'orion-birth' },
+      { tag: 'TRAPPIST-1 · 系外行星', text: '距地球仅 40.7 光年的超冷红矮星周围挤着七颗地球尺度岩质行星，站在 TRAPPIST-1e 上抬头，邻近行星比地球满月还大。', vignette: 'light-beam' },
+    ];
+  }
   return [
     earthSeasonDispatch(now),
     { tag: 'LIGHT TIME · 太阳系尺度', text: '太阳光以每秒 30 万公里飞驰，抵达地球需约 8 分 20 秒，抵达冥王星则要超过 5 个小时。', vignette: 'light-beam' },
@@ -252,6 +258,17 @@ export function heroEmblemMarkup(theme: LoaderTheme): string {
       </g>
       <circle cx="80" cy="80" r="5" fill="#fff1d3"/>
       <circle cx="129" cy="48" r="4" fill="#ffba91"/>
+    </svg>`;
+  }
+
+  if (theme === 'pillars-of-creation') {
+    return `<svg viewBox="0 0 160 160" aria-hidden="true">
+      ${outer}
+      <path d="M46 122 C44 92 50 64 58 46 C64 58 67 82 68 122 Z" fill="rgba(222,164,96,0.34)" stroke="#f2c482" stroke-width="1.3"/>
+      <path d="M74 122 C76 92 84 62 96 42 C102 56 102 84 96 122 Z" fill="rgba(252,96,64,0.28)" stroke="#ffae7a" stroke-width="1.3"/>
+      <path d="M104 122 C106 98 112 78 120 66 C122 82 120 102 118 122 Z" fill="rgba(122,190,235,0.26)" stroke="#9ed3f5" stroke-width="1.2"/>
+      <circle cx="95" cy="46" r="2.6" fill="#fc3d21"/>
+      <circle cx="72" cy="64" r="2.2" fill="#ffffff"/>
     </svg>`;
   }
 

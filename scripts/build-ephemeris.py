@@ -28,8 +28,8 @@ CACHE = ROOT / 'data' / 'jpl'
 DEST = ROOT / 'public' / 'ephemeris'
 BASE = 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/'
 SOURCES = {
-    'saturn': ('sat441.bsp', {601, 602, 603, 606, 607, 608, 699}),
-    'uranus': ('ura184_part-3.bsp', {702, 705, 799}),
+    'saturn': ('sat441.bsp', {601, 602, 603, 604, 605, 606, 607, 608, 699}),
+    'uranus': ('ura184_part-3.bsp', {701, 702, 703, 704, 705, 799}),
     'neptune': ('nep098_part-1.bsp', {801, 899}),
     'pluto': ('plu060.bsp', {9, 10, 901, 999}),
     'phobos': ('mar099.bsp', {401, 402, 499}),

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05070b">
+  <meta name="description" content="创生之柱 M16（哈勃 WFC3 可见光与韦布 JWST 近红外/中红外精准配准对照 + 三维尘柱穿行）及 TRAPPIST-1 七行星系外行星观测站。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="星际图鉴 · 创生之柱与 TRAPPIST-1">
+  <meta property="og:image" content="/shared/og-card.png">
+  <title>星际图鉴 · 创生之柱 &amp; TRAPPIST-1</title>
+  <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">
+  <link rel="apple-touch-icon" href="/shared/icon-192.png">
+  <link rel="manifest" href="/shared/manifest.webmanifest">
+  <link rel="preload" as="image" href="/pillars-of-creation/preview-vis.webp">
+  <link rel="preload" as="image" href="/pillars-of-creation/preview-nircam.webp">
+</head>
+<body>
+<main id="app">
+  <canvas id="pillars-canvas" tabindex="0" aria-label="创生之柱双波段观测画布，拖动平移、滚轮缩放、左右拉帘对比哈勃与韦布影像"></canvas>
+  <canvas id="pillars-3d-canvas" tabindex="0" hidden aria-label="创生之柱三维尘柱视差穿行视图，拖动环绕"></canvas>
+  <canvas id="trappist-canvas" tabindex="0" hidden aria-label="TRAPPIST-1 七行星共振系统观测视图，点击行星查看参数"></canvas>
+
+  <header class="topbar">
+    <div id="scene-navigation"></div>
+    <div class="mode-switch" role="tablist" aria-label="深空观测目的地">
+      <button type="button" id="mode-pillars" role="tab" aria-selected="true" class="mode-tab">创生之柱 M16</button>
+      <button type="button" id="mode-trappist" role="tab" aria-selected="false" class="mode-tab">TRAPPIST-1</button>
+    </div>
+    <div class="top-actions">
+      <button type="button" id="btn-ruler" class="icon-btn" aria-pressed="false" title="M16 天体测距标尺 (M)"><i data-icon="ruler"></i><span>测距</span></button>
+      <button type="button" id="btn-moon" class="icon-btn" aria-pressed="false" title="满月视场参照 (L)"><i data-icon="moon"></i><span>满月</span></button>
+      <button type="button" id="btn-share" class="icon-btn" title="复制观测链接"><i data-icon="share"></i><span>分享</span></button>
+      <button type="button" id="btn-info" class="icon-btn" aria-haspopup="dialog" title="影像来源与科学说明"><i data-icon="info"></i><span>资料</span></button>
+    </div>
+  </header>
+
+  <section id="scene-caption" class="scene-caption">
+    <span class="kicker" id="caption-kicker">M16 / NGC 6611 · EAGLE NEBULA</span>
+    <h1 id="caption-title">创生之柱</h1>
+    <p id="caption-sub">哈勃 WFC3 可见光 × 韦布 JWST 近红外精准配准（RMS 0.49 px）</p>
+  </section>
+
+  <!-- M16 interactive split curtain handle -->
+  <div id="split-handle" class="split-handle" role="slider" tabindex="0" aria-label="哈勃与韦布分屏拉帘位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+    <span class="split-tag split-tag-left">哈勃 · 可见光</span>
+    <span class="split-knob" aria-hidden="true"><i data-icon="drag"></i></span>
+    <span class="split-tag split-tag-right">韦布 · 近红外</span>
+  </div>
+
+  <!-- M16 Landmark pins -->
+  <div id="pillars-pins" aria-label="创生之柱地标"></div>
+
+  <!-- M16 Landmark Brief Card -->
+  <aside id="landmark-brief" class="floating-card" role="region" aria-labelledby="brief-title" hidden>
+    <div class="card-head">
+      <div><span class="kicker">M16 / 天文地标</span><h2 id="brief-title"></h2></div>
+      <button type="button" id="brief-close" class="icon-btn square" aria-label="关闭地标简介"><i data-icon="close"></i></button>
+    </div>
+    <p id="brief-text"></p>
+    <p id="brief-band" class="card-meta"></p>
+  </aside>
+
+  <!-- M16 Ruler HUD -->
+  <aside id="ruler-hud" class="floating-card" role="region" aria-label="创生之柱天体测距标尺" hidden>
+    <div class="card-head">
+      <div><span class="kicker">M16 / 天体标尺</span><h2>角距与光年测量</h2></div>
+      <button type="button" id="ruler-close" class="icon-btn square" aria-label="关闭标尺"><i data-icon="close"></i></button>
+    </div>
+    <strong id="ruler-readout" class="mono-readout">在星云上轻点两点测量</strong>
+    <p id="ruler-detail"></p>
+    <div class="pill-row">
+      <button type="button" data-ruler-preset="pillar2">中柱高度</button>
+      <button type="button" data-ruler-preset="span">主柱 ↔ 中柱</button>
+      <button type="button" id="ruler-clear">重选</button>
+    </div>
+    <small id="ruler-note" class="card-note"></small>
+  </aside>
+
+  <!-- M16 Full Moon Scale HUD -->
+  <aside id="moon-hud" class="floating-card" role="region" aria-label="满月视场参照" hidden>
+    <div class="card-head">
+      <div><span class="kicker">M16 / 满月视场参照</span><h2>满月 31.1′ vs M16 2.28′</h2></div>
+      <button type="button" id="moon-close" class="icon-btn square" aria-label="关闭满月参照"><i data-icon="close"></i></button>
+    </div>
+    <div class="moon-mini-row">
+      <svg class="moon-mini-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="28" fill="rgba(218,230,246,0.12)" stroke="rgba(226,236,248,0.82)" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <rect x="29.9" y="29.9" width="4.2" height="4.2" fill="rgba(252,61,33,0.45)" stroke="#fc3d21" stroke-width="1.1"/>
+      </svg>
+      <div>
+        <strong class="mono-readout">满月直径 ≈ 13.6 × 创生之柱配准画幅</strong>
+        <p>我们看到的整幅 4.3 光年创生之柱，在地球夜空中只占满月直径的约 1/14（小红框大小）。</p>
+      </div>
+    </div>
+    <small id="moon-live" class="card-note"></small>
+  </aside>
+
+  <!-- TRAPPIST-1 Planet Telemetry Card -->
+  <aside id="trappist-card" class="floating-card trappist-card" role="region" aria-labelledby="tp-title" hidden>
+    <div class="card-head">
+      <div>
+        <span class="kicker" id="tp-zone">保守宜居带</span>
+        <h2 id="tp-title">TRAPPIST-1e</h2>
+      </div>
+      <button type="button" id="tp-play" class="icon-btn" aria-pressed="false" title="暂停/恢复共振公转"><i data-icon="pause"></i><span>暂停</span></button>
+    </div>
+    <div id="tp-planet-pills" class="tp-pills" role="group" aria-label="选择 TRAPPIST-1 行星"></div>
+    <dl class="tp-facts">
+      <div><dt>公转周期</dt><dd id="tp-period">6.10 天</dd></div>
+      <div><dt>半长轴</dt><dd id="tp-sma">0.0293 AU</dd></div>
+      <div><dt>半径 / 地球</dt><dd id="tp-radius">0.92 R⊕</dd></div>
+      <div><dt>质量 / 地球</dt><dd id="tp-mass">0.69 M⊕</dd></div>
+      <div><dt>接收辐照</dt><dd id="tp-insol">0.65 S⊕</dd></div>
+      <div><dt>平衡温度</dt><dd id="tp-temp">251 K</dd></div>
+    </dl>
+    <p id="tp-summary"></p>
+    <small class="card-note">参数来源：Agol 等 (2021) PSJ 2, 1 · NASA 系外行星档案。轨道相位、尺寸对照背景与 1e 地表天空为数据驱动示意重建。</small>
+  </aside>
+
+  <!-- Bottom Control Dock -->
+  <nav id="pillars-dock" class="dock" aria-label="创生之柱观测控制">
+    <div class="dock-seg" role="group" aria-label="显示模式">
+      <button type="button" data-pillars-view="compare" aria-pressed="true">拉帘对照</button>
+      <button type="button" data-pillars-view="blend" aria-pressed="false">波段融合</button>
+      <button type="button" data-pillars-view="3d" aria-pressed="false">三维尘柱</button>
+      <button type="button" data-pillars-view="miri" aria-pressed="false">韦布 MIRI</button>
+    </div>
+    <label id="blend-control" class="blend-slider" hidden>
+      <span>哈勃</span>
+      <input id="blend-range" type="range" min="0" max="100" value="55" aria-label="韦布近红外权重">
+      <span>韦布</span>
+    </label>
+    <div id="pillars-zoom-group" class="dock-seg">
+      <button type="button" id="btn-zoom-out" aria-label="缩小"><i data-icon="minus"></i></button>
+      <output id="zoom-readout">1.0×</output>
+      <button type="button" id="btn-zoom-in" aria-label="放大"><i data-icon="plus"></i></button>
+      <button type="button" id="btn-reset" aria-label="复位全景"><i data-icon="reset"></i></button>
+      <button type="button" id="btn-pins" aria-pressed="true" aria-label="显示地标">标注</button>
+    </div>
+  </nav>
+
+  <nav id="trappist-dock" class="dock" aria-label="TRAPPIST-1 观测视图" hidden>
+    <div class="dock-seg" role="group" aria-label="TRAPPIST-1 视图切换">
+      <button type="button" data-trappist-view="orbit" aria-pressed="true">共振轨道</button>
+      <button type="button" data-trappist-view="size" aria-pressed="false">行星尺寸</button>
+      <button type="button" data-trappist-view="sky" aria-pressed="false">1e 地表天空</button>
+    </div>
+  </nav>
+
+  <p id="credit-line" class="credit-line">
+    <a href="https://esahubble.org/images/heic1501a/" target="_blank" rel="noreferrer">Hubble: NASA, ESA/Hubble &amp; Hubble Heritage Team</a>
+    <span>·</span>
+    <a href="https://esawebb.org/images/weic2216b/" target="_blank" rel="noreferrer">JWST: NASA, ESA, CSA, STScI</a>
+    <span>· CC BY 4.0</span>
+  </p>
+
+  <dialog id="info-dialog" aria-labelledby="info-title">
+    <button type="button" id="info-close" class="icon-btn square dialog-close" aria-label="关闭资料"><i data-icon="close"></i></button>
+    <div class="dialog-body">
+      <span class="kicker">M16 / TRAPPIST-1 · 数据与来源</span>
+      <h2 id="info-title">创生之柱与系外行星观测站</h2>
+      <p><strong>创生之柱（M16 / 鹰状星云）</strong>位于巨蛇座方向约 6,500 光年处。本站将 ESA/Hubble WFC3 可见光（heic1501a）与 ESA/Webb JWST NIRCam 近红外（weic2216b）通过 19 颗真实共视恒星质心刚性配准至同一 2048×2048 网格（RMS 仅 0.488 px），并附带独立的 JWST MIRI 中红外（7.7–15 μm，weic2218a）对照视图。</p>
+      <p><strong>三维尘柱视图边界说明</strong>：三维深度浮雕依据可见光消光与近红外穿透对比度生成体积视差重建，用于直观理解柱体立体结构，并非实测三维断层扫描。</p>
+      <p><strong>TRAPPIST-1 系统</strong>位于宝瓶座方向 40.66 光年处，由一颗仅略大于木星的 M8V 超冷红矮星和 7 颗紧密共振的地球尺度岩质行星组成。轨道半长轴、周期、半径与质量直接采用 Agol 等 (2021) PSJ 2, 1 公布值；TRAPPIST-1e 地表海岸与红霞天空为基于真实视直径的艺术模拟。</p>
+      <div class="dialog-links">
+        <a href="https://esahubble.org/images/heic1501a/" target="_blank" rel="noreferrer">ESA/Hubble heic1501a ↗</a>
+        <a href="https://esawebb.org/images/weic2216b/" target="_blank" rel="noreferrer">ESA/Webb NIRCam weic2216b ↗</a>
+        <a href="https://esawebb.org/images/weic2218a/" target="_blank" rel="noreferrer">ESA/Webb MIRI weic2218a ↗</a>
+        <a href="/pillars-of-creation/source.json" target="_blank" rel="noreferrer">本地配准与校验清单 ↗</a>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <div id="loading" class="atlas-loader" role="status">正在建立创生之柱观测场</div>
+  <div id="fatal" role="alert" hidden>影像资源加载失败，请刷新重试。</div>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

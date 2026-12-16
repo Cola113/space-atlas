@@ -2,12 +2,16 @@ import * as THREE from 'three';
 
 const decodedRadialGrids = new WeakMap();
 
+function toBytes(raw) {
+  return raw instanceof Uint8Array ? raw : Uint8Array.from(atob(raw), ch => ch.charCodeAt(0));
+}
+
 function radialGridValues(radialShape) {
   let values = decodedRadialGrids.get(radialShape);
   if (values) return values;
-  const bytes = Uint8Array.from(atob(radialShape.radiiU16), ch => ch.charCodeAt(0));
-  const view = new DataView(bytes.buffer);
-  const count = bytes.length / 2;
+  const bytes = toBytes(radialShape.radiiU16);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const count = bytes.byteLength / 2;
   values = new Float32Array(count);
   for (let i = 0; i < count; i++) values[i] = view.getUint16(i * 2, true) / 65535;
   decodedRadialGrids.set(radialShape, values);
@@ -112,12 +116,12 @@ export function shapeSurfaceNormal(body, point) {
 export function createBodyGeometry(body, sphere) {
   if (body.plateMesh) {
     const { positionsI16, indicesU16 } = body.plateMesh;
-    const coordinates = Uint8Array.from(atob(positionsI16), character => character.charCodeAt(0));
-    const faces = Uint8Array.from(atob(indicesU16), character => character.charCodeAt(0));
-    const positionView = new DataView(coordinates.buffer);
-    const indexView = new DataView(faces.buffer);
-    const positions = Float32Array.from({length:coordinates.length / 2}, (_, i) => positionView.getInt16(i * 2, true) / 32767);
-    const indices = Uint16Array.from({length:faces.length / 2}, (_, i) => indexView.getUint16(i * 2, true));
+    const coordinates = toBytes(positionsI16);
+    const faces = toBytes(indicesU16);
+    const positionView = new DataView(coordinates.buffer, coordinates.byteOffset, coordinates.byteLength);
+    const indexView = new DataView(faces.buffer, faces.byteOffset, faces.byteLength);
+    const positions = Float32Array.from({length:coordinates.byteLength / 2}, (_, i) => positionView.getInt16(i * 2, true) / 32767);
+    const indices = Uint16Array.from({length:faces.byteLength / 2}, (_, i) => indexView.getUint16(i * 2, true));
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
@@ -125,8 +129,8 @@ export function createBodyGeometry(body, sphere) {
     geometry.computeVertexNormals();
     if (body.plateMesh.uvU16) {
       // The two polar projections have separate UV islands, one per lobe.
-      const bytes = Uint8Array.from(atob(body.plateMesh.uvU16), c => c.charCodeAt(0));
-      const view = new DataView(bytes.buffer);
+      const bytes = toBytes(body.plateMesh.uvU16);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       const uv = geometry.attributes.uv.array;
       for (let i = 0; i < uv.length; i++) uv[i] = view.getUint16(2 * i, true) / 65535;
     } else if (body.id === 'eros') {

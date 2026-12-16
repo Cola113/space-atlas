@@ -1470,7 +1470,82 @@
       "sha256": "aac93441614f8ec819884c961bb48e3f344ddbe51206d26f56d3e241a6b0e712",
       "bytes": 1700582,
       "processing": "Fresh 5440x3060 4K 16:9 Nano Banana 3 panorama (pure text-to-image 4K artistic reconstruction (zero GPT reference)), horizon-aligned DP minimum-cost wavy-seam wrapped, per-column 4-row vacuum skyline traced (alt med +3.4 deg, max +4.5 deg), color-bled anti-aliased alpha edge, nadir smoothed, Lanczos downsampled to 4096x2048 RGBA WebP (zero upscaling; sourceNative2to1: false)."
+    },
+    {
+      "id": "ariel",
+      "generatedOn": "2026-12-16",
+      "provider": "RouteK",
+      "model": "gemini-nano-banana-3",
+      "requestedSize": "4K",
+      "requestedAspectRatio": "16:9",
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "sourceNative2to1": false,
+      "aiUpscaled": false,
+      "mode": "text-to-image (pure text prompt, zero AI reference)",
+      "file": "/surface/ariel.webp",
+      "previewFile": "/surface/ariel-preview.webp",
+      "sha256": "2ffb1c210c12ebfcbf8387ca6dec7380ebd9e4c3c138da0d4f2747281d614325",
+      "bytes": 1310288,
+      "peakHorizonDeg": 14.5,
+      "processing": "5440x3060 NB3 raw -> edge horizon alignment -> top-row terrain RGB sky extension -> DP wavy two-band seam wrap -> per-column vacuum skyline alpha (thresh=10) -> Lanczos downsample to 4096x2048 RGBA WebP + 1920x960 preview."
+    },
+    {
+      "id": "dione",
+      "generatedOn": "2026-12-16",
+      "provider": "RouteK",
+      "model": "gemini-nano-banana-3",
+      "requestedSize": "4K",
+      "requestedAspectRatio": "16:9",
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "sourceNative2to1": false,
+      "aiUpscaled": false,
+      "mode": "text-to-image (pure text prompt, zero AI reference)",
+      "file": "/surface/dione.webp",
+      "previewFile": "/surface/dione-preview.webp",
+      "sha256": "add9cb93e18298b46c61ebee06488def298e4177f2b17fa63a22bb85608d618a",
+      "bytes": 1360556,
+      "peakHorizonDeg": 14.0,
+      "processing": "5440x3060 NB3 raw -> edge horizon alignment -> top-row terrain RGB sky extension -> DP wavy two-band seam wrap -> per-column vacuum skyline alpha (thresh=10) -> Lanczos downsample to 4096x2048 RGBA WebP + 1920x960 preview."
+    },
+    {
+      "id": "earth-aurora",
+      "generatedOn": "2026-12-16",
+      "provider": "RouteK",
+      "model": "gemini-nano-banana-3",
+      "requestedSize": "4K",
+      "requestedAspectRatio": "16:9",
+      "sourceDimensions": [
+        5440,
+        3060
+      ],
+      "deliveredDimensions": [
+        4096,
+        2048
+      ],
+      "sourceNative2to1": false,
+      "aiUpscaled": false,
+      "mode": "text-to-image (pure text prompt, zero AI reference)",
+      "file": "/surface/earth-aurora.webp",
+      "previewFile": "/surface/earth-aurora-preview.webp",
+      "sha256": "75b1d4579af04c2a5b246bc0eb6e8e28ddad7c09db475fca6c51e847fa1bf83d",
+      "bytes": 1000392,
+      "peakHorizonDeg": 14.0,
+      "processing": "5440x3060 NB3 raw -> edge horizon alignment -> top-row terrain RGB sky extension -> DP wavy two-band seam wrap -> per-column vacuum skyline alpha (thresh=6) -> Lanczos downsample to 4096x2048 RGBA WebP + 1920x960 preview."
     }
   ],
-  "updatedOn": "2026-12-11"
+  "updatedOn": "2026-12-16"
 }

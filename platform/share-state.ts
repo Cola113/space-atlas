@@ -54,6 +54,7 @@ export const OBSERVATORY_LAB_IDS = [
   'rings', 'echo', 'samples', 'venus', 'jupiter', 'cassini',
   'phobos', 'mars-loop', 'earth-eclipse', 'analemma',
   'lunar-libration', 'gravity-assist', 'laplace-resonance', 'earth-seasons',
+  'horseshoe-orbit', 'mercury-resonance', 'lagrange-jwst', 'kepler-area',
 ] as const;
 export const TIANGONG_SHOTS = ['ocean', 'dawn', 'city'] as const;
 

@@ -12,6 +12,7 @@ import { marsAtmosphereGLSL } from './mars-atmosphere.js';
 import { titanAtmosphereGLSL } from './titan-atmosphere.js';
 import { venusAtmosphereGLSL } from './venus-atmosphere.js';
 import { cryoAtmosphereGLSL } from './cryo-atmosphere.js';
+import { createEarthSurfaceAurora } from './earth-surface-aurora.js';
 import './surface.css';
 import { SURFACE_FOV_DEGREES, MIN_MAGNIFICATION, MAX_MAGNIFICATION } from './lens.js';
 import { physicalState } from '../physics/state.js';
@@ -184,6 +185,8 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   scene.background = new THREE.Color('#020305');
   const camera = new THREE.PerspectiveCamera(SURFACE_FOV_DEGREES,innerWidth/innerHeight,surfaceCameraRange.near,surfaceCameraRange.far);
   const haze = isOccator ? createVolatileScatter('mist') : null;
+  const earthAurora = site.activity === 'earth-aurora' ? createEarthSurfaceAurora({ scene, reducedMotion: journey.reducedMotion }) : null;
+  let auroraPhase = 0;
   if (haze) {
     // Align with the visible bright salt crust in the authored panorama.
     // These are staging units for the fixed viewpoint, not a field survey.
@@ -257,6 +260,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     if (disposed) return;
     disposed = true;
     constellationOverlay?.dispose();
+    earthAurora?.dispose();
     surfaceRadio?.dispose();
     events.abort(); gate.dispose(); resizeObserver.disconnect(); clearTimeout(noticeTimer); cancelAnimationFrame(raf);
     scene.traverse(object => {
@@ -527,6 +531,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     if(journey.phase==='closed'){const finalTime=clock.time;dispose();onClosed(finalTime);return;}
     const sample=journey.sample(), interactive=journey.phase==='landed';
     if (haze && interactive && clock.playing && !gate.blocked && hazeEnabled && !reducedMotion) hazeTime += dt / 1000 * hazeRate;
+    if (earthAurora && interactive && clock.playing && !gate.blocked && !journey.reducedMotion) auroraPhase += (dt / 1000) * 0.4;
     clock.tick(now,interactive&&!gate.blocked);
     if(root.dataset.phase!==journey.phase){
       root.dataset.phase=journey.phase;
@@ -570,6 +575,12 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       syncSurfaceEasterState();
     } else sky.faceCamera(camera);
     updateOccator();
+    if (earthAurora && frame) {
+      const sunAlt = domeMaterial?.uniforms?.sunAlt?.value ?? horizonAngles(frame.targets.Sun.direction).altitude;
+      const eclipse = domeMaterial?.uniforms?.eclipse?.value ?? 1;
+      const hours = (((clock.time / 3600000) % 24) + 24) % 24 + auroraPhase;
+      earthAurora.update({ hours, sunAlt, eclipse });
+    }
     updateReadout();
     updateLabels();
     if (constellationOverlay && frame && sky) {
@@ -889,13 +900,14 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       applyPanorama(ground);
       const dome=new THREE.Mesh(new THREE.SphereGeometry(100,128,64),new THREE.ShaderMaterial({
         uniforms:{panorama:{value:ground},center:{value:rad(site.panoramaCenter)},daylight:{value:1},activityTime:{value:0},lava:{value:site.activity==='lava'?1:0},
+          auroraBounce:{value:site.activity==='earth-aurora'?1:0},
           tychoBeacon:{value:site.siteId==='moon-tycho'&&isSongbird2077Active(clock.time)?1:0},
           reducedMotion:{value:reducedMotion?1:0},
           atmoKind:{value:{mars:1,titan:2,pluto:3,venus:4,earth:5,triton:6}[site.atmosphere]||0},sunAlt:{value:0},
           sun:{value:frame.targets.Sun.direction.clone()},eclipse:{value:1},wind:{value:new THREE.Vector3()}},
         vertexShader:'varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader:`uniform sampler2D panorama;uniform float center;uniform float daylight;uniform float activityTime;uniform float lava;
-          uniform float tychoBeacon;uniform float reducedMotion;uniform float atmoKind;uniform float sunAlt;
+          uniform float auroraBounce;uniform float tychoBeacon;uniform float reducedMotion;uniform float atmoKind;uniform float sunAlt;
           uniform vec3 sun;uniform float eclipse;uniform vec3 wind;varying vec3 direction;
           ${earthAtmosphereGLSL}
           ${marsAtmosphereGLSL}
@@ -918,7 +930,32 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
           else if(atmoKind>1.5&&atmoKind<2.5)tint=titanLightTint(sunAlt,daylight);
           else if(atmoKind>3.5&&atmoKind<4.5)tint=venusLightTint(sunAlt,daylight);
           else if(atmoKind>4.5&&atmoKind<5.5)tint=earthLightTint(sunAlt,daylight);
+          // Subtle real-time micro-relief directional solar response so fixed panoramas
+          // react coherently as the Sun sweeps across the horizon (gated off at night/opaque haze).
+          float reliefGate=smoothstep(.02,.28,daylight)*(1.-step(1.5,atmoKind)*step(atmoKind,2.5))*(1.-step(3.5,atmoKind)*step(atmoKind,4.5));
+          if(reliefGate>.005){
+            vec2 du=vec2(1./2048.,0.),dv=vec2(0.,1./1024.);
+            vec4 sR=textureGrad(panorama,vec2(fract(uv.x+du.x),uv.y),dx,dy);
+            vec4 sL=textureGrad(panorama,vec2(fract(uv.x-du.x),uv.y),dx,dy);
+            vec4 sU=textureGrad(panorama,vec2(uv.x,min(uv.y+dv.y,.998)),dx,dy);
+            vec4 sD=textureGrad(panorama,vec2(uv.x,max(uv.y-dv.y,.002)),dx,dy);
+            float lumC=dot(c.rgb,vec3(.299,.587,.114));
+            float gx=(sR.a>.5?dot(sR.rgb,vec3(.299,.587,.114)):lumC)-(sL.a>.5?dot(sL.rgb,vec3(.299,.587,.114)):lumC);
+            float gy=(sU.a>.5?dot(sU.rgb,vec3(.299,.587,.114)):lumC)-(sD.a>.5?dot(sD.rgb,vec3(.299,.587,.114)):lumC);
+            vec3 horiz=normalize(vec3(d.x,0.,d.z)+vec3(1e-5,0.,0.));
+            vec3 tangE=vec3(-horiz.z,0.,horiz.x);
+            vec3 microN=normalize(vec3(0.,1.,0.)+tangE*(gx*2.8)+horiz*(gy*2.2));
+            float lowSun=1.-smoothstep(4.,38.,sunAlt);
+            float microShade=mix(1.,.86+.28*clamp(dot(microN,normalize(sun)),0.,1.)+.08*lowSun*pow(max(dot(horiz,normalize(vec3(sun.x,0.,sun.z)+vec3(1e-5,0.,0.))),0.),3.),reliefGate*(.45+.55*lowSun));
+            c.rgb*=microShade;
+          }
           c.rgb*=daylight*tint;
+          if(auroraBounce>.5){
+            float aurNight=1.-smoothstep(-10.,-1.5,sunAlt);
+            float snowReflect=smoothstep(.12,.65,dot(c.rgb/max(daylight,.001),vec3(.25,.4,.35)));
+            float northBias=.55+.45*clamp(-d.z,0.,1.);
+            c.rgb+=vec3(.022,.105,.058)*aurNight*northBias*(.35+.65*snowReflect);
+          }
           if(atmoKind>.5){
             // Measure actual distance below the panorama's skyline cutout so atmospheric
             // distance haze clings strictly to distant ridges regardless of horizon elevation.

@@ -4,6 +4,7 @@ import type { Appearance } from '../simulation/model';
 import type { QualityMode } from '../quality/Quality';
 import type { ViewName } from '../camera/CameraRig';
 import type { ProbeFlight, ProbePreset } from '../simulation/Probe';
+import { EHT_REFERENCES, type AdvancedViewState, type DiskStructure, type ObservationMode, type ProbeClockMode, type ProbeViewMode } from '../simulation/advanced-views';
 import { ProbePanel, probeContent } from './ProbePanel';
 import { modelDialog } from './ScoutView';
 
@@ -28,6 +29,12 @@ export interface UIActions {
   mass: (scale: MassScale) => void;
   guides: (enabled: boolean) => void;
   skyMotion: (enabled: boolean) => void;
+  observationMode: (mode: ObservationMode) => void;
+  ehtPsf: (enabled: boolean) => void;
+  ehtPolarization: (enabled: boolean) => void;
+  diskStructure: (mode: DiskStructure) => void;
+  probeView: (mode: ProbeViewMode) => void;
+  probeClock: (mode: ProbeClockMode) => void;
   probeEnabled: (enabled: boolean, launch?: boolean) => void;
   probeRefresh: () => void;
   probeCollapsed: () => void;
@@ -36,7 +43,7 @@ export interface UIActions {
   probeReset: (preset?: ProbePreset) => void;
 }
 
-export interface UIState { paused: boolean; cruise: boolean; speed: number; view: string; fps: number; quality: string; qualityMode: QualityMode; distance: number; time: number; spin: number; mass: MassScale; guides: boolean; radii: ReturnType<typeof kerrRadii> }
+export interface UIState { paused: boolean; cruise: boolean; speed: number; view: string; fps: number; quality: string; qualityMode: QualityMode; distance: number; time: number; spin: number; mass: MassScale; guides: boolean; radii: ReturnType<typeof kerrRadii>; views: AdvancedViewState }
 
 export class ObservatoryUI {
   private readonly root = document.querySelector<HTMLDivElement>('#interface')!;
@@ -61,6 +68,13 @@ export class ObservatoryUI {
         </div>
       </header>
       <div class="gesture-hint" id="gesture-hint"><span class="desktop-hint">拖动环绕 · 滚轮缩放 · </span>点一下亮弧，看光从哪里来</div>
+      <section id="cockpit-hud" class="tool-strip cockpit-hud" aria-label="第一人称探针座舱遥测" hidden>
+        <div class="cockpit-hud-text">
+          <span class="cockpit-hud-tag">FIRST-PERSON PROBE</span>
+          <span id="cockpit-hud-stats">r = 6.80 Rₛ · v = 0.00c · 阴影半角 15.0°</span>
+        </div>
+        <button type="button" id="exit-first-person" class="icon-button">${icon('x')}<span>退出第一人称</span></button>
+      </section>
       <section id="sector-strip" class="tool-strip" aria-label="追溯盘面光源" hidden>
         <div id="sector-label" role="status"></div>
         <button id="echo-sector" class="icon-button" aria-pressed="false" title="按相对论光行时发射脉冲，对比主像与绕洞次级像的到达时间差">${icon('orbit')}<span id="sector-echo-text">光行时回声</span></button>
@@ -111,6 +125,17 @@ export class ObservatoryUI {
           <label class="select-row" for="mass-scale">质量标尺<select id="mass-scale"><option value="geometric">无量纲</option><option value="stellar">恒星级 · 10 M☉</option><option value="sgr">人马座 A* · 430 万 M☉</option><option value="m87">M87* · 65 亿 M☉</option></select></label>
           <p id="mass-readout" class="field-note mass-readout"></p>
           <button id="science-guides" class="icon-button" type="button" aria-pressed="false">科学参考标尺</button>
+          <div class="section-label">观测波段与盘体结构</div>
+          <label class="select-row" for="obs-mode">观测波段<select id="obs-mode"><option value="optical">可见光热辐射（Page–Thorne）</option><option value="eht230">EHT 230 GHz 射电（1.3 mm）</option></select></label>
+          <div id="eht-options" class="eht-options" hidden>
+            <div class="eht-toggles">
+              <button id="eht-psf" class="icon-button" type="button" aria-pressed="false">20 μas 射电模糊</button>
+              <button id="eht-pol" class="icon-button" type="button" aria-pressed="false">磁场偏振流线</button>
+            </div>
+            <p id="eht-note" class="field-note">230 GHz（1.3 mm）同步辐射伪彩亮温标尺（非人眼色）；可叠加地球口径约 20 μas 复原波束与螺旋磁场 EVPA 偏振示意（未含完整 GRMHD 与平行输运）。</p>
+          </div>
+          <label class="select-row" for="disk-structure">盘体模型<select id="disk-structure"><option value="thin">经典薄盘（中平面近似）</option><option value="thick">体积厚盘与热冕（多层辐射传输）</option></select></label>
+          <p class="field-note">厚盘采用解析张开标高 H(r) 与自吸收体积积分示意，并非三维 GRMHD 流体模拟。</p>
           <div class="section-label">画面</div>
           <label class="slider-label" for="exposure">曝光 <output id="exposure-value">1.15</output></label><input id="exposure" data-appearance="exposure" type="range" min="0.4" max="2.4" step="0.05" value="1.15" />
           <label class="slider-label" for="bloom">辉光 <output id="bloom-value">0.36</output></label><input id="bloom" data-appearance="bloom" type="range" min="0" max="0.7" step="0.01" value="0.36" />
@@ -146,6 +171,7 @@ export class ObservatoryUI {
           <h2>亮弧从哪里来？</h2><p>点一下盘面，青色会标出光线经过的区域。引力让我们能看见黑洞背后的盘面，有时同一处会出现多个像。标记固定在盘面坐标上，并不跟着气体转动。</p>
           <h2>为什么星光会变成弧？</h2><p>黑洞会弯曲远方传来的光。关掉巡游，留意蓝紫色星云里的亮星，向黑洞靠近的星像会被拉长。背景是合成星野，远近漂移经过加速，并非实测的恒星运动。</p>
           <h2>显示与物理标尺</h2><p>画面是理想度规模拟，不是实拍。有限厚度用局部半透层近似，亮斑按轨道角速度差拉伸、消散。温标、流动速度、亮度、辉光和合成星野为展示而调整，不是流体模拟。未计盘面阻力和光行时差。质量预设只换算单位。</p>
+          <h2>EHT 射电、体积厚盘与第一人称视角</h2><p>EHT 230 GHz 模式使用琥珀色亮温伪彩（afmhot），地球基线约 20 μas 波束模糊用于对照 M87*（42 μas）与 Sgr A*（51.8 μas）实测环径，偏振流线（EVPA）由螺旋磁场投影示意。体积厚盘按解析标高 H(r) 分段积分致密核与热冕自吸收。第一人称视角在探针局部静止/ZAMO 标架内施加狭义相对论光行差与多普勒/引力频移；远方迟滞光行时模式基于乌龟坐标 r* 展现探针在视界外侧减速红移并渐暗冻结的视觉效应。</p>
           <div class="source-links"><span class="section-label">科学参考</span><a href="https://www.nasa.gov/universe/nasa-visualization-shows-a-black-holes-warped-world/" target="_blank" rel="noopener noreferrer">NASA · 黑洞的扭曲世界 ↗</a><a href="https://arxiv.org/abs/2010.08735" target="_blank" rel="noopener noreferrer">Bruneton (2020) · 非旋转黑洞实时渲染 ↗</a><a href="https://arxiv.org/abs/1910.02957" target="_blank" rel="noopener noreferrer">Narayan 等 (2019) · 黑洞阴影 ↗</a></div>
         </div>
       </aside>`;
@@ -172,7 +198,24 @@ export class ObservatoryUI {
       actions.probeRun();
     });
     on('probe-reset', () => actions.probeReset());
+    on('probe-view-distant', () => actions.probeView('distant'));
+    on('probe-view-fp', () => actions.probeView('first-person'));
+    on('exit-first-person', () => actions.probeView('distant'));
+    on('probe-clock-proper', () => actions.probeClock('proper'));
+    on('probe-clock-retarded', () => actions.probeClock('retarded'));
     on('share-button', actions.share);
+    const obsMode = document.querySelector<HTMLSelectElement>('#obs-mode')!;
+    obsMode.addEventListener('change', () => actions.observationMode(obsMode.value as ObservationMode), { signal: this.events.signal });
+    const diskStructure = document.querySelector<HTMLSelectElement>('#disk-structure')!;
+    diskStructure.addEventListener('change', () => actions.diskStructure(diskStructure.value as DiskStructure), { signal: this.events.signal });
+    on('eht-psf', () => {
+      const btn = document.getElementById('eht-psf')!;
+      actions.ehtPsf(btn.getAttribute('aria-pressed') !== 'true');
+    });
+    on('eht-pol', () => {
+      const btn = document.getElementById('eht-pol')!;
+      actions.ehtPolarization(btn.getAttribute('aria-pressed') !== 'true');
+    });
     const spin = document.querySelector<HTMLInputElement>('#spin')!;
     spin.addEventListener('input', () => actions.appearance('spin', spin.valueAsNumber), { signal: this.events.signal });
     this.bindSpinControls(spin);
@@ -403,6 +446,19 @@ export class ObservatoryUI {
     if (this.activePanel === 'probe') this.probe.sync(probe, clockPaused, speed, mass);
   }
 
+  syncCockpitHud(active: boolean, stats?: { radiusRs: number; beta: number; shadowHalfDeg: number; arrived: boolean; clockMode: ProbeClockMode }) {
+    const hud = document.getElementById('cockpit-hud');
+    if (!hud) return;
+    hud.hidden = !active;
+    this.root.classList.toggle('in-cockpit', active);
+    if (active && stats) {
+      const note = stats.arrived
+        ? `探针已抵事件视界 · 定格于外侧临界态 · v = ${(stats.beta * 100).toFixed(1)}%c`
+        : `r = ${stats.radiusRs.toFixed(2)} Rₛ · 局域速度 ${(stats.beta * 100).toFixed(1)}%c · 阴影半角 ${stats.shadowHalfDeg.toFixed(1)}° · 拖动环顾`;
+      this.setText('cockpit-hud-stats', note);
+    }
+  }
+
   sync(state: UIState) {
     const spin = state.spin.toFixed(3);
     this.setText('spin-value', spin);
@@ -422,6 +478,20 @@ export class ObservatoryUI {
     document.querySelector<HTMLSelectElement>('#spin-preset')!.value = SPIN_PRESETS.some(([a]) => a === state.spin) ? String(state.spin) : 'custom';
     document.querySelector<HTMLSelectElement>('#mass-scale')!.value = state.mass;
     document.getElementById('science-guides')!.setAttribute('aria-pressed', String(state.guides));
+    document.querySelector<HTMLSelectElement>('#obs-mode')!.value = state.views.observationMode;
+    document.querySelector<HTMLSelectElement>('#disk-structure')!.value = state.views.diskStructure;
+    const isEht = state.views.observationMode === 'eht230';
+    document.getElementById('eht-options')!.hidden = !isEht;
+    document.getElementById('eht-psf')!.setAttribute('aria-pressed', String(state.views.ehtPsf));
+    document.getElementById('eht-pol')!.setAttribute('aria-pressed', String(state.views.ehtPolarization));
+    if (isEht) {
+      const ref = state.mass === 'sgr' ? EHT_REFERENCES.sgr : EHT_REFERENCES.m87;
+      this.setText('eht-note', `230 GHz（1.3 mm）亮温伪彩（非人眼色）· 参考 ${ref.name} 环径 ${ref.ringDiameterUas} μas / 地球基线波束 ${ref.beamFwhmUas} μas（${ref.publication}）。偏振流线为螺旋磁场几何投影示意。`);
+    }
+    document.getElementById('probe-view-distant')?.setAttribute('aria-pressed', String(state.views.probeView === 'distant'));
+    document.getElementById('probe-view-fp')?.setAttribute('aria-pressed', String(state.views.probeView === 'first-person'));
+    document.getElementById('probe-clock-proper')?.setAttribute('aria-pressed', String(state.views.probeClock === 'proper'));
+    document.getElementById('probe-clock-retarded')?.setAttribute('aria-pressed', String(state.views.probeClock === 'retarded'));
     const signature = `${state.paused}/${state.cruise}/${state.speed}/${state.view}`;
     if (signature !== this.lastState) {
       this.lastState = signature;

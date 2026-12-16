@@ -1,6 +1,6 @@
 import '../../platform/tokens.css';
 import './style.css';
-import { createElement, Share2, Orbit, CircleHelp, RotateCcw, Info, Minus, Plus, Scan, Crosshair, Columns2, X, ChevronsLeftRight, Ruler } from 'lucide';
+import { createElement, Share2, Orbit, CircleHelp, RotateCcw, Info, Minus, Plus, Scan, Crosshair, Columns2, X, ChevronsLeftRight, Ruler, Moon } from 'lucide';
 import { mountNavigation } from '../../platform/navigation';
 import { mountSceneLoader } from '../../platform/loader';
 import { readSession, rememberScene } from '../../platform/session';
@@ -19,7 +19,7 @@ const context = canvas.getContext('2d', { alpha: false })!;
 const brief = element('brief');
 const sources = element<HTMLDialogElement>('sources');
 const pair = comparison(() => { landmark = undefined; requestRender(); });
-const icons = { flight: Orbit, ruler: Ruler, help: CircleHelp, restart: RotateCcw, share: Share2, info: Info, minus: Minus, plus: Plus, reset: Scan, pins: Crosshair, compare: Columns2, close: X, drag: ChevronsLeftRight };
+const icons = { flight: Orbit, ruler: Ruler, moon: Moon, help: CircleHelp, restart: RotateCcw, share: Share2, info: Info, minus: Minus, plus: Plus, reset: Scan, pins: Crosshair, compare: Columns2, close: X, drag: ChevronsLeftRight };
 for (const slot of document.querySelectorAll<HTMLElement>('[data-icon]')) {
   const icon = createElement(icons[slot.dataset.icon as keyof typeof icons]);
   icon.setAttribute('aria-hidden', 'true');
@@ -47,15 +47,21 @@ let high: 'idle' | 'pending' | 'ready' | 'failed' = 'idle';
 let ready = false, frames = 0, raf = 0, noticeTimer = 0;
 let width = 0, height = 0;
 let rulerActive = false;
+let moonRefActive = false;
 let rulerA: [number, number] | null = null;
 let rulerB: [number, number] | null = null;
 let flight: ReturnType<typeof import('./flight').createFlight> | undefined;
+const FULL_MOON_ARCMIN = 31.1;
 const state = (): WhirlpoolShare => ({ kind: id, camera: { ...camera }, landmark, pins, split: pair.split });
-Object.assign(window, { whirlpoolAtlas: { snapshot: () => ({
-  ...state(), ready, frames, highResolution: high === 'ready', detailReady: pair.ready,
-  ruler: rulerActive ? { a: rulerA, b: rulerB, span: rulerA && rulerB ? measureDeepSkySpan(WHIRLPOOL_RULER_SPEC, rulerA, rulerB) : null } : null,
-  flight: flight?.snapshot(),
-}) } });
+Object.assign(window, { whirlpoolAtlas: {
+  setMoonRef: (active: boolean) => setMoonRef(active),
+  snapshot: () => ({
+    ...state(), ready, frames, highResolution: high === 'ready', detailReady: pair.ready,
+    moonRef: moonRefActive,
+    ruler: rulerActive ? { a: rulerA, b: rulerB, span: rulerA && rulerB ? measureDeepSkySpan(WHIRLPOOL_RULER_SPEC, rulerA, rulerB) : null } : null,
+    flight: flight?.snapshot(),
+  }),
+} });
 
 function notice(text: string) {
   const host = element('notice');
@@ -200,6 +206,73 @@ function drawRulerOverlay(box: ReturnType<typeof frame>) {
   context.restore();
 }
 
+function setMoonRef(active: boolean) {
+  moonRefActive = active;
+  element('moon-ref').setAttribute('aria-pressed', String(active));
+  element('moon-hud').hidden = !active;
+  requestRender();
+}
+
+function drawMoonOverlay(box: ReturnType<typeof frame>) {
+  if (!moonRefActive || flight) return;
+  const pxPerArcmin = box.w / WHIRLPOOL_RULER_SPEC.fovWidthArcmin;
+  if (!(pxPerArcmin > 0)) return;
+  const cx = width / 2;
+  const cy = height / 2;
+  const rFull = (FULL_MOON_ARCMIN / 2) * pxPerArcmin;
+  const rQuarter = rFull / 4; // 7.775' (1/4 Full Moon diameter)
+  context.save();
+  // 1x Full Moon outer circle (31.1') — subtle translucent ring + rim dash
+  context.strokeStyle = 'rgba(228, 238, 250, 0.52)';
+  context.lineWidth = 1.5;
+  context.setLineDash([8, 6]);
+  context.beginPath();
+  context.arc(cx, cy, rFull, 0, Math.PI * 2);
+  context.stroke();
+
+  // 1/4 Full Moon inner reference circle (7.8') matching M51 spiral disk scale
+  context.fillStyle = 'rgba(226, 236, 248, 0.045)';
+  context.beginPath();
+  context.arc(cx, cy, rQuarter, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = 'rgba(252, 85, 59, 0.82)';
+  context.lineWidth = 1.6;
+  context.setLineDash([5, 4]);
+  context.stroke();
+  context.setLineDash([]);
+
+  // Cardinal tick marks on the 1/4 Moon ring
+  context.strokeStyle = 'rgba(255, 224, 214, 0.85)';
+  context.lineWidth = 1.3;
+  for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
+    context.beginPath();
+    context.moveTo(cx + dx * (rQuarter - 6), cy + dy * (rQuarter - 6));
+    context.lineTo(cx + dx * (rQuarter + 6), cy + dy * (rQuarter + 6));
+    context.stroke();
+  }
+
+  // Pill label above the 1/4 Moon ring
+  const label = '1/4 满月 · 7.8′（满月全径 31.1′ ≈ 3.24× 画幅）';
+  const py = Math.max(82, Math.min(height - 150, cy - rQuarter - 18));
+  context.font = '600 11px ui-monospace, Consolas, monospace';
+  const tw = Math.min(width - 24, context.measureText(label).width + 20);
+  context.fillStyle = 'rgba(6, 10, 18, 0.86)';
+  context.strokeStyle = 'rgba(252, 85, 59, 0.65)';
+  context.lineWidth = 1;
+  context.beginPath();
+  context.roundRect(cx - tw / 2, py - 12, tw, 24, 999);
+  context.fill();
+  context.stroke();
+  context.fillStyle = '#ffeae4';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(label, cx, py);
+  context.restore();
+
+  const viewWidthArcmin = width / pxPerArcmin;
+  element('moon-live').textContent = `当前可见视场宽约 ${viewWidthArcmin.toFixed(1)}′（约为满月直径的 ${(viewWidthArcmin / FULL_MOON_ARCMIN * 100).toFixed(0)}%）`;
+}
+
 function setRuler(active: boolean) {
   rulerActive = active;
   if (active) {
@@ -220,6 +293,7 @@ function draw() {
   context.fillStyle = '#020508';
   context.fillRect(0, 0, width, height);
   context.drawImage(image, box.x, box.y, box.w, box.h);
+  drawMoonOverlay(box);
   drawRulerOverlay(box);
   frames++;
   placePins(box);
@@ -227,7 +301,7 @@ function draw() {
   element('zoom-value').textContent = camera.zoom.toFixed(1) + '×';
   element<HTMLButtonElement>('zoom-out').disabled = camera.zoom <= 1;
   element<HTMLButtonElement>('zoom-in').disabled = camera.zoom >= WHIRLPOOL_MAX_ZOOM;
-  element('caption').hidden = camera.zoom > 1 || !brief.hidden || rulerActive;
+  element('caption').hidden = camera.zoom > 1 || !brief.hidden || rulerActive || moonRefActive;
   if (camera.zoom > 1.1 && high === 'idle') void loadHighResolution();
 }
 
@@ -288,6 +362,8 @@ element('reset').addEventListener('click', reset);
 element('zoom-in').addEventListener('click', () => adjust(0, 0, 1.5));
 element('zoom-out').addEventListener('click', () => adjust(0, 0, 1 / 1.5));
 element('pins').addEventListener('click', () => { pins = !pins; navigate(camera); });
+element('moon-ref').addEventListener('click', () => setMoonRef(!moonRefActive));
+element('moon-close').addEventListener('click', () => setMoonRef(false));
 element('compare').addEventListener('click', () => select('dust'));
 element('ruler').addEventListener('click', () => setRuler(!rulerActive));
 element('ruler-close').addEventListener('click', () => setRuler(false));
@@ -398,8 +474,9 @@ canvas.addEventListener('wheel', event => {
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || document.querySelector('dialog[open], :popover-open')) return;
   switch (event.key) {
-    case 'Escape': if (rulerActive) setRuler(false); else if (!brief.hidden) closeBrief(); else reset(); break;
+    case 'Escape': if (rulerActive) setRuler(false); else if (moonRefActive) setMoonRef(false); else if (!brief.hidden) closeBrief(); else reset(); break;
     case 'm': case 'M': setRuler(!rulerActive); break;
+    case 'l': case 'L': setMoonRef(!moonRefActive); break;
     case 'r': case 'R': reset(); break;
     case '+': case '=': adjust(0, 0, 1.5); break;
     case '-': adjust(0, 0, 1 / 1.5); break;

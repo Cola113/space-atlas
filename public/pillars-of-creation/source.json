@@ -1,0 +1,115 @@
+{
+  "object": "Pillars of Creation (Eagle Nebula / M16 / NGC 6611)",
+  "distanceLy": 6500,
+  "distanceSource": "Kuhn et al. (2019) Gaia DR2 / Guarcello et al. (~2.0 kpc ≈ 6,500 ly)",
+  "alignedFieldArcmin": 2.28,
+  "alignedFieldNote": "Mutual Hubble WFC3 & JWST NIRCam aligned square crop (~2.28′ ≈ 4.3 ly at 6,500 ly); 3D pillar depth is a volumetric artistic reconstruction informed by optical/NIR dust extinction contrast, not a measured 3D tomography.",
+  "sources": {
+    "hubbleOptical": {
+      "id": "heic1501a",
+      "url": "https://esahubble.org/images/heic1501a/",
+      "credit": "NASA, ESA/Hubble and the Hubble Heritage Team",
+      "license": "CC BY 4.0",
+      "originalDimensions": [
+        6780,
+        7071
+      ],
+      "sourceSha256": "284191a3bbb4dddfcdd3b9064a26afde010a29edff35b12bface1fe3eb9e3ea6"
+    },
+    "webbNearInfrared": {
+      "id": "weic2216b",
+      "url": "https://esawebb.org/images/weic2216b/",
+      "credit": "NASA, ESA, CSA, STScI; Joseph DePasquale, Anton M. Koekemoer, Alyssa Pagan (STScI)",
+      "license": "CC BY 4.0",
+      "originalDimensions": [
+        8423,
+        14589
+      ],
+      "sourceSha256": "e8dae0b77b5c8cbfd45a55e230d1d3ca766edf9a197a62a87e99f7b5116a2a49"
+    },
+    "webbMidInfrared": {
+      "id": "weic2218a",
+      "url": "https://esawebb.org/images/weic2218a/",
+      "credit": "NASA, ESA, CSA, STScI; Joseph DePasquale, Alyssa Pagan (STScI)",
+      "license": "CC BY 4.0",
+      "originalDimensions": [
+        1987,
+        1817
+      ],
+      "sourceSha256": "0dfaa2d4f5d1b1a6cde9b1b146c79439adc516e33b09501ccf7566b3402ea469"
+    }
+  },
+  "registration": {
+    "grid": [
+      2048,
+      2048
+    ],
+    "anchorCount": 19,
+    "rmsPixels": 0.488,
+    "maxResidualPixels": 1.197,
+    "coverageHubble": 1,
+    "coverageWebb": 1,
+    "cropArcmin": 2.28,
+    "cropBoxInHubbleWorking": [
+      500,
+      572,
+      1696,
+      1768
+    ],
+    "workingHubbleSize": [
+      2493,
+      2600
+    ],
+    "affineWebbToOutput": [
+      [
+        1.607341,
+        1.23593,
+        -2504.616226
+      ],
+      [
+        -1.235184,
+        1.606806,
+        576.033049
+      ]
+    ]
+  },
+  "outputs": {
+    "hubble-vis.webp": {
+      "width": 2048,
+      "height": 2048,
+      "bytes": 531366,
+      "sha256": "1b40ebf12b1e41fe4cbecf145b7358f6732a4d66e0c4148c6594bc2e2b632cf5"
+    },
+    "webb-nircam.webp": {
+      "width": 2048,
+      "height": 2048,
+      "bytes": 763016,
+      "sha256": "b0c41b36b2d5d4b5bf461552a45925b3b7af53f1626655a7ac084b3546693849"
+    },
+    "preview-vis.webp": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 84072,
+      "sha256": "256b7b1e56f630b4fda62b0f0f45b38f65f3358aa3fce8c0adb06ec8cbdd335e"
+    },
+    "preview-nircam.webp": {
+      "width": 1024,
+      "height": 1024,
+      "bytes": 233716,
+      "sha256": "b98e23c35c2024efde74c91c7f8bcfac445b6011b8d57c78186c7915bb301f17"
+    },
+    "webb-miri.webp": {
+      "width": 1987,
+      "height": 1817,
+      "bytes": 222730,
+      "sha256": "cb307c3b2ac7c8a9b5f32a78aa818cc903598442c54b7f31ddd79241a7abec5a",
+      "note": "JWST MIRI 7.7-15 um mid-infrared portrait of Pillars of Creation (weic2218a, independent FOV reference view)"
+    },
+    "dust-field.webp": {
+      "width": 512,
+      "height": 512,
+      "bytes": 138222,
+      "sha256": "d40ee1ef666d024e735827ce0de5bc9207587ccf9e7771ebef42e542f8080265"
+    }
+  }
+}

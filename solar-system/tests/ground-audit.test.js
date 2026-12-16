@@ -51,8 +51,8 @@ test('every landing sky and its physical illumination agree with independent DE4
         // growing with distance from J2000. Sun and moon directions inherit that
         // frame rotation almost equally (2.6′ at J2000, 14.3′ by 2100), so the
         // earth gate bounds the two realizations, not a body-position error.
-        const jplParent=['mimas','enceladus','titan','hyperion','iapetus','pan','amalthea','metis','miranda','triton','proteus','pluto','charon'].includes(sample.id)&&name!=='sun';
-        const earthSite=sample.siteId==='earth';
+        const jplParent=['mimas','enceladus','tethys','dione','rhea','titan','hyperion','iapetus','pan','amalthea','metis','ariel','umbriel','titania','oberon','miranda','triton','proteus','pluto','charon'].includes(sample.id)&&name!=='sun';
+        const earthSite=sample.id==='earth';
         const directionGate=jplParent ? .001 : earthSite ? 16 : name==='sun' ? 1 : 6;
         // Inner moons seeing a 45°–68° parent disk amplify the ~8–12 m float32 ephemeris
         // quantization bound to ~0.011″ in apparent angular diameter (1 part in 1.7e7).
