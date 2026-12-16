@@ -3,6 +3,7 @@ import { createRenderer, type Guide } from './flight-renderer';
 import { stepDifferential, tracerPair } from './flight-motion';
 import { basis, differentialPose, FAR, focusPose, NEAR, project, type Focus, type Pose } from './flight-view';
 import { bindCamera } from './flight-input';
+import type { WhirlpoolFlightShare } from '../../platform/share-state';
 import './flight.css';
 
 export { loadGuide } from './flight-renderer';
@@ -63,7 +64,11 @@ function trace(canvas: HTMLCanvasElement, view: ReturnType<typeof basis>, progre
   return { outer: draw('outer', '外圈', '#94efff'), inner: draw('inner', '内圈', '#ffe7ac') };
 }
 
-export function createFlight(guide: Guide, onClose: (error: boolean) => void) {
+export function createFlight(
+  guide: Guide,
+  onClose: (error: boolean) => void,
+  options?: { initial?: WhirlpoolFlightShare; onShare?: (flight: WhirlpoolFlightShare) => void },
+) {
   const item = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById('flight' + id) as T;
   const dialog = item<HTMLDialogElement>('');
   const canvas = item<HTMLCanvasElement>('-canvas');
@@ -77,9 +82,16 @@ export function createFlight(guide: Guide, onClose: (error: boolean) => void) {
   const { signal } = controller;
   const renderer = createRenderer(canvas, guide);
   const aspect = () => canvas.clientWidth / canvas.clientHeight || innerWidth / innerHeight;
-  let focus: Focus | null = 'overview';
-  let camera = focusPose(focus, aspect());
-  let differential = false, phase = 0, playing = false, dirty = true;
+  let focus: Focus | null = options?.initial ? null : 'overview';
+  let camera: Pose = options?.initial
+    ? {
+        azimuth: options.initial.azimuth,
+        elevation: options.initial.elevation,
+        distance: Math.max(NEAR, Math.min(FAR, options.initial.distance)),
+        target: [options.initial.target[0], 0, options.initial.target[1]],
+      }
+    : focusPose('overview', aspect());
+  let differential = Boolean(options?.initial?.differential), phase = options?.initial?.phase ?? 0, playing = false, dirty = true;
   let tracers: Tracers | undefined;
   let raf = 0, previous = 0, cost = 0, samples = 0, timing = 0, hintTimer = 0;
   const pose = () => differential ? differentialPose : camera;
@@ -215,6 +227,16 @@ export function createFlight(guide: Guide, onClose: (error: boolean) => void) {
   }
   item('-in').addEventListener('click', () => controls.zoom(.75), { signal });
   item('-out').addEventListener('click', () => controls.zoom(1 / .75), { signal });
+  item('-share')?.addEventListener('click', () => {
+    const active = pose();
+    options?.onShare?.({
+      azimuth: active.azimuth,
+      elevation: active.elevation,
+      distance: active.distance,
+      target: [active.target[0], active.target[2]],
+      ...(differential ? { differential: true, phase } : {}),
+    });
+  }, { signal });
   item('-exit').addEventListener('click', () => close(), { signal });
   dialog.addEventListener('close', () => { if (!dialog.open) close(); }, { signal });
   dialog.addEventListener('cancel', event => {

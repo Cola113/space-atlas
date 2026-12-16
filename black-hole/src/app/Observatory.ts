@@ -5,6 +5,7 @@ import { PROFILES, QualityController, type QualityMode } from '../quality/Qualit
 import { SimulationClock } from '../simulation/Clock';
 import { DEFAULT_APPEARANCE } from '../simulation/model';
 import { clampSpin, kerrRadii, MASS_SOLAR, type MassScale } from '../simulation/kerr';
+import { formatRelativisticDelay, secondaryImageDelayRs } from '../simulation/light-echo';
 import { ScienceOverlay } from '../rendering/ScienceOverlay';
 import { ProbeFlight } from '../simulation/Probe';
 import { ObservatoryUI } from '../ui/Interface';
@@ -26,7 +27,7 @@ export class Observatory {
   private guides = false;
   private comparing = false;
   private inspecting = false;
-  private sector?: { hit: PickResult; origin: CameraPose; fromAbove: boolean; reversed: boolean };
+  private sector?: { hit: PickResult; origin: CameraPose; fromAbove: boolean; reversed: boolean; echo: boolean };
   private pipeline!: RenderPipeline;
   private camera!: CameraRig;
   private quality!: QualityController;
@@ -68,6 +69,7 @@ export class Observatory {
       compareSpin: active => this.compareSpin(active),
       clearSector: () => this.clearSector(),
       revealSector: () => this.revealSector(),
+      toggleEcho: () => this.toggleEcho(),
       zoom: factor => this.camera.zoom(factor),
       speed: speed => { this.clock.speed = speed; this.syncUI(); },
       quality: mode => this.quality.setMode(mode),
@@ -75,7 +77,7 @@ export class Observatory {
         if (key === 'spin') this.setSpin(value);
         else { this.appearance[key] = value; this.invalidate(); }
       },
-      mass: value => { this.mass = value; this.syncUI(); },
+      mass: value => { this.mass = value; this.refreshSectorDelay(); this.syncUI(); },
       guides: value => { this.guides = value; this.invalidate(); },
       skyMotion: moving => { this.pipeline.sky.set(moving,this.clock.time); this.invalidate(); },
       capture: specified => this.download(specified),
@@ -193,8 +195,8 @@ export class Observatory {
           const fromAbove = Math.abs(Math.cos(origin.polar)) > .84;
           const eye = this.camera.camera.position;
           const far = eye.x * Math.cos(pick.angle) + eye.z * Math.sin(pick.angle) < 0;
-          this.sector = { hit: pick, origin, fromAbove, reversed: false };
-          this.ui.markSector(fromAbove, far, pick.structure === 'lensed-disk');
+          this.sector = { hit: pick, origin, fromAbove, reversed: false, echo: false };
+          this.ui.markSector(fromAbove, far, pick.structure === 'lensed-disk', this.sectorDelayText(pick.radius), false);
           this.invalidate();
         } else {
           this.clearSector();
@@ -204,6 +206,24 @@ export class Observatory {
       if (!this.pointers.size) this.press = null;
     }, { signal });
     this.canvas.addEventListener('pointercancel', event => { this.pointers.delete(event.pointerId); this.press = null; }, { signal });
+  }
+
+  private sectorDelayText(radiusRs: number) {
+    const delay = secondaryImageDelayRs(radiusRs, this.displaySpin);
+    return `次级像约滞后 ${formatRelativisticDelay(delay, this.mass)}`;
+  }
+
+  private refreshSectorDelay() {
+    if (!this.sector) return;
+    this.ui.updateSectorEcho(this.sectorDelayText(this.sector.hit.radius), this.sector.echo);
+  }
+
+  private toggleEcho() {
+    if (!this.sector) return;
+    this.sector.echo = !this.sector.echo;
+    if (this.sector.echo && this.clock.paused) this.togglePause();
+    this.refreshSectorDelay();
+    this.invalidate();
   }
 
   private clearSector() {
@@ -294,7 +314,7 @@ export class Observatory {
       this.paintedRotation.copy(this.camera.camera.quaternion);
       const appearance = this.comparing ? { ...this.appearance, spin: this.displaySpin } : this.appearance;
       this.pipeline.render(this.camera.camera, this.clock.time, appearance, null,
-        this.comparing ? undefined : this.probe, this.sector?.hit);
+        this.comparing ? undefined : this.probe, this.sector?.hit, Boolean(this.sector?.echo));
       this.science.update(this.camera.camera, this.comparing ? kerrRadii(this.displaySpin) : this.probe.radii,
         this.displaySpin, this.guides);
     }
@@ -304,6 +324,7 @@ export class Observatory {
     const spin = clampSpin(value);
     if (this.appearance.spin !== spin) this.probe.reset(this.probe.preset, spin);
     this.appearance.spin = spin;
+    this.refreshSectorDelay();
     this.syncUI();
     this.invalidate();
   }
@@ -356,7 +377,7 @@ export class Observatory {
       position: this.camera.camera.position.toArray(), target: this.camera.controls.target.toArray(),
       quality: this.quality.current, qualityMode: this.quality.mode, fps: this.quality.fps, frameMs: this.quality.frameMs,
       qualityHistory: [...this.quality.history], appearance: { ...this.appearance }, mass: this.mass, guides: this.guides,
-      sector: this.sector ? { ...this.sector.hit, reversed: this.sector.reversed } : null,
+      sector: this.sector ? { ...this.sector.hit, reversed: this.sector.reversed, echo: this.sector.echo } : null,
       displaySpin: this.displaySpin, comparing: this.comparing,
       sky: this.pipeline.sky.state(this.clock.time),
       probe: { ...this.probe.current, enabled: this.probe.enabled, preset: this.probe.preset, phase: this.probe.phase }, ...this.pipeline.info() };

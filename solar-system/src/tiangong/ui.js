@@ -7,6 +7,7 @@ const path={
   back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
   reset:'<path d="M4 10a8.2 8.2 0 1 1 1 7M4 4v6h6"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M10 11h2v6m-2 0h4M12 7v.25"/>',
+  share:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
   play:'<path fill="currentColor" stroke="none" d="M6 4q0-1.5 1.5-.5l13 7.5q1.3 1 0 2l-13 7.5Q6 21.5 6 20Z"/>',
   pause:'<path stroke-width="3.4" d="M8 5v14M16 5v14"/>',
@@ -31,6 +32,7 @@ export function createStationUI(){
         <span data-tg="caption">2026.12.14 · 预报轨道演示</span>
       </div>
       ${button('reset','回到白昼全景',icon('reset'))}
+      ${button('share','复制天宫观测链接',icon('share'))}
       ${button('info','观测资料',icon('info'),'aria-haspopup="dialog"')}
     </div>
     <div data-tg="subject" hidden></div>

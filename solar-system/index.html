@@ -9,7 +9,13 @@
       content="漫游太阳系，近距离观察行星、矮行星、小行星与天然卫星的地貌和动态。"
     />
     <title>星际图鉴 · 太阳系</title>
-    <link rel="icon" href="data:," />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="星际图鉴 · 太阳系" />
+    <meta property="og:description" content="漫游太阳系，近距离观察行星、矮行星、小行星、天然卫星、44 处地表观景与观测实验室。" />
+    <meta property="og:image" content="/shared/og-card.png" />
+    <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg" />
+    <link rel="apple-touch-icon" href="/shared/icon-192.png" />
+    <link rel="manifest" href="/shared/manifest.webmanifest" />
     <link rel="preload" as="fetch" crossorigin="anonymous" href="/solar-system/textures/previews/sun.webp" />
     <link rel="preload" as="fetch" crossorigin="anonymous" href="/solar-system/textures/previews/mercury.webp" />
     <link rel="preload" as="fetch" crossorigin="anonymous" href="/solar-system/textures/previews/venus.webp" />
@@ -59,6 +65,7 @@
           <div id="display-settings-panel" role="group" aria-label="显示设置">
             <div class="display-settings-heading"><strong>显示设置</strong><button id="display-settings-close" aria-label="关闭显示设置">×</button></div>
             <button class="icon-button" id="share-orbit" type="button"><i data-lucide="link-2"></i><span>复制观测链接</span></button>
+            <button class="icon-button" id="quick-search-button" type="button" aria-haspopup="dialog" aria-controls="command-palette-dialog"><i data-lucide="scan-search"></i><span>全站快速搜索 (/)</span></button>
         <button
           class="icon-button"
           id="reset-camera"
@@ -95,6 +102,15 @@
         >
           <i data-lucide="tags"></i><span>天体名称 · 关</span>
         </button>
+        <button
+          class="icon-button"
+          id="constellation-toggle"
+          aria-label="显示星座与深空目标"
+          aria-pressed="false"
+          data-tip="星座与深空"
+        >
+          <i data-lucide="sparkles"></i><span>星座与深空 · 关</span>
+        </button>
           <button
             class="icon-button"
             id="moments-button"
@@ -104,6 +120,9 @@
             data-tip="推荐观测时刻"
           >
             <i data-lucide="sparkles"></i><span>推荐观测时刻</span>
+          </button>
+          <button class="icon-button" id="scale-compare-button" type="button" aria-haspopup="dialog" aria-controls="scale-comparator-dialog">
+            <i data-lucide="scan"></i><span>真实尺度对比</span>
           </button>
           <button
             class="icon-button"
@@ -177,6 +196,9 @@
           <div class="planet-english" id="planet-english"></div>
           <p class="planet-description" id="planet-description"></p>
           <dl class="planet-facts" id="planet-facts"></dl>
+          <button type="button" class="event-button" id="body-scale-compare" style="margin: 0 0 14px; width: 100%; justify-content: center;">
+            <i data-lucide="scan"></i><span>1:1 真实物理尺度与测距对比</span>
+          </button>
           <section id="cloud-panel" class="cloud-panel" aria-label="地球云层数据" hidden>
             <div class="cloud-heading"><label for="cloud-mode">地球云层</label><span id="cloud-status" role="status">动态模拟</span></div>
             <div class="cloud-controls">
@@ -342,8 +364,7 @@
               aria-pressed="false"
               data-tip="暂停运动"
             >
-              <i data-lucide="pause"></i></button
->
+              <i data-lucide="pause"></i></button>
             <details id="time-settings" class="time-settings">
               <summary id="time-settings-toggle" aria-controls="time-settings-panel" aria-expanded="false">时间设置 · 正放 1k×</summary>
               <div id="time-settings-panel" class="time-settings-panel" role="group" aria-label="轨道时间设置">
@@ -373,6 +394,7 @@
                   <button type="button" id="time-jump-apply">跳转</button>
                   <button type="button" id="time-jump-today">回到今天</button>
                 </div>
+                <button type="button" id="time-live-sync" aria-pressed="false">此刻实时同步 · 1×（关）</button>
                 <button type="button" id="time-moments-button" class="time-moments-button" aria-haspopup="dialog" aria-controls="moments-dialog">
                   <i data-lucide="sparkles"></i><span>推荐观测与天象时刻…</span>
                 </button>
@@ -506,7 +528,7 @@
         <div class="moments-controls">
           <div class="moments-tabs" id="moments-tabs" role="tablist" aria-label="推荐时刻分类"></div>
           <div class="moments-live-bar">
-            <button id="moments-observatory" type="button" class="moments-live-button solar-observatory-trigger" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M9 3h6m-5 0v7l-5.2 8a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 10V3M7.2 15h9.6"/><path d="M11 18h.01m3-1h.01"/></svg><span>观测实验室 · 10 项</span></button>
+            <button id="moments-observatory" type="button" class="moments-live-button solar-observatory-trigger" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M9 3h6m-5 0v7l-5.2 8a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 10V3M7.2 15h9.6"/><path d="M11 18h.01m3-1h.01"/></svg><span>观测实验室 · 14 项</span></button>
             <button type="button" id="random-moment-button" class="moments-live-button">
               <i data-lucide="shuffle"></i><span>随机到达一处</span>
             </button>
@@ -646,6 +668,9 @@
         <p>
           木星两极采用 NASA/JPL-Caltech/SwRI/MSSS 的朱诺相机影像，由 Gerald Eichstädt 和 John Rogers 处理。北极八边形（1+8）源自 PIA24237，标注和极点缺口经局部 AI 补绘。南极五边形（1+5）取自 PJ1 与 PJ4 的对齐拼图。两极均做过接缝均衡，15 个气旋的独立卷动、云丝和夜侧浅层闪电为加速示意。
           天王星的季节性极冠霾由真实日下点纬度驱动。地球三维极光卵围绕 IGRF 地磁两极，偏向磁午夜一侧。天王星离散风暴位置与地球亚暴 Kp 强弱为程序示意，不代表实时天气或空间天气预报。
+        </p>
+        <p>
+          星座连线取自 28 座 IAU 现代星座与 20 颗导航亮星，全部顶点精确锁定至随站 HYG v4.1 亮星星表坐标；猎户座星云 M42、涡状星系 M51、人马座 A* 与 M87* 深空直达门锚定 J2000 赤道坐标（SIMBAD / NASA / ESO），地表视图下随真实地平线、地形与大气可见性自动隐藏。1:1 真实物理尺度对比台读取统一物理定义的实测赤道/极半径与行星环边界，间距与光行时由当前模拟时刻几何星历实时求得（平均椭圆天体仅作量级参考）。观测实验室（14 项）与天宫空间站、1994 SL9 撞击档案及阿波菲斯 / 3I/ATLAS / 丁基内什 / 2016 HO₃ 等前沿小天体均附独立资料与来源边界说明。
         </p>
         <span class="credits-signature">星际图鉴 / SOLAR ATLAS</span>
       </dialog>

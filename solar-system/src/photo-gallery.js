@@ -1,3 +1,4 @@
+import './photo-gallery.css';
 import { getGalleryGroups, getPhotosForBody, getPhotosForLandmark } from './landmark-photos.js';
 import { createPhotoLightbox, photoElement, photoThumbnail } from './photo-lightbox.js';
 
@@ -212,8 +213,6 @@ export function createPhotoGallery({ onSceneJump, onModalChange, onBriefChange }
   }
 
   byId('close-photo-gallery').addEventListener('click', () => close());
-  byId('atlas-photo-gallery').addEventListener('click', event => void open(event.currentTarget));
-  byId('body-all-photos').addEventListener('click', event => void open(event.currentTarget));
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('keydown', event => event.stopPropagation());
   search.addEventListener('input', renderResults);

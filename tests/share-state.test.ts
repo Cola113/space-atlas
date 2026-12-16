@@ -109,3 +109,39 @@ test('numeric boundary repairs clamp length, angle, zoom and time without non-fi
   assert.ok(Math.hypot(...blackState.camera!.target) <= 2.3 + 1e-12);
   assert.ok(Math.abs(blackState.camera!.azimuth) < Math.PI);
 });
+
+test('share links round-trip observatory labs, Tiangong pass state and M51 3D flight poses', () => {
+  const labUrl = observationURL(origin, { kind: 'lab', lab: 'lunar-libration', position: 1.425, choice: 1 });
+  assert.deepEqual(readSolar(labUrl), {
+    state: { kind: 'lab', lab: 'lunar-libration', position: 1.425, choice: 1 },
+    warning: undefined,
+  });
+  const badLab = readSolar('?v=1&lab=does-not-exist');
+  assert.equal(badLab?.state, null);
+  assert.ok(badLab?.warning);
+
+  const tgUrl = observationURL(origin, { kind: 'tiangong', shot: 'dawn', offset: 245000, porthole: true });
+  assert.deepEqual(readSolar(tgUrl), {
+    state: { kind: 'tiangong', shot: 'dawn', offset: 245000, porthole: true },
+    warning: undefined,
+  });
+
+  const m51Url = observationURL(origin, {
+    kind: 'whirlpool-galaxy',
+    camera: { u: 0.5, v: 0.5, zoom: 1 },
+    pins: true,
+    split: 50,
+    flight: { azimuth: 0.42, elevation: 0.65, distance: 12.5, target: [1.2, -0.8], differential: true, phase: 0.35 },
+  });
+  const m51 = readObservationShare(new URL(m51Url).search, 'whirlpool-galaxy');
+  assert.equal(m51?.warning, undefined);
+  assert.equal(m51?.state?.kind, 'whirlpool-galaxy');
+  if (m51?.state?.kind === 'whirlpool-galaxy') {
+    assert.ok(Math.abs(m51.state.flight!.azimuth - 0.42) < 1e-12);
+    assert.deepEqual({ ...m51.state.flight, azimuth: 0.42 }, {
+      azimuth: 0.42, elevation: 0.65, distance: 12.5, target: [1.2, -0.8], differential: true, phase: 0.35,
+    });
+  }
+  // Bare ?explore=1 without v=1 remains untouched so legacy direct links work without warnings.
+  assert.equal(readObservationShare('?explore=1', 'whirlpool-galaxy'), null);
+});

@@ -4,8 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#05070b">
+  <meta name="description" content="哈勃观测影像与三维空间重建结合的涡状星系 M51 / NGC 5195 观测站。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="星际图鉴 · 涡状星系 M51">
+  <meta property="og:image" content="/shared/og-card.png">
   <title>星际图鉴 · 涡状星系 M51</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">
+  <link rel="apple-touch-icon" href="/shared/icon-192.png">
+  <link rel="manifest" href="/shared/manifest.webmanifest">
   <link rel="preload" as="image" href="/whirlpool-galaxy/overview-preview.webp">
 </head>
 <body>
@@ -15,6 +21,7 @@
     <div id="scene-navigation"></div>
     <div class="top-actions">
       <button id="fly" aria-haspopup="dialog"><i data-icon="flight"></i>三维探索</button>
+      <button id="ruler" aria-label="星系测距标尺" aria-pressed="false" title="测量角距与千光年跨度 (M)"><i data-icon="ruler"></i><span>测距</span></button>
       <button id="share" data-share aria-label="复制观测链接"><i data-icon="share"></i><span>分享</span></button>
       <button id="info" aria-label="资料" aria-haspopup="dialog"><i data-icon="info"></i><span>资料</span></button>
     </div>
@@ -33,6 +40,20 @@
       <p id="brief-text"></p>
       <a href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noreferrer">查看哈勃影像来源 ↗</a>
     </div>
+  </section>
+  <section id="ruler-hud" hidden aria-label="星系天体测距标尺">
+    <div class="ruler-head">
+      <span class="kicker">M51 / 星系标尺</span>
+      <button id="ruler-close" aria-label="关闭星系标尺"><i data-icon="close"></i></button>
+    </div>
+    <strong id="ruler-readout">在画布上点选两点测量</strong>
+    <p id="ruler-detail"></p>
+    <div class="ruler-actions">
+      <button type="button" data-ruler-preset="cores">核 ↔ 伴星系</button>
+      <button type="button" data-ruler-preset="disk">主盘直径</button>
+      <button type="button" id="ruler-clear">重选</button>
+    </div>
+    <small id="ruler-note"></small>
   </section>
   <a class="credit" href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noreferrer">NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)</a>
   <nav class="dock" aria-label="观测工具">
@@ -55,6 +76,7 @@
         <h2 id="flight-title">涡状星系</h2>
       </div>
       <div class="flight-actions">
+        <button id="flight-share" aria-label="复制三维探索链接" title="复制三维探索链接"><i data-icon="share"></i><span>分享</span></button>
         <button id="flight-help" aria-label="操作说明" title="操作说明" aria-controls="flight-guide" aria-expanded="false"><i data-icon="help"></i></button>
         <button id="flight-exit" aria-label="返回实拍"><i data-icon="close"></i><span>返回实拍</span></button>
       </div>

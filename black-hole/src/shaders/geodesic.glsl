@@ -56,11 +56,11 @@ float probeGlow(vec2 point) {
   return beacon + trail;
 }
 
-void equator(inout RayResult hit, float r, float phi, float normal, float energy, float lambda) {
+void equator(inout RayResult hit, float r, float phi, float normal, float energy, float lambda, float travelTime) {
   int order=hit.crossings;
   hit.crossings++;
   if (r < uRadii.x || r > 16. || uPick == 2) return;
-  vec4 disk = diskEmission(r, phi, normal, energy, lambda);
+  vec4 disk = diskEmission(r, phi, normal, energy, lambda, travelTime);
   // Trail and beacon are equatorial emitters. The same bent ray tests
   // their intersection and all foreground extinction/capture in depth order.
   if (uPick == 0 && uProbeCount > 0) {
@@ -104,6 +104,7 @@ RayResult traceSchwarzschild(vec3 ray) {
   float lambda=2.*impact*cross(er,et).y;
   vec2 state=vec2(1./r0,-cosine/impact);
   float phi=0., nextCross=mod(atan(-er.y,et.y),3.14159265359);
+  float travel=0.;
   if(nextCross<.00001)nextCross+=3.14159265359;
   result.critical=1.-smoothstep(.01,.11,abs(impact-2.598076211));
   bool grazing=abs(er.y)+abs(et.y)<.035;
@@ -115,6 +116,10 @@ RayResult traceSchwarzschild(vec3 ray) {
     vec2 prev=state;
     state=schStep(state,h);
     phi+=h;
+    if(uEcho.x>.5){
+      float uMid=clamp(.5*(prev.x+state.x),.002,.99);
+      travel+=h/(max(impact,.05)*uMid*uMid*(1.-uMid));
+    }
     // The Schwarzschild step already stops at the equatorial crossing,
     // so any nearer solid surface precedes the next disk interaction.
     if (scoutBand(prev.x,state.x)) {
@@ -133,12 +138,12 @@ RayResult traceSchwarzschild(vec3 ray) {
       float r=1./state.x;
       vec3 p=er*cos(nextCross)+et*sin(nextCross);
       float normal=abs((-er*sin(phi)+et*cos(phi)).y)*impact*sqrt(max(0.,1.-1./r))/r;
-      equator(result,r,atan(p.z,p.x),normal,energy,lambda);
+      equator(result,r,atan(p.z,p.x),normal,energy,lambda,travel);
       if(result.transmittance<.015)return result;
       nextCross+=3.14159265359;
     } else if (grazing && !slabSampled && state.x>1./12. && state.x<1./uIsco) {
       vec3 p=er*cos(phi)+et*sin(phi);
-      equator(result,1./state.x,atan(p.z,p.x),.04,energy,lambda);
+      equator(result,1./state.x,atan(p.z,p.x),.04,energy,lambda,travel);
       slabSampled=true;
     }
     if(phi>15.7)break;
@@ -208,6 +213,7 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
   // The constants describe the future photon; the ray travels into the past.
   vec4 v=vec4(-dot(direction,er)*sqrt(delta*sigma)/(r2*energy),-etheta*pTheta-ephi*(lambda/sinTheta));
   float drag=0.;
+  float travel=0.;
   float xHorizon=1./(2.*uRadii.x);
   float xPro=1./(2.*uRadii.y), xRetro=1./(2.*uRadii.z);
   bool grazing=abs(mu)+abs(v.z)/max(1.,sqrt(max(0.,eta+lambda*lambda)))<.035;
@@ -225,6 +231,14 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
     vec4 before=p, startVelocity=v;
     float dDrag;
     kerrStep(p,v,h,ray,dDrag);
+    float dTravel=0.;
+    if(uEcho.x>.5){
+      float xMid=clamp(.5*(before.x+p.x),.001,xHorizon-.002);
+      float muMid=.5*(before.z+p.z);
+      float del=max(.001,1.-2.*xMid+a2*xMid*xMid);
+      float dtM=((1.+a2*xMid*xMid)*(1.+a2*xMid*xMid)-2.*uSpin*ray.lambda*xMid*xMid*xMid)/(xMid*xMid*del)-a2*(1.-muMid*muMid);
+      dTravel=.5*dtM*h;
+    }
     vec4 ship=vec4(0.);
     if(scoutBand(2.*before.x,2.*p.x)) {
       ship=intersectScout(kerrPoint(before,drag),kerrPoint(p,drag+dDrag));
@@ -248,15 +262,16 @@ RayResult traceKerr(vec3 direction, bool refineEdge) {
       if(ship.w>0. && ship.w<=t) {shadeScout(result,ship);return result;}
       float rHit=.5/hit.x;
       float normal=abs(mix(startVelocity.z,v.z,t))*energy/(2.*rHit);
-      equator(result,rHit,atan(hit.w,hit.y)+drag+t*dDrag,normal,energy,lambda);
+      equator(result,rHit,atan(hit.w,hit.y)+drag+t*dDrag,normal,energy,lambda,travel+t*dTravel);
       if(ship.w>0.) {shadeScout(result,ship);return result;}
       if(result.transmittance<.015)return result;
     } else if(grazing && !slabSampled && abs(p.z)<.035 && abs(v.z*p.x*energy)<.07 &&
         p.x>1./24. && p.x<.5/uIsco) {
-      equator(result,.5/p.x,atan(p.w,p.y)+drag+dDrag,.04,energy,lambda);
+      equator(result,.5/p.x,atan(p.w,p.y)+drag+dDrag,.04,energy,lambda,travel+dTravel);
       slabSampled=true;
     }
     drag+=dDrag;
+    travel+=dTravel;
   }
   return captureRay(result);
 }

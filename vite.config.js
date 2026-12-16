@@ -67,6 +67,12 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules/three/")) return "three";
           if (id.includes("node_modules/lucide/")) return "icons";
+          if (id.includes("node_modules/astronomy-engine/")) return "astronomy";
+          if (id.includes("/solar-system/src/physics/body-definitions.json")
+            || id.includes("/solar-system/src/physics/iau-coefficients.json")
+            || id.includes("/solar-system/src/physics/kepler-anchors.json")) {
+            return "physics-data";
+          }
         },
       },
     },

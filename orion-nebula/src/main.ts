@@ -6,6 +6,8 @@ import { NebulaCamera, type FreeView } from './Camera';
 import { Vector3 } from 'three';
 import { NebulaUI } from './Interface';
 import { LANDMARKS, type LandmarkId } from './Landmarks';
+import { M43, ORION_BAR, TRAPEZIUM, referencePosition, referenceUv } from './Field';
+import { ORION_RULER_SPEC, measureDeepSkySpan } from '../../platform/deep-sky-ruler';
 import { copyObservationLink, observationURL, readObservationShare, type OrionShare } from '../../platform/share-state';
 import { mountNavigation } from '../../platform/navigation';
 import { readSession, rememberScene } from '../../platform/session';
@@ -17,8 +19,11 @@ let raf=0, previous=0, ready=false, disposed=false, contextLost=false;
 let detachNavigation=()=>{},detachSession=()=>{};
 let uiTime=0;
 let landmark:LandmarkId|undefined;
+let rulerActive=false;
+let rulerA:[number,number]|null=null;
+let rulerB:[number,number]|null=null;
 const events=new AbortController();
-const state=()=>({version:5,ready,disposed,mode:rig.view?'free':'cruise',cruise:rig.cruising,cruiseTime:rig.time,shot:rig.shot,pose:rig.pose(),view:rig.view,landmark,infrared:pipeline.band,split:pipeline.split,aspect:rig.camera.aspect,quality:pipeline.quality,currentQuality:pipeline.current,exposure:pipeline.exposure,stars:pipeline.starBrightness,frames:pipeline.frames,fps:pipeline.adaptive.fps,rendering:pipeline.diagnostics(),errors:pipeline.errors});
+const state=()=>({version:5,ready,disposed,mode:rig.view?'free':'cruise',cruise:rig.cruising,cruiseTime:rig.time,shot:rig.shot,pose:rig.pose(),view:rig.view,landmark,ruler:rulerActive?{a:rulerA,b:rulerB,span:rulerA&&rulerB?measureDeepSkySpan(ORION_RULER_SPEC,rulerA,rulerB):null}:null,infrared:pipeline.band,split:pipeline.split,aspect:rig.camera.aspect,quality:pipeline.quality,currentQuality:pipeline.current,exposure:pipeline.exposure,stars:pipeline.starBrightness,frames:pipeline.frames,fps:pipeline.adaptive.fps,rendering:pipeline.diagnostics(),errors:pipeline.errors});
 function sync(){
  if(!ready)return;
  ui.sync(rig.cruising,rig.shot,pipeline.quality,pipeline.current,pipeline.adaptive.fps);
@@ -45,12 +50,97 @@ async function share(){
 }
 function requestRender(){if(ready&&!disposed&&!document.hidden&&!contextLost&&!raf)raf=requestAnimationFrame(frame);}
 function resize(){if(!rig)return;rig.resize(innerWidth,innerHeight);pipeline.resize(innerWidth,innerHeight);previous=0;requestRender();}
+function syncRulerHud(){
+ const hud=document.getElementById('orion-ruler-hud')!;
+ const svg=document.getElementById('orion-ruler-svg')!;
+ const btn=document.getElementById('measure-button')!;
+ btn.setAttribute('aria-pressed',String(rulerActive));
+ canvas.classList.toggle('ruler-active',rulerActive);
+ hud.hidden=!rulerActive;
+ svg.toggleAttribute('hidden',!rulerActive);
+ if(!rulerActive)return;
+ if(rulerA&&rulerB){
+  const m=measureDeepSkySpan(ORION_RULER_SPEC,rulerA,rulerB);
+  document.getElementById('orion-ruler-readout')!.textContent=`${m.formattedAngle} · ${m.formattedPhysical}`;
+  document.getElementById('orion-ruler-detail')!.textContent=m.formattedContext;
+  document.getElementById('orion-ruler-note')!.textContent=m.disclaimer;
+ }else if(rulerA){
+  document.getElementById('orion-ruler-readout')!.textContent='已定起点 A — 轻点星云定终点 B';
+  document.getElementById('orion-ruler-detail')!.textContent='仍可拖动环绕与缩放，轻点任意云区完成测距。';
+  document.getElementById('orion-ruler-note')!.textContent=ORION_RULER_SPEC.citation;
+ }else{
+  document.getElementById('orion-ruler-readout')!.textContent='在星云上轻点两点测量角距与光年';
+  document.getElementById('orion-ruler-detail')!.textContent='也可点击下方预设测量梯形星团到猎户座棒或 M43 的投影跨度。';
+  document.getElementById('orion-ruler-note')!.textContent=ORION_RULER_SPEC.citation;
+ }
+}
+function projectRuler(){
+ const svg=document.getElementById('orion-ruler-svg') as unknown as SVGSVGElement|null;
+ if(!svg||!rulerActive||!rig){if(svg)svg.replaceChildren();return;}
+ if(!rulerA){svg.replaceChildren();return;}
+ const w=innerWidth,h=innerHeight;
+ svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ const NS='http://www.w3.org/2000/svg';
+ const mk=(tag:string,attrs:Record<string,string>,text?:string)=>{
+  const el=document.createElementNS(NS,tag);
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+  if(text!==undefined)el.textContent=text;
+  return el;
+ };
+ const proj=(uv:[number,number])=>{
+  const p=new Vector3(...referencePosition(uv[0],uv[1],0)).project(rig.camera);
+  if(p.z>1)return null;
+  return [(.5+.5*p.x)*w,(.5-.5*p.y)*h] as const;
+ };
+ const pa=proj(rulerA);
+ if(!pa){svg.replaceChildren();return;}
+ if(!rulerB){
+  svg.replaceChildren(mk('circle',{cx:pa[0].toFixed(1),cy:pa[1].toFixed(1),r:'6',fill:'#fc553b',stroke:'#fff','stroke-width':'1.5'}));
+  return;
+ }
+ const pb=proj(rulerB);
+ if(!pb){svg.replaceChildren();return;}
+ const m=measureDeepSkySpan(ORION_RULER_SPEC,rulerA,rulerB);
+ const mx=(pa[0]+pb[0])/2+18,my=(pa[1]+pb[1])/2-14;
+ const label=`${m.formattedAngle} · ${m.lightYears.toFixed(2)} 光年`;
+ svg.replaceChildren(
+  mk('line',{x1:pa[0].toFixed(1),y1:pa[1].toFixed(1),x2:pb[0].toFixed(1),y2:pb[1].toFixed(1),stroke:'#59f6de','stroke-width':'2.2','stroke-dasharray':'6 4'}),
+  mk('circle',{cx:pa[0].toFixed(1),cy:pa[1].toFixed(1),r:'7',fill:'#060c14',stroke:'#fc553b','stroke-width':'2'}),
+  mk('circle',{cx:pb[0].toFixed(1),cy:pb[1].toFixed(1),r:'7',fill:'#060c14',stroke:'#fc553b','stroke-width':'2'}),
+  mk('rect',{x:(mx-74).toFixed(1),y:(my-13).toFixed(1),width:'148',height:'26',rx:'13',fill:'rgba(5,9,16,0.9)',stroke:'rgba(89,246,222,0.75)'}),
+  mk('text',{x:mx.toFixed(1),y:(my+4).toFixed(1),fill:'#ecfffc','font-size':'11','font-family':'ui-monospace,Consolas,monospace','text-anchor':'middle'},label),
+ );
+}
+function screenToOrionUv(clientX:number,clientY:number):[number,number]|null{
+ const rect=canvas.getBoundingClientRect();
+ const ndcX=((clientX-rect.left)/rect.width)*2-1;
+ const ndcY=1-((clientY-rect.top)/rect.height)*2;
+ const rayPoint=new Vector3(ndcX,ndcY,.5).unproject(rig.camera);
+ const origin=rig.camera.position;
+ const dir=rayPoint.sub(origin).normalize();
+ if(Math.abs(dir.z)<1e-5)return null;
+ const t=-origin.z/dir.z;
+ if(t<=0)return null;
+ const hit=origin.clone().addScaledVector(dir,t);
+ const [u,v]=referenceUv(hit.x,hit.y,0);
+ if(u<0||u>1||v<0||v>1)return null;
+ return [u,v];
+}
+function toggleRuler(force?:boolean){
+ rulerActive=force===undefined?!rulerActive:force;
+ if(rulerActive){
+  clearLandmark();
+  if(rig.cruising){rig.toggleCruise();}
+  if(!rulerA||!rulerB){rulerA=[TRAPEZIUM[0],TRAPEZIUM[1]];rulerB=[M43[0],M43[1]];}
+ }
+ syncRulerHud();sync();projectRuler();requestRender();
+}
 function frame(now:number){
  raf=0;
  if(disposed||document.hidden||contextLost)return;
  const elapsed=previous?now-previous:1000/60;previous=now;
  if(rig.cruising&&elapsed>0)pipeline.sample(elapsed,now);
- rig.update(Math.min(.07,elapsed/1000));pipeline.render(rig.camera);ui.project(rig.camera);
+ rig.update(Math.min(.07,elapsed/1000));pipeline.render(rig.camera);ui.project(rig.camera);projectRuler();
  if(now-uiTime>450){uiTime=now;sync();}
  if(rig.moving)requestRender();else previous=0;
 }
@@ -101,6 +191,13 @@ async function start(){
   landmark:focusLandmark,zoom:factor=>{rig.zoom(factor);requestRender();},refresh:requestRender,share:()=>{void share();},
   quality:value=>{pipeline.setQuality(value);previous=0;sync();requestRender();},
   exposure:value=>{pipeline.exposure=value;requestRender();},stars:value=>{pipeline.starBrightness=value;requestRender();},
+  toggleRuler,
+  clearRuler:()=>{rulerA=null;rulerB=null;syncRulerHud();projectRuler();requestRender();},
+  rulerPreset:(preset)=>{
+   rulerA=[TRAPEZIUM[0],TRAPEZIUM[1]];
+   rulerB=preset==='bar'?[ORION_BAR[0],ORION_BAR[1]]:[M43[0],M43[1]];
+   syncRulerHud();projectRuler();requestRender();
+  },
  });
  detachNavigation=mountNavigation('orion-nebula');resize();
  loader.setProgress(0.32,'解析三维云气与尘埃密度场');
@@ -149,25 +246,36 @@ async function start(){
  window.addEventListener('pageshow',event=>{if(event.persisted&&disposed)location.reload();});
  window.addEventListener('resize',resize,{signal});
  document.addEventListener('visibilitychange',visibility,{signal});
- const pointers=new Map<number,{x:number;y:number}>();
- const release=(event:PointerEvent)=>{pointers.delete(event.pointerId);};
+ const pointers=new Map<number,{x:number;y:number;downX:number;downY:number;moved:boolean}>();
+ const release=(event:PointerEvent)=>{
+  const rec=pointers.get(event.pointerId);
+  pointers.delete(event.pointerId);
+  if(event.type==='pointerup'&&rec&&!rec.moved&&rulerActive&&pointers.size===0){
+   const uv=screenToOrionUv(event.clientX,event.clientY);
+   if(uv){
+    if(!rulerA||rulerB){rulerA=uv;rulerB=null;}else{rulerB=uv;}
+    syncRulerHud();projectRuler();requestRender();
+   }
+  }
+ };
  canvas.addEventListener('pointerdown',event=>{
   if(event.button!==0)return;
   canvas.setPointerCapture(event.pointerId);
-  pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,downX:event.clientX,downY:event.clientY,moved:false});
  },{signal});
  canvas.addEventListener('pointermove',event=>{
   const previous=pointers.get(event.pointerId);
   if(!previous)return;
   const x=event.clientX,y=event.clientY;
+  const moved=previous.moved||Math.hypot(x-previous.downX,y-previous.downY)>6;
   if(pointers.size===2){
    const other=Array.from(pointers).find(([id])=>id!==event.pointerId)![1];
    const before=Math.hypot(previous.x-other.x,previous.y-other.y);
    const after=Math.hypot(x-other.x,y-other.y);
    if(before>5)rig.zoom(after/before);
-  }else rig.drag(x-previous.x,y-previous.y);
-  pointers.set(event.pointerId,{x,y});
-  clearLandmark();sync();requestRender();
+  }else if(moved)rig.drag(x-previous.x,y-previous.y);
+  pointers.set(event.pointerId,{...previous,x,y,moved});
+  if(moved){clearLandmark();sync();requestRender();}
  },{signal});
  for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(event,release,{signal});
  canvas.addEventListener('wheel',event=>{

@@ -22,6 +22,7 @@ export interface UIActions {
   compareSpin: (active: boolean) => void;
   revealSector: () => void;
   clearSector: () => void;
+  toggleEcho: () => void;
   capture: (specified: boolean) => void;
   share: () => void;
   mass: (scale: MassScale) => void;
@@ -47,6 +48,7 @@ export class ObservatoryUI {
   private readonly probe: ProbePanel;
   private comparing = false;
   private sourceLabel = '';
+  private delayNote = '';
 
   constructor(private readonly actions: UIActions) {
     this.root.innerHTML = `
@@ -61,6 +63,7 @@ export class ObservatoryUI {
       <div class="gesture-hint" id="gesture-hint"><span class="desktop-hint">拖动环绕 · 滚轮缩放 · </span>点一下亮弧，看光从哪里来</div>
       <section id="sector-strip" class="tool-strip" aria-label="追溯盘面光源" hidden>
         <div id="sector-label" role="status"></div>
+        <button id="echo-sector" class="icon-button" aria-pressed="false" title="按相对论光行时发射脉冲，对比主像与绕洞次级像的到达时间差">${icon('orbit')}<span id="sector-echo-text">光行时回声</span></button>
         <button id="reveal-sector" class="icon-button">${icon('aperture')}<span id="sector-action"></span></button>
         <button id="clear-sector" class="icon-button" aria-label="取消标记">${icon('x')}</button>
       </section>
@@ -156,6 +159,7 @@ export class ObservatoryUI {
     on('close-probe', () => this.closePanel());
     on('hide-probe', () => this.closePanel(true, true));
     on('reveal-sector', actions.revealSector);
+    on('echo-sector', actions.toggleEcho);
     on('clear-sector', actions.clearSector);
     on('spin-button', () => this.togglePanel('spin'));
     on('close-spin', () => this.closePanel());
@@ -282,17 +286,37 @@ export class ObservatoryUI {
   get canSelect() { return !this.activePanel; }
   get probeInterval() { return this.activePanel === 'probe' && this.probe.showingStory ? 30 : 100; }
 
-  markSector(fromAbove: boolean, far: boolean, secondary: boolean) {
+  markSector(fromAbove: boolean, far: boolean, secondary: boolean, delayNote = '', echo = false) {
     document.getElementById('sector-strip')!.hidden = false;
     document.getElementById('notice')!.hidden = true;
     this.root.classList.add('has-sector');
     this.sourceLabel = secondary ? '光线绕过了黑洞' : fromAbove ? '已标记这片盘面' :
       far ? '光来自黑洞后方的盘面' : '光来自面前的盘面';
+    this.delayNote = delayNote;
+    this.updateSectorEcho(delayNote, echo);
     this.sectorView(fromAbove, false);
   }
 
+  updateSectorEcho(delayNote: string, echo: boolean) {
+    this.delayNote = delayNote;
+    const echoBtn = document.getElementById('echo-sector');
+    if (echoBtn) {
+      echoBtn.setAttribute('aria-pressed', String(echo));
+      echoBtn.classList.toggle('active', echo);
+      this.setText('sector-echo-text', echo ? '回声 · 开' : '光行时回声');
+    }
+    const labelEl = document.getElementById('sector-label');
+    if (labelEl && !document.getElementById('sector-strip')!.hidden) {
+      const base = labelEl.dataset.base || this.sourceLabel;
+      this.setText('sector-label', delayNote ? `${base} · ${delayNote}` : base);
+    }
+  }
+
   sectorView(fromAbove: boolean, reversed: boolean) {
-    this.setText('sector-label', reversed ? '青色是同一片盘面' : this.sourceLabel);
+    const base = reversed ? '青色是同一片盘面' : this.sourceLabel;
+    const labelEl = document.getElementById('sector-label');
+    if (labelEl) labelEl.dataset.base = base;
+    this.setText('sector-label', this.delayNote ? `${base} · ${this.delayNote}` : base);
     this.setText('sector-action', reversed ? '回到原处' : fromAbove ? '侧看亮弧' : '俯看盘面');
   }
 

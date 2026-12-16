@@ -48,6 +48,10 @@ const fragmentShader=`
       atmosphere=vec3(.39,.72,1.)*scatter*(.64*exp(-horizon*224.)+.079*exp(-horizon*43.));
     } else if(kind==2) {
       rgb=pow(raw,vec3(1.13))*(.036+1.5*pow(day,.52));
+    } else if(kind==4) {
+      // Jupiter. Subtle limb darkening over the real cloud bands.
+      rgb=pow(raw,vec3(1.06))*(.06+1.18*pow(day,.42))*(.65+.35*pow(n.z,.4));
+      atmosphere=vec3(.92,.82,.68)*scatter*(.14*exp(-horizon*220.)+.025*exp(-horizon*40.));
     } else {
       rgb=pow(raw,vec3(1.08))*(.022+1.28*sqrt(day));
       rgb+=vec3(.23,.14,.093)*gloss*scatter;
@@ -59,7 +63,7 @@ const fragmentShader=`
   }
 `;
 const files={earth:'optimized/earth_daymap-4096',moon:'4k_moon',mars:'2k_mars',venus:'2k_venus_atmosphere',
-  cloud:'2k_earth_clouds',nights:'earth_night_2016'};
+  jupiter:'2k_jupiter',cloud:'2k_earth_clouds',nights:'earth_night_2016'};
 
 export async function discs(bodies,signal) {
   const ids=bodies.includes('earth')?[...bodies,'cloud','nights']:bodies;
@@ -86,7 +90,7 @@ export async function discs(bodies,signal) {
     const {width,height}=ctx.canvas;
     const ratio=ctx.getTransform().a;
     if(width!==output.width||height!==output.height) renderer.setSize(width,height,false);
-    u.albedo.value=maps[id];u.kind.value=['venus','earth','moon','mars'].indexOf(id);
+    u.albedo.value=maps[id];u.kind.value=['venus','earth','moon','mars','jupiter'].indexOf(id);
     fields.frameSize.set(width/ratio,height/ratio);
     fields.centre.set(x,y);u.radius.value=r;
     fields.light.fromArray(light).normalize();

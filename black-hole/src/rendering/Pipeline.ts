@@ -90,7 +90,7 @@ export class RenderPipeline {
         uAspect: { value: 1 }, uFilmShift: { value: new Vector2() }, uTanHalfFov: { value: Math.tan(Math.PI / 8) },
         uSteps: { value: 320 }, uStepSize: { value: 0.03 }, uPick: { value: 0 }, uPickNdc: { value: new Vector2() },
         uThermalFlux: { value: this.thermal }, uBlackbody: { value: this.blackbody },
-        uEddies: { value: this.eddies }, uFieldLod: { value: 0 }, uSector: { value: new Vector2() },
+        uEddies: { value: this.eddies }, uFieldLod: { value: 0 }, uSector: { value: new Vector2() }, uEcho: { value: new Vector2() },
         uSpin: { value: 0 }, uIsco: { value: 3 }, uRadii: { value: new Vector3(1, 1.5, 1.5) },
         uDiskFill: { value: 0 },
         uScout: { value: this.probeOverlay.scout }, uScoutTree: { value: null },
@@ -215,9 +215,11 @@ export class RenderPipeline {
     this.renderer.render(this.scene, this.screenCamera);
   }
 
-  render(camera: PerspectiveCamera, time: number, appearance: Appearance, destination: WebGLRenderTarget | null = null, probe?: ProbeFlight, sector?: PickResult) {
+  render(camera: PerspectiveCamera, time: number, appearance: Appearance, destination: WebGLRenderTarget | null = null, probe?: ProbeFlight, sector?: PickResult, echo = false) {
     this.bind(camera, time, appearance);
     this.hole.uniforms.uSector.value.set(sector?.radius ?? 0, sector?.angle ?? 0);
+    // Advance relativistic light-echo clock smoothly in R_s/c units (period 14 R_s/c)
+    this.hole.uniforms.uEcho.value.set(sector && echo ? 1 : 0, (time * 3.8) % 1400);
     const probeCount = this.probeOverlay.update(probe);
     this.hole.uniforms.uProbeCount.value = probeCount;
     if (probeCount) this.hole.uniforms.uScoutTree.value = this.probeOverlay.geometryData;

@@ -739,6 +739,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     halo.material.uniforms.solarLimb.value=clamp(sunAngDiam/haloDiameter,.04,.35);
     return frame;
   }
+  let lastStarVisibility = 0;
   function advanceExposure(elapsedSeconds) {
     if(!illumination)return;
     const display=exposure.update(illumination,elapsedSeconds);
@@ -746,6 +747,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     let visibility=display.stars;
     if(site.atmosphere==='mars')visibility*=1-smoothstep(illumination.altitude,-11.5,2.5);
     if(site.atmosphere==='earth')visibility*=1-smoothstep(illumination.altitude,-8,2);
+    lastStarVisibility = opaqueSky(site) ? 0 : visibility;
     sky?.updateSurface(frame.rotation,visibility);
     if(atmosphere)atmosphere.material.uniforms.day.value=smoothstep(display.brightness,0,1);
     if(cloudLayer)cloudLayer.material.uniforms.daylight.value=display.brightness;
@@ -776,5 +778,7 @@ export function createSurfaceSky({scene,renderer,site,parentMap,cloudMap,cloudLa
     faceCamera:camera=>halo.quaternion.copy(camera.quaternion),
     getEasterEggTargets:()=>easterTargets,
     starfieldSnapshot:()=>sky?.snapshot() ?? null,
+    starVisibility:()=>lastStarVisibility,
+    isOpaqueSky:()=>opaqueSky(site),
   };
 }

@@ -1,6 +1,7 @@
 import { ScoutView } from './ScoutView';
 import { drawFlight } from './FlightDiagram';
 import { massUnits, type MassScale } from '../simulation/kerr';
+import { formatRelativisticDelay, probeRetardedLightDelayRs } from '../simulation/light-echo';
 import { MODEL } from '../simulation/model';
 import { PROBE_PRESETS, type ProbeFlight, type ProbeReading, type ProbeZone } from '../simulation/Probe';
 
@@ -43,6 +44,7 @@ export const probeContent = `
     <div><dt>径向光线红移 1+z</dt><dd id="probe-redshift">1.083</dd></div>
     <div><dt>相对信号亮度 g⁴</dt><dd id="probe-brightness">0.728</dd></div>
     <div><dt>相对潮汐张力</dt><dd id="probe-tide">0.00318</dd></div>
+    <div><dt>径向光行时迟滞</dt><dd id="probe-retarded">20.66</dd></div>
   </dl>
   <p class="probe-units">双钟单位 Rₛ/c · 潮汐张力按 (Rₛ/r)³ 归一化</p>
   <figure class="probe-figure">
@@ -60,7 +62,7 @@ export const probeContent = `
       <circle class="probe-dilation-key" id="probe-dilation-dot" r="2.5"/>
     </svg>
   </figure>
-  <p class="probe-note">真空类时测地线。忽略盘面阻力与光行时差。红移采用向外传播的零角动量光线远场值。弯曲光线分段求交三维船体，同时采样信标和尾迹。盘层吸收为近似。飞船已放大，用蓝色标记信号，亮度经过压缩，不模拟实际接收的颜色。小窗示意离边界的距离，圆轨模式示意绕行角度，不是实拍。</p>
+  <p class="probe-note">真空类时测地线，忽略盘面阻力与画面渲染光行时差；径向光行时迟滞按主零测地线乌龟坐标 r* 解析求得（相对 26 Rₛ 处远方接收者），随探针逼近视界呈对数发散。红移采用向外零角动量光线远场值，弯曲光线分段求交三维船体并同时采样信标和尾迹。飞船已放大，小窗与圆轨模式均为示意，不是实拍。</p>
   </section>
 `;
 
@@ -167,6 +169,9 @@ export class ProbePanel {
     this.set('#probe-brightness', arrived ? '趋近 0' : display(current.brightness));
     this.set('#probe-tide', mass === 'geometric' ? display(current.tide, 5) :
       `${display(current.tide * unit.tidePerMeter)} m/s² / m`);
+    const retardedRs = arrived ? Infinity : probeRetardedLightDelayRs(current.radius, flight.spin, 26);
+    this.set('#probe-retarded', !Number.isFinite(retardedRs) ? '趋于无穷' :
+      mass === 'geometric' ? `${display(retardedRs, 2)} Rₛ/c` : formatRelativisticDelay(retardedRs, mass));
     this.set('.probe-units', mass === 'geometric' ? '双钟单位 Rₛ/c。潮汐按 c²/Rₛ² 归一化。' :
       '固有时使用质量标尺，坐标时与图表仍用 Rₛ/c。潮汐表示径向每米分离的相对加速度。');
 

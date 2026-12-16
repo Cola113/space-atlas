@@ -1,5 +1,39 @@
 # 主线改造实施记录
 
+## 2026-12-16 全站两阶段深度升级与工程优化
+
+围绕真实天文学数据、交互效率、跨场景联通、深空物理测量与前端首屏工程质量完成两阶段共十二项升级，并在本地真实 GPU 生产构建上完成全套单测与九组 Playwright 验收（未主动推送远端）：
+
+| 范围 | 实施内容与科学/工程边界 |
+| --- | --- |
+| 真实 IAU 星座与深空传送门 | 新增 `solar-system/src/sky-constellations-data.js` / `sky-constellations.js`（懒加载分包 `21.92 kB`）。28 个 IAU 标志性星座与 20 颗导航亮星直接匹配随站 HYG v4.1 星表（最大角差 `0.0174°`，0 缺失），附 4 处 J2000 深空传送门（猎户座 M42、涡状星系 M51、人马座 A*、M87*）。星座线段挂于独立 Three.js `Group`（不改动 `sky.group` 节点契约），同步接入太阳系轨道与 44 处地表天空（`SurfaceSky.starVisibility()` 与 `isOpaqueSky()` 控制大气消光及金星/土卫六不透明遮蔽）。 |
+| 1:1 真实物理尺度与实时测距对比器 | 新增 `scale-comparator-model.js` / `scale-comparator.js`（懒加载 `15.75 kB`）。严格读取 `body-definitions.json` 权威赤道/极半轴与 `ring-overview.js`（含妊神星环）界线，覆盖全 76 颗天体与 10 组预设，实时读取 `physicalState` 几何间距（注明未计光行时差）、单/双程光行时与双方互望视直径。 |
+| 实时星历天象预报、全局快搜与 `1×` 实时同步 | 新增 `ephemeris-almanac.js`（懒加载 `6.12 kB`），在推荐观测面板提供「实时星历预报」标签，即时计算全球日食、月食、满月（含超级/微满月判别）、火/木/土冲日、水/金大距、节气与木卫影凌并一键直达；新增 `command-palette-search.js` / `command-palette.js`（`/` 或 `Ctrl+K`，懒加载 `11.18 kB`），索引天体/着陆/奇观/14 项实验室/预报/深空入口；补齐轨道快捷键（`O/N/K/F/R/[/]`）与「此刻实时同步 · 1×」独立时钟标志。 |
+| 扩展可复现观测链接 | 扩展 `platform/share-state.ts`（v1 向后兼容），支持 14 项观测实验室（`?v=1&lab=...&pos=...&ch=...`）、天宫飞掠（`?v=1&station=tiangong&shot=...&tt=...&port=1`）与 M51 三维自由浏览（`?v=1&explore=1&fcam=...&diff=...&ph=...`）复制与还原；保留无 `v=1` 传统入口。 |
+| 观测实验室扩充至 14 项 | 新增 `#11 月球光学天平动`（Astronomy Engine + NAIF PCK00011，未计约 `0.02°` 物理天平动与地面视差）、`#12 旅行者 2 号引力弹弓`（真实行星历元 + 活力公式转移段 + 无借力椭圆 `a=3.84 AU, e=0.737` 对照）、`#13 木卫拉普拉斯 1:2:4 共振`（IMCCE L1.2 实历检验 `Φ_L ≡ 180°` 与潮汐加热）与 `#14 地球 23.4° 黄赤交角与四季日照`（1 月近日点 `0.983 AU` vs 7 月远日点 `1.017 AU` 与北京/赤道/北极圈/悉尼米氏日照积分）。 |
+| 深空天文测距标尺（M42 & M51） | 新增共享纯数学模块 `platform/deep-sky-ruler.ts`；在猎户座星云（Menten 2007 VLBA `414 ± 7 pc`，`30.03′` 画幅）与涡状星系（McQuinn 2016 TRGB `8.58 Mpc`，`heic0506a 9.6′` 视场）中接入交互两点测距与标志性预设（快捷键 `M`），实时计算角距、投影光年/千光年/pc/AU 并声明不含视线纵深差。 |
+| 黑洞光行时回声 + 探针迟滞光时 | 新增 `black-hole/src/simulation/light-echo.ts` 与着色器 Schwarzschild/Kerr 坐标光行时积分，为盘面标记提供绕洞次级像滞后读数与脉冲回声模式（关闭时零像素开销）；同时为自由落体探针接入主零测地线乌龟坐标 `r*` 解析径向光行时迟滞遥测（相对 `26 Rₛ` 远方接收者随逼近视界对数发散）。 |
+| 地表仰角与当地重力/日照遥测 | 新增 `solar-system/src/surface/surface-telemetry.js`，为 44 处地表观景底栏补齐实时仰角读数，并在观景资料中显示全部 31 颗可降落天体的 NASA/JPL 实测表面重力、1 m 自由落体耗时、逃逸速度及此刻日照/日食/日面视径/主星受光相位。 |
+| 品牌图标/PWA 与两轮分包瘦身 | 全站 5 个入口补齐 SVG/PNG 图标、PWA manifest（含场景快捷方式）与 OG 卡片并清理 `</button>` 笔误；小行星带、柯伊伯带、实拍灯箱、鸣禽音效改为延后/按需分包，并在 `vite.config.js` 中将 `astronomy`（`71.97 kB`）与 `physics-data`（`161.89 kB`）拆为独立长效缓存分包，太阳系主入口由 `992.4 kB` 降至 **`722.94 kB`**（gzip `248.86 kB`，降幅 27.2%）。 |
+
+### 生产构建与真实 GPU 验收
+
+全量单元测试 **383 / 383** 通过，`npm run build`（`tsc --noEmit && vite build`）零错误通过。以下 9 套真实 GPU Playwright 套件均在生产构建的 `server/index.js` 上通过，并人工逐张核验关键截图（期间现场定位并修复了窄屏尺度对比器溢出、实验台 `createViewer` 接口、旅行者 2 号地球—木星段活力初速、320px/390px 黑洞标记条双行排版、`disc.js` 木星贴图条目、四季实验台地球矩阵变换、320px M51 顶栏间距及 `<svg>` `toggleAttribute('hidden')` 显隐问题）：
+
+| 脚本 | 覆盖范围与结果 |
+| --- | --- |
+| `scripts/verify-upgrade-20261216.mjs` | 四视口星座与传送门、1:1 尺度对比器、全局快搜、`1×` 实时同步、Lab #11/#12、天宫分享、M51 3D 分享、黑洞光行时回声与月球地表星座全部通过（`test-results/upgrade-20261216/`）。 |
+| `scripts/verify-upgrade-phase2-20261216.mjs` | 桌面/手机实时星历预报与跳转、Lab #13/#14 全屏+实验台、M42 与 M51（含 `320×568` 窄屏）天文标尺、黑洞 Sgr A* 探针迟滞光时与月球地表重力/仰角/相位遥测全部通过（`test-results/upgrade-phase2-20261216/`）。 |
+| `scripts/verify-share-links.mjs` | 四视口既有轨道/地表/Kerr/猎户座及异常链接恢复回归通过。 |
+| `scripts/verify-solar-controls.mjs` | 桌面/手机/平板/短横屏太阳系主控件命中区、间距与面板交互回归通过。 |
+| `scripts/verify-black-hole-refinement.mjs` | `1440×900`、`390×844`、`640×360`、`320×660` 确定性回放、盘面标记、自旋对比、飞船与窄屏标记条回归通过。 |
+| `scripts/verify-black-hole-probe.mjs` | 四视口自由落体探针、一键飞行、三维飞船模型与 Kerr 前景传输回归通过。 |
+| `scripts/verify-orion.mjs` | 四视口猎户座星云多波段、地标与画布差分回归通过。 |
+| `scripts/verify-whirlpool-flight.mjs` | 五视口 M51 三维自由相机、视觉响应、地标、返回与 WebGL 回退回归通过。 |
+| `scripts/verify-integration.mjs` | 四视口首页至太阳系、地表、黑洞、猎户座与 M51 跨场景导航回归通过。 |
+
+---
+
 ## 2026-12-09 本地观测站回归
 
 过夜开发分支 `codex/overnight-20261209` 从已含观测影像图集和灯箱的 `main` 基线 `7049f84` 切出。以下能力在本地分支验收。

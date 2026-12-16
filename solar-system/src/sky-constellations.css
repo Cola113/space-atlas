@@ -1,0 +1,216 @@
+.sky-atlas-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+}
+
+.sky-atlas-layer[hidden] {
+  display: none;
+}
+
+.sky-atlas-constellation {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: rgba(164, 206, 248, 0.74);
+  text-shadow: 0 1px 6px rgba(3, 6, 12, 0.95), 0 0 2px rgba(3, 6, 12, 0.9);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sky-atlas-star {
+  position: absolute;
+  transform: translate(8px, -50%);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: rgba(226, 236, 248, 0.66);
+  text-shadow: 0 1px 5px rgba(3, 6, 12, 0.95);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sky-atlas-portal {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px 6px 9px;
+  border: 1px solid rgba(252, 61, 33, 0.52);
+  border-radius: 999px;
+  background: rgba(7, 11, 18, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f3f6fb;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.sky-atlas-portal:hover,
+.sky-atlas-portal:focus-visible {
+  border-color: #fc3d21;
+  background: rgba(14, 21, 34, 0.94);
+  outline: 2px solid #fc3d21;
+  outline-offset: 2px;
+}
+
+.sky-atlas-portal-diamond {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1.5px solid #fc3d21;
+  transform: rotate(45deg);
+  background: rgba(252, 61, 33, 0.25);
+  box-shadow: 0 0 8px rgba(252, 61, 33, 0.55);
+}
+
+.sky-atlas-portal-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #9dc3ea;
+}
+
+.sky-portal-card {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(142px, calc(env(safe-area-inset-bottom) + 132px));
+  z-index: 36;
+  width: min(332px, calc(100vw - 32px));
+  padding: 16px 18px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 2px solid #fc3d21;
+  border-radius: 12px;
+  background: rgba(8, 12, 20, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #eef3fa;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.68);
+  pointer-events: auto;
+}
+
+.sky-portal-card[hidden] {
+  display: none;
+}
+
+.sky-portal-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sky-portal-card-eyebrow {
+  display: block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #9dc3ea;
+  margin-bottom: 4px;
+}
+
+.sky-portal-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.sky-portal-card-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -10px 0 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #c4d1e0;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sky-portal-card-close:hover,
+.sky-portal-card-close:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  outline: 2px solid #fc3d21;
+  outline-offset: 2px;
+}
+
+.sky-portal-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 10px 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: #9db2c8;
+}
+
+.sky-portal-card p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #d6e0ec;
+}
+
+.sky-portal-card-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 8px;
+  background: #f4f7fb;
+  color: #05070b;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.sky-portal-card-go:hover,
+.sky-portal-card-go:focus-visible {
+  background: #ffffff;
+  outline: 2px solid #fc3d21;
+  outline-offset: 2px;
+}
+
+.surface-dialog .sky-atlas-layer {
+  z-index: 4;
+}
+
+.surface-dialog .sky-portal-card {
+  bottom: max(124px, calc(env(safe-area-inset-bottom) + 114px));
+  z-index: 26;
+}
+
+@media (max-height: 500px) {
+  .sky-portal-card,
+  .surface-dialog .sky-portal-card {
+    bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px));
+    padding: 12px 14px;
+  }
+}

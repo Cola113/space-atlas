@@ -68,6 +68,8 @@ dialog#atlas-observation {
   #atlas-observation .ob-top button {margin:0}
   #atlas-observation .ob-top h2 {font-size:16px;letter-spacing:.01em}
   #atlas-observation .ob-tools svg {display:none}
+  #atlas-observation .ob-share {padding:0;width:44px;flex-shrink:0}
+  #atlas-observation .ob-share span {display:none}
   .ob-deck {display:grid;grid-template-columns:44px minmax(0,1fr) 94px;gap:3px 10px}
   .ob-deck output {justify-self:end}
   .ob-deck input {width:100%;box-sizing:border-box}

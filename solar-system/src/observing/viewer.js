@@ -1,13 +1,15 @@
 import './viewer.css';
+import { copyObservationLink, observationURL } from '../../../platform/share-state.ts';
 
 const glyph = path => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><path d="'+path+'"/></svg>';
 const play = glyph('M7 4L20 12L7 20Z'), pause = glyph('M8 5V19M16 5V19');
+const shareGlyph = glyph('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71');
 const clamp = n => Math.min(2, Math.max(0, n));
 const smooth = t => t*t*(3-2*t);
 
 // The seek coordinate is a shot index, not a fraction of an orbit. Each
 // observation defines its own mapping to a time, location and camera.
-export function observe({ id, title, signal, onClose, create, openTools }) {
+export function observe({ id, title, signal, onClose, create, openTools, initialPosition, initialChoice }) {
   const control = new AbortController();
   const local = control.signal;
   const dialog = document.createElement('dialog');
@@ -21,6 +23,7 @@ export function observe({ id, title, signal, onClose, create, openTools }) {
       <button class="ob-exit" type="button" aria-label="返回实验室">${glyph('M19 12H5M12 5L5 12L12 19')}</button>
       <div><small></small><h2 id="ob-title"></h2></div>
       <button class="ob-tools" type="button" title="打开独立实验台，返回时保留当前镜头">${glyph('M3 5H21V19H3ZM12 5V19')}<span>对照</span></button>
+      <button class="ob-share" type="button" title="复制当前观测实验室链接" aria-label="复制观测链接">${shareGlyph}<span>分享</span></button>
       <button class="ob-clean" type="button" title="隐藏界面 (H)，点画面恢复" aria-label="隐藏界面" aria-pressed="false">${glyph('M3 9V4H9M15 4H21V9M21 15V20H15M9 20H3V15')}</button>
     </header>
     <div class="ob-status" role="status">载入观测画面…</div>
@@ -199,6 +202,17 @@ export function observe({ id, title, signal, onClose, create, openTools }) {
   listen($('.ob-exit'),'click',back);
   listen($('.ob-clean'),'click',()=>hideUI(!clean));
   listen($('.ob-tools'),'click',instruments);
+  let shareTimer = 0;
+  listen($('.ob-share'),'click',async()=>{
+    const link = observationURL(location.origin, { kind: 'lab', lab: id, position: value, choice });
+    if (await copyObservationLink(link) && !local.aborted) {
+      const label = $('.ob-share span');
+      const prev = label.textContent;
+      label.textContent = '已复制';
+      clearTimeout(shareTimer);
+      shareTimer = setTimeout(() => { if (!local.aborted) label.textContent = prev; }, 2200);
+    }
+  });
   listen(playButton,'click',toggle);
   listen(change,'click',()=>{
     stop();
@@ -243,7 +257,10 @@ export function observe({ id, title, signal, onClose, create, openTools }) {
   }).then(scene=>{
     if (local.aborted) {scene.dispose?.();return;}
     shot = scene;
-    value = shot.initial ?? 1;
+    value = Number.isFinite(initialPosition) ? clamp(initialPosition) : (shot.initial ?? 1);
+    if (Number.isInteger(initialChoice) && shot.switches?.length) {
+      choice = Math.max(0, Math.min(shot.switches.length - 1, initialChoice));
+    }
     $('.ob-top small').textContent = shot.kicker;
     $('.ob-tools span').textContent = shot.tools;
     change.hidden = !shot.switches;

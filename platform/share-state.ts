@@ -50,6 +50,36 @@ export type OrionShare = {
   split?: boolean;
 };
 
+export const OBSERVATORY_LAB_IDS = [
+  'rings', 'echo', 'samples', 'venus', 'jupiter', 'cassini',
+  'phobos', 'mars-loop', 'earth-eclipse', 'analemma',
+  'lunar-libration', 'gravity-assist', 'laplace-resonance', 'earth-seasons',
+] as const;
+export const TIANGONG_SHOTS = ['ocean', 'dawn', 'city'] as const;
+
+export type LabShare = {
+  kind: 'lab';
+  lab: typeof OBSERVATORY_LAB_IDS[number];
+  position?: number;
+  choice?: number;
+};
+
+export type TiangongShare = {
+  kind: 'tiangong';
+  shot?: typeof TIANGONG_SHOTS[number];
+  offset?: number;
+  porthole?: boolean;
+};
+
+export type WhirlpoolFlightShare = {
+  azimuth: number;
+  elevation: number;
+  distance: number;
+  target: [number, number];
+  differential?: boolean;
+  phase?: number;
+};
+
 export const ORION_LANDMARK_IDS = ['trapezium', 'bar', 'dark-bay', 'm43', 'proplyds', 'overview'] as const;
 export const ORION_VIEW_CONE = 28 * Math.PI / 180;
 export const WHIRLPOOL_PINS = ['core', 'formation', 'dust', 'companion'] as const;
@@ -61,8 +91,9 @@ export type WhirlpoolShare = {
   landmark?: typeof WHIRLPOOL_PINS[number];
   pins: boolean;
   split: number;
+  flight?: WhirlpoolFlightShare;
 };
-export type ShareState = OrbitShare | SurfaceShare | BlackHoleShare | OrionShare | WhirlpoolShare;
+export type ShareState = OrbitShare | SurfaceShare | LabShare | TiangongShare | BlackHoleShare | OrionShare | WhirlpoolShare;
 export type SharePolicy = {
   rates: readonly number[];
   defaultRate: number;
@@ -77,7 +108,7 @@ export type ReadShare = { state: ShareState | null; warning?: string } | null;
 const VERSION = '1';
 const BLACK_HOLE_DEFAULT_POSE = [1, 1.31, 0.32, 0, 0, 0] as const;
 const BLACK_HOLE_RATES = [0.25, 0.5, 1, 2, 4];
-const KEYS = ['v', 't', 'p', 's', 'd', 'body', 'landmark', 'site', 'm', 'f', 'a', 'b', 'cam', 'h', 'u', 'z', 'c', 'probe', 'on', 'spin', 'mass', 'ir', 'exp', 'sky', 'split'];
+const KEYS = ['v', 't', 'p', 's', 'd', 'body', 'landmark', 'site', 'm', 'f', 'a', 'b', 'cam', 'h', 'u', 'z', 'c', 'probe', 'on', 'spin', 'mass', 'ir', 'exp', 'sky', 'split', 'lab', 'pos', 'ch', 'tt', 'port', 'fcam', 'diff', 'ph'];
 const ZERO: Triplet = [0, 0, 0];
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const DECIMAL = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
@@ -89,7 +120,7 @@ const short = (value: number) => String(Number(value.toFixed(6)));
 const join = (values: readonly number[]) => values.map(short).join('~');
 
 export function observationURL(origin: string, state: ShareState, defaultSolarRate = 1000): string {
-  const scene = state.kind === 'orbit' || state.kind === 'surface' ? 'solar-system' : state.kind;
+  const scene = state.kind === 'orbit' || state.kind === 'surface' || state.kind === 'lab' || state.kind === 'tiangong' ? 'solar-system' : state.kind;
   const url = new URL(sceneById(scene)!.path, origin);
   const params = url.searchParams;
   params.set('v', VERSION);
@@ -127,6 +158,24 @@ export function observationURL(origin: string, state: ShareState, defaultSolarRa
     set('landmark', state.landmark);
     set('p', Number(state.pins), 1);
     set('split', short(state.split), '50');
+    if (state.flight) {
+      const f = state.flight;
+      params.set('explore', '1');
+      set('fcam', join([azimuth(f.azimuth), f.elevation, f.distance, f.target[0], f.target[1]]));
+      if (f.differential) {
+        params.set('diff', '1');
+        if (f.phase !== undefined) set('ph', short(clamp(f.phase, 0, 1)), '0');
+      }
+    }
+  } else if (state.kind === 'lab') {
+    params.set('lab', state.lab);
+    if (state.position !== undefined) set('pos', Math.round(clamp(state.position, 0, 2) * 1000), 1000);
+    if (state.choice !== undefined) set('ch', Math.max(0, Math.min(9, Math.trunc(state.choice))), 0);
+  } else if (state.kind === 'tiangong') {
+    params.set('station', 'tiangong');
+    set('shot', state.shot, 'ocean');
+    if (state.offset !== undefined) set('tt', Math.max(0, Math.round(state.offset)));
+    set('port', Number(state.porthole === true), 0);
   } else {
     // Signed Unix milliseconds preserve the UTC instant, including pre-1970 dates.
     set('t', Math.trunc(state.date));
@@ -242,10 +291,54 @@ export function readObservationShare(search: string, scene: ShareScene, policy?:
   if (scene === 'whirlpool-galaxy') {
     const [u, v, zoom] = vector([3]) ?? [.5, .5, 1];
     const id = token('landmark', value => WHIRLPOOL_PINS.some(pin => pin === value));
+    let flight: WhirlpoolFlightShare | undefined;
+    if (params.has('fcam') || params.get('explore') === '1' || params.has('diff')) {
+      const fraw = get('fcam');
+      const fvals = fraw !== null ? fraw.split('~').map(number) : null;
+      if (fvals && fvals.length === 5 && fvals.every(v => v !== undefined)) {
+        const diff = bit('diff', false);
+        const phase = numeric('ph', val => bounded(val, 0, 1));
+        flight = {
+          azimuth: azimuth(fvals[0]!),
+          elevation: bounded(fvals[1]!, 0.05, Math.PI / 2 - 0.01),
+          distance: bounded(fvals[2]!, 0.4, 48),
+          target: [bounded(fvals[3]!, -10, 10), bounded(fvals[4]!, -10, 10)],
+          ...(diff ? { differential: true, phase: phase ?? 0 } : {}),
+        };
+      } else if (fraw !== null) {
+        repaired = true;
+      }
+    }
     return result({
       kind: scene, camera: { u: bounded(u, 0, 1), v: bounded(v, 0, 1), zoom: bounded(zoom, 1, WHIRLPOOL_MAX_ZOOM) },
       landmark: WHIRLPOOL_PINS.find(pin => pin === id),
       pins: bit('p', true), split: numeric('split', value => bounded(value, 0, 100)) ?? 50,
+      ...(flight ? { flight } : {}),
+    });
+  }
+
+  if (params.has('lab')) {
+    const lab = token('lab', value => OBSERVATORY_LAB_IDS.some(id => id === value)) as LabShare['lab'] | undefined;
+    if (!lab) return result(null, '观测链接中的实验室暂不可用，已打开太阳系总览。');
+    const pos = numeric('pos', value => bounded(value, 0, 2000));
+    const choice = numeric('ch', value => Math.trunc(bounded(value, 0, 9)));
+    return result({
+      kind: 'lab',
+      lab,
+      ...(pos !== undefined ? { position: pos / 1000 } : {}),
+      ...(choice !== undefined ? { choice } : {}),
+    });
+  }
+
+  if (params.get('station') === 'tiangong') {
+    const shot = token('shot', value => TIANGONG_SHOTS.some(s => s === value)) as TiangongShare['shot'] | undefined;
+    const offset = numeric('tt', value => bounded(value, 0, 10_000_000));
+    const porthole = bit('port', false);
+    return result({
+      kind: 'tiangong',
+      ...(shot ? { shot } : {}),
+      ...(offset !== undefined ? { offset: Math.round(offset) } : {}),
+      ...(porthole ? { porthole: true } : {}),
     });
   }
 

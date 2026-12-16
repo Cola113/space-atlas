@@ -9,6 +9,7 @@ uniform sampler2D uBlackbody;
 uniform sampler2D uEddies;
 uniform float uFieldLod;
 uniform vec2 uSector;
+uniform vec2 uEcho;
 uniform vec3 uEye;
 
 vec3 lookup(sampler2D table, float x) {
@@ -53,7 +54,7 @@ float shearStrands(float r, float phi, float chord) {
   return mix(b, a, fade);
 }
 
-vec4 diskEmission(float r, float phi, float cosNormal, float energy, float momentum) {
+vec4 diskEmission(float r, float phi, float cosNormal, float energy, float momentum, float travelTime) {
   if (r < uIsco || r >= 16.) return vec4(0.);
   float edge = smoothstep(uIsco, uIsco + .13, r) * (1. - smoothstep(14., 16., r));
   float m = r * 2., r32 = pow(m, 1.5);
@@ -81,7 +82,15 @@ vec4 diskEmission(float r, float phi, float cosNormal, float energy, float momen
     // Only actual geodesic crossings can see it; normal absorption still applies.
     vec2 d = vec2((r - uSector.x) / (.16 + .041 * r), sin(.5 * (phi - uSector.y)) / .095);
     float spot = exp(-dot(d,d));
-    emission = mix(emission, vec3(.006,1.,.95) * (.47 + .70*filaments), smoothstep(.02,.66,spot));
+    float echoBoost = 1.;
+    if (uEcho.x > .5) {
+      // Evaluate a rhythmic light-echo wave at retarded coordinate time (t_obs - t_travel)
+      // so direct (n=0) and lensed (n>=1) images visibly flash out of phase.
+      float wave = fract((uEcho.y - travelTime) / 14.);
+      float flash = exp(-18. * wave * wave) + exp(-18. * (1. - wave) * (1. - wave));
+      echoBoost = .42 + 1.45 * flash;
+    }
+    emission = mix(emission, vec3(.006,1.,.95) * (.47 + .70*filaments) * echoBoost, smoothstep(.02,.66,spot));
   }
   return vec4(emission * alpha, alpha);
 }

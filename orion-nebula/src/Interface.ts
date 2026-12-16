@@ -75,6 +75,15 @@ export class NebulaUI{
    this.pinsVisible=!this.pinsVisible;byId('show-pins').setAttribute('aria-pressed',String(this.pinsVisible));
    this.actions.refresh();
   });
+  click('measure-button',()=>{
+   this.closePanel(false);
+   this.actions.toggleRuler();
+  });
+  click('orion-ruler-close',()=>this.actions.toggleRuler(false));
+  click('orion-ruler-clear',()=>this.actions.clearRuler());
+  for(const btn of document.querySelectorAll<HTMLButtonElement>('[data-orion-preset]')){
+   btn.addEventListener('click',()=>this.actions.rulerPreset(btn.dataset.orionPreset as 'bar'|'m43'),{signal});
+  }
   byId<HTMLSelectElement>('band-mode').addEventListener('change',event=>{
    this.actions.band(Number((event.target as HTMLSelectElement).value));
   },{signal});
@@ -108,6 +117,7 @@ export class NebulaUI{
   document.addEventListener('keydown',e=>{
    if(e.key==='Escape'){
     if(this.active){e.preventDefault();this.closePanel();return;}
+    if(!byId('orion-ruler-hud').hidden){e.preventDefault();this.actions.toggleRuler(false);return;}
     if(!byId('landmark-brief').hidden){e.preventDefault();this.closeBrief();return;}
    }
    if(e.key==='Tab'&&this.active){
@@ -121,6 +131,7 @@ export class NebulaUI{
    if((e.target as HTMLElement).closest('input,select,textarea,button,a')||e.ctrlKey||e.metaKey||e.altKey)return;
    if(e.code==='Space'||e.key.toLowerCase()==='c'){e.preventDefault();this.actions.cruise();}
    if(e.key.toLowerCase()==='i')this.actions.switchBand();
+   if(e.key.toLowerCase()==='m')this.actions.toggleRuler();
    if(e.key.toLowerCase()==='r')this.actions.landmark('overview');
    if(e.key==='+'||e.key==='=')this.actions.zoom(1.19);
    if(e.key==='-')this.actions.zoom(1/1.19);
@@ -258,4 +269,5 @@ export interface UIActions{
  cruise:()=>void;capture:()=>void;quality:(value:Quality)=>void;exposure:(value:number)=>void;stars:(value:number)=>void;
  band:(value:number)=>void;switchBand:()=>void;toggleSplit:()=>void;landmark:(id:LandmarkId,opener?:HTMLElement)=>void;
  zoom:(factor:number)=>void;refresh:()=>void;share:()=>void;
+ toggleRuler:(force?:boolean)=>void;clearRuler:()=>void;rulerPreset:(preset:'bar'|'m43')=>void;
 }

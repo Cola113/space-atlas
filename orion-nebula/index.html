@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#05070b"><title>星际图鉴 · 猎户座星云</title><link rel="icon" href="data:,"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#05070b"><meta name="description" content="结合哈勃可见光与 VISTA 近红外影像构建的猎户座星云 M42 三维观测站。"><meta property="og:type" content="website"><meta property="og:title" content="星际图鉴 · 猎户座星云"><meta property="og:image" content="/shared/og-card.png"><title>星际图鉴 · 猎户座星云</title><link rel="icon" type="image/svg+xml" href="/shared/favicon.svg"><link rel="apple-touch-icon" href="/shared/icon-192.png"><link rel="manifest" href="/shared/manifest.webmanifest"></head>
 <body><main id="app">
 <canvas id="universe" tabindex="0" aria-label="猎户座星云场景，可拖动和缩放"></canvas>
 <div id="interface">
@@ -18,6 +18,18 @@
 <button id="landmarks-button" class="icon-button text-button" aria-controls="landmarks-panel" aria-expanded="false">导览</button>
 </nav>
 <div id="orion-pins" aria-label="场景地标"></div>
+<svg id="orion-ruler-svg" aria-hidden="true" hidden></svg>
+<aside id="orion-ruler-hud" class="panel" role="region" aria-label="猎户座天体测距标尺" hidden>
+<div class="panel-header"><h2>M42 天体标尺</h2><button id="orion-ruler-close" class="icon-button" aria-label="关闭标尺"><i data-lucide="x"></i></button></div>
+<strong id="orion-ruler-readout">在星云上点选两点测距</strong>
+<p id="orion-ruler-detail"></p>
+<div class="orion-ruler-actions">
+<button type="button" class="icon-button text-button" data-orion-preset="bar">梯形 ↔ 猎户棒</button>
+<button type="button" class="icon-button text-button" data-orion-preset="m43">梯形 ↔ M43</button>
+<button type="button" id="orion-ruler-clear" class="icon-button text-button">重选</button>
+</div>
+<small id="orion-ruler-note"></small>
+</aside>
 <div id="orion-scale" aria-label="观测平面参考标尺"><span></span><output></output></div>
 <div id="band-divider" aria-hidden="true" hidden></div>
 <footer class="readout"><span>M42 / 三维结构示意</span><span id="live-status">自动巡游中</span></footer>
@@ -41,6 +53,7 @@
 <aside id="landmarks-panel" class="panel" role="dialog" aria-labelledby="landmarks-title" hidden>
 <div class="panel-header"><h2 id="landmarks-title">天文地标</h2><button class="icon-button close-panel" aria-label="关闭导览"><i data-lucide="x"></i></button></div>
 <button id="show-pins" class="icon-button text-button" aria-pressed="true">场景图钉</button>
+<button id="measure-button" class="icon-button text-button" aria-pressed="false">天体测距标尺 (M)</button>
 <div id="landmark-options"></div>
 </aside>
 <aside id="landmark-brief" class="panel" role="dialog" aria-labelledby="landmark-title" hidden>

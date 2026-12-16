@@ -42,10 +42,42 @@ a:hover { color: white; }
 #fly[aria-busy="true"] { cursor: wait; opacity: .7; }
 @media (max-width: 570px) {
   #scene-switcher .space-atlas-title small, .top-actions span { display: none; }
-  .top-actions #info svg, .top-actions #share svg { display: block; }
+  .top-actions #info, .top-actions #share, .top-actions #ruler { padding: 0; }
+  .top-actions #info svg, .top-actions #share svg, .top-actions #ruler svg { display: block; }
 }
 @media (max-width: 420px) {
   #fly svg { display: none; }
+  #fly { padding: 0 10px; font-size: 12.5px; }
+}
+@media (max-width: 380px) {
+  :root { --gutter: 8px; }
+  #fly { padding: 0 8px; font-size: 12px; }
+}
+#ruler[aria-pressed="true"] {
+  border-color: rgba(252, 61, 33, 0.72);
+  background: rgba(252, 61, 33, 0.16);
+  color: #ffffff;
+}
+#ruler-hud {
+  position: absolute; z-index: 3; left: var(--left); bottom: calc(var(--bottom) + 90px);
+  width: min(360px, calc(100vw - var(--left) - var(--right)));
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--nasa-surface-solid); color: var(--nasa-text);
+  border: 1px solid var(--nasa-border-strong); border-top: 2px solid var(--nasa-signal);
+  border-radius: var(--nasa-radius-lg); box-shadow: var(--nasa-highlight), var(--nasa-shadow);
+  backdrop-filter: blur(var(--nasa-blur)); -webkit-backdrop-filter: blur(var(--nasa-blur));
+}
+.ruler-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ruler-close { padding: 0; }
+#ruler-readout { font-family: var(--nasa-font-mono); font-size: 16px; color: #ffffff; }
+#ruler-detail { font-size: 12.5px; color: #b7cae0; line-height: 1.5; }
+.ruler-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ruler-actions button { min-height: 40px; padding: 0 11px; font-size: 12px; }
+#ruler-note { font-size: 11px; color: #8b9eb4; line-height: 1.45; }
+#universe.ruler-active { cursor: crosshair; }
+@media (max-height: 520px) {
+  #ruler-hud { bottom: calc(var(--bottom) + 74px); padding: 10px 12px; gap: 6px; }
+  #ruler-note { display: none; }
 }
 .top-actions button, .dock, #brief, dialog, #notice, #fatal {
   box-shadow: var(--nasa-highlight), var(--nasa-shadow);

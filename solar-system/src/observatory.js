@@ -7,6 +7,8 @@ const modules = import.meta.glob([
   "./missions/cassini.js", "./missions/saturn-rings.js",
   "./experiences/phobos.js", "./experiences/jupiter.js",
   "./mars-samples/index.js", "./sky-lab/mars-loop.js", "./sky-lab/venus-phases.js", "./sky-lab/analemma.js",
+  "./sky-lab/lunar-libration.js", "./sky-lab/gravity-assist.js",
+  "./sky-lab/laplace-resonance.js", "./sky-lab/earth-seasons.js",
   "./mars-echo/index.js", "./eclipse-2027/index.js",
 ]);
 
@@ -21,6 +23,10 @@ const experiments = [
   ["mars-loop", "看火星掉头", "火星在星空里的回环", "./sky-lab/mars-loop.js", "openMarsLoop", "地球超车时，火星真倒退了？"],
   ["earth-eclipse", "追着月影看日全食", "长焦镜头下的日全食", "./eclipse-2027/index.js", "openEclipse2027", "换个地点，太阳何时重现？"],
   ["analemma", "看太阳画出 8 字", "地球与火星的太阳轨迹", "./sky-lab/analemma.js", "openAnalemma", "在火星拍一年，轨迹也一样吗？"],
+  ["lunar-libration", "月球为什么会摇头点头", "月球光学天平动", "./sky-lab/lunar-libration.js", "openLunarLibration", "潮汐锁定下，为何能看见 59% 月面？"],
+  ["gravity-assist", "旅行者 2 号怎样借力飞出", "引力弹弓大巡游", "./sky-lab/gravity-assist.js", "openGravityAssist", "不靠木星借力，能飞到海王星吗？"],
+  ["laplace-resonance", "木卫一二三的 1:2:4 节拍", "拉普拉斯轨道共振", "./sky-lab/laplace-resonance.js", "openLaplaceResonance", "为何三颗伽利略卫星永远不会同侧连珠？"],
+  ["earth-seasons", "为什么夏天热不是离太阳近", "23.4° 黄赤交角与四季", "./sky-lab/earth-seasons.js", "openEarthSeasons", "1 月地球离太阳最近，北半球为何最冷？"],
 ];
 
 function card([id, title, fallback, , , question]) {
@@ -97,7 +103,7 @@ export function createObservatory({ onActive, solar } = {}) {
     }
   }
 
-  async function launch(id, fromKeyboard = false) {
+  async function launch(id, fromKeyboard = false, options = null) {
     if (destroyed || pending) return;
     const definition = experiments.find((item) => item[0] === id);
     if (!definition) return;
@@ -120,6 +126,8 @@ export function createObservatory({ onActive, solar } = {}) {
       if (typeof module[entry] !== "function") throw new Error("Missing observatory entry: " + entry);
       const result = observe({
         id, title, create: module.observation, signal:request.abort.signal,
+        initialPosition: options?.initialPosition,
+        initialChoice: options?.initialChoice,
         onClose: () => end(request, { back:true }),
         openTools: (restore,signal) => module[entry]({signal,onClose:restore,solar}),
       });
@@ -150,11 +158,11 @@ export function createObservatory({ onActive, solar } = {}) {
   });
 
   return {
-    open({ source = null, id = null } = {}) {
+    open({ source = null, id = null, options = null } = {}) {
       if (destroyed || active) return;
       opener = source;
       showPicker({ focus: selected });
-      if (id) void launch(id);
+      if (id) void launch(id, false, options);
     },
     close,
     get active() { return active; },

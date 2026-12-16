@@ -1,0 +1,52 @@
+{
+  "name": "星际图鉴 · Space Atlas",
+  "short_name": "星际图鉴",
+  "description": "可交互的太阳系、44 处地表观景、14 项观测实验室、Kerr 旋转黑洞、猎户座星云 M42 与涡状星系 M51 天文观测站。",
+  "start_url": "/solar-system/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#05070b",
+  "theme_color": "#05070b",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/shared/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/shared/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/shared/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "太阳系全景",
+      "short_name": "太阳系",
+      "url": "/solar-system/"
+    },
+    {
+      "name": "黑洞观测站",
+      "short_name": "黑洞",
+      "url": "/black-hole/"
+    },
+    {
+      "name": "猎户座星云 M42",
+      "short_name": "猎户座",
+      "url": "/orion-nebula/"
+    },
+    {
+      "name": "涡状星系 M51",
+      "short_name": "涡状星系",
+      "url": "/whirlpool-galaxy/"
+    }
+  ]
+}

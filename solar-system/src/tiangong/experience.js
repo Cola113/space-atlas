@@ -4,8 +4,9 @@ import { createStationUI } from './ui.js';
 import { stationControls, interval } from './controls.js';
 import { marks, presets, parts, partPose, clamp, handTime, interpolatePose } from './director.js';
 import { bindGestures } from './gestures.js';
+import { copyObservationLink, observationURL } from '../../../platform/share-state.ts';
 
-export function createStation({shot,onClose,earthImages}){
+export function createStation({shot,offset,porthole,onClose,earthImages}){
   const ui=createStationUI();
   const {dialog,viewport,details,timeline}=ui;
   const controls=stationControls(ui);
@@ -218,6 +219,15 @@ export function createStation({shot,onClose,earthImages}){
     listen(ui.dawn,'click',()=>jump('dawn'));
     listen(ui.city,'click',()=>jump('city'));
     listen(ui.reset,'click',reset);
+    listen(ui.share,'click',async()=>{
+      const link = observationURL(location.origin, {
+        kind: 'tiangong',
+        shot: route === 'dawn' || route === 'city' ? route : 'ocean',
+        offset: Math.max(0, Math.round(time - PASS.start)),
+        porthole: port,
+      });
+      if (await copyObservationLink(link) && !disposed) report('已复制天宫观测链接', 2600);
+    });
     listen(ui.info,'click',()=>{
       details.showModal();details.scrollTop=0;previous=0;resetPointers();
     });
@@ -266,6 +276,16 @@ export function createStation({shot,onClose,earthImages}){
       }
     });
     jump(shot==='dawn'||shot==='city'?shot:'ocean');
+    if (Number.isFinite(offset)) {
+      time = clamp(PASS.start + offset, PASS.start, PASS.end);
+      if (fine) { fine = false; controls.range(false); }
+      updatePlayback();
+    }
+    if (porthole && !port) {
+      port = true;
+      controls.view(port, selected);
+      invalidate();
+    }
   }catch(error){
     dispose();throw error;
   }

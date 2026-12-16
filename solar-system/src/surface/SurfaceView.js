@@ -25,6 +25,8 @@ import { ObservationGate } from '../physics/observation-gate.js';
 import { heroEmblemMarkup, surfaceFactForSite } from '../../../platform/loader.ts';
 import { copyObservationLink, observationURL } from '../../../platform/share-state.ts';
 import { OCCATOR, createVolatileScatter, occatorHazeStrength } from '../volatile-activity.js';
+import { physicalData } from '../physical-scale.js';
+import { computeSurfaceGravity, formatSurfaceSkyState } from './surface-telemetry.js';
 
 const rad = THREE.MathUtils.degToRad;
 const deg = THREE.MathUtils.radToDeg;
@@ -89,7 +91,9 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       <dl><div><dt>表面模拟时间</dt><dd class="surface-details-time"></dd></div>
       <div><dt>落点坐标</dt><dd class="surface-coordinates">${Math.abs(site.latitude).toFixed(4)}° ${site.latitude<0?'S':'N'} / ${site.longitude.toFixed(4)}° E</dd></div>
       <div><dt>${site.parentName}视直径 / 高度角</dt><dd class="surface-parent-data"></dd></div>
-      <div><dt>太阳高度角</dt><dd class="surface-sun-data"></dd></div></dl>
+      <div><dt>太阳高度角</dt><dd class="surface-sun-data"></dd></div>
+      <div><dt>此刻日照与相位</dt><dd class="surface-sky-state"></dd></div>
+      <div><dt>表面重力 / 1 m 跌落</dt><dd class="surface-gravity-data"></dd></div></dl>
       <p class="surface-site-notes">${site.notes}</p><p>${site.coordinateNote||''} 天空随模拟日期与对应天体模型更新。地表随日照和遮挡整体调光，原图中的局部阴影保持原样；曝光与大气散射是展示近似。</p>
       ${showSolarActivity ? '<p>太阳边缘的日珥为程序示意。</p>' : ''}
       <p class="surface-accuracy"></p><p class="surface-credit">${site.credit}</p>
@@ -132,6 +136,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   const events = new AbortController();
   const textures = new Set();
   let renderer, sky, domeMaterial = null, disposed = false, loaded = false, raf = 0, noticeTimer = 0, groundMask;
+  let constellationOverlay = null, constellationsOn = false, constellationLoading = false, deepSkyPortals = null;
   let finishSurfaceLoading;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const syncSurfaceEasterState = () => {
@@ -251,6 +256,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   function dispose() {
     if (disposed) return;
     disposed = true;
+    constellationOverlay?.dispose();
     surfaceRadio?.dispose();
     events.abort(); gate.dispose(); resizeObserver.disconnect(); clearTimeout(noticeTimer); cancelAnimationFrame(raf);
     scene.traverse(object => {
@@ -272,7 +278,8 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   }
   listen($('.surface-exit'),'click',exit);
   function dismiss() {
-    if (!$('.surface-aim-list').hidden) setAimPanel(false);
+    if (constellationOverlay?.cardOpen) constellationOverlay.closeCard(true);
+    else if (!$('.surface-aim-list').hidden) setAimPanel(false);
     else if (!$('.surface-details').hidden) info(false);
     else if(!$('.surface-clock-panel').hidden)setClockPanel(false);
     else exit();
@@ -336,7 +343,36 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     if(parent && !$('.surface-details').hidden){
       $('.surface-accuracy').textContent=frame.accuracy;
       $('.surface-parent-data').textContent=`${deg(angularDiameter(site.parentRadiusKm,parent.distanceKm)).toFixed(2)}° / ${horizonAngles(parent.direction).altitude.toFixed(1)}°`;
-      $('.surface-sun-data').textContent=`${horizonAngles(frame.targets.Sun.direction).altitude.toFixed(1)}°`;
+      const sunAlt = horizonAngles(frame.targets.Sun.direction).altitude;
+      $('.surface-sun-data').textContent=`${sunAlt.toFixed(1)}°`;
+      const sunDiam = deg(angularDiameter(physicalData.sun.radiusKm, frame.targets.Sun.distanceKm));
+      const parentPhase = site.parent !== 'Sun' && frame.physical?.bodies?.get(site.parent.toLowerCase()) && frame.physical?.bodies?.get('sun')
+        ? (() => {
+            const pPos = frame.physical.bodies.get(site.parent.toLowerCase()).positionKm;
+            const sPos = frame.physical.bodies.get('sun').positionKm;
+            const bPos = frame.physical.bodies.get(site.id)?.positionKm;
+            if (!bPos) return null;
+            const toSun = sPos.clone().sub(pPos).normalize();
+            const toObs = bPos.clone().sub(pPos).normalize();
+            return 0.5 * (1 + toSun.dot(toObs));
+          })()
+        : null;
+      const skyStateEl = $('.surface-sky-state');
+      if (skyStateEl) {
+        skyStateEl.textContent = formatSurfaceSkyState({
+          sunAltitudeDeg: sunAlt,
+          sunDiameterDeg: sunDiam,
+          sunVisibleFraction: frame.sunVisibleFraction ?? 1,
+          parentName: site.parentName,
+          parentPhaseFraction: parentPhase,
+          isOpaqueAtmosphere: Boolean(sky?.isOpaqueSky?.()),
+        });
+      }
+      const gravEl = $('.surface-gravity-data');
+      if (gravEl && !gravEl.textContent) {
+        const g = computeSurfaceGravity(site.id);
+        gravEl.textContent = g ? `${g.summary}${g.irregular ? '（不规则小天体均值）' : ''}` : '—';
+      }
     }
     const controls=`${clock.playing}/${clock.direction}/${clock.rate}/${gate.blocked}`;
     if(controls===lastControls)return;
@@ -363,7 +399,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     camera.updateMatrixWorld();
   }
   function updateLabels() {
-    $('.surface-bearing strong').textContent = `${compass(heading)} ${heading.toFixed(0)}°`;
+    $('.surface-bearing strong').textContent = `${compass(heading)} ${heading.toFixed(0)}° · 仰角 ${pitch >= 0 ? '+' : ''}${pitch.toFixed(0)}°`;
     root.dataset.heading = heading.toFixed(2); root.dataset.pitch = pitch.toFixed(2);
     const parent=frame.targets[site.parent];
     const point = parent.direction.clone().multiplyScalar(500).project(camera);
@@ -536,8 +572,60 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
     updateOccator();
     updateReadout();
     updateLabels();
+    if (constellationOverlay && frame && sky) {
+      constellationOverlay.update({
+        skyRotation: frame.rotation,
+        camera,
+        width: innerWidth,
+        height: innerHeight,
+        visibility: constellationsOn && journey.phase === 'landed' && $('.surface-details').hidden ? sky.starVisibility() : 0,
+        occluded(worldDir) {
+          const angles = horizonAngles(worldDir);
+          return angles.altitude < -0.5 || terrainOccludes(angles.azimuth, angles.altitude);
+        },
+        safeTop: 68,
+        safeBottom: innerHeight <= 500 ? 74 : 138,
+        safeSide: 18,
+      });
+    }
     phobosEclipse?.draw({ site, frame, camera });
     renderer.render(scene,camera);
+  }
+  async function toggleSurfaceConstellations() {
+    if (sky?.isOpaqueSky?.()) {
+      notice('当前天体大气过于浓厚，无法从地表观测星空与星座。');
+      return;
+    }
+    constellationsOn = !constellationsOn;
+    if (!constellationsOn) {
+      constellationOverlay?.setEnabled(false);
+      invalidate();
+      return;
+    }
+    if (!constellationOverlay) {
+      if (constellationLoading) return;
+      constellationLoading = true;
+      try {
+        const mod = await import('../sky-constellations.js');
+        if (disposed) return;
+        deepSkyPortals = mod.DEEP_SKY_PORTALS;
+        constellationOverlay = mod.createConstellationOverlay({
+          scene,
+          host: root,
+          isSurface: true,
+          onStateChange: invalidate,
+        });
+      } catch (error) {
+        console.error('Surface constellations failed:', error);
+        constellationsOn = false;
+        notice('星座层暂时无法载入。');
+        return;
+      } finally {
+        constellationLoading = false;
+      }
+    }
+    constellationOverlay.setEnabled(constellationsOn);
+    invalidate();
   }
   function updateOccator() {
     if (!haze || !frame) return;
@@ -582,7 +670,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         if (names.size >= 7) break;
         if (sky.hasTarget(name) && target.angularDiameter >= rad(.08)) names.add(name);
       }
-      panel.replaceChildren(...[...names].map(name => {
+      const buttons = [...names].map(name => {
         const target = frame.targets[name];
         const angles = target && horizonAngles(target.direction);
         const button = document.createElement('button');
@@ -594,7 +682,34 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
         status.textContent = aimStatus(name, target, angles) || `${angles.altitude.toFixed(0)}°`;
         button.append(label, status);
         return button;
-      }));
+      });
+      if (!sky.isOpaqueSky?.()) {
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.dataset.constellations = 'toggle';
+        toggleBtn.setAttribute('aria-pressed', String(constellationsOn));
+        toggleBtn.innerHTML = `<span>星座与深空</span><small>${constellationsOn ? '已开启' : '已关闭'}</small>`;
+        buttons.push(toggleBtn);
+        if (constellationsOn && deepSkyPortals) {
+          for (const portal of deepSkyPortals) {
+            const worldDir = new THREE.Vector3(
+              Math.cos(portal.dec) * Math.cos(portal.ra),
+              Math.cos(portal.dec) * Math.sin(portal.ra),
+              Math.sin(portal.dec),
+            ).applyMatrix3(frame.rotation).normalize();
+            const angles = horizonAngles(worldDir);
+            const occluded = angles.altitude < 0 || terrainOccludes(angles.azimuth, angles.altitude);
+            if (occluded) continue;
+            const pBtn = document.createElement('button');
+            pBtn.type = 'button';
+            pBtn.dataset.portalAz = String(angles.azimuth);
+            pBtn.dataset.portalAlt = String(angles.altitude);
+            pBtn.innerHTML = `<span>✦ ${portal.name}</span><small>${angles.altitude.toFixed(0)}°</small>`;
+            buttons.push(pBtn);
+          }
+        }
+      }
+      panel.replaceChildren(...buttons);
     }
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded',String(open));
@@ -602,6 +717,19 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
   }
   listen($('.surface-aim'),'click',()=>setAimPanel($('.surface-aim-list').hidden));
   listen($('.surface-aim-list'),'click',event=>{
+    const toggleBtn = event.target.closest('button[data-constellations]');
+    if (toggleBtn) {
+      void toggleSurfaceConstellations().then(() => {
+        if (!disposed && !$('.surface-aim-list').hidden) setAimPanel(true, false);
+      });
+      return;
+    }
+    const portalBtn = event.target.closest('button[data-portal-az]');
+    if (portalBtn) {
+      setAimPanel(false);
+      aim(Number(portalBtn.dataset.portalAz), Number(portalBtn.dataset.portalAlt));
+      return;
+    }
     const button = event.target.closest('button[data-target]');
     if (!button) return;
     const name = button.dataset.target;
@@ -939,6 +1067,7 @@ export function createSurfaceView(siteId, {renderOrbit,onClosed,initialDate,init
       ...(phobosEclipse ? { eclipse: phobosEclipse.snapshot() } : {}),
       observerKm:frame?.observerKm.toArray(),centerKm:frame?.centerKm.toArray(),
       starfield:sky?.starfieldSnapshot() ?? null,
+      constellations: constellationsOn,
       ...(haze ? { occator: { enabled: hazeEnabled, strength: hazeStrength, rate: hazeRate, time: hazeTime } } : {}),
       targets:frame&&Object.fromEntries(Object.entries(frame.targets).map(([name,target])=>[name,{direction:target.direction.toArray(),distanceKm:target.distanceKm,angularDiameter:target.angularDiameter}])),
       easterEgg:{

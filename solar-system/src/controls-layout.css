@@ -1276,6 +1276,53 @@ dialog::backdrop {
   color: #a9ceff;
   border-color: rgba(106, 169, 255, 0.28);
 }
+.moment-card-tag.is-almanac {
+  background: rgba(252, 61, 33, 0.14);
+  color: #ffb2a3;
+  border-color: rgba(252, 61, 33, 0.36);
+}
+.moments-almanac-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--nasa-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.moments-almanac-meta {
+  font-size: 12px;
+  color: var(--nasa-text-soft);
+  line-height: 1.45;
+}
+.moments-almanac-meta strong {
+  color: var(--nasa-text);
+  font-family: var(--nasa-font-mono);
+}
+.moments-almanac-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.moments-almanac-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--nasa-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--nasa-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.moments-almanac-btn:hover,
+.moments-almanac-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(252, 61, 33, 0.55);
+  outline: none;
+}
 .moment-card-sub {
   font-family: var(--nasa-font-mono);
   font-size: 10.5px;
@@ -1475,6 +1522,15 @@ dialog::backdrop {
 }
 #app #time-settings-panel input#time-month {
   background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 1px, transparent 1px 4.975%);
+}
+#time-live-sync {
+  width: 100%;
+  min-height: 44px;
+}
+#time-live-sync[aria-pressed="true"] {
+  border-color: rgba(252, 61, 33, 0.72);
+  background: rgba(252, 61, 33, 0.16);
+  color: #ffffff;
 }
 #time-moments-button {
   display: flex;

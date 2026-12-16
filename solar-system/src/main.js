@@ -1,8 +1,8 @@
 import "../../platform/tokens.css";
 import "./style.css";
 import "./controls-layout.css";
-import "./photo-gallery.css";
 import { mountNavigation } from "../../platform/navigation.ts";
+import { scenes } from "../../platform/scenes.js";
 import { readSession, rememberScene } from "../../platform/session.ts";
 import { copyObservationLink, observationURL, readObservationShare } from "../../platform/share-state.ts";
 import { mountSceneLoader } from "../../platform/loader.ts";
@@ -43,7 +43,6 @@ import { MAX_ORBIT_DISTANCE, overviewFraming } from "./overview-camera.js";
 import { createDynamics, activityProfiles } from "./dynamics.js";
 import { createSolarCorona } from "./solar-corona.js";
 import { createLandmarks, landmarks } from "./landmarks.js";
-import { createPhotoGallery } from "./photo-gallery.js";
 import { landingSites, defaultSiteId, resolveLandingSite } from "./surface/geometry.js";
 import { MIN_MAGNIFICATION, MAX_MAGNIFICATION } from "./surface/lens.js";
 import {
@@ -54,8 +53,6 @@ import {
   matchesSongbirdQuery,
   createCrystalPalaceMesh,
 } from "./easter-eggs/songbird-2077.js";
-import { createSongbirdRadio } from "./easter-eggs/songbird-audio.js";
-import { createSongbirdBriefController } from "./easter-eggs/songbird-ui.js";
 import {
   cameraPath,
   occludedByBody,
@@ -91,8 +88,6 @@ import { createStarfield } from "./starfield.js";
 import { skyRotation, equatorialDirection } from "./sky-coordinates.js";
 import { SunPosition } from "astronomy-engine";
 import { showerAt } from "./ambient/showers.js";
-import { createAsteroidBelt } from "./asteroid-belt.js";
-import { createKuiperBelt } from "./kuiper-belt.js";
 import { JUPITER_POLAR_MAP_URLS } from "./jupiter-weather.js";
 import { SATURN_POLAR_MAP_URLS } from "./saturn-weather.js";
 import { bindTitanGlint } from './titan-glint.js';
@@ -153,6 +148,8 @@ const state = {
   direction: 1,
   orbits: true,
   labels: false,
+  constellations: false,
+  liveClock: false,
   atlas: false,
   date: initialDate,
   ready: false,
@@ -195,6 +192,10 @@ const DEFERRED_OVERVIEW_WEATHER_ORDER = ['saturn', 'jupiter', 'mars', 'venus', '
 const DEFERRED_OVERVIEW_WEATHER_SET = new Set(DEFERRED_OVERVIEW_WEATHER_ORDER);
 const surfaceShaderJobs = new Map();
 let orbitFrame = 0;
+let constellationOverlay = null;
+let constellationLoading = false;
+let scaleComparator = null;
+let commandPalette = null;
 let observationLab = null;
 let frontierLens = null;
 let jovianImpact = null, jovianLoading = false, jovianRetry = 0;
@@ -266,7 +267,10 @@ let disposed = false;
 let surfaceView = null;
 let landingBusy = false;
 let landmarkFollow = null;
-let photoGallery;
+let photoGallery = null;
+let photoGalleryJob = null;
+let beltsJob = null;
+let songbirdJob = null;
 let landmarkTrackingDirection = null;
 let landmarkTrackingExtent = 1;
 let manualCatalogZone = null;
@@ -387,6 +391,13 @@ async function restoreSharedObservation(shared) {
   const settings = shared.state;
   let warning = shared.warning;
   if (!settings) return { warning };
+  if (settings.kind === "lab") {
+    return { warning, lab: settings };
+  }
+  if (settings.kind === "tiangong") {
+    selectBody("earth");
+    return { warning, tiangong: settings };
+  }
   const site = settings.kind === "surface" ? resolveLandingSite(settings.site) : null;
   const body = objects.get(site?.id || settings.body);
   if (body) {
@@ -460,6 +471,8 @@ function disposeScene() {
     onlineRetryHandler = null;
   }
   observationLab?.dispose();
+  scaleComparator?.dispose();
+  commandPalette?.dispose();
   frontierLens?.dispose();
   sceneLoader?.dispose();
   observationGate?.dispose(); physicalState.dispose();
@@ -475,6 +488,7 @@ function disposeScene() {
   detailSphere.dispose();
   surfaceView?.dispose();
   observedClouds?.dispose();
+  constellationOverlay?.dispose();
   starfield?.dispose();
   controls?.dispose();
   solarCorona?.dispose();
@@ -1364,7 +1378,95 @@ function startBackgroundResources() {
     textureResources.queue.setPaused(document.hidden);
   }
   observedClouds.startBackground();
+  void loadBelts();
   void warmDeferredSurfaceShaders();
+}
+
+function loadBelts() {
+  if (beltsJob || disposed) return beltsJob;
+  beltsJob = Promise.all([
+    import('./asteroid-belt.js'),
+    import('./kuiper-belt.js'),
+  ]).then(([asteroidMod, kuiperMod]) => {
+    if (disposed) return;
+    return frameWork.run('solar-belts', () => {
+      if (disposed) return;
+      if (!belt) {
+        belt = asteroidMod.createAsteroidBelt({ bodies, physicalData, mobile });
+        belt.setDate(state.date);
+        scene.add(belt.group);
+      }
+      if (!kuiperBelt) {
+        kuiperBelt = kuiperMod.createKuiperBelt({ bodies, physicalData, mobile });
+        kuiperBelt.setDate(state.date);
+        scene.add(kuiperBelt.group);
+      }
+      requestOrbitFrame();
+    }, { priority: 15 });
+  }).catch(error => {
+    beltsJob = null;
+    console.warn('Deferred belts unavailable:', error);
+  });
+  return beltsJob;
+}
+
+function ensurePhotoGallery() {
+  if (photoGallery) return Promise.resolve(photoGallery);
+  if (photoGalleryJob) return photoGalleryJob;
+  photoGalleryJob = import('./photo-gallery.js').then(({ createPhotoGallery }) => {
+    if (disposed) return null;
+    photoGallery = createPhotoGallery({
+      onBriefChange: requestOrbitFrame,
+      onModalChange() {
+        lastFrame = performance.now();
+        requestOrbitFrame();
+      },
+      onSceneJump(photo) {
+        if ($('body-details-dialog').open) $('body-details-dialog').close();
+        selectBody(photo.appBodyId);
+        if (photo.landmarkRef) {
+          selectLandmark(photo.landmarkRef.landmarkId);
+          if (photo.landmarkRef.landmarkId === 'europa-plumes' && !landmarkView.active)
+            toast("候选羽流在演示期间可定位。可从天体资料与活动启动演示。");
+        }
+        const focus = $('landmark-brief').hidden ? $('body-details-button') : $('landmark-brief-close');
+        focus.focus({ preventScroll: true });
+      },
+    });
+    return photoGallery;
+  }).catch(error => {
+    photoGalleryJob = null;
+    console.warn('Photo gallery failed to load:', error);
+    return null;
+  });
+  return photoGalleryJob;
+}
+
+function ensureSongbirdModules() {
+  if (songbirdRadio && songbirdBrief) return Promise.resolve();
+  if (songbirdJob) return songbirdJob;
+  songbirdJob = Promise.all([
+    import('./easter-eggs/songbird-audio.js'),
+    import('./easter-eggs/songbird-ui.js'),
+  ]).then(([audioMod, uiMod]) => {
+    if (disposed) return;
+    songbirdRadio = audioMod.createSongbirdRadio({
+      onChange: () => songbirdBrief?.syncRadioButton(),
+    });
+    songbirdBrief = uiMod.createSongbirdBriefController({
+      briefElement: $("landmark-brief"),
+      slotElement: $("landmark-brief-easter"),
+      getDate: () => state.date,
+      getMoonEarthDistanceKm: () => {
+        const earth = objects.get("earth")?.physical;
+        const moon = objects.get("moon")?.physical;
+        return earth && moon ? earth.positionKm.distanceTo(moon.positionKm) : 384400;
+      },
+      radio: songbirdRadio,
+    });
+    if (landmarkView?.active) songbirdBrief.update(landmarkView.active);
+  }).catch(() => { songbirdJob = null; });
+  return songbirdJob;
 }
 
 function loadRingDetails() {
@@ -1409,12 +1511,6 @@ function createStars() {
   starfield = createStarfield(renderer, { resources: textureResources, frameWork, autoStart: false, onReady: requestOrbitFrame });
   starfield.loadPreview();
   scene.add(starfield.group);
-  belt = createAsteroidBelt({ bodies, physicalData, mobile });
-  belt.setDate(state.date);
-  scene.add(belt.group);
-  kuiperBelt = createKuiperBelt({ bodies, physicalData, mobile });
-  kuiperBelt.setDate(state.date);
-  scene.add(kuiperBelt.group);
 }
 
 function createBodies(textures) {
@@ -1648,20 +1744,31 @@ function updateCloudUi() {
 
 function updateTimeRateUi() {
   const observed = isEarthObservation();
-  const rate = observed ? 1 : state.speed;
+  const live = observed || state.liveClock;
+  const rate = live ? 1 : state.speed;
   const direction=simulationDirectionLabel(state.direction);
-  $('time-direction').disabled=observed;
-  $('time-direction').textContent=observed?'时间方向 · 实时':`时间方向 · ${direction}`;
-  $('time-direction').setAttribute('aria-pressed',String(!observed&&state.direction===-1));
-  $('time-settings-toggle').textContent=observed?'时间设置 · 实时':`时间设置 · ${direction} ${formatSimulationRate(rate)}`;
-  $('time-equivalent').textContent=observed?'卫星观测使用当前时间；切回动态模拟可调节方向与倍率。':`${direction} · ${simulationRateEquivalent(rate)}`;
+  $('time-direction').disabled=live;
+  $('time-direction').textContent=live?'时间方向 · 实时':`时间方向 · ${direction}`;
+  $('time-direction').setAttribute('aria-pressed',String(!live&&state.direction===-1));
+  const liveBtn = $('time-live-sync');
+  if (liveBtn) {
+    liveBtn.disabled = observed;
+    liveBtn.setAttribute('aria-pressed', String(live));
+    liveBtn.textContent = observed ? '此刻实时同步 · 卫星云图模式' : `此刻实时同步 · 1×（${state.liveClock ? '开' : '关'}）`;
+  }
+  $('time-settings-toggle').textContent=live?'时间设置 · 实时 1×':`时间设置 · ${direction} ${formatSimulationRate(rate)}`;
+  $('time-equivalent').textContent=observed
+    ?'卫星观测使用当前时间；切回动态模拟可调节方向与倍率。'
+    :state.liveClock
+      ?'实时 1× · 与当前世界时同步推进，可随时调速退出。'
+      :`${direction} · ${simulationRateEquivalent(rate)}`;
   const slider = $("time-speed");
   slider.min = "0";
   slider.max = String(simulationRates.length - 1);
   slider.step = "1";
-  slider.value = String(observed ? 0 : simulationRates.indexOf(rate));
+  slider.value = String(live ? 0 : simulationRates.indexOf(rate));
   slider.disabled = observed;
-  slider.title = observed ? "卫星观测使用当前时间" : `与地表同步 · ${simulationRateEquivalent(rate)}`;
+  slider.title = observed ? "卫星观测使用当前时间" : state.liveClock ? "当前为 1× 实时模式，拖动滑块切回模拟倍率" : `与地表同步 · ${simulationRateEquivalent(rate)}`;
   slider.setAttribute("aria-valuetext", `${rate} 倍真实时间，${simulationRateEquivalent(rate)}`);
   $("speed-value").textContent = formatSimulationRate(rate);
   $("speed-value").title = slider.title;
@@ -2291,7 +2398,7 @@ function arrivalOffset(body) {
 }
 
 function infoDialogOpen() {
-  return observationLabActive || photoGallery?.isOpen || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
+  return observationLabActive || photoGallery?.isOpen || Boolean(scaleComparator?.open) || Boolean(commandPalette?.open) || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
 }
 function closeSettings() {
   for (const id of ['display-settings','observation-settings','time-settings']) {
@@ -2301,9 +2408,48 @@ function closeSettings() {
   }
 }
 function updateDisplaySettings() {
-  for (const [id, key, name] of [['activity-toggle','dynamics','动态活动'],['orbit-toggle','orbits','轨道线'],['label-toggle','labels','天体名称']]) {
-    $(id).querySelector('span').textContent = `${name} · ${state[key] ? '开' : '关'}`;
+  for (const [id, key, name] of [['activity-toggle','dynamics','动态活动'],['orbit-toggle','orbits','轨道线'],['label-toggle','labels','天体名称'],['constellation-toggle','constellations','星座与深空']]) {
+    const button = $(id);
+    if (!button) continue;
+    button.querySelector('span').textContent = `${name} · ${state[key] ? '开' : '关'}`;
+    button.classList.toggle('active', Boolean(state[key]));
+    button.setAttribute('aria-pressed', String(Boolean(state[key])));
   }
+}
+
+async function setConstellations(next) {
+  const target = Boolean(next);
+  state.constellations = target;
+  updateDisplaySettings();
+  if (!target) {
+    constellationOverlay?.setEnabled(false);
+    requestOrbitFrame();
+    return;
+  }
+  if (!constellationOverlay) {
+    if (constellationLoading) return;
+    constellationLoading = true;
+    try {
+      const { createConstellationOverlay } = await import('./sky-constellations.js');
+      if (disposed) return;
+      constellationOverlay = createConstellationOverlay({
+        scene,
+        host: $('app'),
+        isSurface: false,
+        onStateChange: requestOrbitFrame,
+      });
+    } catch (error) {
+      console.error('Constellation overlay failed:', error);
+      state.constellations = false;
+      updateDisplaySettings();
+      toast('星座层暂时无法载入，请重试。');
+      return;
+    } finally {
+      constellationLoading = false;
+    }
+  }
+  constellationOverlay.setEnabled(state.constellations);
+  requestOrbitFrame();
 }
 
 function setAtlas(open) {
@@ -2643,7 +2789,7 @@ function goOverview() {
 
 // Tiangong uses a published, dated orbit. Suspend the solar view rather
 // than moving its clock or deriving positions from display-space distances.
-async function openTiangong(shot) {
+async function openTiangong(shot, options = null) {
   if (disposed || !state.ready || state.selected !== 'earth' ||
       observationLabOpening || landingBusy || surfaceView || infoDialogOpen()) return;
   observationLabOpening = true;
@@ -2669,7 +2815,7 @@ async function openTiangong(shot) {
       night: textureMap.get('earth_night_2016.jpg')?.image,
       refine: key => requestBaseTexture(key, 93).then(texture => texture?.image),
     });
-    frontierLens = createStation({ shot, onClose: release, earthImages });
+    frontierLens = createStation({ shot, offset: options?.offset, porthole: options?.porthole, onClose: release, earthImages });
   } catch (error) {
     if (observationLabActive) release();
     if (!disposed && state.selected === 'earth') {
@@ -2939,6 +3085,7 @@ function crystalPalaceAnchor() {
 
 function updateSongbird2077Orbit(dt = 0) {
   const active = isSongbird2077Active(state.date);
+  if (active && !songbirdBrief) void ensureSongbirdModules();
   if (active !== songbird2077WasActive) {
     songbird2077WasActive = active;
     if (!active) {
@@ -2974,6 +3121,62 @@ function updateSongbird2077Orbit(dt = 0) {
   }
 }
 
+let almanacEvents = [];
+let almanacBaseMode = 'sim';
+
+async function renderAlmanacSection(mode = almanacBaseMode) {
+  almanacBaseMode = mode;
+  const host = $('moments-almanac-section');
+  if (!host) return;
+  const baseMs = mode === 'now' ? Date.now() : state.date;
+  const baseIso = new Date(baseMs).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  host.innerHTML = `<div class="moments-almanac-bar"><span class="moments-almanac-meta">正在基于 Astronomy Engine 实时推算 <strong>${baseIso}</strong> 之后的天象…</span></div>`;
+  try {
+    const { computeLiveAlmanac } = await import('./ephemeris-almanac.js');
+    if (disposed) return;
+    almanacEvents = computeLiveAlmanac(new Date(baseMs), physicalState);
+    const bodyById = new Map(bodies.map((body) => [body.id, body]));
+    host.innerHTML = `
+      <div class="moments-almanac-bar">
+        <span class="moments-almanac-meta">推算起点：<strong>${baseIso}</strong>（实时计算下一次日食、月食、满月、冲日、大距、节气与木卫影凌）</span>
+        <div class="moments-almanac-actions">
+          <button type="button" class="moments-almanac-btn" data-almanac-mode="sim">以当前模拟日期推算</button>
+          <button type="button" class="moments-almanac-btn" data-almanac-mode="now">以现实此刻推算</button>
+        </div>
+      </div>
+      <div class="moments-grid">${almanacEvents.map((m, idx) => {
+        const body = bodyById.get(m.bodyId);
+        const iconMarkup = body ? `<span class="moment-card-thumb">${thumb(body)}</span>` : '';
+        return `
+        <button type="button" class="moment-card" data-almanac-index="${idx}" title="${m.provenance}">
+          ${iconMarkup}
+          <span class="moment-card-body">
+            <span class="moment-card-header"><strong>${m.title}</strong><span class="moment-card-tag is-almanac">${m.countdown}</span></span>
+            <span class="moment-card-sub">${m.subtitle}</span>
+            <span class="moment-card-brief">${m.brief}</span>
+          </span>
+        </button>`;
+      }).join('')}</div>`;
+    host.querySelectorAll('[data-almanac-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => void renderAlmanacSection(btn.dataset.almanacMode));
+    });
+    host.querySelectorAll('[data-almanac-index]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const eventItem = almanacEvents[Number(btn.dataset.almanacIndex)];
+        if (eventItem) void applyCelestialMoment(eventItem);
+      });
+    });
+    if (thumbnailObserver) {
+      host.querySelectorAll('[data-thumbnail]').forEach((el) => {
+        if (!el.style.getPropertyValue('--texture')) thumbnailObserver.observe(el);
+      });
+    }
+  } catch (err) {
+    console.error('Live almanac failed:', err);
+    host.innerHTML = `<div class="moments-almanac-bar"><span class="moments-almanac-meta">星历预报暂时无法计算，请稍后重试。</span></div>`;
+  }
+}
+
 function setMomentsGroup(groupId) {
   activeMomentGroup = groupId;
   const tabs = $("moments-tabs");
@@ -2986,10 +3189,16 @@ function setMomentsGroup(groupId) {
     });
   }
   if (list) {
+    const isAlmanac = groupId === "almanac";
     list.classList.toggle("is-filtered", groupId !== "all");
     list.querySelectorAll(".moments-section").forEach((section) => {
-      section.hidden = groupId !== "all" && section.dataset.momentGroup !== groupId;
+      if (section.dataset.momentGroup === "almanac") {
+        section.hidden = !isAlmanac;
+      } else {
+        section.hidden = isAlmanac || (groupId !== "all" && section.dataset.momentGroup !== groupId);
+      }
     });
+    if (isAlmanac) void renderAlmanacSection(almanacBaseMode);
   }
   const content = document.querySelector("#moments-dialog .moments-content");
   if (content) content.scrollTop = 0;
@@ -3007,6 +3216,7 @@ function renderMomentsDialog() {
   if (tabs) {
     const tabEntries = [
       { id: "all", label: "全部", count: CELESTIAL_MOMENTS.length },
+      { id: "almanac", label: "实时星历预报", count: "LIVE" },
       ...MOMENT_GROUPS.map((group) => ({
         id: group.id,
         label: group.label,
@@ -3044,7 +3254,7 @@ function renderMomentsDialog() {
         </button>`;
       }).join("")}</div>
     </section>`;
-  }).join("");
+  }).join("") + `<section class="moments-section" id="moments-almanac-section" data-moment-group="almanac" hidden></section>`;
   container.querySelectorAll("[data-moment-id]").forEach((button) => {
     button.addEventListener("click", () => {
       const moment = momentById(button.dataset.momentId);
@@ -3054,7 +3264,7 @@ function renderMomentsDialog() {
   setMomentsGroup(activeMomentGroup);
 }
 
-async function openSolarObservatory(source) {
+async function openSolarObservatory(source, labId = null, options = null) {
   if (!state.ready || disposed || surfaceView || landingBusy || observationLabOpening || observationLabActive) return;
   observationLabOpening = true;
   source?.setAttribute("aria-busy", "true");
@@ -3092,7 +3302,7 @@ async function openSolarObservatory(source) {
       source = $("topbar-observatory");
     }
     closeSettings();
-    observationLab.open({ source });
+    observationLab.open({ source, id: labId, options });
   } catch (error) {
     console.error("opening observatory", error);
     toast("观测实验室未能加载，请稍后重试。");
@@ -3104,12 +3314,12 @@ async function openSolarObservatory(source) {
   }
 }
 
-function openMomentsDialog(opener) {
+function openMomentsDialog(opener, initialGroup = "all") {
   if (!state.ready) return;
   momentsOpener = opener || null;
   closeSettings();
   $("moments-live-status").textContent = "";
-  setMomentsGroup("all");
+  setMomentsGroup(initialGroup);
   $("moments-dialog").showModal();
   if (thumbnailObserver) {
     document.querySelectorAll("#moments-list [data-thumbnail]").forEach((element) => {
@@ -3331,7 +3541,7 @@ function selectLandmark(id) {
   $("landmark-brief").hidden = false;
   document.querySelector('.landmark-brief-body').scrollTop = 0;
   $("app").classList.add("has-landmark-brief");
-  const photosReady = photoGallery?.showBrief(body.id, feature.id);
+  const photosReady = ensurePhotoGallery().then(gallery => gallery?.showBrief(body.id, feature.id));
   $("caption-title").textContent = feature.name;
   $("caption-detail").textContent = feature.location;
   $("focus-caption").hidden = false;
@@ -3441,25 +3651,135 @@ async function landOnSurface(bodyId = state.selected, siteId = null, shared = nu
   }
 }
 
+async function openScaleComparator({ a = null, b = null, source = null } = {}) {
+  if (disposed || surfaceView || landingBusy) return;
+  closeSettings();
+  if ($('body-details-dialog').open) $('body-details-dialog').close();
+  try {
+    if (!scaleComparator) {
+      const { createScaleComparator } = await import('./scale-comparator.js');
+      if (disposed) return;
+      scaleComparator = createScaleComparator({
+        bodies,
+        getFrame: () => sharedFrame,
+        getDate: () => state.date,
+        getTextureUrl(id) {
+          const obj = objects.get(id);
+          const loaded = obj?.mesh?.material?.map?.userData?.assetUrl;
+          if (loaded) return loaded;
+          const b = bodies.find(item => item.id === id);
+          if (b?.baseTexture) return `${textureRoot}${b.baseTexture}`;
+          return `/solar-system/textures/previews/${id}.webp`;
+        },
+        onClose() {
+          lastFrame = performance.now();
+          requestOrbitFrame();
+        },
+      });
+    }
+    scaleComparator.show({ a: a || state.selected || 'jupiter', b, source });
+  } catch (error) {
+    console.error('Scale comparator failed:', error);
+    toast('尺度对比工具暂时无法打开，请重试。');
+  }
+}
+
+async function openCommandPalette({ source = null, initialQuery = '' } = {}) {
+  if (!state.ready || disposed || surfaceView || landingBusy) return;
+  closeSettings();
+  try {
+    if (!commandPalette) {
+      const { createCommandPalette } = await import('./command-palette.js');
+      if (disposed) return;
+      commandPalette = createCommandPalette({
+        bodies,
+        landingSites,
+        moments: CELESTIAL_MOMENTS,
+        scenes,
+        onSelect(entry) {
+          if (entry.kind === 'body') {
+            if (state.atlas) setAtlas(false);
+            selectBody(entry.bodyId);
+          } else if (entry.kind === 'surface') {
+            if (state.atlas) setAtlas(false);
+            void landOnSurface(entry.bodyId, entry.siteId);
+          } else if (entry.kind === 'moment') {
+            if (state.atlas) setAtlas(false);
+            const m = momentById(entry.momentId);
+            if (m) void applyCelestialMoment(m);
+          } else if (entry.kind === 'lab') {
+            void openSolarObservatory($('topbar-observatory'), entry.labId);
+          } else if (entry.kind === 'scale') {
+            void openScaleComparator({ a: state.selected || 'jupiter' });
+          } else if (entry.kind === 'almanac') {
+            openMomentsDialog($('topbar-moments'), 'almanac');
+          } else if (entry.kind === 'constellations') {
+            void setConstellations(!state.constellations);
+            toast(state.constellations ? '已开启星座连线与深空直达门' : '已关闭星座连线');
+          } else if (entry.kind === 'live') {
+            toggleLiveClock();
+          } else if (entry.kind === 'tiangong') {
+            if (state.atlas) setAtlas(false);
+            selectBody('earth');
+            void openTiangong();
+          } else if (entry.kind === 'sl9') {
+            if (state.atlas) setAtlas(false);
+            selectBody('jupiter');
+            void openFrontierLens(objects.get('jupiter'));
+          } else if (entry.kind === 'keeler') {
+            if (state.atlas) setAtlas(false);
+            selectBody('daphnis');
+            requestAnimationFrame(() => $('keeler-flight')?.click());
+          } else if (entry.kind === 'photos') {
+            void ensurePhotoGallery().then(g => g?.open($('display-settings').querySelector('summary')));
+          } else if (entry.kind === 'href' && entry.href) {
+            window.dispatchEvent(new Event('space-atlas:leaving'));
+            location.assign(entry.href);
+          }
+        },
+        onClose() {
+          lastFrame = performance.now();
+          requestOrbitFrame();
+        },
+      });
+    }
+    commandPalette.show({ source, initialQuery });
+  } catch (error) {
+    console.error('Command palette failed:', error);
+    toast('快速搜索面板暂时无法打开。');
+  }
+}
+
+function toggleLiveClock(force = null) {
+  if (isEarthObservation()) {
+    toast('当前卫星观测模式已同步实时世界时。');
+    return;
+  }
+  const next = force === null ? !state.liveClock : Boolean(force);
+  state.liveClock = next;
+  if (next) {
+    state.date = Date.now();
+    state.direction = 1;
+    state.playing = true;
+    lastFrame = performance.now();
+    updatePositions();
+    updateSimulationDate();
+    updatePlayButton();
+    refreshObservationGate();
+  }
+  updateTimeRateUi();
+  requestOrbitFrame();
+}
+
 function bindEvents() {
   $("share-orbit").addEventListener("click", () => void shareOrbit());
-  photoGallery = createPhotoGallery({
-    onBriefChange: requestOrbitFrame,
-    onModalChange() {
-      lastFrame = performance.now();
-      requestOrbitFrame();
-    },
-    onSceneJump(photo) {
-      if ($('body-details-dialog').open) $('body-details-dialog').close();
-      selectBody(photo.appBodyId);
-      if (photo.landmarkRef) {
-        selectLandmark(photo.landmarkRef.landmarkId);
-        if (photo.landmarkRef.landmarkId === 'europa-plumes' && !landmarkView.active)
-          toast("候选羽流在演示期间可定位。可从天体资料与活动启动演示。");
-      }
-      const focus = $('landmark-brief').hidden ? $('body-details-button') : $('landmark-brief-close');
-      focus.focus({ preventScroll: true });
-    },
+  $("atlas-photo-gallery").addEventListener("click", (event) => {
+    const trigger = event.currentTarget;
+    void ensurePhotoGallery().then(g => g?.open(trigger));
+  });
+  $("body-all-photos").addEventListener("click", (event) => {
+    const trigger = event.currentTarget;
+    void ensurePhotoGallery().then(g => g?.open(trigger));
   });
   const timeSettings=$('time-settings');
   $('time-settings-close').addEventListener('click',()=>{timeSettings.open=false;$('time-settings-toggle').focus();});
@@ -3650,6 +3970,7 @@ function bindEvents() {
     observedClouds?.renderStatus();
   });
   $("time-speed").addEventListener("input", (event) => {
+    state.liveClock = false;
     state.speed = simulationRates[Number(event.target.value)];lastFrame=performance.now();
     updateTimeRateUi();
   });
@@ -3657,6 +3978,7 @@ function bindEvents() {
   // per-frame sync decide where the thumb rests and what the label has to admit.
   const jumpToDate = time => {
     if (!Number.isFinite(time)) return;
+    state.liveClock = false;
     const focused = objects.get(state.selected);
     const previous = focused?.root.position.clone();
     state.date = time;
@@ -3711,7 +4033,8 @@ function bindEvents() {
   };
   $("time-jump-apply").addEventListener("click", jumpToYear);
   $("time-year-input").addEventListener("keydown", (event) => { if (event.key === "Enter") jumpToYear(); });
-  $("time-jump-today").addEventListener("click", () => jumpToDate(Date.now()));
+  $("time-jump-today").addEventListener("click", () => { jumpToDate(Date.now()); updateTimeRateUi(); });
+  $("time-live-sync")?.addEventListener("click", () => toggleLiveClock());
   $("atlas-easter-launch")?.addEventListener("click", () => tuneToSongbird2077({ selectMoonTycho: true }));
   $("orbit-toggle").addEventListener("click", () => {
     state.orbits = !state.orbits;
@@ -3732,8 +4055,9 @@ function bindEvents() {
   $("label-toggle").addEventListener("click", () => {
     state.labels = !state.labels;
     updateDisplaySettings();
-    $("label-toggle").classList.toggle("active", state.labels);
-    $("label-toggle").setAttribute("aria-pressed", String(state.labels));
+  });
+  $("constellation-toggle")?.addEventListener("click", () => {
+    void setConstellations(!state.constellations);
   });
   $("fullscreen").addEventListener("click", async () => {
     try {
@@ -3751,16 +4075,25 @@ function bindEvents() {
     $("fullscreen").dataset.tip = active ? "退出全屏" : "全屏";
     refreshIcons();
   });
+  $("quick-search-button")?.addEventListener("click", (event) => {
+    void openCommandPalette({ source: event.currentTarget });
+  });
+  $("scale-compare-button")?.addEventListener("click", (event) => {
+    void openScaleComparator({ a: state.selected || 'jupiter', source: event.currentTarget });
+  });
+  $("body-scale-compare")?.addEventListener("click", (event) => {
+    void openScaleComparator({ a: state.selected || 'earth', source: event.currentTarget });
+  });
   $('info-button').setAttribute('aria-label','关于图鉴与计算说明');
   $('info-button').addEventListener('click',()=>{updatePositions();closeSettings();$('credits-dialog').showModal();});
   $('body-details-button').addEventListener('click', () => {
     closeSettings();
     $('body-details-dialog').showModal();
-    void photoGallery.showBody(state.selected);
+    void ensurePhotoGallery().then(g => g?.showBody(state.selected));
   });
   $('settings-photo-gallery').addEventListener('click', () => {
     closeSettings();
-    void photoGallery.open($('display-settings').querySelector('summary'));
+    void ensurePhotoGallery().then(g => g?.open($('display-settings').querySelector('summary')));
   });
   $('close-body-details').addEventListener('click',()=>$('body-details-dialog').close());
   $('body-details-dialog').addEventListener('close', () => {
@@ -3802,7 +4135,8 @@ function bindEvents() {
     )
       return;
     if (event.key === "Escape") {
-      if (!$("landmark-brief").hidden) { closeLandmarkBrief(true); event.preventDefault(); }
+      if (constellationOverlay?.cardOpen) { constellationOverlay.closeCard(true); event.preventDefault(); }
+      else if (!$("landmark-brief").hidden) { closeLandmarkBrief(true); event.preventDefault(); }
       else if (state.atlas) setAtlas(false);
       else if (state.selected) goOverview();
     }
@@ -3811,8 +4145,34 @@ function bindEvents() {
       state.playing = !state.playing;lastFrame=performance.now();
       updatePlayButton();
     }
+    if ((event.key === "k" || event.key === "K") && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      void openCommandPalette();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "/") {
+      event.preventDefault();
+      void openCommandPalette();
+      return;
+    }
     if (event.key === "+" || event.key === "=") zoom(0.8);
     if (event.key === "-") zoom(1.25);
+    const lower = event.key.toLowerCase();
+    if (lower === "o") $("orbit-toggle").click();
+    else if (lower === "n") $("label-toggle").click();
+    else if (lower === "k") void setConstellations(!state.constellations);
+    else if (lower === "r" && !event.shiftKey) $("reset-camera").click();
+    else if (lower === "f" && state.selected) $("rotation-toggle").click();
+    else if (event.key === "[" || event.key === "]") {
+      if (isEarthObservation()) return;
+      state.liveClock = false;
+      const idx = Math.max(0, simulationRates.indexOf(state.speed));
+      const next = Math.max(0, Math.min(simulationRates.length - 1, idx + (event.key === "]" ? 1 : -1)));
+      state.speed = simulationRates[next];
+      lastFrame = performance.now();
+      updateTimeRateUi();
+    }
   });
   window.addEventListener("resize", resize);
   updatePlayButton();
@@ -4330,7 +4690,9 @@ function animate(now) {
   const previous = focused?.root.position.clone();
   const previousFocusPoint = focusPointActive ? landmarkView.frame.point.clone() : null;
   if (state.playing && !state.atlas && !infoDialogOpen()) {
-    const candidate=isEarthObservation()?Date.now():state.date+(elapsed<=1000?simulationElapsed(elapsed,state.speed,state.direction):0);
+    const candidate = (isEarthObservation() || state.liveClock)
+      ? Date.now()
+      : state.date + (elapsed <= 1000 ? simulationElapsed(elapsed, state.speed, state.direction) : 0);
     if(!observationGate || observationGate.check(new Date(candidate))) state.date=candidate;
     updatePositions();
     if (isEarthObservation()) syncObservedEarth();
@@ -4452,6 +4814,16 @@ function animate(now) {
   updateSongbird2077Orbit(dt);
   moonTransitDiscs?.update(sharedFrame, camera, { selected: state.selected });
   const exposureChanging = starfield.update({ camera, date: state.date, physicalTime: sharedFrame.time, dt, brightOccupancy: brightSkyOccupancy() });
+  constellationOverlay?.update({
+    skyRotation: starfield.equatorialFrame,
+    camera,
+    width,
+    height,
+    visibility: state.constellations && !state.atlas && !infoDialogOpen() && !surfaceView ? starfield.snapshot().exposure : 0,
+    safeTop: mobile ? 68 : 78,
+    safeBottom: mobile ? 196 : 186,
+    safeSide: 20,
+  });
   updateAmbientEvents(dt, moving);
   const processedResources = frameWork.drainOne();
   const renderStart = firstFrameAt === null ? performance.now() : 0;
@@ -4717,20 +5089,6 @@ async function init() {
     });
     crystalPalaceOrbit.group.visible = false;
     scene.add(crystalPalaceOrbit.group);
-    songbirdRadio = createSongbirdRadio({
-      onChange: () => songbirdBrief?.syncRadioButton(),
-    });
-    songbirdBrief = createSongbirdBriefController({
-      briefElement: $("landmark-brief"),
-      slotElement: $("landmark-brief-easter"),
-      getDate: () => state.date,
-      getMoonEarthDistanceKm: () => {
-        const earth = objects.get("earth")?.physical;
-        const moon = objects.get("moon")?.physical;
-        return earth && moon ? earth.positionKm.distanceTo(moon.positionKm) : 384400;
-      },
-      radio: songbirdRadio,
-    });
     dynamics = createDynamics(objects, { defer: true });
     // Prepare the main bodies before revealing the scene. Subsequent uploads
     // and mesh preparation continue to use the per-frame queue in animate().
@@ -4856,6 +5214,7 @@ async function init() {
         scale: "display",
         playing: state.playing,
         speed: state.speed,
+        liveClock: state.liveClock,
         direction: state.direction,
         date: state.date,
         landing: Object.values(landingSites).map(site => ({ siteId: site.siteId, body: site.id, title: site.title,
@@ -4869,6 +5228,7 @@ async function init() {
         hoveredOrbit: activeHoveredOrbitId(),
         hoveredMarker: hoveredMarker?.kind || null,
         labels: state.labels,
+        constellations: state.constellations,
         starfield: starfield.snapshot(),
         asteroidBelt: belt?.snapshot() || null,
         kuiperBelt: kuiperBelt?.snapshot() || null,
@@ -4980,6 +5340,24 @@ async function init() {
         state.playing = settings.playing;
         updatePlayButton();
         void landOnSurface(site.id, site.siteId, { ...settings, warning: shared.warning });
+      });
+    } else if (shared?.lab) {
+      requestAnimationFrame(() => {
+        if (disposed) return;
+        void openSolarObservatory($('topbar-observatory'), shared.lab.lab, {
+          initialPosition: shared.lab.position,
+          initialChoice: shared.lab.choice,
+        });
+        if (shared.warning) toast(shared.warning);
+      });
+    } else if (shared?.tiangong) {
+      requestAnimationFrame(() => {
+        if (disposed) return;
+        void openTiangong(shared.tiangong.shot, {
+          offset: shared.tiangong.offset,
+          porthole: shared.tiangong.porthole,
+        });
+        if (shared.warning) toast(shared.warning);
       });
     } else if (shared?.warning) toast(shared.warning);
   } catch (error) {

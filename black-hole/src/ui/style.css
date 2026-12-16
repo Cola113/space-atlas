@@ -292,7 +292,6 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
 .probe-status .live-dot { flex: none; }
 .probe-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--border); border: 1px solid var(--border); }
 .probe-readings div { min-width: 0; padding: 6px 8px; background: #10141d; }
-.probe-readings div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; }
 .probe-readings dt { font-size: 10px; color: var(--nasa-text-soft); }
 .probe-readings dd { font-family: var(--nasa-font-mono); font-size: 13px; font-variant-numeric: tabular-nums; margin: 3px 0 0; min-height: 16px; }
 .probe-units, .probe-note { margin: 8px 0 0; font-size: 11px; line-height: 1.55; color: var(--nasa-text-soft); }
@@ -413,16 +412,32 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
 #meter-bar { width: min(32vw, 180px); }
 #meter-bar::-webkit-meter-optimum-value { background: #ffc171; }
 #sector-strip { bottom: calc(var(--dock-height) + var(--dock-bottom) + var(--safe-bottom) + 12px); }
-#sector-label { display: flex; align-items: center; gap: 9px; line-height: 1.45; }
+#sector-label { display: flex; align-items: center; gap: 9px; line-height: 1.45; min-width: 0; }
 #sector-label::before, .probe-visible::after {
   content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none;
   background: #59f6de; box-shadow: 0 0 10px #23dbccaa;
 }
-#reveal-sector { background: #21383a; color: #bcfff6; }
+#echo-sector { flex: none; white-space: nowrap; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: #dce8f6; }
+#echo-sector:hover { background: rgba(255, 255, 255, 0.12); }
+#echo-sector.active { background: rgba(252, 61, 33, 0.18); border-color: rgba(252, 61, 33, 0.72); color: #ffffff; }
+#reveal-sector { flex: none; white-space: nowrap; background: #21383a; color: #bcfff6; }
 #reveal-sector:hover { background: #2b5154; }
+#clear-sector { flex: none; }
 .probe-visible::after { position: absolute; top: -2px; right: -2px; background: #90e0ff; }
 #hide-probe { margin-left: auto; }
 .top-actions .icon-button[aria-expanded=true] { border-color: #ffcf8b; color: #ffdfb0; }
+@media(max-width: 720px) {
+  #sector-strip {
+    width: min(440px, calc(100% - 2 * var(--gutter) - var(--safe-left) - var(--safe-right)));
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding: 8px 10px;
+  }
+  #sector-label { flex: 1 1 calc(100% - 56px); order: 1; }
+  #clear-sector { order: 2; margin-left: auto; }
+  #echo-sector { order: 3; flex: 1 1 0; justify-content: center; }
+  #reveal-sector { order: 4; flex: 1 1 0; justify-content: center; }
+}
 @media(max-width: 640px) {
   .top-actions .icon-button { padding-inline: 9px; }
   .top-actions .icon-button svg { display: none; }
@@ -437,7 +452,7 @@ kbd { font-family: var(--nasa-font-mono); font-size: 10.5px; color: var(--nasa-t
   #spin-panel { width: min(420px, 100%); }
 }
 @media(max-width: 380px) {
-  #reveal-sector svg { display: none; }
+  #echo-sector svg, #reveal-sector svg { display: none; }
   #probe-button::before { content: "飞船"; }
   #probe-panel .panel-header .icon-button { padding-inline: 4px; }
 }

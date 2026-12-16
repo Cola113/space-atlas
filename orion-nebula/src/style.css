@@ -236,4 +236,19 @@ input[type=range] { width: 100%; margin: 4px 0 8px; height: 44px; }
  #orion-scale,.dual-credit #orion-scale { bottom:calc(264px + var(--safe-bottom)); }
  .orion-pin { white-space:nowrap; }
 }
+#measure-button { margin-top:8px; }
+#measure-button[aria-pressed=true] { border-color:rgba(252,61,33,.72);background:rgba(252,61,33,.16);color:#fff; }
+#orion-ruler-svg { position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2; }
+#orion-ruler-hud {
+ left:calc(var(--edge) + var(--safe-left));right:auto;
+ max-width:min(340px,calc(100% - 2 * var(--edge) - var(--safe-left) - var(--safe-right)));
+ border-top:2px solid var(--nasa-signal);
+}
+#interface:has(.panel:not(#landmark-brief):not(#orion-ruler-hud):not([hidden])) #orion-ruler-hud { visibility:hidden; }
+#orion-ruler-readout { display:block;font-family:var(--nasa-font-mono);font-size:15px;color:#fff;margin-bottom:4px; }
+#orion-ruler-detail { color:var(--nasa-text-soft);font-size:12px;line-height:1.5;margin:0 0 8px; }
+.orion-ruler-actions { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px; }
+.orion-ruler-actions button { min-height:40px;padding:0 10px;font-size:12px; }
+#orion-ruler-note { display:block;color:var(--nasa-text-muted);font-size:11px;line-height:1.45; }
+#universe.ruler-active { cursor:crosshair; }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important;animation:none!important; } }

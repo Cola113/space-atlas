@@ -1,0 +1,41 @@
+.ll-stage {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+}
+
+.ll-panel {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 48%, rgba(20, 30, 48, 0.4), #04060b 78%);
+  overflow: hidden;
+  min-height: 200px;
+}
+
+.ll-panel canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ll-badge {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  font-family: var(--nasa-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #9dc3ea;
+  pointer-events: none;
+  text-shadow: 0 1px 6px #000;
+}
+
+@media (max-width: 720px) {
+  .ll-stage {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1.25fr 1fr;
+  }
+}
