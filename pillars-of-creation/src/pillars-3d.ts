@@ -162,6 +162,19 @@ export class Pillars3DViewer {
     this.zoom = Math.max(0.85, Math.min(2.4, this.zoom * factor));
   }
 
+  pose() {
+    return [this.yaw, this.pitch, this.zoom, this.elapsed, Number(this.autoOrbit)];
+  }
+
+  restore([yaw, pitch, zoom, elapsed, auto]: number[]) {
+    if (![yaw, pitch, zoom, elapsed, auto].every(Number.isFinite)) return;
+    this.yaw = Math.max(-0.46, Math.min(0.46, yaw));
+    this.pitch = Math.max(-0.32, Math.min(0.32, pitch));
+    this.zoom = Math.max(.85, Math.min(2.4, zoom));
+    this.elapsed = Math.max(0, Math.min(elapsed, 1e8));
+    this.autoOrbit = auto === 1;
+  }
+
   reset() {
     this.yaw = 0;
     this.pitch = 0.04;

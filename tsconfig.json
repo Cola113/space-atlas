@@ -10,5 +10,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client"]
   },
-  "include": ["black-hole/src", "orion-nebula/src", "whirlpool-galaxy/src", "platform"]
+  "include": ["black-hole/src", "orion-nebula/src", "whirlpool-galaxy/src", "pillars-of-creation/src", "platform"]
 }

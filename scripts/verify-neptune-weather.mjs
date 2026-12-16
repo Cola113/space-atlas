@@ -58,7 +58,7 @@ try {
     // The static dark-spot landmark reads straight from the texture uv.
     await page.locator('#observation-settings summary').click();
     await page.locator('#landmark-select').selectOption('dark-spot');
-    await page.keyboard.press('Escape');await settle(page);
+    await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });await settle(page);
     await capture(page,name+'-dark-spot');
     await page.locator('#play-toggle').click();
     await page.waitForTimeout(1600);

@@ -36,7 +36,10 @@ try {
     await page.click('[data-landmark="core"]');
     await page.waitForFunction(() => window.whirlpoolAtlas.snapshot().highResolution);
     await page.locator('#brief a').scrollIntoViewIfNeeded();
+    const beforeClose = (await snapshot()).camera;
     await page.click('#close-brief', { timeout: 3000 });
+    assert.deepEqual((await snapshot()).camera, beforeClose);
+    await page.click('#previous-view');
     assert.equal((await snapshot()).camera.zoom, 1);
     assert.ok(!requests.some(url => url.includes('detail-')));
     await shot('overview');

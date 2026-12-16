@@ -272,3 +272,35 @@ dd, .description .note { color: var(--nasa-text-soft); font-size: 12px; }
   #brief h2 { font-size: 16px; margin-top: 16px; }
   #brief p { font-size: 13px; }
 }
+
+#previous-view { position:absolute; left:var(--left); top:calc(var(--top) + 54px); z-index:2; font-size:12px; }
+@media(max-width:820px) {
+  .top-actions { gap:4px; }
+  .top-actions :is(#share,#ruler,#moon-ref,#info) { padding:0; width:44px; }
+  .top-actions span { display:none; }
+  .top-actions #moon-ref svg { display:block; }
+}
+@media(max-width:480px) {
+  .dock { gap:3px; padding:4px; }
+  .dock .primary { padding:0 6px; gap:4px; }
+  #zoom-value { min-width:36px; font-size:11px; }
+  .topbar { gap:8px; }
+  #fly { font-size:12px; padding-inline:6px; }
+  #compare svg { display:none; }
+}
+@media(max-width:370px) {
+  .topbar { left:8px; right:8px; }
+  .top-actions { gap:2px; }
+  #fly { font-size:11px; padding-inline:3px; }
+}
+@media(max-height:520px) {
+  #previous-view { top:calc(var(--top) + 46px); }
+  #app #brief { max-height:calc(100dvh - 225px); padding:9px 12px; }
+  #brief h2 { margin:4px 0; font-size:14px; }
+  #brief .kicker { display:none; }
+  #brief p { margin:0; }
+}
+
+@media(max-width:420px) {
+  #app #scene-switcher .space-atlas-mark { display:none; }
+}

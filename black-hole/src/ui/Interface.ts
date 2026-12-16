@@ -62,6 +62,7 @@ export class ObservatoryUI {
       <header class="topbar">
         <div id="scene-navigation"></div>
         <div class="top-actions">
+          <button class="atlas-action" data-atlas-trigger="share-button" aria-label="复制观测链接" title="分享"></button>
           ${button('spin-button','gauge','自旋','aria-expanded="false" aria-controls="spin-panel"')}
           ${button('probe-button','rocket','飞船掉进黑洞会怎样？','aria-expanded="false" aria-controls="probe-panel"')}
           ${button('settings-button','sliders-horizontal','观测设置','aria-expanded="false" aria-controls="settings-panel"')}
@@ -369,7 +370,7 @@ export class ObservatoryUI {
   }
 
   private keyDown = (event: KeyboardEvent) => {
-    if (document.querySelector<HTMLDialogElement>('#scout-view')?.open) return;
+    if (document.querySelector('dialog[open]')) return;
     const key = event.key.toLowerCase();
     if (key === 'escape' && this.activePanel) { event.preventDefault(); this.closePanel(); return; }
     if (key === 'escape' && this.root.classList.contains('has-sector')) { this.actions.clearSector(); return; }

@@ -1,0 +1,254 @@
+/* UI materials only. Canvas exposure, stellar colors and scientific overlays stay scene-owned. */
+:root[data-theme] {
+  --nasa-signal: #94d6ff;
+  --nasa-primary-bg: #d7efff;
+  --nasa-primary-border: #e3f4ff;
+  --nasa-primary-text: #091726;
+  --nasa-text: #f4f8fe;
+  --nasa-text-soft: #c0cfdf;
+  --nasa-text-muted: #94a5b9;
+  --ui-base: #0b131f;
+  --ui-edge: #acdaff;
+  --ui-glint: #9fc9f01c;
+  --nasa-radius: 10px;
+  --nasa-radius-lg: 17px;
+  --heading: var(--nasa-font-sans);
+  --heading-spacing: .04em;
+  --nasa-surface: color-mix(in srgb,var(--ui-base) 76%,transparent);
+  --nasa-surface-solid: color-mix(in srgb,var(--ui-base) 96%,transparent);
+  --nasa-surface-hover: color-mix(in srgb,var(--ui-base) 87%,var(--ui-edge));
+  --nasa-surface-active: color-mix(in srgb,var(--ui-base) 80%,var(--ui-edge));
+  --nasa-border: color-mix(in srgb,var(--ui-edge) 19%,transparent);
+  --nasa-border-strong: color-mix(in srgb,var(--ui-edge) 39%,transparent);
+  --nasa-border-subtle: color-mix(in srgb,var(--ui-edge) 11%,transparent);
+  --nasa-signal-soft: color-mix(in srgb,var(--nasa-signal) 15%,transparent);
+  --nasa-focus-color: var(--nasa-signal);
+  --nasa-highlight: inset 0 1px 0 var(--ui-glint);
+  --ui-glass: linear-gradient(152deg,var(--ui-glint),transparent 58%),var(--nasa-surface);
+  --ui-panel: linear-gradient(145deg,var(--ui-glint),transparent 60%),var(--nasa-surface-solid);
+  --nasa-shadow: 0 12px 34px #0006;
+  --ui-selected: linear-gradient(120deg,var(--nasa-signal-soft),var(--ui-glint)),var(--nasa-surface);
+}
+:root[data-theme=gold] {
+  --nasa-signal:#eec788; --nasa-primary-bg:#efd4a0; --nasa-primary-border:#ffe9bf; --nasa-primary-text:#241806;
+  --ui-base:#15120f; --ui-edge:#ecc78a; --ui-glint:#ffe3a610;
+  --nasa-text:#fff3dc; --nasa-text-soft:#ddcfb5; --nasa-text-muted:#bba786;
+  --nasa-radius:4px; --nasa-radius-lg:9px;
+  --heading: Georgia, "STZhongsong", "Songti SC", SimSun, serif;
+  --heading-spacing:.13em;
+}
+:root[data-theme=mono] {
+  --nasa-signal:#f8f8f8; --nasa-primary-bg:#fff; --nasa-primary-border:#fff; --nasa-primary-text:#050505;
+  --ui-base:#090a0b; --ui-edge:#fff;
+  --glass-fill:rgb(8 9 11 / 46%);
+  --glass-panel:rgb(9 10 12 / 65%);
+  --glass-blur:16px;
+  --glass-diffusion:26px;
+  --glass-light:linear-gradient(145deg,#ffffff1b,transparent 44%,#ffffff06);
+  --glass-filter:saturate(.76) brightness(.78);
+  --nasa-highlight:inset 0 1px 0 #ffffff26,inset 1px 0 0 #ffffff08,inset 0 -1px 0 #ffffff08;
+  --nasa-surface:var(--glass-fill);
+  --nasa-surface-solid:rgb(13 14 16 / 91%);
+  --ui-glass:var(--glass-light),var(--glass-fill);
+  --ui-panel:var(--glass-light),var(--glass-panel);
+  --ui-selected:linear-gradient(135deg,#ffffff2b,#ffffff10),#1414147d;
+  --nasa-border:#ffffff26;
+  --nasa-border-strong:#ffffff47;
+  --nasa-text:#fff; --nasa-text-soft:#d4d4d4; --nasa-text-muted:#a5a5a5;
+  --nasa-radius:24px; --nasa-radius-lg:24px; --nasa-shadow:0 10px 32px #0004; --heading-spacing:-.035em;
+}
+html[data-theme] #app :is(.atlas-action,.top-actions button,.solar-actions summary,.scene-toolbar button,.follow-button,.observation-settings summary,.time-settings summary,.intro-actions .text-action-secondary,.planet-navigation button,.planet-info-actions button:not(.primary-action),.gr-top button) {
+  background:var(--ui-glass); color:var(--nasa-text); border:1px solid var(--nasa-border);
+  border-radius:var(--nasa-radius); box-shadow:var(--nasa-highlight);
+  backdrop-filter:blur(18px) saturate(115%);
+}
+html[data-theme] #app .atlas-action { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; width:44px; height:44px; padding:0; cursor:pointer; flex:none; }
+html[data-theme] #app .atlas-action svg { display:block; width:18px; height:18px; stroke-width:1.65; }
+html[data-theme] #app :is(.dock,.mode-switch,.zoom-control,.tool-strip,.view-switch) {
+  background:var(--ui-glass); border:1px solid var(--nasa-border); border-radius:var(--nasa-radius-lg);
+  box-shadow:var(--nasa-highlight),var(--nasa-shadow); backdrop-filter:blur(20px) saturate(120%);
+}
+html[data-theme] #app :is(.dock,.mode-switch,.view-switch) button {
+  border-radius:var(--nasa-radius); font-weight:500;
+}
+html[data-theme] #app .view-switch { padding:4px; gap:8px; }
+html[data-theme] #app .view-switch button { background:transparent; border:1px solid transparent; color:var(--nasa-text-soft); box-shadow:none; }
+html[data-theme] #app .view-switch button.active::after,
+html[data-theme] #app :is(.nav-beacon,.spotlight-dot) { display:none; }
+html[data-theme] #app :is(.top-actions,.mode-switch,.view-switch,.dock,.tp-pills,.probe-mode-group,.dock-seg,.solar-actions) :is(button.active,button[aria-expanded=true],button[aria-selected=true],button[aria-pressed=true]) {
+  background:var(--ui-selected); color:var(--nasa-signal); border-color:var(--nasa-border-strong); box-shadow:var(--nasa-highlight);
+}
+html[data-theme] #app :is(.top-actions,.view-switch,.dock,.mode-switch,.solar-actions,.scene-toolbar) button:hover:not(:disabled) {
+  color:var(--nasa-text); background:var(--nasa-surface-hover); border-color:var(--nasa-border-strong);
+}
+html[data-theme] #app :is(#explore-moments,#surface-button,#probe-run,#fly,#compare,#cruise-button:not([aria-pressed])) {
+  color:var(--nasa-primary-text); background:var(--nasa-primary-bg); border:1px solid var(--nasa-primary-border);
+  box-shadow:0 2px 18px #0003; border-radius:var(--nasa-radius); font-weight:600;
+}
+html[data-theme] #app :is(#explore-moments,#surface-button,#probe-run,#fly,#compare):hover { background:#fff; color:#080808; }
+html[data-theme] #app #explore-moments svg { color:currentColor; }
+html[data-theme] #app :is(#scene-menu,.floating-card,.panel,.side-panel,.views-popover,#display-settings-panel,.time-settings-panel,.observation-settings-panel,.landmark-brief,#brief,#moon-hud,#ruler-hud,.surface-clock,.surface-aim-list,#info-dialog,#sources,#body-details-dialog,#moments-dialog,.observatory-body),
+html[data-theme] :is(.atlas-guide,.palette-dialog,.atlas-shortcuts-dialog) {
+  background:var(--ui-panel); color:var(--nasa-text); border:1px solid var(--nasa-border-strong); border-radius:var(--nasa-radius-lg);
+  box-shadow:var(--nasa-highlight),var(--nasa-shadow);
+}
+html[data-theme] #app :is(.floating-card,.panel,.side-panel,.views-popover,.landmark-brief,#brief,#moon-hud,#ruler-hud) { border-top-color:var(--nasa-signal); }
+html[data-theme] #app :is(.intro h1,.scene-title h1,.scene-caption h1,#caption h1,.space-atlas-title,.selected-identity strong,.atlas-header h1,.surface-location h1) {
+  font-family:var(--heading); letter-spacing:var(--heading-spacing); color:var(--nasa-text);
+}
+html[data-theme] #app :is(.intro .eyebrow,.intro h1 span,.kicker,.scene-title > span,.space-atlas-title small,.view-switch button svg,.panel-header .eyebrow,.selected-identity #selected-english) { color:var(--nasa-signal); }
+html[data-theme] #app :is(.explorer-bottom) { background:linear-gradient(0deg,var(--nasa-surface-solid),var(--nasa-surface) 69%,transparent); }
+html[data-theme] #app .planet-choice.selected { background:var(--ui-selected); border-color:var(--nasa-border); border-radius:var(--nasa-radius); }
+html[data-theme] #app .planet-choice.selected::after { background:var(--nasa-signal); }
+html[data-theme] #app .planet-choice .choice-name { color:var(--nasa-text); }
+html[data-theme] #app :is(.landing-badge,.pillar-pin,.orion-pin,.pin span) { border-color:var(--nasa-border-strong); color:var(--nasa-text); background:var(--nasa-surface); }
+html[data-theme] #app .pillar-pin-dot { background:var(--nasa-signal); box-shadow:0 0 8px var(--nasa-signal-soft); }
+html[data-theme] #app :is(.pillar-pin[aria-pressed=true],.atlas-item:hover,.observatory-card:hover,#display-settings-panel .icon-button.active) { border-color:var(--nasa-border-strong); background:var(--ui-selected); }
+html[data-theme] #app #display-settings-panel .icon-button.active { box-shadow:inset 2px 0 var(--nasa-signal); }
+html[data-theme] :is(button,summary,input,select,a):focus-visible { outline:2px solid var(--nasa-focus-color); outline-offset:2px; }
+html[data-theme] input[type=range] { accent-color:var(--nasa-signal); }
+html[data-theme] #app .top-actions button, html[data-theme] #app .mode-tab, html[data-theme] #app .dock button { min-height:44px; min-width:44px; }
+html[data-theme=gold] #app :is(.scene-title h1,.intro h1,.scene-caption h1,#caption h1) { font-weight:500; }
+html[data-theme=gold] #app :is(.view-switch,.dock,.mode-switch) { border-block-color:var(--nasa-border-strong); box-shadow:inset 0 2px 0 #cfab6e10,0 6px 18px #0006; }
+html[data-theme=mono] #app :is(.overview-stats,.intro .eyebrow,.intro p,.spotlight-count,.choice-en,.space-atlas-title small) { display:none; }
+html[data-theme=mono] #app :is(.view-switch,.mode-switch,.dock-seg) :is(button.active,button[aria-pressed=true],button[aria-selected=true]) { background:#fff; color:black; }
+html[data-theme=mono] #app .view-switch svg { display:none; }
+html[data-theme=mono] #app .view-switch .solar-observatory-trigger svg { display:block; color:inherit; }
+html[data-theme=mono] #app .view-switch button.active svg { color:inherit; }
+html[data-theme=mono] #app :is(.dock,.view-switch,.mode-switch) { border-radius:30px; }
+#scene-menu .atlas-menu-actions, #scene-menu .atlas-themes { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin:8px 0; }
+#scene-menu .atlas-themes { grid-template-columns:repeat(3,1fr); margin-bottom:12px; }
+#scene-menu button, .atlas-guide button {
+  display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; padding:0 5px;
+  border:1px solid var(--nasa-border); background:#ffffff05; color:var(--nasa-text); font:500 12px var(--nasa-font-sans); border-radius:var(--nasa-radius); cursor:pointer;
+}
+#scene-menu button:hover,.atlas-guide button:hover { background:var(--nasa-surface-hover); }
+#scene-menu .atlas-themes button { flex-direction:column; font-size:11px; }
+#scene-menu .atlas-themes button::before { content:""; width:22px; height:3px; border-radius:6px; background:var(--swatch); }
+#scene-menu button[data-theme=silver] { --swatch:#9adaff; }
+#scene-menu button[data-theme=gold] { --swatch:#efc481; }
+#scene-menu button[data-theme=mono] { --swatch:#fff; }
+#scene-menu .atlas-themes button[aria-pressed=true] { color:var(--nasa-signal); background:var(--ui-selected); border-color:var(--nasa-border-strong); }
+#scene-menu kbd,.atlas-guide kbd { font:12px var(--nasa-font-mono); color:var(--nasa-signal); }
+.atlas-guide { width:min(410px,92vw); max-height:88dvh; overflow:auto; padding:20px; font:14px var(--nasa-font-sans); }
+.atlas-guide button { float:right; width:44px; font-size:20px; }
+.atlas-guide h2 { font-size:18px; margin:0 0 10px; line-height:44px; }
+.atlas-guide p { display:flex; justify-content:space-between; color:var(--nasa-text-soft); padding:11px 0; border-top:1px solid var(--nasa-border); margin:0; }
+.atlas-guide::backdrop { background:#03070bc9; }
+@media(min-width:1001px) and (min-height:660px) {
+  html[data-theme] #app .intro h1 { font-size:56px; }
+  html[data-theme] #app .overview-stats strong { font-size:33px; font-variant-numeric:tabular-nums; }
+  html[data-theme] #app .intro p { line-height:2; font-size:14px; }
+  html[data-theme] #app .intro .text-action { min-height:48px; }
+  html[data-theme] #app .view-switch button { padding:0 18px; }
+  html[data-theme] #app .timeline { padding-top:4px; }
+}
+@media(max-width:960px),(max-height:540px) {
+  html[data-theme] #scene-switcher small { display:none; }
+  html[data-theme] #app .view-switch { padding:2px; gap:8px; }
+  html[data-theme] #app .view-switch button { padding-inline:7px; }
+}
+@media(max-width:720px) {
+  html[data-theme] #scene-switcher { gap:5px; }
+  html[data-theme] #app .view-switch button { font-size:11px; padding-inline:4px; }
+  html[data-theme] #app .display-settings summary { padding-inline:8px; }
+  html[data-theme] #app .top-actions { gap:8px; }
+}
+@media(max-width:380px), (max-width:650px) and (max-height:520px) {
+  html[data-theme] #scene-switcher .space-atlas-mark { display:none; }
+  html[data-theme] #scene-switcher .space-atlas-title { font-size:13px; }
+}
+@media(max-width:359px) {
+  html[data-theme] #app .topbar { gap:8px; }
+  html[data-theme] #app .top-actions #fly { padding-inline:2px; }
+}
+
+html[data-theme] #app .view-switch button { min-width:44px; }
+@media(max-width:420px) {
+  html[data-scene=orion-nebula] #app #scene-switcher .space-atlas-mark { display:none; }
+  html[data-scene=orion-nebula] #app .topbar { gap:8px; }
+}
+html[data-theme] #app .solar-actions { gap:8px; }
+html[data-theme] #app #probe-alternate { color:var(--nasa-text); border-color:var(--nasa-border); background:var(--ui-selected); }
+html[data-theme] #app #probe-alternate:hover { background:var(--nasa-surface-hover); }
+html[data-theme] #app #display-settings-panel { scroll-padding-block:68px 12px; }
+html[data-theme] #app #display-settings-panel .icon-button:not(.active) { background:var(--ui-glass); }
+html[data-theme] #app #display-settings-panel .icon-button:hover { background:var(--nasa-surface-hover); }
+@media(max-width:400px) {
+  html[data-theme] #app .top-actions { gap:4px; }
+  html[data-theme] #app .view-switch { gap:8px; }
+  html[data-theme] #app .view-switch button { padding-inline:2px; }
+}
+@media(max-width:359px) {
+  html[data-theme] #app .top-actions { gap:2px; }
+  html[data-theme] #app #scene-switcher { padding:0; gap:2px; }
+  html[data-theme] #app #scene-switcher .space-atlas-title { font-size:12px; letter-spacing:0; }
+  html[data-theme] #app .view-switch .moments-nav-button { gap:2px; }
+  html[data-theme] #app .view-switch button { font-size:10.5px; }
+}
+
+/* The filter is confined to the controls. Scene pixels remain untouched outside them. */
+:root[data-theme=mono][data-glass=clear] {
+  --glass-fill:rgb(5 6 8 / 24%);
+  --glass-panel:rgb(5 6 8 / 48%);
+  --glass-blur:4px;
+  --glass-diffusion:8px;
+  --glass-filter:saturate(.98) brightness(.72);
+  --glass-light:linear-gradient(122deg,#ffffff29,transparent 32%,transparent 72%,#ffffff10);
+  --nasa-highlight:inset 0 1px 0 #ffffff61,inset 1px 0 0 #ffffff14,inset 0 -1px 0 #ffffff24,inset 0 0 9px #ffffff0a;
+  --nasa-border:#ffffff36;
+}
+:root[data-theme=mono][data-glass=frost] {
+  --glass-fill:rgb(45 46 48 / 55%);
+  --glass-panel:rgb(30 31 33 / 68%);
+  --glass-blur:28px;
+  --glass-diffusion:38px;
+  --glass-filter:saturate(.48) brightness(.86);
+  --glass-light:linear-gradient(172deg,#ffffff1c,transparent 86%);
+  --nasa-highlight:inset 0 1px 0 #ffffff1c,inset 0 0 16px #ffffff06;
+  --nasa-border:#ffffff1c;
+}
+html[data-theme=mono] #app :is(.atlas-action,.top-actions button,.solar-actions summary,.scene-toolbar button,.follow-button,.observation-settings summary,.time-settings summary,.intro-actions .text-action-secondary,.planet-navigation button,.planet-info-actions button:not(.primary-action),.gr-top button,.dock,.mode-switch,.zoom-control,.tool-strip,.view-switch,.pillar-pin,.orion-pin,.pin span,.split-knob,#zoom-in,#zoom-out,#play-toggle) {
+  -webkit-backdrop-filter:blur(var(--glass-blur)) var(--glass-filter);
+  backdrop-filter:blur(var(--glass-blur)) var(--glass-filter);
+}
+html[data-theme=mono] #app :is(.pillar-pin,.orion-pin,.pin span,.split-knob,#zoom-in,#zoom-out,#play-toggle):not(:hover):not([aria-pressed=true]) {
+  background:var(--ui-glass);
+  border-color:var(--nasa-border-strong);
+  box-shadow:var(--nasa-highlight),0 2px 12px #0003;
+  text-shadow:0 1px 3px #000;
+}
+html[data-theme=mono] #app :is(#scene-menu,.floating-card,.panel,.side-panel,.views-popover,#display-settings-panel,.time-settings-panel,.observation-settings-panel,.landmark-brief,#brief,#moon-hud,#ruler-hud,.surface-clock,.surface-aim-list,#info-dialog,#sources,#body-details-dialog,#moments-dialog),
+html[data-theme=mono] :is(.atlas-guide,.palette-dialog,.atlas-shortcuts-dialog) {
+  -webkit-backdrop-filter:blur(var(--glass-diffusion)) var(--glass-filter);
+  backdrop-filter:blur(var(--glass-diffusion)) var(--glass-filter);
+}
+html[data-theme=mono] #app .explorer-bottom {
+  background:linear-gradient(0deg,var(--glass-panel),var(--glass-fill) 74%,transparent);
+}
+html[data-theme=mono] #app .timeline {
+  border-color:#ffffff2b;
+}
+html[data-theme=mono] #app .display-settings-heading {
+  background:var(--nasa-surface-solid);
+}
+#scene-menu .atlas-glass:not([hidden]) {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px;
+  margin:-4px 0 12px; padding:3px; border-radius:26px; background:#0005;
+}
+#scene-menu .atlas-glass button {
+  font-size:11px; border-color:transparent; padding:0; background:none;
+}
+#scene-menu .atlas-glass button:hover { background:#ffffff1a; }
+#scene-menu .atlas-glass button[aria-pressed=true] {
+  background:#f5f5f5; color:#121212; font-weight:600;
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :root[data-theme=mono][data-glass] { --glass-fill:#121315e8; --glass-panel:#101113f5; }
+}
+@media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+  :root[data-theme=mono][data-glass] {
+    --glass-fill:#141516; --glass-panel:#101113;
+    --nasa-surface-solid:#101113; --glass-blur:0px; --glass-diffusion:0px;
+  }
+}

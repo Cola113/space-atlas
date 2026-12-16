@@ -6,6 +6,9 @@
 <div id="interface">
 <header class="topbar"><div id="scene-navigation"></div><div class="top-actions">
 <button id="settings-button" class="icon-button text-button" aria-label="观测设置" aria-controls="settings-panel" aria-expanded="false"><i data-lucide="sliders-horizontal"></i><span>设置</span></button>
+<button class="atlas-action" data-atlas-trigger="measure-button" aria-label="天体测距标尺" title="测距 (M)"></button>
+<button class="atlas-action" data-atlas-trigger="moon-ref-button" aria-label="满月视场参照" title="满月 (L)"></button>
+<button class="atlas-action" data-atlas-trigger="share-button" aria-label="复制观测链接" title="分享"></button>
 <button id="science-button" class="icon-button text-button" aria-label="影像与资料" aria-controls="science-panel" aria-expanded="false"><i data-lucide="info"></i><span>资料</span></button>
 </div></header>
 <section class="scene-title"><span>M42 / NGC 1976</span><h1>猎户座星云</h1><p>ORION NEBULA</p></section>
@@ -37,7 +40,7 @@
 <small id="orion-moon-live"></small>
 </aside>
 <aside id="orion-ruler-hud" class="panel" role="region" aria-label="猎户座天体测距标尺" hidden>
-<div class="panel-header"><h2>M42 天体标尺</h2><button id="orion-ruler-close" class="icon-button" aria-label="关闭标尺"><i data-lucide="x"></i></button></div>
+<div class="panel-header"><h2>M42 投影间距</h2><button id="orion-ruler-close" class="icon-button" aria-label="关闭标尺"><i data-lucide="x"></i></button></div>
 <strong id="orion-ruler-readout">在星云上点选两点测距</strong>
 <p id="orion-ruler-detail"></p>
 <div class="orion-ruler-actions">

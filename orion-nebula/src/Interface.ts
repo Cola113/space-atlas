@@ -197,6 +197,7 @@ export class NebulaUI{
    document.getElementById(id+'-value')!.textContent=value.toFixed(2);this.actions[id](value);
   },{signal});
   document.addEventListener('keydown',e=>{
+   if(document.querySelector('dialog[open]'))return;
    if(e.key==='Escape'){
     if(this.active){e.preventDefault();this.closePanel();return;}
     if(!byId('star-card').hidden){e.preventDefault();this.closeStarCard();return;}

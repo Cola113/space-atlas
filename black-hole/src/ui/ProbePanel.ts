@@ -27,6 +27,7 @@ export const probeContent = `
   <div class="probe-actions">
     <button id="probe-run" class="primary-button">让飞船出发</button>
     <button id="probe-alternate" class="icon-button">换成绕着飞</button>
+    <button id="probe-reset" class="icon-button" aria-label="重置探针">重置</button>
     <button id="probe-data" class="icon-button" aria-controls="probe-inspector" aria-expanded="false">看数据</button>
   </div>
   <div class="probe-mode-rows">
@@ -41,10 +42,10 @@ export const probeContent = `
       <button type="button" id="probe-clock-retarded" class="probe-pill" aria-pressed="false">远方迟滞时</button>
     </div>
   </div>
+  <p class="probe-guide">视角决定从哪里看，时钟决定按哪一方的时间演示。巡游只移动镜头。</p>
   <section id="probe-inspector" hidden>
   <div class="probe-controls">
     <select aria-label="轨道预设" id="probe-preset">${Object.entries(PROBE_PRESETS).map(([id, preset]) => `<option value="${id}">${preset.label}</option>`).join('')}</select>
-    <button id="probe-reset" class="icon-button">重置</button>
     <button id="probe-speed" class="speed-button" aria-label="时间倍速，当前 1 倍">1×</button>
   </div>
   <p class="probe-status"><span class="live-dot" aria-hidden="true"></span><span id="probe-zone" role="status">等待释放</span></p>
