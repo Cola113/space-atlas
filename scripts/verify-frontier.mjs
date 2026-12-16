@@ -33,7 +33,7 @@ try {
         if(process.env.ONLY&&!process.env.ONLY.split(',').includes(id))continue;
         await page.locator('#atlas-tab').click();
         const atlas = page.locator('#atlas-grid');
-        assert.equal(await atlas.locator('[data-body]').count(),73);
+        assert.equal(await atlas.locator('[data-body]').count(),76);
         await atlas.locator('[data-body="'+id+'"]').click();
         await wait();
         await page.waitForFunction(id=>{const b=window.solarAtlas.snapshot().bodies.find(b=>b.id===id);return b.detailReady&&b.shapeReady&&b.textureWidth>=500;},id);
@@ -59,7 +59,15 @@ try {
             }).map(n=>n.textContent);
           });
           assert.deepEqual(issue,[]);
-          if(!i || name==='wide'||(id==='phaethon'&&i===1)) await shot(id+'-'+i);
+          if(id==='daphnis' && i===2){
+            await page.locator('.wl-range').fill('500');
+            await page.waitForTimeout(180);
+            await shot(id+'-midflight');
+            await page.locator('.wl-range').fill('30');
+            await page.locator('.wl-play').click();
+            await page.waitForTimeout(140);
+          }
+          if(!i || id==='daphnis'|| name==='wide'||(id==='phaethon'&&i===1)) await shot(id+'-'+i);
         }
         if(['daphnis','eros','arrokoth'].includes(id)){
           await page.locator('.wl-evidence').click();

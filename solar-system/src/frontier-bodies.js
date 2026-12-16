@@ -37,9 +37,9 @@ const worlds = [
     sizeFact:['彗核估计半径','1.3','km'], orbitFact:['绕日周期','没有',''], spinFact:['轨迹','双曲线',''], lastFact:['过近日点','2025','年'],
   },
   {
-    id: 'daphnis', name: '土卫三十五', english: 'DAPHNIS', aliases: '达芙妮斯 达夫尼斯 达芙尼 基勒缝 Keeler',
+    id: 'daphnis', name: '土卫三十五', english: 'DAPHNIS', aliases: '土卫35 达芙妮斯 达夫尼斯 达芙尼 基勒缝 Keeler',
     category: '土星 / 环内卫星', parent: 'saturn', radius: .033, orbit: 2.47, color: '#d1bc9f',
-    closeName: '贴着土星环飞', feature: '冰环上的波浪',
+    closeName: '实拍与演示', feature: '冰环上的波浪',
     description: '土星环看起来像一张唱片。藏在基勒缝里的小卫星，正把两侧的冰粒拉成波浪。',
     featureText: '从上方看，环缝边缘左右摆动。把视线降到环面，就能看出波峰还会向上隆起。旧版轨道解和波浪演示不用于定位具体一次扰动。',
     caption: '基勒缝里的小卫星', detail: '卫星及环缝放大 · 地貌示意', source: 'saturn/moons/daphnis/',

@@ -4,7 +4,10 @@ import { eventTracks } from './events.js';
 import { buildScene } from './scenes.js';
 import './lens.css';
 
+const dustIds=['methone','anthe','pallene'];
 export function lensBodies(id) {
+  if (dustIds.includes(id)) return ['saturn', ...dustIds];
+  if (id === 'daphnis') return ['daphnis', 'saturn'];
   if (id === 'dinkinesh' || id === 'selam') return ['dinkinesh', 'selam'];
   if (id === 'atlas3i') return ['atlas3i', 'halley'];
   if (id === 'naiad' || id === 'thalassa') return ['naiad', 'thalassa', 'neptune'];
@@ -12,6 +15,7 @@ export function lensBodies(id) {
 }
 
 export async function prepareLens(id, store) {
+  if (dustIds.includes(id)) return import('./dust-comparison.js');
   if (id === 'apophis') return import('./apophis.js');
   if (id === 'dinkinesh' || id === 'selam') return import('./lucy.js');
   if (id === 'atlas3i') return import('./comet-crossing.js');
@@ -28,7 +32,7 @@ function element(type, className, parent, text) {
   return node;
 }
 
-export function createLens({ id, objects, vector, onClose }) {
+export function createLens({ id, objects, vector, epoch, onClose }) {
   const body = objects.get(id);
   const dialog = element('dialog', 'world-lens', document.body);
   const area = element('div', 'wl-canvas', dialog);
@@ -62,6 +66,7 @@ export function createLens({ id, objects, vector, onClose }) {
     observer?.disconnect();
     controls?.dispose();
     scene.traverse(item => {
+      if (item.isInstancedMesh) item.dispose();
       if (item.geometry && !borrowedGeometry.has(item.geometry)) item.geometry.dispose();
       if (item.isLight) item.dispose?.();
       for (const mat of [item.material].flat().filter(Boolean)) {
@@ -101,7 +106,7 @@ export function createLens({ id, objects, vector, onClose }) {
     const buttonList = [];
     const temp = new T.Vector3();
     const ui = {
-      id, scene, camera, controls, light, area, vector, encounter: vector?.buildEncounter,
+      id, scene, camera, controls, light, area, vector, epoch, encounter: vector?.buildEncounter,
       // For close observations the sky and cloud surface extend under the
       // controls. The controls remain DOM buttons, never painted onto WebGL.
       fullBleed(visible, color = '') {
@@ -173,6 +178,8 @@ export function createLens({ id, objects, vector, onClose }) {
           gallery.showModal();
         };
       },
+      get inFlight() { return Boolean(flight); },
+      reduced,
       get mode() { return mode; },
       get time() { return time; },
       get paused() { return paused; },

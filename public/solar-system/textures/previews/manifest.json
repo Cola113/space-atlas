@@ -734,8 +734,38 @@
       "width": 160,
       "height": 160,
       "sha256": "7426cbf4a0c99e8eaed117dad03a6eb8c81650dc1d756270697b89ec6cd65831"
+    },
+    {
+      "id": "methone",
+      "source": "dust/methone-1024.webp",
+      "renderMode": "3d-globe",
+      "file": "thumbnails/methone.webp",
+      "bytes": 2938,
+      "width": 160,
+      "height": 160,
+      "sha256": "5f6d0ee5cd1386aeb42e3beff8a69aea0233091ff6062ba6627e9a4fb4068a3a"
+    },
+    {
+      "id": "pallene",
+      "source": "dust/pallene-1024.webp",
+      "renderMode": "3d-globe",
+      "file": "thumbnails/pallene.webp",
+      "bytes": 3040,
+      "width": 160,
+      "height": 160,
+      "sha256": "cab7f2f2d619ad19cfa9f3099721e63ebcf3c2efd7663b7c6633f2ba04fc8808"
+    },
+    {
+      "id": "anthe",
+      "source": "dust/anthe-1024.webp",
+      "renderMode": "3d-globe",
+      "file": "thumbnails/anthe.webp",
+      "bytes": 3362,
+      "width": 160,
+      "height": 160,
+      "sha256": "1d759beadeeda3c283bba514ab3188f1d23d4d2158cf0d9a6800bf1c0bb88b4b"
     }
   ],
   "firstScreenBytes": 242212,
-  "thumbnailsTotalBytes": 251790
+  "thumbnailsTotalBytes": 261130
 }

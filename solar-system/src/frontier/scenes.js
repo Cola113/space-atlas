@@ -7,7 +7,7 @@ import { cometMagnifier } from './comet-coma.js';
 import { blueWorld } from './neptune-clouds.js';
 import { icyBand } from './ring-frost.js';
 import { lightEarth } from './flyby-earth.js';
-import { AU_KM } from '../physics/definitions.js';
+import { physicalDefinitions, AU_KM } from '../physics/definitions.js';
 
 const tau = 2 * Math.PI;
 const vec = (x,y,z) => new T.Vector3(x,y,z);
@@ -69,15 +69,22 @@ function ringWaves(ui) {
   const moon = ui.mesh('daphnis');
   moon.rotation.y = -.28;
   const field=turbulence(635);
-  granular(moon,field,.19);
+  granular(moon,field,.07);
   moon.material.userData.ownedMap=field;
   ui.fullBleed(true,'#e3edfd');
   ui.photos('看卡西尼实拍',[
     ['daphnis.jpg','2017 年 1 月 16 日 · 缝边卷起的冰浪。','NASA / JPL-Caltech / Space Science Institute · PIA21056']
   ]);
+  // Local X is retrograde, +Z is radially outward. Keep Saturn's angular
+  // radius, with a shortened background distance inside the lens frustum.
+  const {saturn,daphnis}=physicalDefinitions.bodies;
+  const globe=ui.mesh('saturn',90*saturn.radius.semiAxesKm[0]/daphnis.orbit.a.value);
+  globe.position.z=-90;
   const rng = random(635);
-  const amber = new T.Color('#bca78d');
+  const amber = new T.Color('#c4bfb5');
   const pieces = [];
+  const trajectories = new T.Group();
+  ui.scene.add(trajectories);
   const length = 84;
   const pad = 8;
   // 1 scene unit = the adopted long semi-axis (4.6 km). The gap and the
@@ -85,10 +92,28 @@ function ringWaves(ui) {
   const edge = (x,s) => {
     const d = x*s;
     const k = T.MathUtils.smoothstep(d,-1.8,2.4) * Math.exp(-Math.max(0,d)*.035);
-    const phase = d*1.21 + .18*Math.sin(d*.39);
+    const phase = d*.81 + .32*Math.sin(d*.39);
     return [s * (21/4.6 - 1.17*k*Math.sin(phase)), .31*k*Math.sin(phase+.7)];
   };
   for (const s of [-1,1]) {
+    const path = Array.from({length:401},(_,i)=>{
+      const x=s*(i/10-20), [z,h]=edge(x,s);
+      return vec(x,h+.13,z-.07*s);
+    });
+    const pigment=s<0?0xffc283:0x82dfff;
+    line(trajectories,path,pigment,.93);
+    const markers = new T.InstancedMesh(new T.SphereGeometry(.14,16,10),
+      new T.MeshBasicMaterial({color:pigment}),5);
+    markers.frustumCulled=false;
+    trajectories.add(markers);
+    const move=new T.Matrix4();
+    pieces.push(t=>{
+      for(let i=0;i<markers.count;i++){
+        const point=path[Math.floor(((t*2+i/markers.count)%1)*400)];
+        markers.setMatrixAt(i,move.makeTranslation(point.x,point.y,point.z));
+      }
+      markers.instanceMatrix.needsUpdate=true;
+    });
     const pos=[], color=[], idx=[];
     const n=416, columns=48;
     for (let i=0; i<=n; i++) {
@@ -118,22 +143,49 @@ function ringWaves(ui) {
       const k=.22+rng()*.88;
       cols.push(k,k*.89,k*.76);
     }
-    pieces.push(icyBand(ui.scene,geo,seeds,cols,s,field));
+    pieces.push(icyBand(ui.scene,geo,seeds,cols,s,field,ui.light.position));
   }
   ui.light.position.set(-7,1.9,1);ui.light.intensity=5.1;
   ui.scene.children.find(o=>o.isHemisphereLight).intensity=.28;
-  ui.duration = 24;
+  ui.duration = 38;
   ui.title('小卫星，掀起冰浪');
-  ui.note('基勒缝宽约 42 公里 · 环粒运动、波长与光照为示意，波形没有逐帧实测。');
+  ui.note('基勒缝宽约 42 公里 · 波形、粒径、光照和运动速度为示意');
+  const captions = [
+    '沿着缝边看，最靠近卫星的几道波峰最明显。',
+    '橙色的内缘冰粒赶到卫星前方，蓝色的外缘冰粒落在后方。',
+    '贴近环面，能看到冰粒聚成的波峰高出薄薄的环面。',
+    '春分前阳光斜照，隆起的波峰在环面上拖出长影。',
+    '从基勒缝向内望，远处是土星的赤道。',
+  ];
+  let manual=false;
+  ui.controls.addEventListener('start',()=>{manual=true;});
+  function fly(t,animate){
+    // In portrait the horizontal field is narrow. Fly farther along the
+    // outer edge and aim a little into the gap to keep ice in the foreground.
+    const portrait=ui.aspect<.85;
+    const x=(portrait ? 25 : 11)+5*Math.cos(t*tau);
+    const target=portrait ? 1.4 : 0;
+    const z=(portrait ? 5.22 : 3.94)-target, y=portrait ? .84 : .56;
+    const distance=Math.hypot(x,y,z);
+    ui.frame([x,y,z],distance*Math.tan(T.MathUtils.degToRad(ui.camera.fov/2))*Math.min(1,ui.aspect),[0,0,target],animate);
+  }
   return {
-    buttons: ['沿缝飞行', '从上方看', '贴近环面'],
+    buttons: ['卡西尼视角', '粒子轨迹', '贴环飞行', '春分长影', '回望土星'],
     select(i) {
-      const p = [[-.155,.353,1],[.01,1,.01],[1,.085,.11]][i];
-      ui.frame(p, [4.71,8.35,3.9][i]);
+      trajectories.visible=i===1;
+      manual=false;
+      ui.light.position.set(...[[-6,2.5,-4],[-4,5,-2],[6,1.7,3],[-3,.13,-6],[6,1,2]][i]);
+      if(i===2)fly(ui.time,true);
+      else {
+        const bearing=[[-.18,.31,-1],[0,1,.002],null,[-.3,.95,-.6],[.43,.155,1]][i];
+        const tracks=i===1 && ui.aspect>=.85;
+        ui.frame(bearing,[4.85,tracks ? 10.8 : 8,0,9,4.6][i],tracks ? [0,0,.86] : [0,ui.aspect<.85 ? -.45 : 0,0]);
+      }
     },
     update(t) {
-      for (const advance of pieces)advance(t);
-      ui.result(['它的引力让缝边的冰粒排成一列列波浪。','两边的冰粒速度不同，波浪拖向相反的方向。','冰粒还会离开环面，隆起一公里多高。'][ui.mode], '波浪示意');
+      if(ui.mode===2&&!manual&&!ui.inFlight&&!ui.reduced)fly(t,false);
+      for(const advance of pieces) advance(t);
+      ui.result(captions[ui.mode], ui.mode===1?'轨迹示意':'波浪示意');
     },
   };
 }

@@ -224,6 +224,10 @@
       "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat393_daphnis.bsp",
       "retrieved": "2026-12-14"
     },
+    "anthe-nasa": {
+      "url": "https://science.nasa.gov/saturn/moons/anthe/",
+      "retrieved": "2026-12-16"
+    },
     "daphnis-nasa": {
       "url": "https://science.nasa.gov/saturn/moons/daphnis/",
       "retrieved": "2026-12-14"
@@ -3619,6 +3623,182 @@
         "source": "comet-cheops-pck",
         "epochTdbJd": 2451545,
         "validity": "Cheops 参考框架系数来自 2014 年 8—9 月资料；用于 11 月落地场景时为外推，未模拟后续出气引起的转速变化。"
+      }
+    },
+    "methone": {
+      "name": "土卫三十二",
+      "parent": "saturn",
+      "radius": {
+        "value": 1.45,
+        "unit": "km",
+        "type": "volume-equivalent",
+        "label": "等效半径 · 约",
+        "epoch": null,
+        "validity": "按 PCK00011 三轴几何平均估算，非局部高程。",
+        "source": "pck",
+        "estimated": true,
+        "semiAxesKm": [
+          1.94,
+          1.29,
+          1.21
+        ],
+        "semiAxesSource": "pck",
+        "semiAxesNote": "PCK00011 体固三轴半径，Z 为自转轴。"
+      },
+      "orbit": {
+        "provider": "mean-kepler",
+        "center": "parent",
+        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "a": {
+          "value": 194700,
+          "unit": "km"
+        },
+        "e": 0.002,
+        "argumentPeriapsisDegrees": 315.5,
+        "meanAnomalyDegrees": 0,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
+        "periodDays": 1.009549,
+        "periodType": "JPL mean period",
+        "epochTdbJd": 2451545,
+        "referencePlane": "Laplace",
+        "source": "satellite-elements",
+        "reference": "SAT441; table ref. 36",
+        "referencePole": {
+          "raDegrees": 40.6,
+          "decDegrees": 83.5,
+          "frame": "ICRF equatorial"
+        },
+        "periodSource": "satellite-elements",
+        "periodEpochTdbJd": 2451545,
+        "periodValidity": "JPL 平均轨道表周期。未模拟土卫一摄动及共振，不用于相位预报。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "source": "satellite-elements",
+        "periodDays": 1.009549,
+        "epochTdbJd": 2451545,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "orbitNormalOf": "methone",
+          "assumed": true
+        },
+        "validity": "按平均公转周期示意同步自转，极轴和零经线未经实测校准。"
+      }
+    },
+    "pallene": {
+      "name": "土卫三十三",
+      "parent": "saturn",
+      "radius": {
+        "value": 2.21,
+        "unit": "km",
+        "type": "volume-equivalent",
+        "label": "等效半径 · 约",
+        "epoch": null,
+        "validity": "按 PCK00011 三轴几何平均估算，非局部高程。",
+        "source": "pck",
+        "estimated": true,
+        "semiAxesKm": [
+          2.88,
+          2.08,
+          1.8
+        ],
+        "semiAxesSource": "pck",
+        "semiAxesNote": "PCK00011 体固三轴半径，Z 为自转轴。"
+      },
+      "orbit": {
+        "provider": "mean-kepler",
+        "center": "parent",
+        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "a": {
+          "value": 212300,
+          "unit": "km"
+        },
+        "e": 0.004,
+        "argumentPeriapsisDegrees": 194.9,
+        "meanAnomalyDegrees": 2,
+        "inclinationDegrees": 0.2,
+        "ascendingNodeDegrees": 304.3,
+        "periodDays": 1.156059,
+        "periodType": "JPL mean period",
+        "epochTdbJd": 2451545,
+        "referencePlane": "Laplace",
+        "source": "satellite-elements",
+        "reference": "SAT415; table ref. 17",
+        "referencePole": {
+          "raDegrees": 40.6,
+          "decDegrees": 83.5,
+          "frame": "ICRF equatorial"
+        },
+        "periodSource": "satellite-elements",
+        "periodEpochTdbJd": 2451545,
+        "periodValidity": "JPL 平均轨道表周期。未模拟土卫一摄动及共振，不用于相位预报。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "source": "satellite-elements",
+        "periodDays": 1.156059,
+        "epochTdbJd": 2451545,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "orbitNormalOf": "pallene",
+          "assumed": true
+        },
+        "validity": "按平均公转周期示意同步自转，极轴和零经线未经实测校准。"
+      }
+    },
+    "anthe": {
+      "name": "土卫四十九",
+      "parent": "saturn",
+      "radius": {
+        "value": 0.9,
+        "unit": "km",
+        "type": "adopted",
+        "label": "平均半径 · 约",
+        "epoch": null,
+        "validity": "采用 NASA Science 平均半径估值，球形示意。",
+        "source": "anthe-nasa",
+        "estimated": true
+      },
+      "orbit": {
+        "provider": "mean-kepler",
+        "center": "parent",
+        "validity": "固定平均椭圆；不含摄动、节点/拱线进动或历元后轨道演化，不用于方位、交会、掩食预报。",
+        "a": {
+          "value": 198100,
+          "unit": "km"
+        },
+        "e": 0.002,
+        "argumentPeriapsisDegrees": 293.4,
+        "meanAnomalyDegrees": 351.4,
+        "inclinationDegrees": 0,
+        "ascendingNodeDegrees": 0,
+        "periodDays": 1.038898,
+        "periodType": "JPL mean period",
+        "epochTdbJd": 2451545,
+        "referencePlane": "Laplace",
+        "source": "satellite-elements",
+        "reference": "SAT415; table ref. 17",
+        "referencePole": {
+          "raDegrees": 40.6,
+          "decDegrees": 83.5,
+          "frame": "ICRF equatorial"
+        },
+        "periodSource": "satellite-elements",
+        "periodEpochTdbJd": 2451545,
+        "periodValidity": "JPL 平均轨道表周期。未模拟土卫一摄动及共振，不用于相位预报。"
+      },
+      "rotation": {
+        "provider": "mean-spin",
+        "source": "satellite-elements",
+        "periodDays": 1.038898,
+        "epochTdbJd": 2451545,
+        "primeMeridianDegrees": 0,
+        "pole": {
+          "orbitNormalOf": "anthe",
+          "assumed": true
+        },
+        "validity": "按平均公转周期示意同步自转，极轴和零经线未经实测校准。"
       }
     },
     "daphnis": {

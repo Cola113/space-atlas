@@ -499,6 +499,23 @@ export const additionalBodies = [
     feature: "高倾角外侧轨道", featureText: "木卫六远离木星主卫星群，沿高倾角、偏心轨道缓慢运行。",
     caption: "木卫六外侧轨道", detail: "地基观测 / 程序化补全", source: "jupiter/moons/himalia/"
   }),
+  ...[
+    ['methone', '土卫三十二', '土卫32 墨托涅', 3.78, .035, 10, '#e4dfd3',
+      '这颗外形像鸡蛋的小卫星，和一小段尘埃弧一起绕土星转。', '短短一截环弧',
+      '卡西尼号拍到的尘弧只延伸约 10°。微流星体撞击卫星时溅起的碎屑，可能为环弧补充尘埃。'],
+    ['pallene', '土卫三十三', '土卫33 帕勒涅', 5.02, .041, 360, '#d4caba',
+      '在土卫一和土卫二之间，一道极淡的尘环沿着这颗小卫星的轨道绕土星一周。', '完整的尘环',
+      '拉远看，尘埃绕土星围成一整圈。土卫三十二和四十九身边的尘埃则只占轨道的一小段。'],
+    ['anthe', '土卫四十九', '土卫49 安忒', 4.22, .028, 20, '#c2c2bc',
+      '这颗小卫星伴着一道约 20° 长的尘弧，弧长约为土卫三十二身边那道的两倍。', '会错开的尘弧',
+      '卡西尼号曾拍到大部分尘埃跑在卫星前方。卫星在弧中的位置会变化，土卫一的引力共振可能帮助尘埃聚在一起。'],
+  ].map(([id, name, aliases, orbit, radius, dustDegrees, color, description, feature, text]) => catalogSatellite({
+    id, name, aliases, english: id.toUpperCase(), parent: 'saturn', category: '土星 / ' + (dustDegrees === 360 ? '尘环卫星' : '环弧卫星'),
+    color, orbit, radius, dustDegrees, closeName: '对比环弧与尘环', baseTexture: 'dust/' + id + '-1024.webp', high: 'dust/' + id + '-4096.webp',
+    facts: [['physical:radius'], ['physical:orbit', '小时'], ['physical:distance'], ['尘带跨度 · 约', String(dustDegrees), '°']],
+    description, feature, featureText: text + ' 采用平均轨道和同步自转示意，未模拟共振和尘埃漂移。',
+    caption: feature, detail: '尘带增亮加宽 · 程序化表面 · 轨道示意', source: 'saturn/moons/' + id + '/',
+  })),
   catalogSatellite({
     id: "mimas", name: "土卫一", english: "MIMAS", category: "土星 / 冰质卫星", parent: "saturn", color: "#bfc5c8", texture: "mimas", baseTexture: "2k_mimas.jpg", high: "4k_mimas.jpg",
     radius: 0.115, orbit: 3.45, description: "一颗布满撞击坑的冰质小卫星，赫歇尔撞击坑几乎占据了半球。",

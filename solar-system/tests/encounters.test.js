@@ -14,7 +14,7 @@ import { historyAt, impacts } from '../src/frontier/jupiter-1994.js';
 import { localPhysics } from './physical-fixture.js';
 
 test('three heliocentric tracks and one real moon, not a surviving SL9 body', () => {
-  assert.equal(new Set(bodies.map(b => b.id)).size, 73);
+  assert.equal(new Set(bodies.map(b => b.id)).size, 76);
   const search = query => bodies.filter(b => matchesCatalog(b, { query })).map(b => b.id);
   for (const [query, id] of [['99942','apophis'],['152830','dinkinesh'],['Selam','selam'],['3I/ATLAS','atlas3i']]) {
     assert.ok(search(query).includes(id), query);
