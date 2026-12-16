@@ -184,7 +184,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 
 .credit-line {
   position: fixed; left: 50%; bottom: calc(6px + var(--safe-bottom)); transform: translateX(-50%);
-  z-index: 5; margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+  z-index: 7; margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
   font-size: 10px; color: #8c9cb4; white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
 }
 .credit-line a { color: inherit; text-decoration: none; }
@@ -243,4 +243,70 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
   .dock button { min-width: 34px; min-height: 34px; padding: 0 8px; font-size: 11px; }
   .floating-card { top: calc(52px + var(--safe-top)); max-height: calc(100dvh - 108px); padding: 12px 14px; }
   .trappist-card { top: calc(52px + var(--safe-top)); bottom: auto; right: 12px; left: auto; width: 290px; max-height: calc(100dvh - 108px); }
+}
+
+/* Reserve space for the real header, credits and controls at each orientation. */
+.split-tag, .floating-card:not(.trappist-card) { top: var(--m16-top, 82px); }
+.near-left .split-tag-left, .near-right .split-tag-right { display: none; }
+.split-knob { width: 44px; height: 44px; }
+.pillar-pin::before {
+  content: ""; position: absolute; pointer-events: none; top: 50%; left: 50%;
+  height: 1px; width: var(--leader); transform-origin: left; transform: rotate(var(--bearing));
+  background: linear-gradient(to right, transparent 22px, #ffffffa8 22px);
+}
+.floating-card:not(.trappist-card) { max-height: calc(100dvh - var(--m16-top) - 150px - var(--safe-bottom)); }
+.floating-card .card-head { align-items: center; }
+.trappist-card { top: var(--m16-top); width: 376px; }
+#trappist-card .card-head > div { flex: 1; }
+#trappist-card .card-head { position: sticky; top: 0; z-index: 1; background: var(--nasa-surface-solid); }
+.tp-pills { gap: 4px; margin-bottom: 0; }
+.tp-pill { min-width: 44px; min-height: 44px; padding: 0; }
+.tp-facts { margin-top: 12px; }
+#trappist-canvas { width: calc(100% - 410px); height: calc(100% - 200px); top: 100px; }
+#app:has(#trappist-card:not([hidden])) .scene-caption { display:none; }
+.dock { width: max-content; }
+@media (max-width: 1020px), (max-height: 600px) {
+  .mode-tab, .top-actions .icon-btn, .dock button, .pillar-pin { min-height: 44px; min-width: 44px; }
+  .top-actions { gap: 4px; }
+  .top-actions .icon-btn { padding: 0; }
+  .top-actions .icon-btn span { display:none; }
+  .dock { padding: 4px; gap: 4px; }
+  .dock-seg { gap: 2px; }
+  .dock button { padding-inline: 7px; font-size: 11.5px; }
+  #pillars-zoom-group button { padding-inline: 4px; }
+  .credit-line { gap: 10px; bottom: var(--safe-bottom); }
+  .credit-line a { display: flex; align-items: center; min-height: 26px; }
+  .full-credit { display: none; }
+  .trappist-card { left: 12px; right: 12px; width: auto; top: auto; bottom: calc(94px + var(--safe-bottom)); padding: 6px 10px; max-height: 42dvh; }
+  #trappist-card .card-head { margin-bottom: 4px; gap: 5px; top: -6px; }
+  #tp-title { font-size: 14px; }
+  #tp-zone { font-size: 9px; letter-spacing: 0; }
+  .tp-pills { flex-wrap: nowrap; overflow: auto; }
+  .tp-pill { flex: 1 0 44px; }
+  #trappist-canvas { width: 100%; top: var(--m16-top); height: calc(100% - var(--m16-top) - 208px - var(--safe-bottom)); }
+  .trappist-card:has(#tp-details:not([hidden])) { max-height: min(46dvh, calc(100dvh - var(--m16-top) - 100px)); }
+  #app:has(.trappist-card #tp-details:not([hidden])) #trappist-canvas { height: calc(100% - var(--m16-top) - 46dvh - 100px); }
+}
+@media (max-width: 370px) {
+  .dock button { padding-inline: 5px; font-size: 11px; }
+  .mode-tab { padding-inline: 6px; }
+  #tp-zone { display: none; }
+  .trappist-card .icon-btn { padding-inline: 7px; }
+}
+@media (max-height: 520px) and (orientation:landscape) {
+  .trappist-card { left: auto; top: var(--m16-top); width: 220px; bottom: auto; max-height: calc(100dvh - var(--m16-top) - 72px); }
+  .tp-pills { flex-wrap: wrap; }
+  #tp-zone { display:none; }
+  #tp-title { font-size: 11px; }
+  #trappist-card .icon-btn { padding-inline: 4px; font-size: 11px; }
+  #trappist-canvas, #app:has(.trappist-card #tp-details:not([hidden])) #trappist-canvas {
+    top: var(--m16-top); width: calc(100% - 236px); height: calc(100% - var(--m16-top) - 68px);
+  }
+  .floating-card:not(.trappist-card) { max-height: calc(100dvh - var(--m16-top) - 72px); }
+}
+
+@media (max-width:370px) and (orientation:portrait) {
+  .tp-pills { display:grid; grid-template-columns:repeat(4,1fr); gap:3px; }
+  #trappist-canvas { height:calc(100% - var(--m16-top) - 255px - var(--safe-bottom)); }
+  #app:has(.trappist-card #tp-details:not([hidden])) #trappist-canvas { height:calc(100% - var(--m16-top) - 46dvh - 100px); }
 }

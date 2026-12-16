@@ -37,6 +37,7 @@ import {
   Shuffle,
   Link2,
 } from "lucide";
+import { experiments } from './experiment-catalog.js';
 import { bodies } from "./data.js";
 import { createKeelerApproach } from './keeler-approach.js';
 import { MAX_ORBIT_DISTANCE, overviewFraming } from "./overview-camera.js";
@@ -998,9 +999,7 @@ function updateResourceStatus() {
   $('surface-button').disabled = Boolean(body && !body.physicalAvailable);
   $('keeler-flight').disabled = Boolean(body && !body.physicalAvailable);
   for (const id of ['zoom-in', 'zoom-out']) $(id).disabled = Boolean(body && !body.physicalAvailable);
-  if (body && landableBodyIds.includes(body.id)) {
-    landmarkView?.setLandingAvailable(body.physicalAvailable && !observationGate?.blocked);
-  }
+  updateLandingAvailability();
   $('resource-retry').hidden = !visibleFailures;
   $('app').classList.toggle('has-resource-notice', !$('resource-status').hidden);
   if (wasFocused && $('resource-status').hidden)
@@ -2412,7 +2411,7 @@ function arrivalOffset(body) {
 }
 
 function infoDialogOpen() {
-  return Boolean(galaxyRoam) || observationLabActive || photoGallery?.isOpen || Boolean(scaleComparator?.open) || Boolean(commandPalette?.open) || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
+  return Boolean(shortcutsDialog?.openState) || Boolean(galaxyRoam) || observationLabActive || photoGallery?.isOpen || Boolean(scaleComparator?.open) || Boolean(commandPalette?.open) || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
 }
 function closeSettings() {
   for (const id of ['display-settings','observation-settings','time-settings']) {
@@ -3176,10 +3175,17 @@ function triggerActivity() {
   updateActivityUi();
 }
 
+function updateLandingAvailability() {
+  const id = state.selected;
+  const canLand = !state.system && landableBodyIds.includes(id) && Boolean(objects.get(id)?.physicalAvailable) && !observationGate?.blocked;
+  landmarkView?.setLandingAvailable(canLand);
+  $('landing-tip').hidden = !canLand;
+}
+
 function updateObservationTools() {
   updateCloudUi();
+  updateLandingAvailability();
   const id = state.selected;
-  landmarkView?.setLandingAvailable(!state.system && landableBodyIds.includes(id) && Boolean(objects.get(id)?.physicalAvailable) && !observationGate?.blocked);
   const family = familyOf(objects.get(id));
   $("observation-settings").hidden = !(family || landmarks[id]?.length || ["earth","saturn","sun"].includes(id));
   if ($('observation-settings').hidden && $('observation-settings').contains(document.activeElement)) $('body-details-button').focus();
@@ -3668,6 +3674,12 @@ function selectLandmark(id) {
   }
   const feature = landmarkView.select(id);
   if (!feature) { clearLandmark(); return; }
+  const pickerPanel = $('observation-settings');
+  if (pickerPanel.open) {
+    const returnFocus = pickerPanel.contains(document.activeElement);
+    pickerPanel.open = false;
+    if (returnFocus) pickerPanel.querySelector('summary').focus({ preventScroll: true });
+  }
   if (landmarkFollow === null) landmarkFollow = state.followRotation;
   state.followRotation = true;
   landmarkTrackingDirection = null;
@@ -3835,7 +3847,7 @@ async function openScaleComparator({ a = null, b = null, source = null } = {}) {
   }
 }
 
-async function openCommandPalette({ source = null, initialQuery = '' } = {}) {
+async function openCommandPalette({ source = null, initialQuery = '', jump = null } = {}) {
   if (!state.ready || disposed || surfaceView || landingBusy) return;
   closeSettings();
   try {
@@ -3903,6 +3915,7 @@ async function openCommandPalette({ source = null, initialQuery = '' } = {}) {
         },
       });
     }
+    if (jump && commandPalette.jump(jump)) return;
     commandPalette.show({ source, initialQuery });
   } catch (error) {
     console.error('Command palette failed:', error);
@@ -3932,6 +3945,7 @@ function toggleLiveClock(force = null) {
 }
 
 function bindEvents() {
+  for (const el of document.querySelectorAll('[data-lab-count]')) el.textContent = experiments.length + ' 项';
   $("share-orbit").addEventListener("click", () => void shareOrbit());
   $("atlas-photo-gallery").addEventListener("click", (event) => {
     const trigger = event.currentTarget;
@@ -4246,7 +4260,7 @@ function bindEvents() {
     refreshIcons();
   });
   $("quick-search-button")?.addEventListener("click", (event) => {
-    void openCommandPalette({ source: event.currentTarget });
+    void openCommandPalette({ source: event.isTrusted ? event.currentTarget : document.activeElement });
   });
   $("scale-compare-button")?.addEventListener("click", (event) => {
     void openScaleComparator({ a: state.selected || 'jupiter', source: event.currentTarget });
@@ -4296,6 +4310,13 @@ function bindEvents() {
   });
   document.addEventListener("keydown", (event) => {
     if (surfaceView || landingBusy || frontierLens || photoGallery?.isOpen) return;
+    if (event.isComposing || event.defaultPrevented) return;
+    if (shortcutsDialog?.openState && event.key === "?") {
+      event.preventDefault();
+      shortcutsDialog.close();
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
     if(event.key==='Escape' && $('display-settings').open){event.preventDefault();$('display-settings').open=false;$('display-settings').querySelector('summary').focus();return;}
     if(event.key==='Escape' && $('time-settings').open){event.preventDefault();$('time-settings').open=false;$('time-settings-toggle').focus();return;}
     if(event.key==='Escape' && $('observation-settings').open){event.preventDefault();$('observation-settings').open=false;$('observation-settings').querySelector('summary').focus();return;}
@@ -5531,7 +5552,15 @@ async function init() {
         }),
       }),
     };
-    if (shared?.landing) {
+    let jump = null;
+    try {
+      jump = sessionStorage.getItem('space-atlas:jump');
+      sessionStorage.removeItem('space-atlas:jump');
+    } catch { /* Storage can be unavailable. */ }
+    const initialQuery = new URLSearchParams(location.search).get('find') || '';
+    if (!share && (jump || initialQuery)) {
+      requestAnimationFrame(() => void openCommandPalette({ jump, initialQuery }));
+    } else if (shared?.landing) {
       const { site, settings } = shared.landing;
       requestAnimationFrame(() => {
         if (disposed) return;

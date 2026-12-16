@@ -11,7 +11,7 @@
     <title>星际图鉴 · 太阳系</title>
     <meta property="og:type" content="website" />
     <meta property="og:title" content="星际图鉴 · 太阳系" />
-    <meta property="og:description" content="漫游太阳系，近距离观察行星、矮行星、小行星、天然卫星、44 处地表观景与观测实验室。" />
+    <meta property="og:description" content="漫游太阳系，近距离观察行星、矮行星、小行星、天然卫星、地表观景与观测实验室。" />
     <meta property="og:image" content="/shared/og-card.png" />
     <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg" />
     <link rel="apple-touch-icon" href="/shared/icon-192.png" />
@@ -60,109 +60,113 @@
             <i data-lucide="sparkles"></i><span>推荐奇观</span><span class="nav-beacon" aria-hidden="true"></span>
           </button>
         </nav>
+        <div class="solar-actions">
+          <button class="atlas-action" id="quick-search-button" type="button" aria-label="全站快速搜索" title="全站搜索 (/)" aria-haspopup="dialog"><i data-lucide="scan-search"></i></button>
+          <button class="atlas-action" id="share-orbit" type="button" aria-label="复制观测链接" title="分享"><i data-lucide="link-2"></i></button>
         <details id="display-settings" class="display-settings">
           <summary aria-controls="display-settings-panel" aria-expanded="false">显示设置</summary>
           <div id="display-settings-panel" role="group" aria-label="显示设置">
             <div class="display-settings-heading"><strong>显示设置</strong><button id="display-settings-close" aria-label="关闭显示设置">×</button></div>
-            <button class="icon-button" id="share-orbit" type="button"><i data-lucide="link-2"></i><span>复制观测链接</span></button>
-            <button class="icon-button" id="quick-search-button" type="button" aria-haspopup="dialog" aria-controls="command-palette-dialog"><i data-lucide="scan-search"></i><span>全站快速搜索 (/)</span></button>
-        <button
-          class="icon-button"
-          id="reset-camera"
-          aria-label="重置视角"
-          data-tip="重置视角"
-        >
-          <i data-lucide="scan"></i><span>复位镜头</span>
-        </button>
-            <span class="live-state"><b></b><span id="scene-mode-label">动态模拟</span></span>
-        <button
-          class="icon-button active"
-          id="activity-toggle"
-          aria-label="动态活动"
-          aria-pressed="true"
-          data-tip="动态活动"
-        >
-          <i data-lucide="waves"></i><span>动态活动 · 开</span>
-        </button>
-        <button
-          class="icon-button active"
-          id="orbit-toggle"
-          aria-label="显示轨道"
-          aria-pressed="true"
-          data-tip="显示轨道"
-        >
-          <i data-lucide="orbit"></i><span>轨道线 · 开</span>
-        </button>
-        <button
-          class="icon-button"
-          id="label-toggle"
-          aria-label="显示名称"
-          aria-pressed="false"
-          data-tip="显示名称"
-        >
-          <i data-lucide="tags"></i><span>天体名称 · 关</span>
-        </button>
-        <button
-          class="icon-button"
-          id="constellation-toggle"
-          aria-label="显示星座与深空目标"
-          aria-pressed="false"
-          data-tip="星座与深空"
-        >
-          <i data-lucide="sparkles"></i><span>星座与深空 · 关</span>
-        </button>
-        <button class="icon-button" id="galaxy-open" type="button" aria-haspopup="dialog" data-tip="银河系漫游 (G)">
-          <i data-lucide="sparkles"></i><span>银河系漫游 (G)</span>
-        </button>
-        <button
-          class="icon-button"
-          id="spacecraft-toggle"
-          aria-label="显示深空探测器轨迹"
-          aria-pressed="false"
-          data-tip="深空探测器 (V)"
-        >
-          <i data-lucide="orbit"></i><span>深空探测器 · 关</span>
-        </button>
-          <button
-            class="icon-button"
-            id="moments-button"
-            aria-label="推荐观测时刻"
-            aria-haspopup="dialog"
-            aria-controls="moments-dialog"
-            data-tip="推荐观测时刻"
-          >
-            <i data-lucide="sparkles"></i><span>推荐观测时刻</span>
-          </button>
-          <button class="icon-button" id="scale-compare-button" type="button" aria-haspopup="dialog" aria-controls="scale-comparator-dialog">
-            <i data-lucide="scan"></i><span>真实尺度对比</span>
-          </button>
-          <button class="icon-button" id="postcard-button" type="button" data-tip="导出观测明信片">
-            <i data-lucide="arrow-up-right"></i><span>导出观测明信片</span>
-          </button>
-          <button class="icon-button" id="shortcuts-button" type="button" aria-haspopup="dialog" aria-controls="atlas-shortcuts-dialog" data-tip="键盘快捷键 (?)">
-            <i data-lucide="info"></i><span>键盘快捷键 (?)</span>
-          </button>
-          <button
-            class="icon-button"
-            id="info-button"
-            aria-label="资料来源"
-            data-tip="资料来源"
-          >
-            <i data-lucide="info"></i><span>关于图鉴与计算说明</span>
-          </button>
-          <button class="icon-button" id="settings-photo-gallery" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">
-            <i data-lucide="gallery-horizontal-end"></i><span>真实影像图鉴</span>
-          </button>
-          <button
-            class="icon-button"
-            id="fullscreen"
-            aria-label="全屏"
-            data-tip="全屏"
-          >
-            <i data-lucide="maximize"></i><span>全屏 · 关</span>
-          </button>
+            <div class="settings-section">画面图层 <span class="live-state"><b></b><span id="scene-mode-label">动态模拟</span></span></div>
+            <button
+              class="icon-button active"
+              id="activity-toggle"
+              aria-label="动态活动"
+              aria-pressed="true"
+              data-tip="动态活动"
+            >
+              <i data-lucide="waves"></i><span>动态活动 · 开</span>
+            </button>
+            <button
+              class="icon-button active"
+              id="orbit-toggle"
+              aria-label="显示轨道"
+              aria-pressed="true"
+              data-tip="显示轨道"
+            >
+              <i data-lucide="orbit"></i><span>轨道线 · 开</span>
+            </button>
+            <button
+              class="icon-button"
+              id="label-toggle"
+              aria-label="显示名称"
+              aria-pressed="false"
+              data-tip="显示名称"
+            >
+              <i data-lucide="tags"></i><span>天体名称 · 关</span>
+            </button>
+            <button
+              class="icon-button"
+              id="constellation-toggle"
+              aria-label="显示星座与深空目标"
+              aria-pressed="false"
+              data-tip="星座与深空"
+            >
+              <i data-lucide="sparkles"></i><span>星座与深空 · 关</span>
+            </button>
+            <button
+              class="icon-button"
+              id="spacecraft-toggle"
+              aria-label="显示深空探测器轨迹"
+              aria-pressed="false"
+              data-tip="深空探测器 (V)"
+            >
+              <i data-lucide="orbit"></i><span>深空探测器 · 关</span>
+            </button>
+            <button
+              class="icon-button"
+              id="fullscreen"
+              aria-label="全屏"
+              data-tip="全屏"
+            >
+              <i data-lucide="maximize"></i><span>全屏 · 关</span>
+            </button>
+            <div class="settings-section">观测工具</div>
+            <button
+              class="icon-button"
+              id="reset-camera"
+              aria-label="重置视角"
+              data-tip="重置视角"
+            >
+              <i data-lucide="scan"></i><span>复位镜头</span>
+            </button>
+            <button class="icon-button" id="galaxy-open" type="button" aria-haspopup="dialog" data-tip="银河系漫游 (G)">
+              <i data-lucide="sparkles"></i><span>银河系漫游 (G)</span>
+            </button>
+            <button
+              class="icon-button"
+              id="moments-button"
+              aria-label="推荐观测时刻"
+              aria-haspopup="dialog"
+              aria-controls="moments-dialog"
+              data-tip="推荐观测时刻"
+            >
+              <i data-lucide="sparkles"></i><span>推荐观测时刻</span>
+            </button>
+            <button class="icon-button" id="scale-compare-button" type="button" aria-haspopup="dialog" aria-controls="scale-comparator-dialog">
+              <i data-lucide="scan"></i><span>真实尺度对比</span>
+            </button>
+            <button class="icon-button" id="postcard-button" type="button" data-tip="导出观测明信片">
+              <i data-lucide="arrow-up-right"></i><span>导出观测明信片</span>
+            </button>
+            <button class="icon-button" id="settings-photo-gallery" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">
+              <i data-lucide="gallery-horizontal-end"></i><span>真实影像图鉴</span>
+            </button>
+            <div class="settings-section">帮助与资料</div>
+            <button class="icon-button" id="shortcuts-button" type="button" aria-haspopup="dialog" aria-controls="atlas-shortcuts-dialog" data-tip="键盘快捷键 (?)">
+              <i data-lucide="info"></i><span>键盘快捷键 (?)</span>
+            </button>
+            <button
+              class="icon-button"
+              id="info-button"
+              aria-label="资料来源"
+              data-tip="资料来源"
+            >
+              <i data-lucide="info"></i><span>关于图鉴与计算说明</span>
+            </button>
           </div>
         </details>
+        </div>
       </header>
 
       <section class="intro" id="intro" aria-labelledby="overview-title">
@@ -180,7 +184,7 @@
         </div>
         <div class="intro-actions">
           <button class="text-action text-action-spotlight" id="explore-moments" aria-haspopup="dialog" aria-controls="moments-dialog">
-            <span class="spotlight-copy"><span class="spotlight-dot" aria-hidden="true"></span><span>探索推荐奇观</span><span class="spotlight-count" id="explore-moments-count">42 处</span></span><i data-lucide="sparkles"></i>
+            <span class="spotlight-copy"><span class="spotlight-dot" aria-hidden="true"></span><span>探索推荐奇观</span><span class="spotlight-count" id="explore-moments-count"></span></span><i data-lucide="sparkles"></i>
           </button>
           <button class="text-action text-action-secondary" id="explore-earth">
             从地球出发<i data-lucide="arrow-up-right"></i>
@@ -205,6 +209,7 @@
             <span>天宫空间站</span>
           </button>
         </div>
+        <span id="landing-tip" hidden>转动星球，点图钉降落</span>
       </aside>
       <dialog id="body-details-dialog" aria-labelledby="planet-title">
         <div class="body-details-heading"><span>天体资料与活动</span><button id="close-body-details" aria-label="关闭天体资料">×</button></div>
@@ -260,7 +265,7 @@
           <section id="body-photo-gallery" class="body-photo-gallery" aria-labelledby="body-photo-title" hidden>
             <div class="body-photo-heading">
               <h2 id="body-photo-title">真实观测影像</h2>
-              <button class="photo-control" id="body-all-photos" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">全部 189 张影像图鉴 →</button>
+              <button class="photo-control" id="body-all-photos" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">全部影像图鉴 →</button>
             </div>
             <div id="body-photo-subjects"></div>
           </section>
@@ -442,7 +447,7 @@
             <span class="eyebrow">THE SOLAR COLLECTION</span>
             <h1 id="atlas-title">天体图鉴</h1>
           </div>
-          <div class="atlas-tools"><span id="atlas-count" role="status">正在加载天体</span><button id="atlas-reset" hidden>清除筛选</button><button class="photo-control" id="atlas-photo-gallery" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">真实影像 · 189</button></div>
+          <div class="atlas-tools"><span id="atlas-count" role="status">正在加载天体</span><button id="atlas-reset" hidden>清除筛选</button><button class="photo-control" id="atlas-photo-gallery" type="button" aria-haspopup="dialog" aria-controls="photo-gallery-dialog">真实影像</button></div>
         </div>
         <div class="atlas-filters">
           <input
@@ -538,7 +543,7 @@
             <span class="eyebrow">CURATED MOMENTS</span>
             <div class="moments-title-row">
               <h2 id="moments-title">推荐观测时刻</h2>
-              <span class="moments-total" id="moments-total">42 处</span>
+              <span class="moments-total" id="moments-total"></span>
             </div>
           </div>
           <button type="button" id="close-moments" aria-label="关闭推荐观测时刻">×</button>
@@ -546,7 +551,7 @@
         <div class="moments-controls">
           <div class="moments-tabs" id="moments-tabs" role="tablist" aria-label="推荐时刻分类"></div>
           <div class="moments-live-bar">
-            <button id="moments-observatory" type="button" class="moments-live-button solar-observatory-trigger" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M9 3h6m-5 0v7l-5.2 8a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 10V3M7.2 15h9.6"/><path d="M11 18h.01m3-1h.01"/></svg><span>观测实验室 · 14 项</span></button>
+            <button id="moments-observatory" type="button" class="moments-live-button solar-observatory-trigger" aria-haspopup="dialog"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M9 3h6m-5 0v7l-5.2 8a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 10V3M7.2 15h9.6"/><path d="M11 18h.01m3-1h.01"/></svg><span>观测实验室 · <span data-lab-count></span></span></button>
             <button type="button" id="random-moment-button" class="moments-live-button">
               <i data-lucide="shuffle"></i><span>随机到达一处</span>
             </button>
@@ -688,7 +693,7 @@
           天王星的季节性极冠霾由真实日下点纬度驱动。地球三维极光卵围绕 IGRF 地磁两极，偏向磁午夜一侧。天王星离散风暴位置与地球亚暴 Kp 强弱为程序示意，不代表实时天气或空间天气预报。
         </p>
         <p>
-          星座连线取自 28 座 IAU 现代星座与 20 颗导航亮星，全部顶点精确锁定至随站 HYG v4.1 亮星星表坐标；猎户座星云 M42、涡状星系 M51、人马座 A* 与 M87* 深空直达门锚定 J2000 赤道坐标（SIMBAD / NASA / ESO），地表视图下随真实地平线、地形与大气可见性自动隐藏。1:1 真实物理尺度对比台读取统一物理定义的实测赤道/极半径与行星环边界，间距与光行时由当前模拟时刻几何星历实时求得（平均椭圆天体仅作量级参考）。观测实验室（14 项）与天宫空间站、1994 SL9 撞击档案及阿波菲斯 / 3I/ATLAS / 丁基内什 / 2016 HO₃ 等前沿小天体均附独立资料与来源边界说明。
+          星座连线取自 IAU 星座与导航亮星，全部顶点精确锁定至随站 HYG v4.1 亮星星表坐标；猎户座星云 M42、涡状星系 M51、人马座 A* 与 M87* 深空直达门锚定 J2000 赤道坐标（SIMBAD / NASA / ESO），地表视图下随真实地平线、地形与大气可见性自动隐藏。1:1 真实物理尺度对比台读取统一物理定义的实测赤道/极半径与行星环边界，间距与光行时由当前模拟时刻几何星历实时求得（平均椭圆天体仅作量级参考）。观测实验室（<span data-lab-count></span>）与天宫空间站、1994 SL9 撞击档案及阿波菲斯 / 3I/ATLAS / 丁基内什 / 2016 HO₃ 等前沿小天体均附独立资料与来源边界说明。
         </p>
         <span class="credits-signature">星际图鉴 / SOLAR ATLAS</span>
       </dialog>

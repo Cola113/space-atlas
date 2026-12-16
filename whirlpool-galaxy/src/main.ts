@@ -333,6 +333,7 @@ function select(key: Landmark) {
     pair.open();
   } else {
     previousView = camera;
+    element('previous-view').hidden = false;
     const { x, y } = LANDMARKS[key];
     camera = constrain({ u: x, v: y, zoom: Math.max(3.2, camera.zoom) });
     showBrief(key);
@@ -348,11 +349,12 @@ function navigate(next: Camera) {
 }
 function closeBrief() {
   const pin = buttons.find(item => item.key === landmark);
-  navigate(previousView);
+  navigate(camera);
   requestAnimationFrame(() => (pin && !pin.button.hidden ? pin.button : canvas).focus({ preventScroll: true }));
 }
 function reset() {
   if (high === 'failed') high = 'idle';
+  element('previous-view').hidden = true;
   navigate(OVERVIEW);
 }
 function adjust(dx = 0, dy = 0, factor = 1, x?: number, y?: number) {
@@ -421,6 +423,11 @@ async function openExplorer(restoreFlight?: WhirlpoolFlightShare) {
 fly.addEventListener('click', () => void openExplorer());
 element('info').addEventListener('click', () => sources.showModal());
 element('close-info').addEventListener('click', () => sources.close());
+element('previous-view').addEventListener('click', () => {
+  navigate(previousView);
+  element('previous-view').hidden = true;
+  canvas.focus({ preventScroll: true });
+});
 element('close-brief').addEventListener('click', closeBrief);
 for (const button of document.querySelectorAll('[data-share]')) {
   button.addEventListener('click', async () => {

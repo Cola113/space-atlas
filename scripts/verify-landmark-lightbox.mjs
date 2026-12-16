@@ -254,7 +254,7 @@ try {
     await selectBody(page, 'mars');
     await page.locator('#observation-settings summary').click();
     await page.locator('#landmark-select').selectOption('north-pole');
-    await page.keyboard.press('Escape');
+    await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
     await settle(page);
     const strip = page.locator('#landmark-photo-strip');
     const briefTrigger = strip.locator('button').first();

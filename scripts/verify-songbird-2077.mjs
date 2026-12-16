@@ -124,7 +124,7 @@ try {
 
     await page.locator('#observation-settings summary').click();
     await page.locator('#landmark-select').selectOption('tycho');
-    await page.keyboard.press('Escape');
+    await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
     await settle(page);
     assert.equal(await page.locator('#landmark-brief-easter').isVisible(), false, `${vpName}: 2026 Tycho leaked easter hint`);
     await page.locator('#landmark-brief-close').click();
@@ -190,7 +190,7 @@ try {
     // 4. Select L1 Crystal Palace landmark -> verify crisp close-up framing + card layout + close preserves tracking
     await page.locator('#observation-settings summary').click();
     await page.locator('#landmark-select').selectOption('crystal-palace-l1');
-    await page.keyboard.press('Escape');
+    await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
     await settle(page);
     await page.waitForFunction(() => window.solarAtlas.snapshot().landmarks.active === 'crystal-palace-l1');
     await checkBriefLayout(page, `${vpName}-crystal-palace-l1`);
@@ -210,14 +210,14 @@ try {
     // 5. Select Sea of Tranquility -> verify 2077 tribute note
     await page.locator('#observation-settings summary').click();
     await page.locator('#landmark-select').selectOption('mare-tranquillitatis');
-    await page.keyboard.press('Escape');
+    await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
     await settle(page);
     await checkBriefLayout(page, `${vpName}-tranquillitatis-2077`);
 
     // 6. Select Tycho again and click the visible moon-tycho landing pin directly!
     await page.locator('#observation-settings summary').click();
     await page.locator('#landmark-select').selectOption('tycho');
-    await page.keyboard.press('Escape');
+    await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
     await settle(page);
     const tychoPin = page.locator('[data-landing-site="moon-tycho"]');
     await tychoPin.waitFor({ state: 'visible', timeout: 15000 });
@@ -306,7 +306,7 @@ try {
     if (vpName === 'desktop') {
       await page.locator('#observation-settings summary').click();
       await page.locator('#landmark-select').selectOption('crystal-palace-l1');
-      await page.keyboard.press('Escape');
+      await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
       await settle(page);
       await page.locator('#date-jump').click();
       await page.locator('#time-year-input').fill('2026');

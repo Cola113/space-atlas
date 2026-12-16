@@ -22,6 +22,7 @@
     <div class="top-actions">
       <button id="fly" aria-haspopup="dialog"><i data-icon="flight"></i>三维探索</button>
       <button id="ruler" aria-label="星系测距标尺" aria-pressed="false" title="测量角距与千光年跨度 (M)"><i data-icon="ruler"></i><span>测距</span></button>
+      <button id="moon-ref" aria-label="满月视场参照 (L)" aria-pressed="false" title="叠加满月视直径参照 (L)"><i data-icon="moon"></i><span>满月</span></button>
       <button id="share" data-share aria-label="复制观测链接"><i data-icon="share"></i><span>分享</span></button>
       <button id="info" aria-label="资料" aria-haspopup="dialog"><i data-icon="info"></i><span>资料</span></button>
     </div>
@@ -32,8 +33,9 @@
     <p>哈勃空间望远镜 · ACS</p>
   </section>
   <div id="features" aria-label="星系地标"></div>
+  <button id="previous-view" hidden>← 返回上个视角</button>
   <section id="brief" hidden aria-labelledby="brief-title">
-    <button id="close-brief" aria-label="关闭地标简介，返回上个视角"><i data-icon="close"></i></button>
+    <button id="close-brief" aria-label="关闭地标简介"><i data-icon="close"></i></button>
     <span class="kicker">M51 / 天文地标</span>
     <h2 id="brief-title"></h2>
     <div class="brief-scroll">
@@ -82,7 +84,6 @@
     </div>
     <button id="reset" aria-label="回到全景"><i data-icon="reset"></i><span>全景</span></button>
     <button id="pins" aria-label="显示标注" aria-pressed="true"><i data-icon="pins"></i><span>标注</span></button>
-    <button id="moon-ref" aria-label="满月视场参照 (L)" aria-pressed="false" title="叠加满月视直径参照 (L)"><i data-icon="moon"></i><span>满月</span></button>
     <button id="compare" class="primary" aria-haspopup="dialog"><i data-icon="compare"></i>尘埃对照</button>
   </nav>
 

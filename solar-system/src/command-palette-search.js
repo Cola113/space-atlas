@@ -1,3 +1,5 @@
+import { experiments } from './experiment-catalog.js';
+
 export const PALETTE_GROUPS = Object.freeze([
   { id: 'all', label: '全部' },
   { id: 'body', label: '天体' },
@@ -7,7 +9,7 @@ export const PALETTE_GROUPS = Object.freeze([
   { id: 'portal', label: '深空与工具' },
 ]);
 
-export const OBSERVATORY_LAB_ENTRIES = Object.freeze([
+const searchDescriptions = new Map([
   ['rings', '星星穿过土星环', '扫过环缝，观测恒星掩星光变', 'saturn rings occultation 掩星 环缝'],
   ['echo', '给月球和火星发信号', '同时发出脉冲，实时比较地月与地火回波', 'moon mars radio light time 光行时 信号'],
   ['samples', '找火星上的样本管', '在毅力号 Mastcam-Z 影像中识别样本管', 'perseverance mars 毅力号 样本管'],
@@ -26,11 +28,17 @@ export const OBSERVATORY_LAB_ENTRIES = Object.freeze([
   ['mercury-resonance', '水星 3:2 自转共振与二次日出', '近日点公转角速度反超自转导致太阳在赤道东地平线倒退再升', 'mercury resonance double sunrise 水星 共振 二次日出 近日点'],
   ['lagrange-jwst', '日地拉格朗日点与 JWST L2 晕轨道', '限制性三体洛希势能、L1–L5 稳定性与韦布望远镜避影晕轨', 'lagrange jwst l2 halo roche 拉格朗日点 韦布 晕轨道'],
   ['kepler-area', '开普勒第二定律：等面积扫掠', '地球、火星与哈雷彗星等时间窗近日/远日扇形面积严格守恒', 'kepler second law equal area halley 开普勒 第二定律 面积 哈雷'],
-]);
+].map(([id, ...meta]) => [id, meta]));
+
+// The experiment catalogue decides membership. Keep longer search titles and aliases where available.
+export const OBSERVATORY_LAB_ENTRIES = Object.freeze(experiments.map(([id, name, subject, , , prompt]) => {
+  const [title, description, keywords] = searchDescriptions.get(id) ?? [name, prompt, ''];
+  return [id, title, description, [name, subject, keywords].join(' ')];
+}));
 
 const normalize = (value) => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = [], scenes = [] } = {}) {
+export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = [], scenes = [], includeSolar = false } = {}) {
   const items = [];
 
   // Featured tools & deep-sky scenes
@@ -46,11 +54,11 @@ export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = []
     { id: 'tool:tiangong', group: 'portal', kind: 'tiangong', title: '天宫空间站轨道过境', subtitle: '地球近地轨道 · 3D 空间站、舷窗日出与双实验舱', keywords: 'tiangong css station space 天宫 空间站 中国 舷窗' },
     { id: 'tool:sl9', group: 'portal', kind: 'sl9', title: '1994 苏梅克-列维 9 号撞击木星档案', subtitle: '历史撞击演示 · 哈勃观测时刻与云顶羽流', keywords: 'sl9 shoemaker levy jupiter 1994 彗星 撞击 木星' },
     { id: 'tool:keeler', group: 'portal', kind: 'keeler', title: '土卫三十五 · 基勒缝贴环飞行', subtitle: '土星 A 环 · 环边冰浪与春分长影近景', keywords: 'daphnis keeler saturn ring 土卫35 基勒缝 贴环' },
-    { id: 'tool:photos', group: 'portal', kind: 'photos', title: '真实观测影像图鉴（189 张实拍）', subtitle: 'NASA / ESA / JPL 任务原图与灯箱', keywords: 'photos gallery hubble cassini juno 影像 照片 实拍 图鉴' },
+    { id: 'tool:photos', group: 'portal', kind: 'photos', title: '真实观测影像图鉴', subtitle: 'NASA / ESA / JPL 任务原图与灯箱', keywords: 'photos gallery hubble cassini juno 影像 照片 实拍 图鉴' },
   );
 
   for (const scene of scenes) {
-    if (scene.id === 'solar-system') continue;
+    if (!includeSolar && scene.id === 'solar-system') continue;
     items.push({
       id: `scene:${scene.id}`,
       group: 'portal',
@@ -62,6 +70,7 @@ export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = []
     });
   }
   items.push(
+    { id: 'portal:trappist', group: 'portal', kind: 'href', href: '/pillars-of-creation/?mode=trappist1', title: 'TRAPPIST-1 七行星系统', subtitle: '共振轨道、行星尺寸与 1e 地表天空', keywords: 'trappist trappist1 系外行星' },
     { id: 'portal:sgra', group: 'portal', kind: 'href', href: '/black-hole/?v=1&spin=0.9&mass=sgr', title: '人马座 A*（银河中心黑洞）', subtitle: '430 万倍太阳质量标尺 · Kerr 自旋黑洞', keywords: 'sgr a* galactic center black hole 人马座 银心 黑洞' },
     { id: 'portal:m87', group: 'portal', kind: 'href', href: '/black-hole/?v=1&spin=0.94&mass=m87', title: 'M87*（室女座超大质量黑洞）', subtitle: '65 亿倍太阳质量标尺 · EHT 首次成像目标', keywords: 'm87 virgo black hole eht 室女座 黑洞' },
     { id: 'portal:m51-3d', group: 'portal', kind: 'href', href: '/whirlpool-galaxy/?explore=1', title: '涡状星系 M51 · 三维空间探索', subtitle: '由哈勃实拍引导的 3D 旋臂体积与差速演示', keywords: 'm51 whirlpool 3d flight galaxy 涡状星系 三维 探索' },

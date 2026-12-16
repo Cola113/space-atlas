@@ -5,7 +5,7 @@ import { bodyModels } from './body-models.js';
 
 const rock = {
   high: null,
-  closeName: "观测地表",
+  closeName: "拉近看细节",
 };
 const mk2Designation = "S/2015 (136472) 1";
 

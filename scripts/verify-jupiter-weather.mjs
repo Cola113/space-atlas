@@ -40,7 +40,7 @@ try {
       const id=side+'-polar-cyclones';
       await page.locator('#observation-settings summary').click();
       await page.locator('#landmark-select').selectOption(id);
-      await page.keyboard.press('Escape');
+      await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
       await settle();
       await page.waitForTimeout(400);
       await capture(side+'-info');

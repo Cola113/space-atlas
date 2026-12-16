@@ -103,9 +103,11 @@
         <span class="kicker" id="tp-zone">保守宜居带</span>
         <h2 id="tp-title">TRAPPIST-1e</h2>
       </div>
+      <button type="button" id="tp-toggle" class="icon-btn" aria-expanded="true" aria-controls="tp-details">收起</button>
       <button type="button" id="tp-play" class="icon-btn" aria-pressed="false" title="暂停/恢复共振公转"><i data-icon="pause"></i><span>暂停</span></button>
     </div>
     <div id="tp-planet-pills" class="tp-pills" role="group" aria-label="选择 TRAPPIST-1 行星"></div>
+    <div id="tp-details">
     <dl class="tp-facts">
       <div><dt>公转周期</dt><dd id="tp-period">6.10 天</dd></div>
       <div><dt>半长轴</dt><dd id="tp-sma">0.0293 AU</dd></div>
@@ -116,6 +118,7 @@
     </dl>
     <p id="tp-summary"></p>
     <small class="card-note">参数来源：Agol 等 (2021) PSJ 2, 1 · NASA 系外行星档案。轨道相位、尺寸对照背景与 1e 地表天空为数据驱动示意重建。</small>
+    </div>
   </aside>
 
   <!-- Bottom Control Dock -->
@@ -149,9 +152,9 @@
   </nav>
 
   <p id="credit-line" class="credit-line">
-    <a href="https://esahubble.org/images/heic1501a/" target="_blank" rel="noreferrer">Hubble: NASA, ESA/Hubble &amp; Hubble Heritage Team</a>
+    <a href="https://esahubble.org/images/heic1501a/" target="_blank" rel="noreferrer">Hubble<span class="full-credit">: NASA, ESA/Hubble &amp; Hubble Heritage Team</span></a>
     <span>·</span>
-    <a href="https://esawebb.org/images/weic2216b/" target="_blank" rel="noreferrer">JWST: NASA, ESA, CSA, STScI</a>
+    <a href="https://esawebb.org/images/weic2216b/" target="_blank" rel="noreferrer">JWST<span class="full-credit">: NASA, ESA, CSA, STScI</span></a>
     <span>· CC BY 4.0</span>
   </p>
 

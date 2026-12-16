@@ -29,7 +29,7 @@ async function selectBody(page, id, catalog = 'planets') {
 async function selectFeature(page, id) {
   await page.locator('#observation-settings summary').click();
   await page.locator('#landmark-select').selectOption(id);
-  await page.keyboard.press('Escape');
+  await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
   await settle(page);
   await page.waitForFunction(id => window.solarAtlas.snapshot().landmarks.active === id, id);
   await page.waitForFunction(() => !document.querySelector('#landmark-brief')?.hidden);

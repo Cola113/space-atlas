@@ -2327,3 +2327,34 @@ dialog::backdrop {
 @media (min-width: 761px) and (min-height: 541px) and (max-height: 640px) {
   #app .intro :is(.eyebrow, p) { display: none; }
 }
+
+#app .solar-actions { display:flex; align-items:center; gap:6px; justify-self:end; pointer-events:auto; }
+#app .solar-actions #display-settings { position:relative; }
+#app #display-settings-panel { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:min(388px,100vw - 32px); align-content:start; padding-top:0; }
+#app .display-settings-heading { grid-column:1/-1; position:sticky; top:0; padding-block:8px; background:var(--nasa-surface-solid); z-index:2; }
+#app .settings-section { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; letter-spacing:.08em; color:var(--nasa-text-soft); padding:6px 0; }
+#app #display-settings-panel .icon-button { min-width:0; padding-inline:9px; gap:6px; font-size:12px; }
+#app #display-settings-panel .icon-button svg { flex:none; }
+#landing-tip { font-size:11px; line-height:1.6; color:var(--nasa-text-soft); text-shadow:0 1px 4px black; }
+#app.has-landmark #landing-tip { display:none; }
+@media(max-width:760px),(max-height:520px) {
+  #app .solar-actions { gap:4px; }
+  #app .display-settings summary { min-width:0; padding-inline:9px; }
+  #app .display-settings summary::after { margin-left:3px; }
+}
+@media(max-width:380px) {
+  #app #display-settings-panel { padding-inline:10px; gap:6px; }
+  #app #display-settings-panel .icon-button { padding-inline:6px; font-size:11px; }
+  #app #display-settings-panel .icon-button svg { display:none; }
+}
+
+@media (min-width:560px) and (max-height:540px) {
+  #app #planet-info:has(#landing-tip:not([hidden])) #selected-english { display:none; }
+  #app #landing-tip { position:absolute; top:0; right:0; line-height:20px; }
+}
+
+@media(max-height:690px) {
+  #app .display-settings-heading strong::after {
+    content:"上下滚动查看更多"; font-size:11px; color:var(--nasa-text-muted); margin-left:12px; font-weight:400;
+  }
+}

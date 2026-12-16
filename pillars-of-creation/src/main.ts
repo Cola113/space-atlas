@@ -14,6 +14,7 @@ import {
   Share2,
   X,
 } from 'lucide';
+import { readSession, rememberScene } from '../../platform/session';
 import { mountNavigation } from '../../platform/navigation';
 import { mountSceneLoader } from '../../platform/loader';
 import { copyObservationLink } from '../../platform/share-state';
@@ -125,6 +126,9 @@ const trappistCanvas = $<HTMLCanvasElement>('trappist-canvas');
 const trappist = new TrappistRenderer(trappistCanvas);
 let viewer3d: Pillars3DViewer | null = null;
 let viewer3dLoading = false;
+let savedPose: number[] | undefined;
+let detachSession: (() => void) | undefined;
+const compactView = matchMedia('(max-width: 1020px), (max-height: 600px)');
 
 let mainMode: MainMode = 'pillars';
 let pillarsView: PillarsView = 'compare';
@@ -227,20 +231,35 @@ function placePins(box: { x: number; y: number; w: number; h: number }) {
   const host = $('pillars-pins');
   host.hidden = !show;
   if (!show) return;
-  const placed: Array<{ x: number; y: number }> = [];
+  const placed: DOMRect[] = [];
+  const header = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
+  const bottom = $('pillars-dock').getBoundingClientRect().top;
+  const split = pillarsView === 'compare' ? width * splitFrac : -100;
+  const reserved = [...document.querySelectorAll('.split-tag, .floating-card:not([hidden]), .scene-caption:not([hidden])')]
+    .map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
+  // Reserve the entire central grab handle. Move only the label, never the image coordinate.
+  reserved.push(new DOMRect(split - 28, height / 2 - 28, 56, 56));
   for (const lm of PILLAR_LANDMARKS) {
     const btn = host.querySelector<HTMLButtonElement>(`[data-pillar-pin="${lm.id}"]`)!;
     const px = box.x + lm.u * box.w;
     const py = box.y + lm.v * box.h;
-    const visible = px >= 48 && px <= width - 48 && py >= 92 && py <= height - 116;
-    if (!visible || placed.some((p) => Math.abs(p.x - px) < 120 && Math.abs(p.y - py) < 48)) {
-      btn.hidden = true;
-      continue;
-    }
-    placed.push({ x: px, y: py });
+    btn.hidden = true;
+    if (rulerActive || moonRefActive || px < 4 || px > width - 4 || py < header || py > bottom) continue;
     btn.hidden = false;
-    btn.style.left = `${px.toFixed(1)}px`;
-    btn.style.top = `${py.toFixed(1)}px`;
+    const w = btn.offsetWidth, h = btn.offsetHeight;
+    const x = clamp(px, 8 + w / 2, width - 8 - w / 2);
+    const options = [0, -52, 52, -92, 92].map(offset =>
+      new DOMRect(x - w / 2, py + offset - h / 2, w, h));
+    const label = options.find(r => r.top > header + 4 && r.bottom < bottom - 4 &&
+      ![...reserved, ...placed].some(p => r.left < p.right + 4 && r.right > p.left - 4 &&
+        r.top < p.bottom + 4 && r.bottom > p.top - 4));
+    if (!label) { btn.hidden = true; continue; }
+    placed.push(label);
+    const y = label.y + h / 2;
+    btn.style.left = x + 'px';
+    btn.style.top = y + 'px';
+    btn.style.setProperty('--leader', Math.hypot(px - x, py - y) + 'px');
+    btn.style.setProperty('--bearing', Math.atan2(py - y, px - x) + 'rad');
     btn.setAttribute('aria-pressed', String(activeLandmark?.id === lm.id));
   }
 }
@@ -413,6 +432,7 @@ async function ensure3D() {
     v.setBlend(blendWeight);
     await v.init();
     viewer3d = v;
+    if (savedPose) v.restore(savedPose);
     requestRender();
   } catch {
     notice('当前环境不支持 WebGL 三维尘柱视图，已切回双波段对照。');
@@ -465,6 +485,7 @@ function setPillarsView(next: PillarsView) {
   $('blend-control').hidden = !(next === 'blend' || is3D);
   $('pillars-zoom-group').hidden = is3D;
   if (is3D || isMiri) {
+    $('pillars-pins').hidden = true;
     rulerActive = false;
     moonRefActive = false;
     activeLandmark = null;
@@ -536,6 +557,7 @@ function setMainMode(next: MainMode) {
   if (isPillars) {
     $('caption-kicker').textContent = 'M16 / NGC 6611 · EAGLE NEBULA';
     $('caption-title').textContent = '创生之柱';
+    $('landmark-brief').hidden = !activeLandmark;
     setPillarsView(pillarsView);
     syncToolsUi();
   } else {
@@ -551,8 +573,23 @@ function setMainMode(next: MainMode) {
     $('caption-title').textContent = 'TRAPPIST-1 七行星系统';
     syncTrappistCard();
     setTrappistView(trappist.viewMode);
+    resizePlanetView();
   }
   requestRender();
+}
+
+function resizePlanetView() {
+  if (mainMode !== 'trappist1') return;
+  trappist.resize(trappistCanvas.clientWidth, trappistCanvas.clientHeight);
+  requestRender();
+}
+
+function setCardExpanded(expanded: boolean) {
+  $('tp-details').hidden = !expanded;
+  $('tp-toggle').setAttribute('aria-expanded', String(expanded));
+  $('tp-toggle').textContent = expanded ? '收起' : '参数';
+  $('trappist-card').scrollTop = 0;
+  resizePlanetView();
 }
 
 function resize() {
@@ -562,8 +599,10 @@ function resize() {
   pillarsCanvas.width = Math.round(width * dpr);
   pillarsCanvas.height = Math.round(height * dpr);
   pillarsCtx.setTransform(pillarsCanvas.width / width, 0, 0, pillarsCanvas.height / height, 0, 0);
-  trappist.resize(width, height);
+  resizePlanetView();
   viewer3d?.resize(width, height);
+  const header = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
+  document.documentElement.style.setProperty('--m16-top', header + 8 + 'px');
   updateSplitHandlePosition();
   requestRender();
 }
@@ -571,6 +610,8 @@ function resize() {
 function updateSplitHandlePosition() {
   const handle = $('split-handle');
   handle.style.left = `${(splitFrac * 100).toFixed(2)}%`;
+  handle.classList.toggle('near-left', splitFrac * width < 126);
+  handle.classList.toggle('near-right', (1 - splitFrac) * width < 126);
   handle.setAttribute('aria-valuenow', String(Math.round(splitFrac * 100)));
 }
 
@@ -608,6 +649,10 @@ function bindEvents() {
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-trappist-view]')) {
     btn.addEventListener('click', () => setTrappistView(btn.dataset.trappistView as TrappistViewMode));
   }
+
+  setCardExpanded(!compactView.matches);
+  compactView.addEventListener('change', () => setCardExpanded(!compactView.matches));
+  $('tp-toggle').addEventListener('click', () => setCardExpanded($('tp-details').hidden));
 
   const tpHost = $('tp-planet-pills');
   for (const p of TRAPPIST1_PLANETS) {
@@ -649,6 +694,7 @@ function bindEvents() {
   $('btn-ruler').addEventListener('click', () => {
     if (pillarsView === '3d' || pillarsView === 'miri') setPillarsView('compare');
     rulerActive = !rulerActive;
+    if (rulerActive) moonRefActive = false;
     if (rulerActive) {
       activeLandmark = null;
       $('landmark-brief').hidden = true;
@@ -677,6 +723,7 @@ function bindEvents() {
   $('btn-moon').addEventListener('click', () => {
     if (pillarsView === '3d' || pillarsView === 'miri') setPillarsView('compare');
     moonRefActive = !moonRefActive;
+    if (moonRefActive) rulerActive = false;
     if (moonRefActive) { activeLandmark = null; $('landmark-brief').hidden = true; }
     syncToolsUi();
     requestRender();
@@ -689,15 +736,7 @@ function bindEvents() {
 
   $('btn-share').addEventListener('click', async () => {
     const url = new URL('/pillars-of-creation/', location.origin);
-    url.searchParams.set('mode', mainMode);
-    if (mainMode === 'pillars') {
-      url.searchParams.set('view', pillarsView);
-      if (pillarsView === 'compare') url.searchParams.set('split', String(Math.round(splitFrac * 100)));
-      if (pillarsView === 'blend' || pillarsView === '3d') url.searchParams.set('blend', String(Math.round(blendWeight * 100)));
-    } else {
-      url.searchParams.set('tpview', trappist.viewMode);
-      url.searchParams.set('planet', trappist.selectedPlanet.id);
-    }
+    url.search = observationParams().toString();
     if (await copyObservationLink(url.toString())) notice('已复制观测链接');
   });
 
@@ -793,7 +832,8 @@ function bindEvents() {
 
   // TRAPPIST-1 planet hit-testing
   trappistCanvas.addEventListener('pointerup', (e) => {
-    const hit = trappist.hitTest(e.clientX, e.clientY);
+    const rect = trappistCanvas.getBoundingClientRect();
+    const hit = trappist.hitTest(e.clientX - rect.left, e.clientY - rect.top);
     if (hit) {
       trappist.setSelected(hit);
       syncTrappistCard();
@@ -803,10 +843,15 @@ function bindEvents() {
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || infoDialog.open) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open], :popover-open')) return;
     if ((e.target as HTMLElement)?.closest('input,select,textarea')) return;
     const k = e.key.toLowerCase();
+    if (e.code === 'Space' && (e.target as HTMLElement).closest('button,a,[role=slider],[contenteditable]')) return;
     if (k === 'escape') {
+      if (mainMode === 'trappist1') {
+        if (!$('tp-details').hidden) { setCardExpanded(false); $('tp-toggle').focus(); }
+        return;
+      }
       if (rulerActive) { rulerActive = false; syncToolsUi(); requestRender(); }
       else if (moonRefActive) { moonRefActive = false; syncToolsUi(); requestRender(); }
       else if (activeLandmark) { selectLandmark(null); }
@@ -814,7 +859,7 @@ function bindEvents() {
       $('btn-ruler').click();
     } else if (k === 'l' && mainMode === 'pillars') {
       $('btn-moon').click();
-    } else if (k === 'r') {
+    } else if (k === 'r' && mainMode === 'pillars') {
       $('btn-reset').click();
     } else if (e.code === 'Space' && mainMode === 'trappist1') {
       e.preventDefault();
@@ -823,27 +868,82 @@ function bindEvents() {
   });
 
   window.addEventListener('resize', resize);
+  const layout = new ResizeObserver(() => {
+    const header = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
+    document.documentElement.style.setProperty('--m16-top', header + 8 + 'px');
+    resizePlanetView();
+    requestRender();
+  });
+  for (const el of document.querySelectorAll('.topbar, .dock, .floating-card')) layout.observe(el);
+  import.meta.hot?.dispose(() => layout.disconnect());
   document.addEventListener('visibilitychange', () => { lastFrameMs = 0; requestRender(); });
+}
+
+// The session and shared URL describe the same view. Validate all external values.
+function observationParams() {
+  const params = new URLSearchParams({
+    mode: mainMode, view: pillarsView, split: String(splitFrac * 100), blend: String(blendWeight * 100),
+    zoom: String(camZoom), u: String(camU), v: String(camV), pins: String(Number(pinsVisible)),
+    tpview: trappist.viewMode, planet: trappist.selectedPlanet.id,
+    days: trappist.elapsedDays.toFixed(6), playing: String(Number(trappist.isPlaying)),
+  });
+  if (activeLandmark) params.set('landmark', activeLandmark.id);
+  if (moonRefActive) params.set('moon', '1');
+  if (rulerActive) {
+    params.set('ruler', '1');
+    if (rulerA) params.set('a', rulerA.join(','));
+    if (rulerB) params.set('b', rulerB.join(','));
+  }
+  const pose = viewer3d?.pose() ?? savedPose;
+  if (pose) params.set('pose', pose.join(','));
+  return params;
+}
+
+function restoreObservation(params: URLSearchParams): MainMode {
+  const value = (key: string, lo: number, hi: number, fallback: number) => {
+    const raw = params.get(key);
+    const val = Number(raw);
+    return raw?.trim() && val >= lo && val <= hi ? val : fallback;
+  };
+  const point = (key: string): [number, number] | null => {
+    const xy = params.get(key)?.split(',').map(Number);
+    return xy?.length === 2 && xy.every(v => v >= 0 && v <= 1) ? [xy[0], xy[1]] : null;
+  };
+  const view = params.get('view') as PillarsView;
+  if (['compare', 'blend', '3d', 'miri'].includes(view)) pillarsView = view;
+  splitFrac = value('split', 4, 96, 50) / 100;
+  blendWeight = value('blend', 0, 100, 55) / 100;
+  $<HTMLInputElement>('blend-range').value = String(blendWeight * 100);
+  pinsVisible = params.get('pins') !== '0';
+  if (pillarsView === 'compare' || pillarsView === 'blend') {
+    rulerActive = params.get('ruler') === '1';
+    moonRefActive = !rulerActive && params.get('moon') === '1';
+    if (rulerActive) { rulerA = point('a'); rulerB = rulerA && point('b'); }
+    if (!rulerActive && !moonRefActive) selectLandmark(params.get('landmark'));
+  }
+  camZoom = value('zoom', 1, 6, camZoom);
+  camU = value('u', 0, 1, camU);
+  camV = value('v', 0, 1, camV);
+  constrainCamera();
+  savedPose = params.get('pose')?.split(',').slice(0, 5).map(Number);
+  const mode = params.get('tpview') as TrappistViewMode;
+  if (['orbit','size','sky'].includes(mode)) trappist.setViewMode(mode);
+  const selected = TRAPPIST1_PLANETS.find(p => p.id === params.get('planet'));
+  if (selected) trappist.setSelected(selected.id);
+  trappist.setElapsedDays(value('days', 0, 1e8, 0));
+  trappist.setPlaying(params.get('playing') !== '0');
+  return params.get('mode') === 'trappist1' ? 'trappist1' : 'pillars';
 }
 
 async function start() {
   buildPins();
   bindEvents();
-  const params = new URLSearchParams(location.search);
-  const initialMode: MainMode = params.get('mode') === 'trappist1' ? 'trappist1' : 'pillars';
-  const initialView = params.get('view') as PillarsView | null;
-  if (initialView && ['compare', 'blend', '3d', 'miri'].includes(initialView)) pillarsView = initialView;
-  const s = Number(params.get('split'));
-  if (Number.isFinite(s) && s >= 4 && s <= 96) splitFrac = s / 100;
-  const b = Number(params.get('blend'));
-  if (Number.isFinite(b) && b >= 0 && b <= 100) {
-    blendWeight = b / 100;
-    $<HTMLInputElement>('blend-range').value = String(Math.round(b));
-  }
-  const tpView = params.get('tpview') as TrappistViewMode | null;
-  if (tpView && ['orbit', 'size', 'sky'].includes(tpView)) trappist.setViewMode(tpView);
-  const planetParam = params.get('planet') as TrappistPlanet['id'] | null;
-  if (planetParam && TRAPPIST1_PLANETS.some((p) => p.id === planetParam)) trappist.setSelected(planetParam);
+  const query = new URLSearchParams(location.search);
+  const explicit = ['mode','view','split','blend','tpview','planet','landmark','zoom'].some(k => query.has(k));
+  // Back/forward entries may predate a more recent visit in this same tab.
+  const saved = history.state?.pillarsObservation ?? readSession<{ observation: string }>(SCENE_ID)?.observation;
+  const params = explicit || typeof saved !== 'string' ? query : new URLSearchParams(saved);
+  const initialMode = restoreObservation(params);
 
   imgVis.src = '/pillars-of-creation/preview-vis.webp';
   imgNir.src = '/pillars-of-creation/preview-nircam.webp';
@@ -859,6 +959,12 @@ async function start() {
   document.documentElement.dataset.sceneReady = 'true';
   resize();
   setMainMode(initialMode);
+  detachSession = rememberScene(SCENE_ID, () => {
+    const observation = observationParams().toString();
+    try { history.replaceState({ ...history.state, pillarsObservation: observation }, ''); }
+    catch { /* Some browsers suspend history writes during pagehide. */ }
+    return { observation };
+  });
   loader.finish();
 
   Object.assign(window, {
@@ -874,7 +980,7 @@ async function start() {
         pillarsView,
         splitFrac,
         blendWeight,
-        camZoom,
+        camZoom, camU, camV, pinsVisible,
         rulerActive,
         moonRefActive,
         activeLandmark: activeLandmark?.id ?? null,
@@ -891,6 +997,7 @@ if (import.meta.hot) {
     cancelAnimationFrame(raf);
     viewer3d?.dispose();
     loader.dispose();
+    detachSession?.();
     detachNavigation();
   });
 }

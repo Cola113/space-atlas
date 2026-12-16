@@ -57,7 +57,7 @@ try {
     await capture(page,name+'-atmosphere');
     await page.locator('#observation-settings summary').click();
     await page.locator('#landmark-select').selectOption('hexagon');
-    await page.keyboard.press('Escape');await settle(page);
+    await page.locator('#observation-settings[open]').waitFor({ state: 'hidden' });await settle(page);
     await capture(page,name+'-hexagon');
     await page.locator('#play-toggle').click();
     await page.waitForTimeout(1600);

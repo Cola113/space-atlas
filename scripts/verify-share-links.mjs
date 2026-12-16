@@ -113,7 +113,7 @@ try {
       await settled(orbit);
       await orbit.locator('#observation-settings summary').click();
       await orbit.locator('#landmark-select').selectOption('olympus');
-      await orbit.keyboard.press('Escape');
+      await orbit.locator('#observation-settings[open]').waitFor({ state: 'hidden' });
       await settled(orbit);
       assert.equal((await solarState(orbit)).landmarks.active, 'olympus');
       await orbit.locator('#zoom-out').click();

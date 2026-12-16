@@ -9,8 +9,8 @@ const GROUP_TAG = {
   portal: '直达',
 };
 
-export function createCommandPalette({ bodies, landingSites, moments, scenes, onSelect, onClose }) {
-  const index = buildPaletteIndex({ bodies, landingSites, moments, scenes });
+export function createCommandPalette({ bodies, landingSites, moments, scenes, onSelect, onClose, includeSolar = false }) {
+  const index = buildPaletteIndex({ bodies, landingSites, moments, scenes, includeSolar });
 
   const dialog = document.createElement('dialog');
   dialog.id = 'command-palette-dialog';
@@ -20,20 +20,13 @@ export function createCommandPalette({ bodies, landingSites, moments, scenes, on
     <div class="palette-shell">
       <div class="palette-input-row">
         <span class="palette-badge" aria-hidden="true">JUMP</span>
-        <input type="search" class="palette-input" placeholder="搜索 76 天体、44 落点、42 奇观、12 实验室、天宫或黑洞…" aria-label="全站快速搜索" autocomplete="off" />
+        <input type="search" class="palette-input" placeholder="试试「月球」「日食」或 M51" aria-label="全站快速搜索" autocomplete="off" />
         <button type="button" class="palette-close" aria-label="关闭快速搜索">×</button>
       </div>
       <div class="palette-tabs" role="tablist" aria-label="搜索分类"></div>
       <div class="palette-results" role="listbox" aria-label="匹配结果"></div>
       <div class="palette-footer" aria-hidden="true">
-        <span><kbd>/</kbd> 搜索</span>
-        <span><kbd>Space</kbd> 播放/暂停</span>
-        <span><kbd>O</kbd> 轨道</span>
-        <span><kbd>N</kbd> 名称</span>
-        <span><kbd>K</kbd> 星座</span>
-        <span><kbd>F</kbd> 跟随自转</span>
-        <span><kbd>R</kbd> 复位</span>
-        <span><kbd>[</kbd><kbd>]</kbd> 调速</span>
+        <span><kbd>↑ ↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span>
       </div>
     </div>
   `;
@@ -124,6 +117,7 @@ export function createCommandPalette({ bodies, landingSites, moments, scenes, on
   listen(input, 'input', () => { activeIndex = 0; render(); });
   listen(dialog, 'keydown', (event) => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
+    if (event.isComposing || event.target !== input) return;
     if (event.key === 'ArrowDown') { event.preventDefault(); setActive(activeIndex + 1); }
     else if (event.key === 'ArrowUp') { event.preventDefault(); setActive(activeIndex - 1); }
     else if (event.key === 'Enter' && matches[activeIndex]) { event.preventDefault(); choose(matches[activeIndex]); }
@@ -133,10 +127,17 @@ export function createCommandPalette({ bodies, landingSites, moments, scenes, on
   listen(dialog, 'click', (event) => { if (event.target === dialog) close(true); });
 
   return {
+    jump(id) {
+      const entry = index.find(item => item.id === id);
+      if (entry) onSelect?.(entry);
+      return Boolean(entry);
+    },
     get open() { return dialog.open; },
     show({ source = null, initialQuery = '' } = {}) {
       if (disposed) return;
       opener = source || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      activeGroup = 'all';
+      for (const { btn, group } of tabButtons) btn.setAttribute('aria-selected', String(group.id === activeGroup));
       input.value = initialQuery;
       activeIndex = 0;
       if (!dialog.open) dialog.showModal();

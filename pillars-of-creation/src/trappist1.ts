@@ -194,6 +194,7 @@ export class TrappistRenderer {
   get viewMode() { return this.mode; }
   get selectedPlanet() { return TRAPPIST1_PLANETS.find((p) => p.id === this.selectedId) ?? TRAPPIST1_PLANETS[3]; }
   get isPlaying() { return this.playing; }
+  setElapsedDays(days: number) { this.simDays = days; }
   get elapsedDays() { return this.simDays; }
 
   setViewMode(next: TrappistViewMode) { this.mode = next; }
@@ -345,9 +346,9 @@ export class TrappistRenderer {
     ctx.fillStyle = 'rgba(182, 200, 224, 0.8)';
     ctx.textAlign = 'center';
     ctx.fillText(
-      `总览半径 0.062 AU（水星轨道 0.387 AU 为整套七行星系统的 6.25 倍） · 共振链 8:5 · 5:3 · 3:2 · 3:2 · 4:3 · 3:2`,
+      compact ? '轨道示意 · 总览半径 0.062 AU' : `总览半径 0.062 AU（水星轨道 0.387 AU 为整套七行星系统的 6.25 倍） · 共振链 8:5 · 5:3 · 3:2 · 3:2 · 4:3 · 3:2`,
       cx,
-      Math.min(h - 118, cy + maxR + 28),
+      Math.min(h - 10, cy + maxR + 26),
     );
   }
 
@@ -422,13 +423,13 @@ export class TrappistRenderer {
       ctx.fillText(item.label, cx, cy + maxBallR + 36);
       ctx.font = '400 10.5px ui-monospace, Consolas, monospace';
       ctx.fillStyle = '#90a6c2';
-      ctx.fillText(item.sub, cx, cy + maxBallR + 52);
+      if (step > 56) ctx.fillText(item.sub, cx, cy + maxBallR + 52);
     });
 
     ctx.textAlign = 'center';
     ctx.font = '500 12px ui-monospace, Consolas, monospace';
     ctx.fillStyle = '#d5e2f2';
-    ctx.fillText('1:1 等比例直径对照 · 左侧弧缘为木星尺度的主星 TRAPPIST-1（约 13.0 R⊕）', leftPad + usableW / 2, Math.max(96, cy - maxBallR - 42));
+    ctx.fillText(w < 660 ? '行星与地球、月球 · 等比例直径对照' : '1:1 等比例直径对照 · 左侧弧缘为木星尺度的主星 TRAPPIST-1（约 13.0 R⊕）', leftPad + usableW / 2, Math.max(16, cy - maxBallR - 42));
   }
 
   private drawSurfaceSkyE() {
@@ -457,7 +458,7 @@ export class TrappistRenderer {
       ctx.fill();
     }
 
-    // Angular scale: 26 deg horizontal FOV around the tidally locked sub-stellar point
+    // Fit the angular scale to the usable area above the controls.
     const fovDeg = 22;
     const pxPerDeg = Math.min(w, h * 1.4) / fovDeg;
 
@@ -483,10 +484,10 @@ export class TrappistRenderer {
     ctx.arc(cx, sunY, starR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Earth Full Moon (0.52 deg) dotted reference circle next to the star for scale
+    // Keep the angular reference in its own row above the moving planets.
     const moonR = (0.518 / 2) * pxPerDeg;
-    const refX = cx + starR + moonR + 28;
-    const refY = sunY - starR * 0.45;
+    const refX = w - 106 - moonR;
+    const refY = 10 + moonR;
     ctx.save();
     ctx.strokeStyle = 'rgba(232, 240, 252, 0.72)';
     ctx.lineWidth = 1.2;
@@ -502,6 +503,7 @@ export class TrappistRenderer {
     ctx.restore();
 
     // Neighboring planets gliding along the coplanar ecliptic plane seen from TRAPPIST-1e
+    const labelSlots: {x:number; y:number}[] = [];
     const obsE = TRAPPIST1_PLANETS[3];
     const eAng = obsE.phaseRad + (this.simDays / obsE.periodDays) * Math.PI * 2;
     const ex = Math.cos(eAng) * obsE.semiMajorAu;
@@ -525,6 +527,7 @@ export class TrappistRenderer {
       const pr = Math.max(3.2, (diamDeg / 2) * pxPerDeg);
       const px = cx + azDeg * pxPerDeg;
       const py = sunY + (p.id === 'd' ? -6 : p.id === 'c' ? 7 : p.id === 'b' ? -2 : 12);
+      if (px + pr < 0 || px - pr > w) continue;
       this.hitTargets.push({ id: p.id, x: px, y: py, r: pr });
 
       // Phase illumination (inner planets near inferior conjunction show crisp crescent!)
@@ -546,7 +549,16 @@ export class TrappistRenderer {
       ctx.font = '600 10.5px ui-monospace, Consolas, monospace';
       ctx.fillStyle = '#f6e7dc';
       ctx.textAlign = 'center';
-      ctx.fillText(`1${p.id} (${diamDeg.toFixed(2)}°)`, px, py - pr - 7);
+      const label = `1${p.id} (${diamDeg.toFixed(2)}°)`;
+      const margin = ctx.measureText(label).width / 2 + 5;
+      const x = Math.max(margin, Math.min(w - margin, px));
+      for (let y = Math.min(py - pr - 7, sunY - starR - 6); y >= 13; y -= 15) {
+        if (x + margin > refX - moonR && y < refY + moonR + 15) continue;
+        if (labelSlots.some(slot => Math.abs(slot.x - x) < margin * 2 && Math.abs(slot.y - y) < 14)) continue;
+        labelSlots.push({x, y});
+        ctx.fillText(label, x, y);
+        break;
+      }
     }
 
     // Artistic rocky-ice horizon & ocean glint on TRAPPIST-1e twilight shore
@@ -586,9 +598,10 @@ export class TrappistRenderer {
     ctx.fillStyle = 'rgba(240, 212, 196, 0.82)';
     ctx.textAlign = 'center';
     ctx.fillText(
+      w < 770 ? `1e 晨昏带 · 艺术模拟 · 主星视径 ${starDiamDeg.toFixed(2)}°` :
       `TRAPPIST-1e 潮汐锁定晨昏带艺术模拟 · 主星视径 ${starDiamDeg.toFixed(2)}°（约 4× 地球太阳）· 邻近行星 1d 最大达 ${trappistMaxNeighborAngularDeg('e', 'd').toFixed(2)}°`,
       cx,
-      h - 108,
+      h - 15,
     );
   }
 }
