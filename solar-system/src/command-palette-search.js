@@ -38,6 +38,7 @@ export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = []
     { id: 'tool:almanac', group: 'portal', kind: 'almanac', title: '实时星历天象预报（日食·月食·冲日·大距）', subtitle: '太阳系星历 · 从当前日期即时推算未来真实天象并一键直达', keywords: 'almanac eclipse opposition elongation full moon 日食 月食 冲日 大距 满月 预报 天象' },
     { id: 'tool:scale', group: 'portal', kind: 'scale', title: '1:1 真实物理尺度与测距对比', subtitle: '太阳系工具 · 任意双星真实直径、扁率、环跨度与实时光行时', keywords: 'scale size compare distance light time 尺度 大小 对比 距离 光行时' },
     { id: 'tool:constellations', group: 'portal', kind: 'constellations', title: '切换全天 88 座 IAU 星座、网格与梅西耶目录', subtitle: '天球工具 · 全天 88 星座、天球网格、30 处梅西耶深空与传送门', keywords: 'constellation star sky messier grid m42 m51 m16 sgra 星座 星空 梅西耶 网格 深空 猎户座 创生之柱' },
+    { id: 'tool:galaxy', group: 'portal', kind: 'galaxy', title: '银河系三维漫游', subtitle: 'G · 恒星搜索、自由飞行与三维测距', keywords: 'galaxy milky way 银河系 星系 漫游 本地泡 近邻恒星 银心 猎户支臂' },
     { id: 'tool:spacecraft', group: 'portal', kind: 'spacecraft', title: '切换深空探测器实时轨迹层', subtitle: '太阳系任务 · 旅行者 1/2 号、新视野号、帕克、JWST、朱诺与欧罗巴快船', keywords: 'spacecraft voyager new horizons parker jwst juno europa clipper 探测器 航天器 旅行者 新视野 帕克 韦布' },
     { id: 'tool:postcard', group: 'portal', kind: 'postcard', title: '导出天文观测明信片（PNG 截图）', subtitle: '观测工具 · 带日期 UTC、坐标、视直径与科学数据声明角标', keywords: 'postcard screenshot export photo capture 截图 明信片 导出 拍照' },
     { id: 'tool:shortcuts', group: 'portal', kind: 'shortcuts', title: '打开全站键盘快捷键速查（?）', subtitle: '交互帮助 · 轨道、星空、实验室与深空观测快捷键一览', keywords: 'shortcuts keyboard help 快捷键 键盘 帮助' },

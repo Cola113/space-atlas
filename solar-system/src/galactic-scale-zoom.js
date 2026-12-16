@@ -8,7 +8,7 @@ const DEG = Math.PI / 180;
 // Mapped onto a logarithmic 3D shell beyond the Kuiper Belt / Oort Cloud display horizon so zooming
 // far out from the Solar System reveals real nearby stars and Milky Way scale cues smoothly.
 export const NEARBY_STARS = Object.freeze([
-  { id: 'proxima', name: '比邻星 / 南门二', distLy: 4.24, raDeg: 217.429, decDeg: -62.679, color: '#ffad7a', spectral: 'M5.5Ve + G2V' },
+  { id: 'proxima', name: '比邻星', distLy: 4.24, raDeg: 217.429, decDeg: -62.679, color: '#ffad7a', spectral: 'M5.5Ve' },
   { id: 'barnard', name: '巴纳德星', distLy: 5.96, raDeg: 269.452, decDeg: 4.693, color: '#ff9268', spectral: 'M4Ve' },
   { id: 'wolf359', name: '沃尔夫 359', distLy: 7.86, raDeg: 164.120, decDeg: 7.015, color: '#ff7e5f', spectral: 'M6V' },
   { id: 'sirius', name: '天狼星', distLy: 8.60, raDeg: 101.287, decDeg: -16.716, color: '#cfe8ff', spectral: 'A1V' },
@@ -38,7 +38,7 @@ export function scaleRegimeForDistance(camDistance) {
  * Mount the Solar System -> Oort Cloud -> Nearby Stars -> Milky Way zoom transition layer.
  * Zero GPU work when camera is inside the normal planetary overview (< 400 units).
  */
-export function createGalacticScaleZoom({ scene, host, eclipticRotation }) {
+export function createGalacticScaleZoom({ scene, host, eclipticRotation, onExplore }) {
   const group = new THREE.Group();
   group.name = 'Galactic Scale Zoom Transition';
   group.visible = false;
@@ -91,6 +91,12 @@ export function createGalacticScaleZoom({ scene, host, eclipticRotation }) {
   host.append(hud);
   const hudTitle = hud.querySelector('strong');
   const hudSpan = hud.querySelector('span:last-child');
+
+  const explore = document.createElement('button');
+  explore.textContent = '进入银河系漫游 ›';
+  explore.className = 'galactic-explore';
+  explore.onclick = onExplore;
+  hud.append(explore);
 
   const starGeo = new THREE.SphereGeometry(8.5, 12, 12);
   const starItems = NEARBY_STARS.map((star) => {
@@ -156,6 +162,7 @@ export function createGalacticScaleZoom({ scene, host, eclipticRotation }) {
         hudTitle.textContent = regime.tier;
         hudSpan.textContent = `${regime.span} · ${regime.note}`;
       }
+      explore.hidden = dist < 2250;
       hud.hidden = false;
     } else {
       hud.hidden = true;

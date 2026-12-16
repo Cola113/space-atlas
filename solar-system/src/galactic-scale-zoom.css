@@ -87,3 +87,17 @@
     text-overflow: ellipsis;
   }
 }
+.galactic-explore {
+  border: 1px solid #67e8f980;
+  background: #122b38;
+  color: #98f4ff;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font: 12px system-ui, sans-serif;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.galactic-scale-hud[hidden], .galactic-star-tag[hidden], .galactic-explore[hidden] { display: none; }
+@media(max-width: 780px) {
+  .galactic-scale-hud:has(.galactic-explore:not([hidden])) span { display: none; }
+}

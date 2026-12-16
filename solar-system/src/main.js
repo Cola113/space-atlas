@@ -198,6 +198,9 @@ let constellationOverlay = null;
 let constellationLoading = false;
 let spacecraftLayer = null;
 let spacecraftLoading = false;
+let galaxyRoam = null;
+let galaxyLoading = false;
+let galaxyTargets;
 let galacticZoom = null;
 let galacticZoomLoading = false;
 let shortcutsDialog = null;
@@ -497,6 +500,7 @@ function disposeScene() {
   observedClouds?.dispose();
   constellationOverlay?.dispose();
   spacecraftLayer?.dispose();
+  galaxyRoam?.dispose();
   galacticZoom?.dispose();
   shortcutsDialog?.dispose();
   starfield?.dispose();
@@ -2408,7 +2412,7 @@ function arrivalOffset(body) {
 }
 
 function infoDialogOpen() {
-  return observationLabActive || photoGallery?.isOpen || Boolean(scaleComparator?.open) || Boolean(commandPalette?.open) || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
+  return Boolean(galaxyRoam) || observationLabActive || photoGallery?.isOpen || Boolean(scaleComparator?.open) || Boolean(commandPalette?.open) || $('credits-dialog').open || $('body-details-dialog').open || $('moments-dialog').open;
 }
 function closeSettings() {
   for (const id of ['display-settings','observation-settings','time-settings']) {
@@ -2479,6 +2483,30 @@ async function setSpacecraft(next) {
   requestOrbitFrame();
 }
 
+async function openGalaxyRoam(near = false) {
+  if (galaxyLoading || infoDialogOpen() || surfaceView || landingBusy || frontierLens || !state.ready) return;
+  galaxyLoading = true;
+  closeSettings();
+  try {
+    const { openGalaxy, loadGalaxyCatalog } = await import('./galaxy-roam.js');
+    if (!galaxyTargets) galaxyTargets = await loadGalaxyCatalog();
+    if (disposed || infoDialogOpen() || surfaceView || landingBusy || frontierLens) return;
+    galaxyRoam = openGalaxy({
+      host: $('app'), targets: galaxyTargets, near,
+      onClose() {
+        galaxyRoam = null;
+        lastFrame = performance.now();
+        requestOrbitFrame();
+      },
+    });
+  } catch (error) {
+    console.error('Galaxy view unavailable', error);
+    toast('银河系地图加载失败，请重试');
+  } finally {
+    galaxyLoading = false;
+  }
+}
+
 async function ensureGalacticZoom() {
   if (galacticZoom || galacticZoomLoading || disposed || !starfield) return;
   galacticZoomLoading = true;
@@ -2486,6 +2514,7 @@ async function ensureGalacticZoom() {
     const { createGalacticScaleZoom } = await import('./galactic-scale-zoom.js');
     if (disposed) return;
     galacticZoom = createGalacticScaleZoom({
+      onExplore: () => openGalaxyRoam(true),
       scene,
       host: $('app'),
       eclipticRotation: starfield.equatorialFrame,
@@ -3838,6 +3867,8 @@ async function openCommandPalette({ source = null, initialQuery = '' } = {}) {
           } else if (entry.kind === 'constellations') {
             void setConstellations(!state.constellations);
             toast(state.constellations ? '已开启全天 88 座星座、网格与深空门' : '已关闭星座连线');
+          } else if (entry.kind === 'galaxy') {
+            void openGalaxyRoam();
           } else if (entry.kind === 'spacecraft') {
             void setSpacecraft(!state.spacecraft);
             toast(state.spacecraft ? '已开启深空探测器实时轨迹层' : '已关闭深空探测器层');
@@ -4188,6 +4219,7 @@ function bindEvents() {
   $("constellation-toggle")?.addEventListener("click", () => {
     void setConstellations(!state.constellations);
   });
+  $("galaxy-open").addEventListener("click", () => void openGalaxyRoam());
   $("spacecraft-toggle")?.addEventListener("click", () => {
     void setSpacecraft(!state.spacecraft);
   });
@@ -4300,6 +4332,7 @@ function bindEvents() {
     if (lower === "o") $("orbit-toggle").click();
     else if (lower === "n") $("label-toggle").click();
     else if (lower === "k") void setConstellations(!state.constellations);
+    else if (lower === "g") void openGalaxyRoam();
     else if (lower === "v") void setSpacecraft(!state.spacecraft);
     else if (event.key === "?") { event.preventDefault(); void openShortcutsDialog(); }
     else if (lower === "r" && !event.shiftKey) $("reset-camera").click();
@@ -4813,13 +4846,13 @@ function updateJovianImpact(dt, moving) {
 }
 
 function requestOrbitFrame() {
-  if (!orbitFrame && state.ready && shadersReady && !disposed && !contextLost && !document.hidden && !surfaceView && !landingBusy && !observationLabActive)
+  if (!galaxyRoam && !orbitFrame && state.ready && shadersReady && !disposed && !contextLost && !document.hidden && !surfaceView && !landingBusy && !observationLabActive)
     orbitFrame = requestAnimationFrame(animate);
 }
 
 function animate(now) {
   orbitFrame = 0;
-  if (!shadersReady || contextLost || document.hidden || surfaceView || landingBusy || disposed || observationLabActive) return;
+  if (galaxyRoam || !shadersReady || contextLost || document.hidden || surfaceView || landingBusy || disposed || observationLabActive) return;
   try {
   const elapsed = Math.max(0, now - (lastFrame || now));
   const dt = Math.min(elapsed / 1000, 0.05);
@@ -5525,6 +5558,9 @@ async function init() {
         if (shared.warning) toast(shared.warning);
       });
     } else if (shared?.warning) toast(shared.warning);
+    else if (!share && new URLSearchParams(location.search).get('galaxy') === '1') {
+      requestAnimationFrame(() => { if (!disposed) void openGalaxyRoam(); });
+    }
   } catch (error) {
     console.error(error);
     fatal(
