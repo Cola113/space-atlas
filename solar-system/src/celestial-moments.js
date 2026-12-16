@@ -122,7 +122,7 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     provenance: '本地 JPL MAR099 星历（与 CSPICE 差 <0.65 m）· 轨道影像参考重绘全景',
   },
 
-  // ── 行星奇观 (8) ────────────────────────────────────────────────
+  // ── 行星奇观 (9) ────────────────────────────────────────────────
   {
     id: 'saturn-ring-opening',
     group: 'phenomenon',
@@ -138,6 +138,18 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     brief: '南至点环面大张，401 区环影清晰',
     summary: '土星南至点前后光环大角度张开，401 区公里级实测环带在云顶投下清晰环影与卡西尼环缝亮带。',
     provenance: 'PDS COUVIS_8001 光学厚度剖面 + Chandrasekhar 多次散射求解',
+  },
+  {
+    id: 'daphnis-shadows',
+    group: 'phenomenon', category: 'orbit',
+    title: '土卫三十五掀起的长影',
+    meta: '土星春分前 · 2009-08-01',
+    subtitle: '基勒缝 · 2009-08-01 06:00 UTC',
+    bodyId: 'daphnis', date: '2009-08-01T06:00:00Z',
+    playing: false, speed: 1000, cameraMode: 'keeler',
+    brief: '阳光贴着环面，冰浪投下锯齿状长影',
+    summary: '土星春分前，太阳与环面的夹角只有约 0.15°。开启活动模拟，观察缝边隆起投下的长影。卫星和环缝已放大，波形与阴影为示意。',
+    provenance: 'NASA / JPL · Cassini PIA11655，SAT393 旧轨道解，非原片时刻复现',
   },
   {
     id: 'saturn-ring-crossing',

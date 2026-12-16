@@ -1,3 +1,4 @@
+import { createDustArcs } from './dust-arcs.js';
 import { createEclipses } from './eclipses.js';
 import { createMeteors } from './meteors.js';
 import { createOccultation } from './occultation.js';
@@ -13,10 +14,11 @@ export function createAmbientEvents(objects,sky,boundsOf) {
   const comets=createComets(objects);
   const occultation=createOccultation(objects.get('saturn'),sky);
   const wake=createWake(objects.get('saturn'),objects.get('daphnis'));
+  const dustArcs=createDustArcs(objects);
   const cache=new Map();
   let label='';
   const ctx={
-    time:0,
+    time:0,ringTime:0,
     bounds(body) {
       if(!cache.has(body.id))cache.set(body.id,boundsOf(body,this.camera));
       return cache.get(body.id);
@@ -33,13 +35,15 @@ export function createAmbientEvents(objects,sky,boundsOf) {
       const enabled=state.dynamics;
       const step=enabled&&moving?dt*state.activityRate:0;
       Object.assign(ctx,{enabled,observed,width,height,mobile,selected:state.selected,
-        date:state.date,camera,frame,rotation:sky.equatorialFrame,step,time:ctx.time+step});
+        date:state.date,camera,frame,rotation:sky.equatorialFrame,step,time:ctx.time+step,
+        ringTime:ctx.ringTime+step*(state.direction===-1?-1:1)});
       const eclipse=eclipses.update(ctx);
       const meteor=meteors.update(ctx);
       const comet=comets.update(ctx);
       const wave=wake.update(ctx);
       const star=occultation.update(ctx);
-      label=eclipse||meteor||comet||wave||star;
+      const dust=dustArcs(ctx);
+      label=eclipse||meteor||comet||wave||dust||star;
     },
     get label(){return label},
     snapshot:()=>({eclipses:eclipses.snapshot(),meteors:meteors.snapshot(),comets:comets.snapshot(),wake:wake.snapshot(),stars:occultation.snapshot(),label})

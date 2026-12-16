@@ -704,11 +704,14 @@
   grid-template-columns: minmax(0, 1fr);
 }
 #app #planet-info .planet-info-actions:has(#tiangong-button:not([hidden])),
+#app #planet-info .planet-info-actions:has(#keeler-flight:not([hidden])),
 #app #planet-info .planet-info-actions:has(#sl9-button:not([hidden])) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+#app #planet-info #keeler-flight[hidden],
 #app #planet-info #tiangong-button[hidden],
 #app #planet-info #sl9-button[hidden] { display: none; }
+#app #planet-info #keeler-flight:not([hidden]),
 #app #planet-info #tiangong-button:not([hidden]) {
   color: #ceecff;
   border-color: #79caff70;

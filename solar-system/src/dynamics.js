@@ -286,6 +286,7 @@ const ringPhotometryBlockGlsl = /* glsl */ `
   uniform float uRingScatteringRows;
   uniform vec3 uRingCamera;
   uniform vec4 uKeelerDisplayGap;
+  uniform float uKeelerBlend;
   uniform float uRingPhaseG;
   uniform float uRingSurgeScale;
   ${RING_PHOTOMETRY_GLSL}
@@ -695,6 +696,7 @@ const RING_MIN_PIXELS = 1.5;
 function attachRingSurface(record) {
   Object.assign(record.uniforms, createRingDisplayUniforms(record.body.id));
   record.body.ring.userData.ambientGap = record.uniforms.uKeelerDisplayGap.value;
+  record.body.ring.userData.keelerBlend = record.uniforms.uKeelerBlend;
   patchMaterial(record.body.ring.material, "ring-surface", record.uniforms, {
     // Opacity and reflectance both read the region the fragment belongs to, carried
     // as a vertex attribute from the ring geometry, so a gap that lets sunlight
@@ -707,14 +709,17 @@ function attachRingSurface(record) {
     map_fragment: /* glsl */ `
       // Daphnis is enlarged in overview space; its physical gap would cut
       // through the portrait. Expand ONLY this visual gap on close approach.
+      float keepRing = 1.;
       if (uKeelerDisplayGap.z > 0.) {
         vec2 centre = uKeelerDisplayGap.xy, p = vActivityPosition.xy;
         float r = length(centre), cut = uKeelerDisplayGap.z;
         if (uKeelerDisplayGap.w > 0.) {
           float dx = abs(atan(centre.x*p.y - centre.y*p.x, dot(centre,p))) * r / uKeelerDisplayGap.w;
-          cut *= 1. - smoothstep(24.,42.,dx);
+          float window = 1. - smoothstep(24.,42.,dx);
+          cut *= window;
+          if (abs(length(p) - r) < cut) keepRing = 1. - window*uKeelerBlend;
         }
-        if (abs(length(p) - r) < cut) discard;
+        if (keepRing <= 0.) discard;
       }
       vec3 ringSunLocal = normalize(uRingSun);
       vec3 ringViewLocal = normalize(uRingCamera - vActivityPosition);
@@ -725,7 +730,7 @@ function attachRingSurface(record) {
       float ringSurge = vRingProfile.b;
       vec3 ringColour = ringDisplayColour(ringParticleColour(vRingProfile.a));
       float ringCosAlpha = dot(ringSunLocal, ringViewLocal);
-      diffuseColor.a = ringDisplayOpacity(1.0 - exp(-ringTau / ringMu), vRingCoverage, ringTau);
+      diffuseColor.a = keepRing * ringDisplayOpacity(1.0 - exp(-ringTau / ringMu), vRingCoverage, ringTau);
     `,
     lights_fragment_end: /* glsl */ `
       #include <lights_fragment_end>
@@ -1045,6 +1050,7 @@ export function createDynamics(objects, { defer = false } = {}) {
         uRingSpan: { value: new THREE.Vector2(RING_INNER, RING_OUTER) },
         uRingCamera: { value: new THREE.Vector3(0, 0, 1) },
         uKeelerDisplayGap: { value: new THREE.Vector4() },
+        uKeelerBlend: { value: 0 },
         // Henyey-Greenstein asymmetry of this system's ring particles, negative
         // because they backscatter. Saturn's is measured; the other systems fall back
         // to it, which BODY_MODELS.md states as an assumption.
@@ -1691,15 +1697,10 @@ export function createDynamics(objects, { defer = false } = {}) {
               .copy(cameraWorld)
               .applyMatrix4(inverseRingMatrix.copy(body.ring.matrixWorld).invert());
             record.uniforms.uRingCamera.value.copy(ringCamera);
-            const displayGap = record.uniforms.uKeelerDisplayGap.value;
-            displayGap.set(0, 0, 0, 0);
-            const moon = id === 'saturn' && focus === 'daphnis' ? objects.get('daphnis') : null;
-            if (moon?.physicalAvailable) {
-              const fade = 1 - THREE.MathUtils.smoothstep(cameraWorld.distanceTo(moon.root.position) / moon.radius, 13, 37);
-              ringCamera.copy(moon.root.position).applyMatrix4(inverseRingMatrix);
-              const unit = moon.radius / body.radius;
-              displayGap.set(ringCamera.x, ringCamera.y, fade * 4.55 * unit, unit);
-            }
+            // Only createWake may open the local gap. In particular an
+            // unloaded or disabled effect must never leave an empty cut.
+            record.uniforms.uKeelerDisplayGap.value.set(0,0,0,0);
+            record.uniforms.uKeelerBlend.value=0;
           }
         }
       }

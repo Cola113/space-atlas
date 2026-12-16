@@ -5,6 +5,9 @@ import { diskCovered,eclipseGeometry } from '../src/ambient/eclipses.js';
 import { cometAxes,cometActivity } from '../src/ambient/comets.js';
 import { showerAt } from '../src/ambient/showers.js';
 import { ringRay } from '../src/ambient/occultation.js';
+import { createDustArcs } from '../src/ambient/dust-arcs.js';
+import { bodies } from '../src/data.js';
+import { momentById } from '../src/celestial-moments.js';
 import { createWake } from '../src/ambient/ring-wake.js';
 import { opticalDepthAt,SATURN_EQUATORIAL_KM } from '../src/ring-optical-depth.js';
 import { localPhysics } from './physical-fixture.js';
@@ -87,13 +90,15 @@ test('the three-dimensional wake follows the real moon, not a fixed point on a s
   ring.userData.ambientGap=new Vector4(0,0,0,0);
   const moon={root:new Group(),radius:.033};
   const saturn={ring,radius:2.18,sunDirection:new Vector3(1,0,0)};
-  const ctx={seen:()=>true,bounds:()=>({radius:19}),enabled:true,time:3,mobile:true};
+  const ctx={selected:'daphnis',camera:{position:new Vector3(-2.26,.5,0)},
+    seen:()=>true,bounds:()=>({radius:19}),enabled:true,time:3,mobile:true};
   const wake=createWake(saturn,moon);
   moon.root.position.set(-2.26,.01,0);
   wake.update(ctx);
   assert.deepEqual(wake.snapshot().ringCentre,[-2.26,.01,0]);
   assert.ok(ring.userData.ambientGap.z>moon.radius/saturn.radius);
   moon.root.position.set(0,-2.26,0);
+  ctx.camera.position.set(0,-2.26,.5);
   wake.update(ctx);
   assert.deepEqual(wake.snapshot().ringCentre,[0,-2.26,0]);
   assert.equal(ring.children.length,1);
@@ -121,4 +126,61 @@ test('the Daphnis wake stays closed during Saturn wide views so the global ring 
   assert.equal(wake.update(wideCtx),'');
   assert.equal(wake.snapshot().shown,false);
   assert.equal(ring.userData.ambientGap.z,0);
+  ring.userData.keelerBlend={value:0};
+  Object.assign(wideCtx,{selected:'daphnis',camera:{position:new Vector3()},
+    seen:()=>true,bounds:()=>({radius:110})});
+  let previous=Infinity;
+  for(const distance of [20,23,26,29,32,33,43,54,90,500]){
+    wideCtx.camera.position.copy(moon.root.position).addScaledVector(new Vector3(0,0,1),distance*moon.radius);
+    wake.update(wideCtx);
+    const cut=ring.userData.ambientGap.z;
+    assert.ok(cut<=previous);
+    assert.equal(cut>0,distance<33);
+    assert.equal(wake.snapshot().shown,distance<33);
+    assert.equal(ring.userData.keelerBlend.value>0,distance<33);
+    previous=cut;
+  }
+  for(const selected of ['saturn',null,'pan']){
+    wideCtx.camera.position.copy(moon.root.position).add(new Vector3(.4,0,0));
+    wake.update({...wideCtx,selected:'daphnis'});
+    assert.ok(wake.snapshot().cut>0);
+    wake.update({...wideCtx,selected});
+    assert.equal(wake.snapshot().cut,0);
+    assert.equal(ring.userData.keelerBlend.value,0);
+  }
+});
+
+test('dust arcs follow the selected moon in the display plane and disappear on exit',()=>{
+  const saturn={root:new Group(),tilted:new Group()};
+  const objects=new Map([['saturn',saturn]]);
+  const update=createDustArcs(objects);
+  for(const [id,degrees] of [['methone',10],['anthe',20],['pallene',360]]){
+    const moon={...bodies.find(b=>b.id===id),physicalAvailable:true,root:new Group()};
+    objects.set(id,moon);
+    moon.root.position.set(3,.02,2);
+    update({enabled:true,selected:id});
+    const shown=saturn.root.children.filter(c=>c.visible);
+    assert.equal(shown.length,1);
+    const {span,radius}=shown[0].children[0].material.uniforms;
+    assert.ok(Math.abs(span.value-degrees*Math.PI/180)<1e-8);
+    const centre=new Vector3(radius.value,0,0).applyQuaternion(shown[0].quaternion);
+    assert.ok(centre.distanceTo(moon.root.position)<1e-8);
+  }
+  for(const ctx of [{enabled:false,selected:'anthe'},{enabled:true,selected:'saturn'}]){
+    update(ctx);
+    assert.equal(saturn.root.children.some(c=>c.visible),false);
+  }
+});
+
+test('curated Daphnis long shadows use low solar elevation on the sunward side',()=>{
+  const provider=localPhysics();
+  try{
+    const moment=momentById('daphnis-shadows');
+    const frame=provider.frame(new Date(moment.date));
+    const saturn=frame.bodies.get('saturn');
+    const sun=saturn.positionKm.clone().negate().normalize();
+    const altitude=Math.asin(sun.dot(saturn.orientation.north))*180/Math.PI;
+    assert.ok(Math.abs(altitude+.15)<.01);
+    assert.ok(sun.dot(frame.bodies.get(moment.bodyId).relativeKm)>0);
+  }finally{provider.dispose();}
 });

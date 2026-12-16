@@ -38,6 +38,7 @@ import {
   Link2,
 } from "lucide";
 import { bodies } from "./data.js";
+import { createKeelerApproach } from './keeler-approach.js';
 import { MAX_ORBIT_DISTANCE, overviewFraming } from "./overview-camera.js";
 import { createDynamics, activityProfiles } from "./dynamics.js";
 import { createSolarCorona } from "./solar-corona.js";
@@ -240,6 +241,7 @@ const crystalPalaceSunDir = new THREE.Vector3(1, 0, 0);
 let songbird2077WasActive = false;
 let songbirdClock = 0;
 const rotationFollow = new RotationFollow();
+const keelerApproach = createKeelerApproach();
 let observationGate = null, observationKey = null, sharedFrame = null, pendingArrival = null;
 let observedClouds;
 let observationSecond = -1;
@@ -966,6 +968,7 @@ function updateResourceStatus() {
   $('resource-message').textContent = observationGate?.blocked ? (observationGate.error ? '星历加载失败，时间已暂缓。' : '正在加载当前年份星历，时间暂缓。') : `${visibleFailures} 项资源未加载，将自动重试。`;
   $('ephemeris-retry').hidden = !observationGate?.error;
   $('surface-button').disabled = Boolean(body && !body.physicalAvailable);
+  $('keeler-flight').disabled = Boolean(body && !body.physicalAvailable);
   for (const id of ['zoom-in', 'zoom-out']) $(id).disabled = Boolean(body && !body.physicalAvailable);
   if (body && landableBodyIds.includes(body.id)) {
     landmarkView?.setLandingAvailable(body.physicalAvailable && !observationGate?.blocked);
@@ -1802,7 +1805,10 @@ function focusedOffset(body, close = false) {
         .addScaledVector(normal, side * 0.55);
     } else direction.y += 0.1;
   }
-  if (body.id === 'daphnis' && !close) distance *= 3.95;
+  if (!close && (body.id === 'daphnis' || body.dustDegrees)) {
+    distance *= body.dustDegrees ? 3.15 : 3.95;
+    if (body.physicalAvailable) direction = eventArrival(body) || direction;
+  }
   return direction.normalize().multiplyScalar(distance);
 }
 
@@ -2154,14 +2160,14 @@ function eventArrival(body) {
       // daylight on the opposite part of the visible disc.
       return radiant.projectOnPlane(sunlight).normalize().addScaledVector(sunlight, .12);
     }
-  } else if (body.id === 'daphnis') {
+  } else if (body.id === 'daphnis' || body.dustDegrees) {
     const saturn = objects.get('saturn');
     const axis = new THREE.Vector3(0,1,0).applyQuaternion(saturn.tilted.quaternion);
     const radial = body.root.position.clone().sub(saturn.root.position).normalize();
     const tangent = axis.clone().cross(radial).normalize();
-    return axis.clone().multiplyScalar(Math.sign(axis.dot(sunlight)) * .88 || .88)
-      .addScaledVector(tangent, tangent.dot(sunlight) < 0 ? -.58 : .58)
-      .addScaledVector(radial, radial.dot(sunlight) < 0 ? -.4 : .4);
+    return axis.clone().multiplyScalar((Math.sign(axis.dot(sunlight)) || 1) * (body.dustDegrees ? .72 : .39))
+      .addScaledVector(tangent, tangent.dot(sunlight) < 0 ? -.23 : .23)
+      .addScaledVector(radial, radial.dot(sunlight) < 0 ? -1 : 1);
   }
   return null;
 }
@@ -2531,6 +2537,8 @@ function selectBody(id) {
   $("planet-category").textContent = body.category;
   $("planet-title").textContent = body.name;
   $("selected-name").textContent = body.name;
+  keelerApproach.reset();
+  $("keeler-flight").hidden = id !== "daphnis";
   $("sl9-button").hidden = id !== "jupiter";
   $("tiangong-button").hidden = id !== "earth";
   $("jovian-event").hidden = true;
@@ -2698,7 +2706,7 @@ async function openFrontierLens(body) {
     observationLabActive = true;
     cancelAnimationFrame(orbitFrame);
     orbitFrame = 0;
-    frontierLens = createLens({ id: body.id, objects, vector, onClose: release });
+    frontierLens = createLens({ id: body.id, objects, vector, epoch: sharedFrame.time, onClose: release });
   } catch (error) {
     if (observationLabActive) release();
     if (!disposed && state.selected === body.id) {
@@ -2775,6 +2783,12 @@ function updateActivityUi() {
   const status = dynamics.status();
   const impact = state.selected === 'jupiter' && state.dynamics && jovianImpact?.label;
   const caption = $('jovian-event');
+  if(state.selected==='daphnis'){
+    const distance=camera.position.distanceTo(objects.get('daphnis').root.position)/objects.get('daphnis').radius;
+    const text=distance<=(width<height?15:9.8)||keelerApproach.strength>.65?'返回全貌':'贴环飞行';
+    const label=$('keeler-flight').querySelector('span');
+    if(label.textContent!==text)label.textContent=text;
+  }
   const eventText = impact ? impact + ' · 模拟' : state.dynamics && ambientEvents?.label;
   if (eventText && caption.textContent !== eventText) caption.textContent = eventText;
   if (caption.hidden === Boolean(eventText)) caption.hidden = !eventText;
@@ -3536,9 +3550,26 @@ function bindEvents() {
   $("sl9-button").addEventListener("click", () => {
     if (state.selected === 'jupiter') void openFrontierLens(objects.get('jupiter'));
   });
+  $("keeler-flight").addEventListener("click", () => {
+    const body=objects.get(state.selected);
+    if(body?.id!=='daphnis' || !body.physicalAvailable)return;
+    const offset=camera.position.clone().sub(body.root.position);
+    const distance=offset.length()/body.radius;
+    const skim=width<height ? 14 : 8.8;
+    if(distance<=skim+1 || keelerApproach.strength>.65){
+      keelerApproach.reset();
+      flyTo(body.root.position,focusedOffset(body),1200);
+    }else{
+      keelerApproach.reset();
+      if(!state.dynamics)$("activity-toggle").click();
+      if(state.followRotation)$("rotation-toggle").click();
+      keelerApproach.update(camera,body,objects.get('saturn'),true,false,width<height);
+      flyTo(body.root.position,offset.setLength(skim*body.radius),1800,'zoom');
+    }
+  });
   $("surface-button").addEventListener("click", () => {
     const world = objects.get(state.selected);
-    if (world?.frontier && !state.system) void openFrontierLens(world);
+    if ((world?.frontier || world?.dustDegrees) && !state.system) void openFrontierLens(world);
     else toggleClose();
   });
   $("landmark-brief-close").addEventListener("click", () => closeLandmarkBrief(true));
@@ -3806,6 +3837,10 @@ function resize() {
   applyViewOffset();
   if (state.ready) {
     const body = objects.get(state.selected);
+    if(keelerApproach.active && body?.id==='daphnis'){
+      requestOrbitFrame();
+      return;
+    }
     // An unavailable body's placeholder origin is not an observing target.
     // Resize only the projection while waiting for its real ephemeris position.
     if (body && !body.physicalAvailable) return;
@@ -4224,7 +4259,7 @@ function brightSkyOccupancy() {
 function updateAmbientEvents(dt, moving) {
   if (ambientEvents) {
     ambientEvents.update({ state, camera, frame: sharedFrame, width, height, mobile, dt,
-      observed: isEarthObservation(), moving: moving && !flight });
+      observed: isEarthObservation(), moving: moving && (!flight || (state.selected==='daphnis' && flight.kind==='zoom')) });
   } else if (backgroundStarted && state.dynamics && !ambientLoading && performance.now() >= ambientRetry) {
     ambientLoading = true;
     void import('./ambient/index.js').then(({ createAmbientEvents }) => {
@@ -4290,6 +4325,7 @@ function animate(now) {
   const dt = Math.min(elapsed / 1000, 0.05);
   lastFrame = now;
   const focused = objects.get(state.selected);
+  const ringZoom = focused?.id==='daphnis' && flight?.kind==='zoom';
   const focusPointActive = Boolean(landmarkView?.active?.focusPoint && landmarkView.frame);
   const previous = focused?.root.position.clone();
   const previousFocusPoint = focusPointActive ? landmarkView.frame.point.clone() : null;
@@ -4322,7 +4358,7 @@ function animate(now) {
     flight.position(eased, camera.position);
     camera.position.addScaledVector(
       target.clone().sub(flight.endTarget),
-      eased,
+      ringZoom ? 1 : eased,
     );
     controls.target.lerpVectors(
       flight.startTarget,
@@ -4365,6 +4401,14 @@ function animate(now) {
       camera.up.set(viewBank * blend, 1, 0).normalize();
     }
     controls.update(dt);
+  }
+  const nearGap=focused?.id==='daphnis' && focused.physicalAvailable;
+  keelerApproach.update(camera,focused,objects.get('saturn'),
+    nearGap && state.dynamics && !state.followRotation && (!flight || ringZoom),ringZoom,width<height);
+  const near=nearGap ? THREE.MathUtils.clamp((camera.position.distanceTo(focused.root.position)-focused.radius)*.006,.00065,.025) : .025;
+  if(camera.near!==near){
+    camera.near=near;
+    camera.updateProjectionMatrix();
   }
   for (const body of objects.values()) {
     if(!body.physicalAvailable)continue;
@@ -4886,6 +4930,7 @@ async function init() {
         distance: camera.position.distanceTo(controls.target),
         minDistance: controls.minDistance,
         near: camera.near,
+        keelerApproach: keelerApproach.strength,
         far: camera.far,
         failedTextures: [...failedTextures],
         bodies: [...objects.values()].map((body) => {
