@@ -15,7 +15,7 @@ export { observation } from '../observing/mercury-resonance.js';
 export function openMercuryResonance({ signal, onClose }) {
   const maxStep = 352; // 0.5-day steps across 1 full 175.94-day solar day (2 orbits, 3 spins)
   let lonDeg = 90;
-  let daySeries = sampleMercurySolarDay(lonDeg, maxStep);
+  let daySeries = sampleMercurySolarDay(lonDeg, maxStep).samples;
 
   const peri1Step = 0;
   const peri2Step = Math.round((MERCURY_ORBIT_DAYS / MERCURY_SOLAR_DAY) * maxStep);
@@ -61,7 +61,7 @@ export function openMercuryResonance({ signal, onClose }) {
 
   const setLon = (next) => {
     lonDeg = next;
-    daySeries = sampleMercurySolarDay(lonDeg, maxStep);
+    daySeries = sampleMercurySolarDay(lonDeg, maxStep).samples;
     b90.setAttribute('aria-pressed', String(lonDeg === 90));
     b0.setAttribute('aria-pressed', String(lonDeg === 0));
     viewer.update();
@@ -138,7 +138,7 @@ export function openMercuryResonance({ signal, onClose }) {
     // 2. Right panel: ω_orb vs ω_rot (top) & Solar altitude (bottom)
     const { ctx: c2, w: w2, h: h2 } = surface(chartCanvas);
     c2.clearRect(0, 0, w2, h2);
-    const padL = 42, padR = 14, padT = 32, padB = 28;
+    const padL = 42, padR = 14, padT = 52, padB = 28;
     const pw = Math.max(40, w2 - padL - padR);
     const ph = Math.max(60, h2 - padT - padB);
     const xOf = (d) => padL + (d / MERCURY_SOLAR_DAY) * pw;
@@ -201,8 +201,11 @@ export function openMercuryResonance({ signal, onClose }) {
     c2.fillStyle = '#ffd06b';
     c2.fillText(`太阳高度 ${st.solarAltDeg >= 0 ? '+' : ''}${st.solarAltDeg.toFixed(1)}° · 视径 ${st.sunDiameterDeg.toFixed(2)}°`, padL, h2 - 10);
 
-    viewer.readout(`第 ${day.toFixed(1)} 天 · 公转 ${st.omegaOrbDegDay.toFixed(2)}°/天 vs 自转 ${st.omegaRotDegDay.toFixed(2)}°/天 · 太阳高 ${st.solarAltDeg.toFixed(1)}°`);
-  });
+    return [
+      `第 ${day.toFixed(1)} 天 · 太阳高度 ${st.solarAltDeg.toFixed(1)}°`,
+      `公转 ${st.omegaOrbDegDay.toFixed(2)}°/天 · 自转 ${st.omegaRotDegDay.toFixed(2)}°/天`,
+    ];
+  }, () => ({ lonDeg }));
 
   return handle;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyRotation } from './sky-coordinates.js';
 import { physicalData } from './physical-scale.js';
 import { physicalState } from './physics/state.js';
 import { computeMoonTransit, MOON_TRANSIT_SYSTEMS, physicalAxes, physicalGeometryRotation } from './moon-transits.js';
@@ -113,6 +114,7 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     subtitle: '火卫一地表 · 2026-09-27 00:52 UTC',
     bodyId: 'phobos',
     siteId: 'phobos-311e',
+    aimBetween: ['Mars', 'Sun'],
     date: '2026-09-27T00:52:00Z',
     playing: false,
     speed: 500,
@@ -120,6 +122,43 @@ export const CELESTIAL_MOMENTS = Object.freeze([
     brief: '42° 巨型火星悬空，倒放可看日食',
     summary: '火卫一刚走出火星影锥 12 分钟，视直径超过 42° 的火星悬在斯蒂克尼坑缘上方；切换倒放可回看火星日食。',
     provenance: '本地 JPL MAR099 星历（与 CSPICE 差 <0.65 m）· 轨道影像参考重绘全景',
+  },
+
+  {
+    id: 'total-eclipse-2027', group: 'transit', category: 'orbit',
+    title: '地球 · 2027 日全食', bodyId: 'earth', date: '2027-08-02T09:10:00Z',
+    meta: '地球 · 2027-08-02', subtitle: '地球 · 2027-08-02 09:10 UTC',
+    playing: false, speed: 500, cameraMode: 'lunar-shadow',
+    brief: '从太空追踪月影横越非洲',
+    summary: '从向阳侧俯视北非，播放观察月影移动。全食带特写可切换地面观测站。',
+    provenance: 'NASA GSFC 全食带两分钟样点 · 轨道阴影按地月几何计算，曝光增强',
+  },
+  {
+    id: 'saturn-starlight', group: 'transit', category: 'orbit',
+    title: '土星环掩星', bodyId: 'saturn', date: '2032-08-15T12:00:00Z',
+    meta: '土星 · 2032-08-15', subtitle: '土星 · 2032-08-15 12:00 UTC',
+    playing: false, speed: 1000, cameraMode: 'pole-rings',
+    brief: '拖动视角，看背景星穿过环缝',
+    summary: '沿视线穿过环面时，星光随局部光深改变。视点由相机决定，并非地面预报。',
+    provenance: 'HYG 星表与土星环径向光深 · 星等对比增强，非指定恒星的掩星预报',
+  },
+  {
+    id: 'venus-crescent', group: 'phenomenon', category: 'orbit',
+    title: '金星 · 一弯月牙', bodyId: 'venus', date: '2025-03-12T00:00:00Z',
+    meta: '金星 · 2025-03-12', subtitle: '金星 · 2025-03-12 00:00 UTC',
+    playing: false, speed: 1000, cameraMode: 'from-earth',
+    brief: '沿地球方向近看金星的细弧',
+    summary: '初始镜头取地球方向，放大金星云顶。转动镜头自由观察明暗分界线。',
+    provenance: 'Astronomy Engine 同时刻日心位置 · 初始视向取自地球，不含光行时，近景展示',
+  },
+  {
+    id: 'mars-three-forks', group: 'inner-surface', category: 'surface',
+    title: '火星三岔口 · 毅力号样本管', bodyId: 'mars', siteId: 'mars-three-forks',
+    date: '2023-01-31T22:48:54Z', meta: '火星 · Sol 693', subtitle: '三岔口 · 2023-01-31',
+    playing: false, cameraMode: 'surface',
+    brief: '环顾投管现场，右侧可查样本实拍',
+    summary: '在三岔口着陆区环顾四周，样本管特写可逐一查看十支备份样本。',
+    provenance: 'NASA/JPL-Caltech/ASU/MSSS · Mastcam-Z PIA25736，Sol 693',
   },
 
   // ── 行星奇观 (9) ────────────────────────────────────────────────
@@ -236,6 +275,7 @@ export const CELESTIAL_MOMENTS = Object.freeze([
   },
   {
     id: 'enceladus-south-plume',
+    activityLandmark: 'ice-plume',
     group: 'phenomenon',
     category: 'orbit',
     title: '土卫二南极冰粒喷流',
@@ -814,6 +854,18 @@ export function computeMomentCameraOffset({ moment, body, frame, baseDistance })
   if (!moment || !body || !frame) return null;
   body.mesh.updateWorldMatrix(true, false);
   const sun = body.sunDirection?.clone().normalize() || new THREE.Vector3(1, 0, 0);
+
+  if (moment.cameraMode === 'lunar-shadow') {
+    // A straight Sun–Earth viewpoint can put the magnified Moon between
+    // the observer and Earth on narrow screens. Only move the camera.
+    const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sun).normalize();
+    return sun.addScaledVector(side, -.76).setLength(baseDistance * .89);
+  }
+  if (moment.cameraMode === 'from-earth') {
+    const earth = frame.bodies.get('earth'), target = frame.bodies.get(body.id);
+    if (earth && target) return earth.positionKm.clone().sub(target.positionKm)
+      .applyMatrix3(skyRotation(frame.time.astronomy)).setLength(baseDistance);
+  }
 
   if (moment.cameraMode === 'shadow-transit' && (moment.transitMoons?.length || moment.transitMoon)) {
     const parentState = frame.bodies.get(body.id);

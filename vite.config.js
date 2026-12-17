@@ -110,6 +110,8 @@ export default defineConfig({
             || id.includes("/solar-system/src/surface/sites.js")
             || id.includes("/solar-system/src/landmarks.js")
             || id.includes("/solar-system/src/celestial-moments.js")
+            // Moment cameras import skyRotation. Keep it upstream of solar-dynamics.
+            || id.includes("/solar-system/src/sky-coordinates.js")
             || id.includes("/solar-system/src/feature-anchors.js")
             || id.includes("/solar-system/src/ring-overview.js")
             || id.includes("/solar-system/src/ring-optics.js")

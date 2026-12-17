@@ -19,8 +19,9 @@ page.on('pageerror', error => errors.push(error.message));
 const el = selector => page.locator(selector);
 const click = selector => el(selector).click();
 const recipes = {
-  rings: 1000, echo: 1560, samples: 1000, venus: 1500, jupiter: 1000,
-  cassini: 1180, phobos: 1000, 'mars-loop': 1280, 'earth-eclipse': 1000, analemma: 1000,
+  echo:1560, 'mars-loop':1280, analemma:1000,
+  'lunar-libration':550, 'gravity-assist':1320, 'laplace-resonance':310,
+  'earth-seasons':1000, 'horseshoe-orbit':290, 'lagrange-jwst':1800, 'kepler-area':1340,
 };
 const cards = [];
 try {
@@ -34,7 +35,18 @@ try {
     await page.waitForLoadState('networkidle');
     await el('#atlas-observation input').fill(String(position));
     await el('#atlas-observation[data-position="'+position+'"]').waitFor();
+    if (id === 'gravity-assist') {
+      await click('.ob-switch');
+      await el('#atlas-observation[data-choice="1"]').waitFor();
+    }
     await click('.ob-clean');
+    if (await el('#atlas-observation[data-spatial]').count()) {
+      await page.mouse.move(720,405);
+      const zoom = {'lunar-libration':-354,'gravity-assist':-374,'earth-seasons':-454,
+        'lagrange-jwst':-343,'kepler-area':-272,'laplace-resonance':-312,'horseshoe-orbit':-321};
+      await page.mouse.wheel(0,zoom[id]);
+      await page.waitForTimeout(160);
+    }
     const screenshot = await page.screenshot({animations:'disabled'});
     const data = await sharp(screenshot).resize(384,216,{ fit:'inside', withoutEnlargement:true }).webp({ quality:89, effort:6, smartSubsample:true }).toBuffer();
     const {width,height,hasAlpha} = await sharp(data).metadata();

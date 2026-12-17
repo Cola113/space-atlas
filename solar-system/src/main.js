@@ -37,14 +37,14 @@ import {
   Shuffle,
   Link2,
 } from "lucide";
-import { experiments } from './experiment-catalog.js';
+import { experiments, momentViews, shotMoments } from './experiment-catalog.js';
 import { bodies } from "./data.js";
 import { createKeelerApproach } from './keeler-approach.js';
 import { MAX_ORBIT_DISTANCE, overviewFraming } from "./overview-camera.js";
 import { createDynamics, activityProfiles } from "./dynamics.js";
 import { createSolarCorona } from "./solar-corona.js";
 import { createLandmarks, landmarks } from "./landmarks.js";
-import { landingSites, defaultSiteId, resolveLandingSite } from "./surface/geometry.js";
+import { landingSites, defaultSiteId, resolveLandingSite, surfaceFrame, horizonAngles } from "./surface/geometry.js";
 import { MIN_MAGNIFICATION, MAX_MAGNIFICATION } from "./surface/lens.js";
 import {
   SONGBIRD_DEFAULT_TIMESTAMP,
@@ -3400,7 +3400,8 @@ function renderMomentsDialog() {
         const body = bodyById.get(m.bodyId);
         const iconMarkup = body ? `<span class="moment-card-thumb">${thumb(body)}</span>` : "";
         const isSurface = m.category === "surface";
-        return `
+        const view = momentViews.get(m.id);
+        const card = `
         <button type="button" class="moment-card" data-moment-id="${m.id}" data-group="${m.group}" title="${m.provenance}">
           ${iconMarkup}
           <span class="moment-card-body">
@@ -3409,9 +3410,16 @@ function renderMomentsDialog() {
             <span class="moment-card-brief">${m.brief || m.summary}</span>
           </span>
         </button>`;
+        if (!view) return card;
+        const [shot, label] = view;
+        return `<div class="moment-pair">${card}
+          <button type="button" class="moment-detail" data-moment-shot="${shot}" aria-label="${m.title} · ${label}">${label} <span aria-hidden="true">↗</span></button></div>`;
       }).join("")}</div>
     </section>`;
   }).join("") + `<section class="moments-section" id="moments-almanac-section" data-moment-group="almanac" hidden></section>`;
+  container.querySelectorAll("[data-moment-shot]").forEach(button => {
+    button.addEventListener("click", () => void openSolarObservatory(button, button.dataset.momentShot));
+  });
   container.querySelectorAll("[data-moment-id]").forEach((button) => {
     button.addEventListener("click", () => {
       const moment = momentById(button.dataset.momentId);
@@ -3430,6 +3438,15 @@ async function openSolarObservatory(source, labId = null, options = null) {
       const { createObservatory } = await import("./observatory.js");
       if (disposed || surfaceView || landingBusy) return;
       observationLab = createObservatory({
+        returnToMoment(shot, error) {
+          if (disposed) return;
+          const moment = momentById(shotMoments.get(shot));
+          openMomentsDialog($("topbar-moments"), activeMomentGroup === 'all' ? 'all' : moment.group);
+          $("moments-live-status").textContent = error;
+          const target = $("moments-list").querySelector(`[data-moment-shot="${shot}"]`);
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: "nearest" });
+        },
         onActive(active) {
           observationLabActive = active;
           if (active) {
@@ -3496,6 +3513,8 @@ async function applyCelestialMoment(moment) {
       $("moments-dialog").close();
     }
     closeSettings();
+    clearTimeout(toastTimeout);
+    $("toast").hidden = true;
     setAtlas(false);
     clearLandmark();
     if (state.observedEarth) {
@@ -3505,6 +3524,7 @@ async function applyCelestialMoment(moment) {
     }
     const targetMs = Date.parse(moment.date);
     if (!Number.isFinite(targetMs)) return;
+    state.liveClock = false;
     state.date = targetMs;
     state.direction = 1;
     state.playing = Boolean(moment.playing);
@@ -3573,10 +3593,24 @@ async function applyCelestialMoment(moment) {
         toast("当前年份星历暂未就绪，请稍后重试。");
         return;
       }
-      await landOnSurface(moment.bodyId, site.siteId);
+      let look = null;
+      if (moment.aimBetween) {
+        const { targets } = surfaceFrame(site, new Date(state.date));
+        const [a,b] = moment.aimBetween.map(name => targets[name]?.direction);
+        if (a && b) {
+          const { azimuth, altitude } = horizonAngles(a.clone().add(b).normalize());
+          look = { heading: azimuth, pitch: altitude };
+        }
+      }
+      await landOnSurface(moment.bodyId, site.siteId, look);
       return;
     }
 
+    if (moment.activityLandmark) {
+      dynamics.trigger(moment.bodyId);
+      selectLandmark(moment.activityLandmark);
+      if (landmarkView.active?.id === moment.activityLandmark) return;
+    }
     const offset = computeMomentCameraOffset({
       moment,
       body: targetBody,
@@ -3585,6 +3619,11 @@ async function applyCelestialMoment(moment) {
     });
     if (offset) {
       flyTo(targetBody.root.position, offset, 1100);
+    }
+    // In short landscape the toast would cover the entire target.
+    if (height <= 540 && momentViews.has(moment.id)) {
+      $("selection-announcement").textContent = moment.title + "。" + moment.brief;
+      return;
     }
     toast(moment.playing
       ? `已跳转至「${moment.title}」（${formatSimulationRate(state.speed)} 播放中）`

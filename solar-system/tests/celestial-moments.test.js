@@ -2,6 +2,7 @@ import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { bodies } from '../src/data.js';
+import { eclipseGeometry } from '../src/ambient/eclipses.js';
 import { physicalData } from '../src/physical-scale.js';
 import { updateDisplayState } from '../src/orbits.js';
 import { createBodyGeometry } from '../src/body-geometry.js';
@@ -298,4 +299,25 @@ test('live Jupiter shadow transit finder locates a real upcoming transit from an
   } finally {
     provider.dispose();
   }
+});
+
+test('the crescent looks from Earth and the solar eclipse opens off the Moon axis', () => {
+  const provider = localPhysics();
+  try {
+    for (const id of ['venus-crescent', 'total-eclipse-2027']) {
+      const moment = momentById(id);
+      const frame = provider.frame(new Date(moment.date));
+      const objects = mockObjects(['sun', 'venus', 'earth', 'moon']);
+      updateDisplayState(objects, frame);
+      const body = objects.get(moment.bodyId);
+      const offset = computeMomentCameraOffset({ moment, body, frame, baseDistance: 1 }).normalize();
+      const phase = (1 + offset.dot(body.sunDirection)) / 2;
+      if (id === 'venus-crescent') {
+        assert.ok(phase > 0 && phase < .1, 'thin sunlit crescent');
+      } else {
+        assert.ok(eclipseGeometry(frame, 'earth', 'moon')?.peak > .99);
+        assert.ok(phase > .85 && phase < .97, 'oblique daylight view');
+      }
+    }
+  } finally { provider.dispose(); }
 });

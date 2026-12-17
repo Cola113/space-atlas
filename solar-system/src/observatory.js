@@ -14,7 +14,7 @@ const modules = import.meta.glob([
   "./mars-echo/index.js", "./eclipse-2027/index.js",
 ]);
 
-import { experiments } from './experiment-catalog.js';
+import { experiments, observations, shotMoments } from './experiment-catalog.js';
 
 function card([id, title, fallback, , , question]) {
   const button = document.createElement("button");
@@ -34,7 +34,7 @@ function card([id, title, fallback, , , question]) {
   return button;
 }
 
-export function createObservatory({ onActive, solar } = {}) {
+export function createObservatory({ onActive, solar, returnToMoment } = {}) {
   const dialog = document.createElement("dialog");
   dialog.id = "observatory-dialog";
   dialog.setAttribute("aria-labelledby", "observatory-title");
@@ -81,7 +81,10 @@ export function createObservatory({ onActive, solar } = {}) {
     pending = null;
     entry.abort.abort();
     try { entry.instance?.dispose?.(); } catch (cause) { console.error("observatory disposal", cause); }
-    if (back && !destroyed) {
+    if (back && !destroyed && shotMoments.has(entry.id)) {
+      setActive(false);
+      returnToMoment(entry.id, error);
+    } else if (back && !destroyed) {
       showPicker({ error, focus: entry.id });
     } else {
       if (dialog.open) dialog.close();
@@ -92,14 +95,16 @@ export function createObservatory({ onActive, solar } = {}) {
 
   async function launch(id, fromKeyboard = false, options = null) {
     if (destroyed || pending) return;
-    const definition = experiments.find((item) => item[0] === id);
+    const definition = observations.find((item) => item[0] === id);
     if (!definition) return;
     const [, title, , path, entry] = definition;
     if (!modules[path]) {
-      showPicker({ error: "这一项尚未加入当前测试包。", focus: id });
+      const error = "这一项尚未加入当前测试包。";
+      if (shotMoments.has(id)) returnToMoment(id, error);
+      else showPicker({ error, focus: id });
       return;
     }
-    selected = id;
+    if (!shotMoments.has(id)) selected = id;
     setActive(true);
     const request = { id, abort: new AbortController(), instance: null, phase: "import" };
     pending = request;
@@ -112,7 +117,7 @@ export function createObservatory({ onActive, solar } = {}) {
       request.phase = "experiment";
       if (typeof module[entry] !== "function") throw new Error("Missing observatory entry: " + entry);
       const result = observe({
-        id, title, create: module.observation, signal:request.abort.signal,
+        id, title, fromMoment: shotMoments.has(id), create: module.observation, signal:request.abort.signal,
         initialPosition: options?.initialPosition,
         initialChoice: options?.initialChoice,
         onClose: () => end(request, { back:true }),
@@ -148,7 +153,7 @@ export function createObservatory({ onActive, solar } = {}) {
     open({ source = null, id = null, options = null } = {}) {
       if (destroyed || active) return;
       opener = source;
-      showPicker({ focus: selected });
+      if (!shotMoments.has(id)) showPicker({ focus: selected });
       if (id) void launch(id, false, options);
     },
     close,

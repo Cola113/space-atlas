@@ -14,7 +14,7 @@ import './horseshoe-orbit.css';
 export { observation } from '../observing/horseshoe-orbit.js';
 
 export function openHorseshoeOrbit({ signal, onClose }) {
-  const samples = sampleHorseshoeCycle(360);
+  const samples = sampleHorseshoeCycle(360).samples;
   const maxStep = 360;
   const stepOfDay = (d) => Math.round((d / HORSESHOE_CYCLE_DAYS) * maxStep);
   const swap1Step = stepOfDay(HORSESHOE_SWAP1_DAY);
@@ -48,7 +48,7 @@ export function openHorseshoeOrbit({ signal, onClose }) {
     notes: `
       <h3>为什么两颗共享轨道的卫星永远不会相撞？</h3>
       <p>土卫十（Janus，平均半径约 89.5 km）与土卫十一（Epimetheus，约 58.1 km）的平均轨道半径相差仅约 <strong>50 km</strong>——比两星自身半径之和（147.6 km）还要窄！</p>
-      <p>内侧轨道的卫星跑得更快，每隔约 <strong>4 年</strong>从后方追上外侧同伴。当两者相距约 15,000 km 时，前方卫星向后拉拽追赶者使其减速、同时自己被加速：在轨道力学中，被加速的追赶者反而能量升高而<strong>爬升至外轨变慢</strong>，被减速的前方卫星则<strong>跌落至内轨加速</strong>——两者擦肩互换轨道而分离！</p>
+      <p>内侧轨道的卫星跑得更快，每隔约 <strong>4 年</strong>从后方追上外侧同伴。当两者相距约 15,000 km 时，前方卫星向前拉动追赶者，同时受到追赶者向后的引力：在轨道力学中，被加速的追赶者反而能量升高而<strong>爬升至外轨变慢</strong>，被减速的前方卫星则<strong>跌落至内轨加速</strong>——两者擦肩互换轨道而分离！</p>
       <p>因土卫十质量约是土卫十一的 <strong>${MASS_RATIO_J_TO_E.toFixed(1)} 倍</strong>，土卫十的径向摆幅仅约 ±10 km，而土卫十一高达 ±36 km，构成一对优雅的不对称马蹄形共轨。</p>
     `,
     links: [
@@ -152,7 +152,7 @@ export function openHorseshoeOrbit({ signal, onClose }) {
     // 2. Right panel: Δa(km) vs time
     const { ctx: c2, w: w2, h: h2 } = surface(chartCanvas);
     c2.clearRect(0, 0, w2, h2);
-    const padL = 44, padR = 16, padT = 34, padB = 34;
+    const padL = 44, padR = 16, padT = 52, padB = 34;
     const pw = Math.max(40, w2 - padL - padR);
     const ph = Math.max(40, h2 - padT - padB);
     const xOf = (d) => padL + (d / HORSESHOE_CYCLE_DAYS) * pw;
@@ -198,12 +198,15 @@ export function openHorseshoeOrbit({ signal, onClose }) {
     c2.font = '11px ui-monospace, Consolas, monospace';
     c2.fillText(`第 ${st.year.toFixed(2)} 年 · 间距 ${(st.separationKm / 1000).toFixed(1)}×10³ km`, padL, h2 - 12);
     c2.fillStyle = '#ffd06b';
-    c2.fillText(`土卫十 Δa ${st.janus.daKm >= 0 ? '+' : ''}${st.janus.daKm.toFixed(1)} km`, padL, padT - 10);
+    c2.fillText(`土卫十 Δa ${st.janus.daKm >= 0 ? '+' : ''}${st.janus.daKm.toFixed(1)} km`, 12, padT - 10, w2 / 2 - 16);
     c2.fillStyle = '#74c8ff';
-    c2.fillText(`土卫十一 Δa ${st.epimetheus.daKm >= 0 ? '+' : ''}${st.epimetheus.daKm.toFixed(1)} km`, padL + 148, padT - 10);
+    c2.fillText(`土卫十一 Δa ${st.epimetheus.daKm >= 0 ? '+' : ''}${st.epimetheus.daKm.toFixed(1)} km`, w2 / 2, padT - 10, w2 / 2 - 8);
 
-    viewer.readout(`平均轨道 ${(A0_KM / 1000).toFixed(2)} 万 km · 径向差 |Δa| = ${Math.abs(st.deltaAKm).toFixed(1)} km · 角距 ${st.sepDeg.toFixed(1)}°`);
-  });
+    return [
+      `第 ${st.year.toFixed(2)} 年 · 角距 ${st.sepDeg.toFixed(1)}°`,
+      `平均轨道半径 ${(A0_KM / 10000).toFixed(2)} 万 km · 半长轴差 ${Math.abs(st.deltaAKm).toFixed(1)} km`,
+    ];
+  }, () => ({ frameMode }));
 
   return handle;
 }

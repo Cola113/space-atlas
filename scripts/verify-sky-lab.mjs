@@ -1,3 +1,4 @@
+import { enterObservation } from './observation-entry.mjs';
 // Without an endpoint: exercise the three lazy exports against the real
 // scene, using the existing moments dialog as the pause owner. ATLAS_URL
 // exercises the integrated observatory on a local preview instead.
@@ -82,6 +83,7 @@ async function exercise(view, width, height, touch) {
   await wait();
   for (const [lab, method, key] of labs) {
     console.log(view, lab);
+    let gallery;
     const open = async () => {
       if (server) {
         await page.evaluate(async ([id, method]) => {
@@ -92,8 +94,7 @@ async function exercise(view, width, height, touch) {
           window.trial = trial;
         }, [lab, method]);
       } else {
-        if (!await page.locator('#observatory-dialog[open]').isVisible()) await click('#topbar-observatory');
-        await click(`#observatory-dialog [data-experiment="${key}"]`);
+        gallery = await enterObservation(page, key);
         await click('.ob-tools');
       }
       await root.waitFor({ state: 'visible' });
@@ -205,7 +206,7 @@ async function exercise(view, width, height, touch) {
     if (touch) await click('.sl-close'); else await page.keyboard.press('Escape');
     await root.waitFor({ state: 'detached' });
     if (!server) await click('.ob-exit');
-    if (!server) await page.locator('#observatory-dialog[open]').waitFor({ state: 'visible' });
+    if (!server) await gallery.waitFor({ state: 'visible' });
     if (server) {
       assert.equal(await page.evaluate(() => { window.trial.lab.dispose(); return window.trial.closed; }), 1);
       await open();

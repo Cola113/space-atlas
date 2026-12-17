@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { experiments } from '../src/experiment-catalog.js';
+import { experiments, observations, momentViews, shotMoments } from '../src/experiment-catalog.js';
 import { bodies } from '../src/data.js';
 import { landingSites } from '../src/surface/geometry.js';
 import { CELESTIAL_MOMENTS } from '../src/celestial-moments.js';
@@ -32,4 +32,22 @@ test('command palette indexes bodies, regular landing sites, moments, labs and d
 
   const scaleHits = searchPalette(index, '尺度');
   assert.ok(scaleHits.some(item => item.kind === 'scale'));
+});
+
+test('each observation belongs to one catalogue and old names find its current entry', () => {
+  const index = buildPaletteIndex({ moments: CELESTIAL_MOMENTS });
+  assert.equal(experiments.length, 10);
+  assert.equal(momentViews.size, 8);
+  assert.equal(shotMoments.size, momentViews.size);
+  assert.equal(observations.length, experiments.length + momentViews.size);
+  for (const [shot, title] of observations) {
+    const moment = shotMoments.get(shot);
+    const hits = searchPalette(index, title);
+    if (moment) {
+      assert.ok(!index.some(item => item.labId === shot), shot);
+      assert.ok(hits.some(item => item.momentId === moment), title);
+    } else {
+      assert.ok(hits.some(item => item.labId === shot), title);
+    }
+  }
 });

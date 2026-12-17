@@ -9,7 +9,7 @@ const smooth = t => t*t*(3-2*t);
 
 // The seek coordinate is a shot index, not a fraction of an orbit. Each
 // observation defines its own mapping to a time, location and camera.
-export function observe({ id, title, signal, onClose, create, openTools, initialPosition, initialChoice }) {
+export function observe({ id, title, fromMoment, signal, onClose, create, openTools, initialPosition, initialChoice }) {
   const control = new AbortController();
   const local = control.signal;
   const dialog = document.createElement('dialog');
@@ -19,11 +19,12 @@ export function observe({ id, title, signal, onClose, create, openTools, initial
   dialog.innerHTML = `
     <canvas class="ob-screen" role="img" aria-description="左右拖动观测进度，轻点切换下一段镜头"></canvas>
     <div class="ob-mask"></div>
+    <button class="ob-reset" type="button" hidden title="拖动旋转，滚轮缩放，点击复位">复位视角</button>
     <header class="ob-top">
-      <button class="ob-exit" type="button" aria-label="返回实验室">${glyph('M19 12H5M12 5L5 12L12 19')}</button>
+      <button class="ob-exit" type="button" aria-label="${fromMoment ? '返回推荐奇观' : '返回实验室'}">${glyph('M19 12H5M12 5L5 12L12 19')}</button>
       <div><small></small><h2 id="ob-title"></h2></div>
       <button class="ob-tools" type="button" title="打开独立实验台，返回时保留当前镜头">${glyph('M3 5H21V19H3ZM12 5V19')}<span>对照</span></button>
-      <button class="ob-share" type="button" title="复制当前观测实验室链接" aria-label="复制观测链接">${shareGlyph}<span>分享</span></button>
+      <button class="ob-share" type="button" title="复制当前观测链接" aria-label="复制观测链接">${shareGlyph}<span>分享</span></button>
       <button class="ob-clean" type="button" title="隐藏界面 (H)，点画面恢复" aria-label="隐藏界面" aria-pressed="false">${glyph('M3 9V4H9M15 4H21V9M21 15V20H15M9 20H3V15')}</button>
     </header>
     <div class="ob-status" role="status">载入观测画面…</div>
@@ -150,6 +151,7 @@ export function observe({ id, title, signal, onClose, create, openTools, initial
   }
   function hideUI(next) {
     clean = next;
+    if (shot?.rotate) refresh();
     dialog.toggleAttribute('data-clean',clean);
     $('.ob-clean').setAttribute('aria-pressed',String(clean));
     $('.ob-clean').setAttribute('aria-label',clean ? '显示界面' : '隐藏界面');
@@ -220,6 +222,12 @@ export function observe({ id, title, signal, onClose, create, openTools, initial
     refresh();
   });
   listen(timeline,'input',()=>seek(timeline.valueAsNumber/1000));
+  listen($('.ob-reset'),'click',()=>shot?.reset?.());
+  listen(screen,'wheel',e=>{
+    if (!shot?.zoom) return;
+    e.preventDefault();
+    shot.zoom(e.deltaY);
+  });
   listen(screen,'pointerdown',e=>{
     if (!e.isPrimary || e.button!==0) return;
     stop();
@@ -229,7 +237,14 @@ export function observe({ id, title, signal, onClose, create, openTools, initial
   listen(screen,'pointermove',e=>{
     if (e.pointerId!==pointer?.id) return;
     const dx = e.clientX-pointer.x;
-    if (Math.abs(dx)<5 && !pointer.moved) return;
+    if (Math.hypot(dx,e.clientY-pointer.y)<5 && !pointer.moved) return;
+    if (shot?.rotate) {
+      pointer.moved=true;
+      shot.rotate(dx,e.clientY-pointer.y);
+      pointer.x=e.clientX;
+      pointer.y=e.clientY;
+      return;
+    }
     pointer.moved = true;
     seek(pointer.from + 2.45*dx/screen.clientWidth);
   });
@@ -257,12 +272,18 @@ export function observe({ id, title, signal, onClose, create, openTools, initial
   }).then(scene=>{
     if (local.aborted) {scene.dispose?.();return;}
     shot = scene;
+    if (shot.rotate) {
+      dialog.dataset.spatial='true';
+      $('.ob-reset').hidden=false;
+      screen.setAttribute('aria-description','拖动旋转视角，滚轮缩放，轻点切换镜头，用下方时间轴改变进度');
+    }
     value = Number.isFinite(initialPosition) ? clamp(initialPosition) : (shot.initial ?? 1);
     if (Number.isInteger(initialChoice) && shot.switches?.length) {
       choice = Math.max(0, Math.min(shot.switches.length - 1, initialChoice));
     }
     $('.ob-top small').textContent = shot.kicker;
     $('.ob-tools span').textContent = shot.tools;
+    $('.ob-tools').setAttribute('aria-label',shot.tools);
     change.hidden = !shot.switches;
     shot.steps.forEach((name,i)=>{
       const button = document.createElement('button');

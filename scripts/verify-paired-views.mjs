@@ -1,3 +1,4 @@
+import { enterObservation } from './observation-entry.mjs';
 // Exercise the sky and telescope experiments from the real observatory,
 // on the same paused, selected scene. No injected UI state or lab handles.
 import assert from 'node:assert/strict';
@@ -36,9 +37,7 @@ try {
     };
     if ((await snapshot()).playing) await page.locator('#play-toggle').click();
     const before = await snapshot();
-    await page.locator('#topbar-observatory').click();
-    const gallery = page.locator('#observatory-dialog');
-    await gallery.waitFor();
+    let gallery;
     const shot = async name => {
       await page.waitForTimeout(180);
       await page.screenshot({ path: join(out, id + '-' + name + '.jpg'), type: 'jpeg', quality: 91 });
@@ -60,8 +59,7 @@ try {
     }
     const state = page.locator('[data-lab-play-state]:visible');
     for (const lab of labs) {
-      await gallery.locator('[data-experiment="' + lab + '"]').click();
-      await gallery.waitFor({ state: 'hidden' });
+      gallery = await enterObservation(page, lab);
       await tap('.ob-tools');
       await state.waitFor();
       if (lab === 'jupiter') {
