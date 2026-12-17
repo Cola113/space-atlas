@@ -1,3 +1,5 @@
+import { observations } from '../solar-system/src/experiment-catalog.js';
+import { enterObservation } from './observation-entry.mjs';
 import { strict as assert } from "node:assert";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,7 +21,7 @@ const experimentAssets = catalogue ? (catalogue.dynamicImports ?? []).flatMap(ke
 const lazyOnEntry = new Set([catalogue?.file, ...(catalogue?.css ?? []), ...experimentAssets].filter(Boolean));
 const requestedPath = (url) => new URL(url).pathname.replace(/^\/__atlas\/[0-9a-f]{40}\//, "").replace(/^\//, "");
 const isThumb = (url) => requestedPath(url).startsWith("solar-system/observatory-thumbs/");
-if (requested.length === 10 && manifest) assert.equal(catalogue?.dynamicImports?.length, 10);
+if (requested.length === 10 && manifest) assert.equal(catalogue?.dynamicImports?.length, observations.length);
 const browser = await launchBrowser();
 try {
   await mkdir(output, { recursive: true });
@@ -96,11 +98,8 @@ try {
         return {date, selected, playing};
       });
       assert.equal(before.playing,false);
-      await trigger.click();
-      await dialog.waitFor();
       for (const experiment of requested) {
-        await dialog.locator('[data-experiment="'+experiment+'"]').click();
-        await dialog.waitFor({ state:"hidden", timeout:45000 });
+        const menu = await enterObservation(page, experiment);
         await page.waitForFunction(() => Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
           .some(el => el.id !== 'observatory-dialog' && el.getBoundingClientRect().width > 80), null, { timeout:45000 });
         const lens=page.locator('#atlas-observation[open][data-ready="true"]');
@@ -177,14 +176,14 @@ try {
         await lens.waitFor({timeout:25000});
         assert.equal(await lens.getAttribute("data-position"),"1420",experiment+" lost its shot");
         await page.keyboard.press("Escape");
-        await dialog.waitFor({ timeout:25000 });
+        await menu.waitFor({ timeout:25000 });
         const after = await page.evaluate(() => {
           const {date, selected, playing} = window.solarAtlas.snapshot();
           return {date, selected, playing};
         });
         assert.deepEqual(after,before,experiment+" mutated the shared state");
       }
-      await dialog.getByRole("button",{name:"关闭观测实验室"}).click();
+      await page.keyboard.press("Escape");
       assert.deepEqual(errors, []);
       console.log(id + " two direct interactions & saved solar view passed for " + requested.length);
     }

@@ -28,8 +28,8 @@ try {
     });
     if ((await orbital()).playing) await hit('#play-toggle');
     const before = await orbital();
-    await hit('#topbar-observatory');
-    const entry = '#observatory-dialog [data-experiment="earth-eclipse"]';
+    await hit('#topbar-moments');
+    const entry = '#moments-dialog [data-moment-shot="earth-eclipse"]';
     await hit(entry);
     await hit('.ob-tools');
     const dialog = page.locator('#eclipse-2027');
@@ -164,7 +164,7 @@ try {
       await hit('.ob-exit');
       await page.locator(entry).waitFor();
     }
-    await hit('.observatory-close');
+    await hit('#close-moments');
     assert.deepEqual(await orbital(), before);
     assert.deepEqual(errors, []);
     console.log(id, 'Eclipse: local phases, scrub, maps, More and exit passed.');

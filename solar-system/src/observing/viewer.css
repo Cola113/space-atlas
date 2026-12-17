@@ -109,3 +109,32 @@ dialog#atlas-observation {
   #atlas-observation .ob-top h2 {font-size:14px}
   #atlas-observation .ob-shots button {font-size:12px;padding-inline:2px}
 }
+
+#atlas-observation[data-spatial] .ob-screen { cursor: grab; }
+#atlas-observation[data-spatial] .ob-screen:active { cursor: grabbing; }
+#atlas-observation .ob-reset {
+  position:absolute; right:var(--edge); top:calc(max(3vh,env(safe-area-inset-top)) + 56px);
+  font-size:12px; height:36px; padding:0 12px; color:#e2edf7;
+}
+.ob-labels { position:absolute; inset:0; pointer-events:none; }
+.ob-labels span {
+  position:absolute; transform:translate(-50%,-50%); color:#f5f7fc; font-size:12px;
+  text-shadow:0 1px 4px #000,0 0 7px #000; letter-spacing:.05em;
+  white-space:nowrap; display:flex; gap:6px; align-items:center;
+}
+.ob-labels span::before {
+  content:""; border-radius:50%; background:var(--tag); width:5px; height:5px; box-shadow:0 0 8px var(--tag);
+}
+#atlas-observation[data-clean] :is(.ob-reset,.ob-labels) {visibility:hidden}
+@media(max-width:685px) {
+  #atlas-observation[data-spatial] .ob-top small { display:none }
+  #atlas-observation[data-spatial] .ob-top h2 { font-size:15px; }
+  #atlas-observation[data-spatial] .ob-tools {width:44px;padding:0;flex:none}
+  #atlas-observation[data-spatial] .ob-tools svg {display:block}
+  #atlas-observation[data-spatial] .ob-tools span {display:none}
+  #atlas-observation[data-spatial] .ob-deck output {font-size:11px}
+}
+@media(max-height:540px) {
+  #atlas-observation .ob-reset {top:54px;height:30px}
+  #atlas-observation[data-spatial] .ob-top small {display:none}
+}

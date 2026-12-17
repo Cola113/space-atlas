@@ -1,5 +1,5 @@
 // Metadata only. Viewer modules are imported on demand by observatory.js.
-export const experiments = [
+export const observations = [
   ["rings", "星星穿过土星环", "土星环", "./missions/saturn-rings.js", "openSaturnRings", "扫过环缝，哪儿最透光？"],
   ["echo", "给月球和火星发信号", "月球与火星", "./mars-echo/index.js", "openMarsEcho", "同时发出，两地回信差多久？"],
   ["samples", "找火星上的样本管", "毅力号样本管", "./mars-samples/index.js", "openMarsSamples", "空气管和岩芯管，里面差在哪？"],
@@ -19,3 +19,17 @@ export const experiments = [
   ["lagrange-jwst", "引力平衡处的太空望远镜", "拉格朗日点与 JWST", "./sky-lab/lagrange-jwst.js", "openLagrangeJwst", "JWST 为什么能一直背对太阳停在日地 L2？"],
   ["kepler-area", "靠近太阳为什么跑得更快", "开普勒第二定律", "./sky-lab/kepler-area.js", "openKeplerArea", "哈雷彗星为何在近日点飞驰，远日点却漫步数十年？"],
 ];
+
+// The shot ID is also the legacy share ID. Only unassigned shots belong to the lab.
+export const momentViews = new Map([
+  ['saturn-starlight', ['rings', '扫过环缝']],
+  ['mars-three-forks', ['samples', '找样本管']],
+  ['venus-crescent', ['venus', '看盈亏']],
+  ['jupiter-double-transit', ['jupiter', '三影同现']],
+  ['enceladus-south-plume', ['cassini', '卡西尼飞越']],
+  ['phobos-mars-sky', ['phobos', '双站日食']],
+  ['total-eclipse-2027', ['earth-eclipse', '追踪全食带']],
+  ['mercury-double-sunrise', ['mercury-resonance', '日出原理']],
+]);
+export const shotMoments = new Map(Array.from(momentViews, ([moment, [shot]]) => [shot, moment]));
+export const experiments = observations.filter(([id]) => !shotMoments.has(id));

@@ -1,3 +1,4 @@
+import { enterObservation } from './observation-entry.mjs';
 // Capture the updated long-lens, signal and comparison scenes. Do not run against the previous production
 // release: scripts/build-observatory-thumbnails.mjs documents the older cards.
 // Local preview, 1440x900@1. Review both contact sheets before adding --write.
@@ -90,10 +91,8 @@ try {
   await page.goto(url.href, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.solarAtlas?.snapshot().ready && document.getElementById('loading-screen').hidden,
     null, { timeout: 90000 });
-  await el('#topbar-observatory').click();
   for (const [id, shot] of Object.entries(shots)) {
-    await el('#observatory-dialog [data-experiment="' + id + '"]').click();
-    await el('#observatory-dialog').waitFor({ state: 'hidden' });
+    const gallery = await enterObservation(page, id);
     await page.click('.ob-tools');
     const frame = await shot();
     const data = await sharp(frame).resize(384, 216, { fit: 'cover', withoutEnlargement: true })
@@ -106,7 +105,7 @@ try {
     console.log(id, data.length);
     await page.keyboard.press('Escape');
     await page.click('.ob-exit');
-    await el('#observatory-dialog').waitFor();
+    await gallery.waitFor();
   }
   assert.deepEqual(errors, []);
 } finally { await browser.close(); }

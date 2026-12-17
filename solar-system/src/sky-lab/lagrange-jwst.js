@@ -8,6 +8,7 @@ import {
   jwstHaloStateAt,
   sampleJwstHalo,
   samplePotentialGrid,
+  DISPLAY_MU,
   simulateLagrangeRelease,
 } from './lagrange-jwst-model.js';
 import './lagrange-jwst.css';
@@ -16,17 +17,17 @@ export { observation } from '../observing/lagrange-jwst.js';
 
 export function openLagrangeJwst({ signal, onClose }) {
   const maxStep = 180; // 1 day per step across 180-day JWST halo orbit
-  const haloSamples = sampleJwstHalo(180);
+  const haloSamples = sampleJwstHalo(180).points;
   const potGrid = samplePotentialGrid(84, 84, 1.48);
 
   let selectedPoint = 'L2';
-  let releaseTrail = simulateLagrangeRelease('L2');
+  let releaseTrail = simulateLagrangeRelease('L2', { mu: DISPLAY_MU });
 
   const viewer = createViewer({ signal, onClose }, {
     id: 'lagrange-jwst',
     eyebrow: 'CR3BP ROCHE POTENTIAL // JWST AT L2',
     title: '拉格朗日点与 JWST 晕轨道实验台',
-    hint: '切换 L1–L5 观测平衡点扰动稳定性（L1/L2/L3 为鞍点不稳定，L4/L5 受科里奥利力稳定），右侧拖动观察 JWST 绕 L2 避开地影。',
+    hint: '左图放大了地球质量占比，切换平衡点可比较扰动轨迹。拖动时间，在右图查看韦布如何避开地影。',
     stage: `<div class="lj-stage">
       <div class="lj-panel"><span class="lj-badge">限制性三体有效洛希势能与 L1–L5 扰动试验</span><canvas class="lj-pot"></canvas></div>
       <div class="lj-panel"><span class="lj-badge">JWST 绕日地 L2 晕轨道（Y–Z 正面投影与地影）</span><canvas class="lj-halo"></canvas></div>
@@ -49,7 +50,7 @@ export function openLagrangeJwst({ signal, onClose }) {
     notes: `
       <h3>为什么 JWST 要绕着 L2 转大圈，而不停在 L2 正中央？</h3>
       <p>在日地圆型限制性三体问题中，<strong>L1、L2、L3</strong> 属于势能鞍点，受微小扰动即会漂离，因此 JWST 需定期微量点火维持轨道；而 <strong>L4、L5</strong>（与日地呈等边三角形）在科里奥利力作用下长期稳定。</p>
-      <p>JWST 运行在距地球约 <strong>150 万 km</strong>、半径 25–83 万 km 的三维晕轨道上，确保<strong>永远避开地球半影与月球阴影</strong>（太阳能板持续供电、望远镜温度恒定），同时五层遮阳罩能把太阳、地球和月球全部挡在热侧。</p>
+      <p>JWST 运行在距地球约 <strong>150 万 km</strong>、半径 25–83 万 km 的三维晕轨道上，本模型中避开了地球半影，有助于持续供电和保持热环境稳定（未模拟月影），同时五层遮阳罩能把太阳、地球和月球全部挡在热侧。</p>
     `,
     links: [
       ['https://webb.nasa.gov/content/about/orbit.html', 'NASA · 詹姆斯·韦布空间望远镜 L2 轨道'],
@@ -63,7 +64,7 @@ export function openLagrangeJwst({ signal, onClose }) {
     const btn = viewer.$(`[data-lj="${pid}"]`);
     btn.addEventListener('click', () => {
       selectedPoint = pid;
-      releaseTrail = simulateLagrangeRelease(pid);
+      releaseTrail = simulateLagrangeRelease(pid, { mu: DISPLAY_MU });
       for (const id2 of ['L1', 'L2', 'L4', 'L5']) {
         viewer.$(`[data-lj="${id2}"]`).setAttribute('aria-pressed', String(id2 === pid));
       }
@@ -192,8 +193,11 @@ export function openLagrangeJwst({ signal, onClose }) {
     c2.fillStyle = '#8ef5c8';
     c2.fillText(`地影本影尽头 ${(EARTH_UMBRA_LENGTH_KM / 10000).toFixed(1)} 万 km · 热侧 ${jwst.hotTempK} K / 冷侧 ${jwst.coldTempK} K`, 12, h2 - 12);
 
-    viewer.readout(`第 ${day.toFixed(0)} 天 · JWST 距地 ${(jwst.distEarthKm / 10000).toFixed(1)} 万 km · 单程光行时 ${jwst.lightTimeSec.toFixed(2)} 秒 · 无日食阴影`);
-  });
+    return [
+      `第 ${day.toFixed(0)} 天 · ${selectedPoint}`,
+      `韦布距地 ${(jwst.distEarthKm / 10000).toFixed(1)} 万 km · 单程光行时 ${jwst.lightTimeSec.toFixed(2)} 秒`,
+    ];
+  }, () => ({ selectedPoint }));
 
   return handle;
 }

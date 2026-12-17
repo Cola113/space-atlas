@@ -1,4 +1,4 @@
-import { experiments } from './experiment-catalog.js';
+import { experiments, momentViews, observations } from './experiment-catalog.js';
 
 export const PALETTE_GROUPS = Object.freeze([
   { id: 'all', label: '全部' },
@@ -115,6 +115,8 @@ export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = []
   }
 
   for (const moment of moments) {
+    const shot = momentViews.get(moment.id)?.[0];
+    const aliases = shot ? [shot, observations.find(([id]) => id === shot)?.[1], ...(searchDescriptions.get(shot) || [])].join(' ') : '';
     items.push({
       id: `moment:${moment.id}`,
       group: 'moment',
@@ -122,7 +124,7 @@ export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = []
       momentId: moment.id,
       title: moment.title,
       subtitle: `${moment.meta || ''} · ${moment.brief || ''}`,
-      keywords: `${moment.id} ${moment.title} ${moment.meta || ''} ${moment.brief || ''} ${moment.bodyId || ''} 奇观 时刻`,
+      keywords: `${aliases} ${moment.id} ${moment.title} ${moment.meta || ''} ${moment.brief || ''} ${moment.bodyId || ''} 奇观 时刻`,
     });
   }
 

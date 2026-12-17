@@ -75,7 +75,7 @@ try {
   assert.equal(swResp.status, 200, 'Service worker /sw.js must return 200');
   summary.push({ check: 'pwa-sw', status: 'pass', bytes: (await swResp.text()).length });
 
-  // 1. Solar System Desktop — Constellations, Spacecraft, Shortcuts, 18 Labs, New Landings
+  // 1. Solar System Desktop — Constellations, Spacecraft, Shortcuts, 10 Labs, New Landings
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
@@ -116,11 +116,11 @@ try {
     await page.waitForSelector('#atlas-shortcuts-dialog[open]', { timeout: 8000 });
     await page.keyboard.press('Escape');
 
-    // Open Observatory Labs -> verify 18 labs & open lagrange-jwst
+    // Open Observatory Labs -> verify 10 labs & open lagrange-jwst
     await page.locator('#topbar-observatory').click();
     await page.waitForSelector('.observatory-card', { timeout: 15000 });
     const labCount = await page.locator('.observatory-card').count();
-    assert.equal(labCount, 18, `expected 18 observatory labs, got ${labCount}`);
+    assert.equal(labCount, 10, `expected 10 observatory labs, got ${labCount}`);
     await page.locator('.observatory-card[data-experiment="lagrange-jwst"]').first().click();
     await page.waitForTimeout(900);
     await snap(page, '03-lab-lagrange-jwst');

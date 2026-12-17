@@ -76,8 +76,6 @@ export function openKeplerArea({ signal, onClose }) {
     const { ctx, w, h } = surface(orbitCanvas);
     ctx.clearRect(0, 0, w, h);
     const pad = 28;
-    const maxX = preset.aAu * (1 + preset.e);
-    const minX = -preset.aAu * (1 - preset.e); //Wait: perihelion is +q, aphelion is -Q in model — let's compute actual bounds from ellipse!
     let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
     for (const pt of ellipse) {
       if (pt.xAu < xMin) xMin = pt.xAu;
@@ -133,15 +131,15 @@ export function openKeplerArea({ signal, onClose }) {
 
     ctx.fillStyle = '#d5e4f8';
     ctx.font = '11px ui-monospace, Consolas, monospace';
-    ctx.fillText(`当前扇形 ${curSector.numericalAreaAu2.toFixed(4)} AU²  vs  对侧 ${oppSector.numericalAreaAu2.toFixed(4)} AU²`, 12, h - 12);
+    ctx.fillText(`当前扇形 ${curSector.numericalAreaAu2.toFixed(4)} AU²  vs  对侧 ${oppSector.numericalAreaAu2.toFixed(4)} AU²`, 12, h - 12, w - 24);
 
     // 2. Right panel: Speed v(phase) curve + comparison readout
     const { ctx: c2, w: w2, h: h2 } = surface(chartCanvas);
     c2.clearRect(0, 0, w2, h2);
-    const padL = 44, padR = 16, padT = 36, padB = 46;
+    const padL = 44, padR = 16, padT = 52, padB = 46;
     const pw = Math.max(40, w2 - padL - padR);
     const ph = Math.max(50, h2 - padT - padB);
-    const vMax = sum.perihelionSpeedKmS * 1.1;
+    const vMax = sum.vPeriKmS * 1.1;
     const xOf = (p) => padL + p * pw;
     const yOf = (v) => padT + ph - (v / vMax) * ph;
 
@@ -166,14 +164,17 @@ export function openKeplerArea({ signal, onClose }) {
 
     c2.fillStyle = '#9ec6ef';
     c2.font = '10.5px ui-monospace, Consolas, monospace';
-    c2.fillText(`v_近日 ${sum.perihelionSpeedKmS.toFixed(2)} km/s · v_远日 ${sum.aphelionSpeedKmS.toFixed(2)} km/s`, padL, padT - 10);
+    c2.fillText(`近日点 ${sum.vPeriKmS.toFixed(2)} km/s · 远日点 ${sum.vAphKmS.toFixed(2)} km/s`, 12, padT - 10, w2 - 24);
     c2.fillStyle = '#ffe199';
-    c2.fillText(`当前：r = ${curState.rAu.toFixed(3)} AU · v = ${curState.speedKmS.toFixed(2)} km/s · 弧长 ${curSector.arcLengthAu.toFixed(3)} AU`, padL, h2 - 26);
+    c2.fillText(`当前：r = ${curState.rAu.toFixed(3)} AU · v = ${curState.speedKmS.toFixed(2)} km/s · 弧长 ${curSector.arcLengthAu.toFixed(3)} AU`, 12, h2 - 26, w2 - 24);
     c2.fillStyle = '#8ef5c8';
-    c2.fillText(`面积相对误差 ${(curSector.relativeAreaError * 100).toFixed(4)}% · 对侧弧长 ${oppSector.arcLengthAu.toFixed(3)} AU`, padL, h2 - 10);
+    c2.fillText(`面积相对误差 ${(curSector.relativeAreaError * 100).toFixed(4)}% · 对侧弧长 ${oppSector.arcLengthAu.toFixed(3)} AU`, 12, h2 - 10, w2 - 24);
 
-    viewer.readout(`${preset.name}（e = ${preset.e.toFixed(4)}）· 日距 ${curState.rAu.toFixed(3)} AU · 瞬时速率 ${curState.speedKmS.toFixed(2)} km/s · 等时长面积 ${curSector.exactAreaAu2.toFixed(4)} AU²`);
-  });
+    return [
+      `${preset.name} · 日距 ${curState.rAu.toFixed(3)} AU`,
+      `速率 ${curState.speedKmS.toFixed(2)} km/s · 等时扫过面积 ${curSector.exactAreaAu2.toFixed(4)} AU²`,
+    ];
+  }, () => ({ preset: KEPLER_PRESETS[presetIdx].id }));
 
   return handle;
 }

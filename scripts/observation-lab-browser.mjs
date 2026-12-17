@@ -1,3 +1,4 @@
+import { enterObservation } from './observation-entry.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -31,6 +32,7 @@ export async function verifyLab(id, entry, run) {
       await page.goto(base + '/solar-system/', { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.solarAtlas?.snapshot().ready && document.querySelector('#loading-screen')?.hidden, null, { timeout: 90000 });
       const press = selector => touch ? page.locator(selector).tap() : page.locator(selector).click();
+      let gallery;
       if (isolated) {
         await page.evaluate(async ({ id, entry }) => {
           const module = await import('/solar-system/src/experiences/' + id + '.js');
@@ -39,8 +41,7 @@ export async function verifyLab(id, entry, run) {
           controller.signal.addEventListener('abort', () => view.dispose(), { once: true });
         }, { id, entry });
       } else {
-        await press('#topbar-observatory');
-        await press('[data-experiment="' + id + '"]');
+        gallery = await enterObservation(page, id);
         await press('.ob-tools');
       }
       const shot = suffix => page.screenshot({ path: resolve(out, name + '-' + suffix + '.png'), scale: 'css', animations: 'disabled' });
@@ -83,9 +84,9 @@ export async function verifyLab(id, entry, run) {
         await run({ page, press, shot, checkControls, dragZoom, name, width, height });
         if (!isolated) {
           await press('.ob-exit');
-          await page.waitForSelector('#observatory-dialog[open]');
+          await gallery.waitFor();
           await page.keyboard.press('Escape');
-          await page.waitForSelector('#observatory-dialog[open]', { state: 'detached' });
+          await gallery.waitFor({ state: 'hidden' });
         }
         assert.deepEqual(failures, []);
       } catch (error) {

@@ -30,9 +30,9 @@ function createDialog() {
   root.setAttribute('aria-label', '三卫凌木 · 哈勃观测时刻模拟');
   root.innerHTML = `
     <header>
-      <button data-jl="exit" aria-label="返回实验室">
+      <button data-jl="exit" aria-label="返回特写">
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg>
-        <span>返回实验室</span>
+        <span>返回特写</span>
       </button>
       <h1>谁的影子？<small>木星 · 三卫凌木模拟</small></h1>
       <div class="jl-tools">

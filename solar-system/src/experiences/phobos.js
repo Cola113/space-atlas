@@ -75,8 +75,8 @@ function eclipseObservation() {
       const offset = Math.round((contacts[1][0] - contacts[0][0]) / 1000);
       $('.surface-mode').hidden = true;
       $('.surface-location h1').firstChild.textContent = '火卫一日食';
-      $('.surface-exit span').textContent = '返回实验室';
-      $('.surface-exit').setAttribute('aria-label', '返回实验室');
+      $('.surface-exit span').textContent = '返回特写';
+      $('.surface-exit').setAttribute('aria-label', '返回特写');
       $('.surface-location p').textContent = '地表重绘 · 扁球遮挡模拟，非精密预报';
       $('.surface-location').insertAdjacentHTML('beforeend', '<div class="pe-phase"></div>');
       $('.surface-header').insertAdjacentHTML('beforeend', `

@@ -2358,3 +2358,32 @@ dialog::backdrop {
     content:"上下滚动查看更多"; font-size:11px; color:var(--nasa-text-muted); margin-left:12px; font-weight:400;
   }
 }
+
+.moment-pair {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--nasa-border);
+  border-radius: var(--nasa-radius);
+  background: var(--nasa-surface-card);
+  min-width: 0;
+}
+.moment-pair .moment-card { flex: 1; min-width: 0; border: 0; background: transparent; }
+.moment-pair .moment-card strong { white-space: normal; }
+.moment-pair .moment-detail {
+  align-self: center;
+  flex: none;
+  border: none;
+  border-left: 1px solid var(--nasa-border);
+  padding: 0 10px;
+  min-height: 44px;
+  color: var(--nasa-text);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.moment-pair .moment-detail:hover, .moment-pair .moment-detail:focus-visible { background: #ffffff17; }
+@media (max-width: 480px) {
+  .moment-pair .moment-card { gap: 6px; padding: 9px 6px; }
+  .moment-pair .moment-detail { max-width: 74px; padding: 0 6px; }
+}

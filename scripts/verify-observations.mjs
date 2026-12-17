@@ -2,6 +2,7 @@ import {strict as assert} from 'node:assert';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import sharp from 'sharp';
+import {verifyInstrumentReturn} from './observation-entry.mjs';
 import {launchBrowser} from './browser-launch.mjs';
 
 const url=new URL('/solar-system/',process.env.ATLAS_URL||'http://127.0.0.1:52931');
@@ -82,9 +83,17 @@ try {
       await page.keyboard.press('Escape');
       await main.locator('.ob-top').waitFor();
       if(name==='desktop') {
+        const spatial=await main.getAttribute('data-spatial');
+        const before=spatial?await main.locator('.ob-screen').screenshot():null;
         await page.mouse.move(width*.5,height*.48);
         await page.mouse.down();await page.mouse.move(width*.27,height*.48,{steps:3});await page.mouse.up();
-        await page.waitForFunction(()=>Number(document.querySelector('#atlas-observation').dataset.position)<550);
+        if(spatial) {
+          const after=await main.locator('.ob-screen').screenshot();
+          assert.ok(!before.equals(after),id+' camera did not rotate');
+          assert.equal(await main.getAttribute('data-position'),'1020');
+          await hit('.ob-reset');
+          await verifyInstrumentReturn(page,id);
+        } else await page.waitForFunction(()=>Number(document.querySelector('#atlas-observation').dataset.position)<550);
       }
       await hit('.ob-exit');
       await gallery.waitFor();
