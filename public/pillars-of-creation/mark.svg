@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>创生之柱 · M16</title>
+  <defs>
+    <linearGradient id="dust" x1="32" y1="15" x2="54" y2="91" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff4cc"/>
+      <stop offset=".5" stop-color="#ffbd7c"/>
+      <stop offset="1" stop-color="#bd5949"/>
+    </linearGradient>
+    <clipPath id="field"><circle cx="48" cy="48" r="44"/></clipPath>
+  </defs>
+  <circle cx="48" cy="48" r="44" fill="#0b1a30" stroke="#a6d8eb" stroke-width="3"/>
+  <g clip-path="url(#field)">
+    <path fill="url(#dust)" d="M-3 85 8 60Q17 58 19 45L23 40Q22 32 29 29L34 18Q37 16 39 20L41 29 38 38 41 43Q33 52 34 63L29 74Q37 69 41 58L48 52Q48 45 55 41L59 34Q65 32 65 40L62 51Q64 55 58 59L54 72Q62 69 66 61L74 57 79 50Q85 50 83 59L79 68 86 72 66 98H15Z"/>
+    <path fill="#512f42" d="M4 84 16 70 23 65 27 51 33 45 27 62Q29 68 20 81L13 89ZM31 93 43 71 48 69 55 55 51 73 40 93ZM55 95 62 77 72 68 74 65 70 78 78 82Z"/>
+    <path fill="#fff5df" d="M61 10Q62 19 72 21 62 22 61 31 60 22 50 21 60 19 61 10Z"/>
+    <path fill="#bef0ff" d="M15 26Q16 32 21 33 16 34 15 40 14 34 9 33 14 32 15 26Z"/>
+    <circle cx="78" cy="36" r="2.6" fill="#fff7de"/>
+  </g>
+</svg>

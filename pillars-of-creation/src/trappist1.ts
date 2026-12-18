@@ -1,3 +1,5 @@
+import { TrappistArt } from './trappist-art';
+
 // TRAPPIST-1 seven-planet resonant system grounded in Agol et al. (2021) PSJ 2, 1
 // (Refining the Transit-timing and Photometric Analysis of TRAPPIST-1: Masses, Radii, Densities, Dynamics, and Ephemerides).
 
@@ -86,7 +88,7 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     color: '#b78a7c',
     accent: '#e2beb2',
     phaseRad: 2.95,
-    summary: '质量仅 0.39 地球质量的轻质岩质行星，位于乐观宜居带内缘，从 TRAPPIST-1e 眺望最近时视直径超过地球满月。',
+    summary: '七颗行星中较小的一颗，接收到的恒星辐照与地球接近。仅凭辐照量还不能确定地表温度。',
   },
   {
     id: 'e',
@@ -102,7 +104,7 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     color: '#5fa3c7',
     accent: '#9bd8f5',
     phaseRad: 4.25,
-    summary: '保守宜居带核心候选者！半径 0.92 R⊕、辐照约地球 65%，若具适度温室大气，潮汐锁定晨昏带或存在持久液态海洋。',
+    summary: '半径约为地球的 92%，接收的辐照约为地球的 65%。能否留住大气、地表能否存在液态水仍待确认。',
   },
   {
     id: 'f',
@@ -134,7 +136,7 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     color: '#8e9eb8',
     accent: '#c5d4ec',
     phaseRad: 0.95,
-    summary: '系统内体积最大的岩质行星（1.13 R⊕），位于保守宜居带外缘，与 e、f 构成精妙的 3:2 / 4:3 潮汐拉普拉斯共振链。',
+    summary: '系统中半径最大的行星。它绕主星转三圈的时间，大致相当于内侧的 f 转四圈。',
   },
   {
     id: 'h',
@@ -150,11 +152,11 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     color: '#9ea8be',
     accent: '#d5deef',
     phaseRad: 2.25,
-    summary: '最外侧冰岩世界（半径 0.76 R⊕），公转周期 18.77 天，仍远在水星轨道（0.387 AU）内侧，表面可能覆盖厚水冰壳。',
+    summary: '最外侧行星公转一周约 18.77 天，轨道半径也只有水星的约六分之一。冰层是对其外观的一种设想。',
   },
 ]);
 
-export type TrappistViewMode = 'orbit' | 'size' | 'sky';
+export type TrappistViewMode = 'orbit' | 'size' | 'portrait' | 'sky';
 
 /** Exact angular diameter (degrees) of a sphere of radiusKm viewed from distanceAu. */
 export function trappistAngularDiameterDeg(radiusKm: number, distanceAu: number): number {
@@ -177,6 +179,37 @@ export function trappistMaxNeighborAngularDeg(observerId: TrappistPlanet['id'], 
   return trappistAngularDiameterDeg(tgt.radiusEarth * EARTH_RADIUS_KM, minDistAu);
 }
 
+const TAU = 2*Math.PI;
+const clamp = (v:number,lo:number,hi:number) => Math.max(lo, Math.min(hi,v));
+const phase = (p:TrappistPlanet, days:number) => p.phaseRad + TAU*(days%p.periodDays)/p.periodDays;
+
+// Circular, coplanar illustration. The observer is four degrees inside the
+// dayside from the north pole of synchronous e. Use the same orbital phases
+// as the orbit view, subtract the observer's radius and project onto the
+// tangent plane at the host. There is no per-planet screen-space offset.
+export function twilightGeometry(days:number) {
+  const e = TRAPPIST1_PLANETS[3];
+  const latitude = 86*Math.PI/180;
+  const r = e.radiusEarth * EARTH_RADIUS_KM/AU_KM;
+  const toStar = e.semiMajorAu - r*Math.cos(latitude);
+  const z = -r*Math.sin(latitude);
+  const distance = Math.hypot(toStar,z);
+  const starRadius = Math.tan(Math.asin(TRAPPIST1_STAR.radiusKm/AU_KM/distance));
+  const altitude = Math.PI/2-latitude+Math.atan2(z,toStar);
+  const neighbors = TRAPPIST1_PLANETS.filter(p=>p!==e).map(p=>{
+    const angle = phase(p,days)-phase(e,days);
+    const f = toStar-p.semiMajorAu*Math.cos(angle);
+    const side = -p.semiMajorAu*Math.sin(angle);
+    const depth = (f*toStar + z*z)/distance;
+    const up = (toStar*z-z*f)/distance;
+    const dist = Math.hypot(f,side,z);
+    const radius = p.radiusEarth*EARTH_RADIUS_KM/AU_KM;
+    return { p, x:side/depth, y:up/depth, depth, radius:radius/depth,
+      degrees:trappistAngularDiameterDeg(p.radiusEarth*EARTH_RADIUS_KM,dist) };
+  }).filter(n=>n.depth>0).sort((a,b)=>b.depth-a.depth);
+  return { distance, starRadius, altitude, neighbors };
+}
+
 export class TrappistRenderer {
   private ctx: CanvasRenderingContext2D;
   private width = 1;
@@ -186,422 +219,307 @@ export class TrappistRenderer {
   private mode: TrappistViewMode = 'orbit';
   private selectedId: TrappistPlanet['id'] = 'e';
   private hitTargets: Array<{ id: TrappistPlanet['id']; x: number; y: number; r: number }> = [];
+  private art?: TrappistArt;
+  private backdrop?: HTMLCanvasElement;
+  private coastline?: HTMLCanvasElement;
+  private cardBody = '';
+  private azimuth = 0;
+  private tilt = .57;
+  private zoom = 1;
+  private longitude = 0;
+  private latitude = 0;
+  speed = .18;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    this.ctx = canvas.getContext('2d', { alpha: false })!;
+  constructor(private readonly canvas:HTMLCanvasElement, private wake:()=>void) {
+    this.ctx = canvas.getContext('2d', {alpha:false})!;
   }
-
   get viewMode() { return this.mode; }
-  get selectedPlanet() { return TRAPPIST1_PLANETS.find((p) => p.id === this.selectedId) ?? TRAPPIST1_PLANETS[3]; }
+  get selectedPlanet() { return TRAPPIST1_PLANETS.find(p=>p.id===this.selectedId)!; }
   get isPlaying() { return this.playing; }
-  setElapsedDays(days: number) { this.simDays = days; }
+  get dynamic() { return this.playing && (this.mode==='orbit' || this.mode==='sky'); }
+  setElapsedDays(days:number){ this.simDays = days; }
   get elapsedDays() { return this.simDays; }
+  setViewMode(next:TrappistViewMode){ this.mode=next; }
+  setSelected(id:TrappistPlanet['id']) { this.selectedId=id; }
+  setPlaying(next:boolean) { this.playing=next; }
+  dispose(){this.art?.dispose();}
 
-  setViewMode(next: TrappistViewMode) { this.mode = next; }
-  setSelected(id: TrappistPlanet['id']) { this.selectedId = id; }
-  setPlaying(next: boolean) { this.playing = next; }
+  pose(){return [this.azimuth,this.tilt,this.zoom,this.longitude,this.latitude];}
+  restore(values:number[]){
+    if(values.length!==5 || !values.every(Number.isFinite)) return;
+    this.azimuth=values[0]%TAU;
+    this.tilt=clamp(values[1],.15,1);
+    this.zoom=clamp(values[2],.65,3.5);
+    this.longitude=values[3]%TAU;
+    this.latitude=clamp(values[4],-1.5,1.5);
+  }
+  drag(dx:number,dy:number){
+    if(this.mode==='orbit'){
+      this.azimuth=(this.azimuth+dx*.009)%TAU;
+      this.tilt=clamp(this.tilt+dy*.004,.15,1);
+    }else if(this.mode==='portrait'){
+      this.longitude=(this.longitude+dx*.009)%TAU;
+      this.latitude=clamp(this.latitude+dy*.007,-1.5,1.5);
+    }
+  }
+  zoomBy(k:number){this.zoom=clamp(this.zoom*k,.65,3.5);}
+  reset(){this.restore([0,.57,1,0,0]);}
 
-  resize(width: number, height: number) {
-    this.width = Math.max(1, width);
-    this.height = Math.max(1, height);
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    this.canvas.width = Math.round(this.width * dpr);
-    this.canvas.height = Math.round(this.height * dpr);
-    this.ctx.setTransform(this.canvas.width / this.width, 0, 0, this.canvas.height / this.height, 0, 0);
+  resize(width:number,height:number){
+    const dpr=Math.min(devicePixelRatio||1,2);
+    width=Math.max(1,width); height=Math.max(1,height);
+    if(this.width===width && this.height===height && this.canvas.width===Math.round(width*dpr))return;
+    this.width=width;this.height=height;
+    this.canvas.width=Math.round(width*dpr);this.canvas.height=Math.round(height*dpr);
+    this.ctx.setTransform(this.canvas.width/width,0,0,this.canvas.height/height,0,0);
+    this.backdrop=this.coastline=undefined;
+  }
+  step(dtSec:number){
+    if(this.dynamic)this.simDays+=clamp(dtSec,0,.1)*this.speed;
+  }
+  hitTest(x:number,y:number) {
+    return this.hitTargets.map(h=>({...h,d:Math.hypot(x-h.x,y-h.y)}))
+      .filter(h=>h.d<=Math.max(20,h.r+6)).sort((a,b)=>a.d-b.d)[0]?.id ?? null;
   }
 
-  step(dtSec: number) {
-    if (this.playing) {
-      // 1 real second = 0.65 TRAPPIST-1 days (smooth visual motion of the 1.5–18.8 day resonance)
-      this.simDays += Math.min(0.1, Math.max(0, dtSec)) * 0.65;
+  render(){
+    this.art ??= new TrappistArt(this.wake);
+    this.hitTargets=[];
+    if(this.mode==='sky') this.drawSky();
+    else {
+      if(!this.backdrop) this.backdrop=this.makeSpace();
+      this.ctx.drawImage(this.backdrop,0,0,this.width,this.height);
+      if(this.mode==='orbit') this.drawOrbits();
+      if(this.mode==='size') this.drawSizeComparison();
+      if(this.mode==='portrait') this.drawPortrait();
+    }
+    const hero=document.querySelector<HTMLCanvasElement>('#tp-hero');
+    if(hero && this.cardBody!==this.selectedId){
+      const g=hero.getContext('2d')!;
+      g.clearRect(0,0,hero.width,hero.height);
+      const p=this.selectedPlanet;
+      const fill=g.createRadialGradient(334,176,100,334,176,275);
+      fill.addColorStop(0,p.accent+'48');fill.addColorStop(1,p.color+'00');
+      g.fillStyle=fill;g.fillRect(0,0,hero.width,hero.height);
+      this.disk(TRAPPIST1_PLANETS.indexOf(p),334,173,145,g);
+      this.cardBody=p.id;
     }
   }
 
-  hitTest(x: number, y: number): TrappistPlanet['id'] | null {
-    let best: { id: TrappistPlanet['id']; dist: number } | null = null;
-    for (const h of this.hitTargets) {
-      const d = Math.hypot(x - h.x, y - h.y);
-      if (d <= Math.max(24, h.r + 10) && (!best || d < best.dist)) {
-        best = { id: h.id, dist: d };
-      }
+  private makeSpace(){
+    const c=document.createElement('canvas');
+    c.width=this.canvas.width;c.height=this.canvas.height;
+    const g=c.getContext('2d')!;
+    const w=c.width,h=c.height;
+    let seed=83162;
+    const roll=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const dustLayer=document.createElement('canvas');
+    dustLayer.width=Math.max(1,Math.round(w/5));dustLayer.height=Math.max(1,Math.round(h/5));
+    const clouds=dustLayer.getContext('2d')!;
+    clouds.scale(dustLayer.width/w,dustLayer.height/h);
+    clouds.fillStyle='#04060b';clouds.fillRect(0,0,w,h);
+    for(let i=0;i<160;i++){
+      const x=roll()*w,y=h*(.22+.54*x/w+.5*(roll()-.5)),r=roll()*h*.42;
+      const dust=clouds.createRadialGradient(x,y,0,x,y,r);
+      dust.addColorStop(0,i%3?'#41588909':'#a9595308');dust.addColorStop(1,'#111e3500');
+      clouds.fillStyle=dust;clouds.fillRect(x-r,y-r,2*r,2*r);
     }
-    return best ? best.id : null;
+    g.filter='blur(6px)';
+    g.drawImage(dustLayer,-16,-16,w+32,h+32);
+    g.filter='none';
+    for(let i=0;i<w*h/410;i++){
+      const x=roll()*w,y=roll()*h,r=.4+1.35*Math.pow(roll(),9);
+      g.fillStyle=roll()>.3?'#c4d8ff':'#ffdcab';
+      g.globalAlpha=.11+.67*roll();
+      g.fillRect(x,y,r,r);
+      if(i%80===0){g.globalAlpha=.14;g.fillRect(x-3,y,7,1);g.fillRect(x,y-3,1,7);}
+    }
+    return c;
   }
 
-  render() {
-    this.hitTargets = [];
-    if (this.mode === 'orbit') this.drawOrbits();
-    else if (this.mode === 'size') this.drawSizeComparison();
-    else this.drawSurfaceSkyE();
+  private disk(id:number,x:number,y:number,r:number,g=this.ctx,angle=0){
+    g.save();
+    g.translate(x,y);g.rotate(angle);
+    const disk=this.art!.disk(id);
+    if(disk){
+      g.imageSmoothingQuality='high';
+      g.drawImage(disk,-r,-r,2*r,2*r);
+    }
+    else{
+      const lit=g.createRadialGradient(-r*.45,-r*.26,0,0,0,r);
+      lit.addColorStop(0,id===9?'#fff5cd':TRAPPIST1_PLANETS[id]?.accent??'#d5e5ee');
+      lit.addColorStop(.57,id===9?'#ff8e3f':TRAPPIST1_PLANETS[id]?.color??'#657aa5');
+      lit.addColorStop(1,id===9?'#ae291a':'#131521');
+      g.fillStyle=lit;g.beginPath();g.arc(0,0,r,0,TAU);g.fill();
+    }
+    g.restore();
+  }
+  private text(str:string,x:number,y:number,color='#c5d2e4',size=11,align:CanvasTextAlign='center'){
+    const g=this.ctx;
+    g.save();g.textAlign=align;g.textBaseline='middle';
+    g.fillStyle=color;g.font='500 '+size+'px Consolas, "Microsoft YaHei", monospace';
+    g.shadowBlur=5;g.shadowColor='black';g.fillText(str,x,y);
+    g.restore();
+  }
+  private glow(x:number,y:number,r:number,c:string){
+    const g=this.ctx;
+    const halo=g.createRadialGradient(x,y,0,x,y,r);
+    halo.addColorStop(0,c+'ee');halo.addColorStop(.18,c+'67');halo.addColorStop(.46,c+'1d');halo.addColorStop(1,c+'00');
+    g.fillStyle=halo;g.fillRect(x-r,y-r,r*2,r*2);
+  }
+  private ring(x:number,y:number,r:number,c:string){
+    const g=this.ctx;
+    g.save();g.strokeStyle=c;g.lineWidth=1.4;
+    for(let i=0;i<4;i++){
+      g.beginPath();g.arc(x,y,r,i*TAU/4+.17,(i+1)*TAU/4-.17);g.stroke();
+    }
+    g.restore();
   }
 
-  private drawOrbits() {
-    const { ctx, width: w, height: h } = this;
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-    bg.addColorStop(0, '#140c10');
-    bg.addColorStop(0.45, '#090b12');
-    bg.addColorStop(1, '#04060a');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // Deterministic faint background starfield
-    ctx.fillStyle = 'rgba(210, 226, 250, 0.35)';
-    for (let i = 0; i < 95; i++) {
-      const sx = ((Math.sin(i * 127.1 + 1.3) * 43758.5453) % 1 + 1) % 1;
-      const sy = ((Math.sin(i * 311.7 + 7.9) * 29481.2317) % 1 + 1) % 1;
-      const r = (i % 7 === 0) ? 1.4 : 0.85;
-      ctx.beginPath();
-      ctx.arc(sx * w, sy * h, r, 0, Math.PI * 2);
-      ctx.fill();
+  private drawOrbits(){
+    const {ctx:g,width:w,height:h}=this;
+    const cx=w*.5,cy=h*.514;
+    const small=w<550||h<400;
+    const radius=Math.min(w*.44,Math.max(1,h-(h>160?62:8))*.465/this.tilt)*this.zoom;
+    const scale=radius/TRAPPIST1_PLANETS[6].semiMajorAu;
+    const ellipse=(a:number)=>g.ellipse(cx,cy,a*scale,a*scale*this.tilt,0,0,TAU);
+    const {hzInnerAu,hzOuterAu,hzConservativeInnerAu,hzConservativeOuterAu}=TRAPPIST1_STAR;
+    for(const [a,b] of [[hzInnerAu,hzOuterAu],[hzConservativeInnerAu,hzConservativeOuterAu]]){
+      g.fillStyle='#45cfac12';g.beginPath();ellipse(b);ellipse(a);g.fill('evenodd');
     }
-
-    const compact = w < 640 || h < 540;
-    const cx = w * (w > 980 ? 0.44 : 0.5);
-    const cy = h * (compact ? 0.48 : 0.51);
-    const maxR = Math.min(w * (w > 980 ? 0.34 : 0.41), h * (compact ? 0.33 : 0.36));
-    const scale = maxR / TRAPPIST1_PLANETS[6].semiMajorAu; // px per AU
-
-    // Optimistic & Conservative Habitable Zone annulus
-    const rHzIn = TRAPPIST1_STAR.hzInnerAu * scale;
-    const rHzOut = TRAPPIST1_STAR.hzOuterAu * scale;
-    const rConsIn = TRAPPIST1_STAR.hzConservativeInnerAu * scale;
-    const rConsOut = TRAPPIST1_STAR.hzConservativeOuterAu * scale;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, rHzOut, 0, Math.PI * 2);
-    ctx.arc(cx, cy, rHzIn, 0, Math.PI * 2, true);
-    ctx.fillStyle = 'rgba(72, 188, 126, 0.08)';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, rConsOut, 0, Math.PI * 2);
-    ctx.arc(cx, cy, rConsIn, 0, Math.PI * 2, true);
-    ctx.fillStyle = 'rgba(72, 206, 138, 0.13)';
-    ctx.fill();
-
-    // HZ label
-    ctx.font = '500 11px ui-monospace, Consolas, monospace';
-    ctx.fillStyle = 'rgba(134, 234, 180, 0.88)';
-    ctx.textAlign = 'center';
-    ctx.fillText('保守宜居带（e · f · g）', cx, cy - (rConsIn + rConsOut) * 0.5 + 4);
-    ctx.restore();
-
-    // Orbits & resonant planets
-    for (const p of TRAPPIST1_PLANETS) {
-      const r = p.semiMajorAu * scale;
-      const isSel = p.id === this.selectedId;
-      ctx.strokeStyle = isSel ? 'rgba(252, 61, 33, 0.72)' : 'rgba(164, 192, 224, 0.24)';
-      ctx.lineWidth = isSel ? 1.6 : 1;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-
-      const angle = p.phaseRad + (this.simDays / p.periodDays) * Math.PI * 2;
-      const px = cx + Math.cos(angle) * r;
-      const py = cy + Math.sin(angle) * r;
-      const pr = Math.max(5.5, p.radiusEarth * (compact ? 6.2 : 8.2));
-      this.hitTargets.push({ id: p.id, x: px, y: py, r: pr });
-
-      // Planet glow + disk
-      if (isSel) {
-        ctx.strokeStyle = '#fc3d21';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(px, py, pr + 6, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      const grad = ctx.createRadialGradient(px - pr * 0.3, py - pr * 0.3, 1, px, py, pr);
-      grad.addColorStop(0, p.accent);
-      grad.addColorStop(1, p.color);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.font = '600 11px ui-monospace, Consolas, monospace';
-      ctx.fillStyle = isSel ? '#ffffff' : 'rgba(225, 236, 248, 0.86)';
-      ctx.textAlign = 'left';
-      ctx.fillText(p.id, px + pr + 5, py + 4);
-    }
-
-    // Ultra-cool M8V red dwarf host star at center
-    const starGlow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
-    starGlow.addColorStop(0, '#ffd4a3');
-    starGlow.addColorStop(0.28, '#ff6d3d');
-    starGlow.addColorStop(0.65, 'rgba(224, 52, 28, 0.24)');
-    starGlow.addColorStop(1, 'rgba(224, 52, 28, 0)');
-    ctx.fillStyle = starGlow;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#ff9a62';
-    ctx.beginPath();
-    ctx.arc(cx, cy, compact ? 8 : 10, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Scale footnote showing entire system vs Mercury's orbit
-    ctx.font = '500 11px ui-monospace, Consolas, monospace';
-    ctx.fillStyle = 'rgba(182, 200, 224, 0.8)';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      compact ? '轨道示意 · 总览半径 0.062 AU' : `总览半径 0.062 AU（水星轨道 0.387 AU 为整套七行星系统的 6.25 倍） · 共振链 8:5 · 5:3 · 3:2 · 3:2 · 4:3 · 3:2`,
-      cx,
-      Math.min(h - 10, cy + maxR + 26),
-    );
-  }
-
-  private drawSizeComparison() {
-    const { ctx, width: w, height: h } = this;
-    ctx.fillStyle = '#060910';
-    ctx.fillRect(0, 0, w, h);
-
-    const items: Array<{ id?: TrappistPlanet['id']; label: string; sub: string; radiusEarth: number; color: string; accent: string }> = [
-      ...TRAPPIST1_PLANETS.map((p) => ({
-        id: p.id,
-        label: `1${p.id}`,
-        sub: `${p.radiusEarth.toFixed(2)} R⊕`,
-        radiusEarth: p.radiusEarth,
-        color: p.color,
-        accent: p.accent,
-      })),
-      { label: '地球', sub: '1.00 R⊕', radiusEarth: 1.0, color: '#2b6cb0', accent: '#7ec8f8' },
-      { label: '月球', sub: '0.27 R⊕', radiusEarth: MOON_RADIUS_KM / EARTH_RADIUS_KM, color: '#7b828e', accent: '#c9cfd8' },
-    ];
-
-    const leftPad = Math.max(24, w * 0.07);
-    const rightPad = w > 980 ? 350 : Math.max(24, w * 0.07);
-    const usableW = Math.max(240, w - leftPad - rightPad);
-    const step = usableW / items.length;
-    const maxBallR = Math.min(step * 0.36, h * 0.16, 46);
-    const cy = h * 0.5;
-
-    // Backdrop TRAPPIST-1 host star limb curve (radius ≈ 13.0 R⊕, Jupiter-sized star!)
-    const starR = maxBallR * (TRAPPIST1_STAR.radiusKm / EARTH_RADIUS_KM);
-    const starGrad = ctx.createRadialGradient(leftPad - starR * 0.72, cy, starR * 0.2, leftPad - starR * 0.72, cy, starR);
-    starGrad.addColorStop(0, '#ff8e52');
-    starGrad.addColorStop(0.85, '#b82d16');
-    starGrad.addColorStop(1, 'rgba(184, 45, 22, 0.12)');
-    ctx.fillStyle = starGrad;
-    ctx.beginPath();
-    ctx.arc(leftPad - starR * 0.84, cy, starR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Horizontal baseline
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(leftPad, cy + maxBallR + 18);
-    ctx.lineTo(leftPad + usableW, cy + maxBallR + 18);
-    ctx.stroke();
-
-    items.forEach((item, idx) => {
-      const cx = leftPad + step * (idx + 0.5);
-      const r = Math.max(5, item.radiusEarth * maxBallR);
-      const isSel = item.id === this.selectedId;
-      if (item.id) this.hitTargets.push({ id: item.id, x: cx, y: cy, r });
-
-      if (isSel) {
-        ctx.strokeStyle = '#fc3d21';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r + 7, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      const grad = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.32, 1, cx, cy, r);
-      grad.addColorStop(0, item.accent);
-      grad.addColorStop(1, item.color);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.textAlign = 'center';
-      ctx.font = '600 12px ui-monospace, Consolas, monospace';
-      ctx.fillStyle = isSel ? '#ffffff' : '#dce8f6';
-      ctx.fillText(item.label, cx, cy + maxBallR + 36);
-      ctx.font = '400 10.5px ui-monospace, Consolas, monospace';
-      ctx.fillStyle = '#90a6c2';
-      if (step > 56) ctx.fillText(item.sub, cx, cy + maxBallR + 52);
+    const starR=clamp(radius*.052,small?9:15,29);
+    this.glow(cx,cy,starR*9,'#cc4421');
+    const bodies=TRAPPIST1_PLANETS.map((p,i)=>{
+      const t=phase(p,this.simDays)+this.azimuth;
+      const r=p.semiMajorAu*scale;
+      const selected=this.selectedId===p.id;
+      g.strokeStyle=selected?'#ffe3bcd6':'#a1bce352';g.lineWidth=selected?1.45:.9;
+      g.beginPath();ellipse(p.semiMajorAu);g.stroke();
+      const x=cx+Math.cos(t)*r,y=cy+Math.sin(t)*r*this.tilt;
+      return {x,y,pr:p.radiusEarth*clamp(radius*.036,5,16),p,i,selected};
     });
-
-    ctx.textAlign = 'center';
-    ctx.font = '500 12px ui-monospace, Consolas, monospace';
-    ctx.fillStyle = '#d5e2f2';
-    ctx.fillText(w < 660 ? '行星与地球、月球 · 等比例直径对照' : '1:1 等比例直径对照 · 左侧弧缘为木星尺度的主星 TRAPPIST-1（约 13.0 R⊕）', leftPad + usableW / 2, Math.max(16, cy - maxBallR - 42));
+    this.glow(cx,cy,starR*2.1,'#ffd098');
+    this.disk(9,cx,cy,starR);
+    const labels:{x:number;y:number}[]=[];
+    bodies.sort((a,b)=>Number(a.selected)-Number(b.selected)||a.y-b.y);
+    for(const {x,y,pr,p,i,selected} of bodies){
+      if(x<0||x>w||y<0||y>h)continue;
+      this.hitTargets.push({id:p.id,x,y,r:pr});
+      if(selected){this.glow(x,y,pr*3.2,p.color);this.ring(x,y,pr+5,'#ffdeb1');}
+      this.disk(i,x,y,pr,g,Math.atan2(cy-y,cx-x)+Math.PI-.414);
+    }
+    for(const {x,y,pr,p,selected} of bodies.reverse()){
+      if(x<0||x>w||y<0||y>h)continue;
+      const gap=pr+(selected?15:11);
+      const spot=[[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,1]].map(([a,b])=>({x:x+a*gap,y:y+b*gap}))
+        .find(pt=>pt.y>8&&pt.y<h-10&&pt.x>9&&pt.x<w-9&&Math.hypot(pt.x-cx,pt.y-cy)>starR+7&&
+          !labels.some(l=>Math.hypot(l.x-pt.x,l.y-pt.y)<18)&&!bodies.some(l=>Math.hypot(l.x-pt.x,l.y-pt.y)<l.pr+6));
+      if(spot){labels.push(spot);this.text(p.id,spot.x,spot.y,selected?'#ffdea3':'#e8eff9',small?12:15);}
+    }
+    if(h>160){
+      this.text('TRAPPIST-1   /   40.66 LY',16,18,'#ffc28f',small?11:13,'left');
+      this.text('T + '+this.simDays.toFixed(2)+' d',w-16,18,'#c7d3e4',11,'right');
+      this.text(small?'青色环带 · 宜居带估计   /   星体放大':'青色环带 · 宜居带估计      轨道半径等比 · 星体放大      拖动改变视角',w/2,h-15,'#b8d4d9',11);
+    }
   }
 
-  private drawSurfaceSkyE() {
-    const { ctx, width: w, height: h } = this;
-    const horizonY = h * 0.72;
-    const cx = w * (w > 980 ? 0.44 : 0.5);
-    const sunY = h * 0.42;
-
-    // Rosy-amber M8V dusk sky (artistic atmospheric Rayleigh + water-vapor tint under 2566 K starlight)
-    const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-    sky.addColorStop(0, '#130b14');
-    sky.addColorStop(0.45, '#3b1c22');
-    sky.addColorStop(0.82, '#8a3d2b');
-    sky.addColorStop(1, '#c86a42');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, horizonY);
-
-    // Subtle upper-sky stars
-    ctx.fillStyle = 'rgba(255, 232, 214, 0.42)';
-    for (let i = 0; i < 55; i++) {
-      const sx = ((Math.sin(i * 91.7 + 4.1) * 41234.12) % 1 + 1) % 1;
-      const sy = ((Math.sin(i * 213.3 + 2.7) * 19231.51) % 1 + 1) % 1;
-      if (sy > 0.55) continue;
-      ctx.beginPath();
-      ctx.arc(sx * w, sy * horizonY, 0.9, 0, Math.PI * 2);
-      ctx.fill();
+  private drawSizeComparison(){
+    const {ctx:g,width:w,height:h}=this;
+    const cols=(w>730 && w/h>1.75) || h<190 ? 9:3;
+    const rows=9/cols;
+    const room=h>235?74:35;
+    const step=w*.94/cols;
+    const line=(h-room)/rows;
+    const unit=Math.max(1, Math.min(step*.34,(line-(h>300?41:22))*.37));
+    if(cols===9){
+      const sr=unit*TRAPPIST1_STAR.radiusKm/EARTH_RADIUS_KM;
+      this.glow(-sr+w*.033,h/2,sr*1.34,'#e9572b');
+      this.disk(9,-sr+w*.03,h/2,sr);
     }
+    for(let i=0;i<9;i++){
+      const p=TRAPPIST1_PLANETS[i];
+      const radius=p?.radiusEarth??(i===7?1:MOON_RADIUS_KM/EARTH_RADIUS_KM);
+      const x=w*.03+step*(i%cols+.5);
+      const y=room/2+line*(Math.floor(i/cols)+.5)-(h>300?14:5);
+      if(p) this.hitTargets.push({id:p.id,x,y,r:unit*radius});
+      const selected=p?.id===this.selectedId;
+      if(selected){this.glow(x,y,unit*2,p.color);this.ring(x,y,unit*radius+5,'#ffe2b2');}
+      this.disk(i,x,y,unit*radius);
+      const label=p?'1'+p.id:i===7?'地球':'月球';
+      this.text(label,x,y+unit*1.14+(h>300?15:9),selected?'#ffdb9f':'#fff',h>300?13:10);
+      if(line>101)this.text(radius.toFixed(2)+' R⊕',x,y+unit*1.14+33,'#a8b7c8',11);
+    }
+    this.text('等比例直径   /   地球 = 1.00 R⊕',w/2,h>235?18:8,'#ffdcaf',h>300?13:10);
+    if(h>235)this.text(cols===9?'左侧弧缘为主星 · 半径约 13 R⊕    /    颜色与地貌为艺术示意':'颜色与地貌为艺术示意',w/2,h-13);
+  }
 
-    // Fit the angular scale to the usable area above the controls.
-    const fovDeg = 22;
-    const pxPerDeg = Math.min(w, h * 1.4) / fovDeg;
+  private drawPortrait(){
+    const {ctx:g,width:w,height:h}=this;
+    const p=this.selectedPlanet;
+    const r=Math.min(w*.385,h*.371);
+    const x=w*.5,y=h*.5;
+    this.glow(x-r*.53,y-r*.36,r*1.47,p.color);
+    this.glow(x,y,r*1.47,p.accent);
+    const size=Math.max(16,Math.min(1320,Math.round(r*2*this.canvas.width/w)));
+    const image=this.art!.portrait(TRAPPIST1_PLANETS.indexOf(p),size,this.longitude,this.latitude);
+    if(image)g.drawImage(image,x-r,y-r,r*2,r*2);
+    else this.disk(TRAPPIST1_PLANETS.indexOf(p),x,y,r);
+    this.text(p.name+'   /   '+p.radiusEarth.toFixed(2)+' R⊕',w/2,Math.min(23,h*.066),'#f8d8ae',h>340?15:11);
+    this.text('地貌与光照为艺术设想'+(image?' · 拖动查看另一面':''),w/2,h-Math.min(19,h*.057),'#ccd3e1',11);
+  }
 
-    // Host star TRAPPIST-1 (~2.17 deg apparent diameter from TRAPPIST-1e, ~4x Earth's Sun!)
-    const starDiamDeg = trappistStarAngularDegFrom('e');
-    const starR = (starDiamDeg / 2) * pxPerDeg;
-
-    const halo = ctx.createRadialGradient(cx, sunY, starR * 0.6, cx, sunY, starR * 4.2);
-    halo.addColorStop(0, 'rgba(255, 194, 134, 0.85)');
-    halo.addColorStop(0.35, 'rgba(255, 108, 56, 0.36)');
-    halo.addColorStop(1, 'rgba(255, 80, 40, 0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(cx, sunY, starR * 4.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    const sunDisk = ctx.createRadialGradient(cx, sunY, 1, cx, sunY, starR);
-    sunDisk.addColorStop(0, '#fff0d4');
-    sunDisk.addColorStop(0.75, '#ff9d5c');
-    sunDisk.addColorStop(1, '#d84522');
-    ctx.fillStyle = sunDisk;
-    ctx.beginPath();
-    ctx.arc(cx, sunY, starR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Keep the angular reference in its own row above the moving planets.
-    const moonR = (0.518 / 2) * pxPerDeg;
-    const refX = w - 106 - moonR;
-    const refY = 10 + moonR;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(232, 240, 252, 0.72)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.arc(refX, refY, moonR, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.font = '500 10.5px ui-monospace, Consolas, monospace';
-    ctx.fillStyle = '#e2ecf8';
-    ctx.textAlign = 'left';
-    ctx.fillText('地球满月 0.52°', refX + moonR + 7, refY + 4);
-    ctx.restore();
-
-    // Neighboring planets gliding along the coplanar ecliptic plane seen from TRAPPIST-1e
-    const labelSlots: {x:number; y:number}[] = [];
-    const obsE = TRAPPIST1_PLANETS[3];
-    const eAng = obsE.phaseRad + (this.simDays / obsE.periodDays) * Math.PI * 2;
-    const ex = Math.cos(eAng) * obsE.semiMajorAu;
-    const ey = Math.sin(eAng) * obsE.semiMajorAu;
-    // Direction from e toward star: (-cos eAng, -sin eAng); tangent right: (sin eAng, -cos eAng)
-    const fx = -Math.cos(eAng), fy = -Math.sin(eAng);
-    const rx = Math.sin(eAng), ry = -Math.cos(eAng);
-
-    for (const p of TRAPPIST1_PLANETS) {
-      if (p.id === 'e') continue;
-      const ang = p.phaseRad + (this.simDays / p.periodDays) * Math.PI * 2;
-      const dx = Math.cos(ang) * p.semiMajorAu - ex;
-      const dy = Math.sin(ang) * p.semiMajorAu - ey;
-      const distAu = Math.hypot(dx, dy);
-      const fwd = dx * fx + dy * fy;
-      const right = dx * rx + dy * ry;
-      const azDeg = Math.atan2(right, fwd) * (180 / Math.PI);
-      if (Math.abs(azDeg) > fovDeg * 0.65) continue;
-
-      const diamDeg = trappistAngularDiameterDeg(p.radiusEarth * EARTH_RADIUS_KM, distAu);
-      const pr = Math.max(3.2, (diamDeg / 2) * pxPerDeg);
-      const px = cx + azDeg * pxPerDeg;
-      const py = sunY + (p.id === 'd' ? -6 : p.id === 'c' ? 7 : p.id === 'b' ? -2 : 12);
-      if (px + pr < 0 || px - pr > w) continue;
-      this.hitTargets.push({ id: p.id, x: px, y: py, r: pr });
-
-      // Phase illumination (inner planets near inferior conjunction show crisp crescent!)
-      const isTransit = distAu < obsE.semiMajorAu && fwd > 0;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fillStyle = isTransit ? '#160b0e' : p.color;
-      ctx.fill();
-      // Lit crescent limb facing host star
-      const toStarSign = px >= cx ? -1 : 1;
-      ctx.strokeStyle = p.accent;
-      ctx.lineWidth = Math.max(1.4, pr * 0.22);
-      ctx.beginPath();
-      ctx.arc(px, py, Math.max(1, pr - ctx.lineWidth * 0.5), toStarSign < 0 ? Math.PI * 0.65 : -Math.PI * 0.35, toStarSign < 0 ? Math.PI * 1.35 : Math.PI * 0.35);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.font = '600 10.5px ui-monospace, Consolas, monospace';
-      ctx.fillStyle = '#f6e7dc';
-      ctx.textAlign = 'center';
-      const label = `1${p.id} (${diamDeg.toFixed(2)}°)`;
-      const margin = ctx.measureText(label).width / 2 + 5;
-      const x = Math.max(margin, Math.min(w - margin, px));
-      for (let y = Math.min(py - pr - 7, sunY - starR - 6); y >= 13; y -= 15) {
-        if (x + margin > refX - moonR && y < refY + moonR + 15) continue;
-        if (labelSlots.some(slot => Math.abs(slot.x - x) < margin * 2 && Math.abs(slot.y - y) < 14)) continue;
-        labelSlots.push({x, y});
-        ctx.fillText(label, x, y);
-        break;
+  private drawSky(){
+    const {ctx:g,width:w,height:h}=this;
+    const sky=twilightGeometry(this.simDays);
+    const f=Math.min(w,h*1.42)/(2*Math.tan(11*Math.PI/180));
+    const x=w*.5,y=h*.67-f*Math.tan(sky.altitude);
+    const r=f*sky.starRadius;
+    if(!this.coastline){
+      const c=document.createElement('canvas');
+      c.width=this.canvas.width;c.height=this.canvas.height;
+      const bg=c.getContext('2d')!;
+      const shore=this.art!.coast(c.width,c.height,[x/w,y/h,r*c.width/w]);
+      if(shore)bg.drawImage(shore,0,0);
+      else{
+        const sunset=bg.createLinearGradient(0,0,0,c.height);
+        sunset.addColorStop(0,'#191226');sunset.addColorStop(.67,'#fa944e');
+        sunset.addColorStop(.671,'#4a2330');sunset.addColorStop(1,'#08091a');
+        bg.fillStyle=sunset;bg.fillRect(0,0,c.width,c.height);
       }
+      this.coastline=c;
     }
-
-    // Artistic rocky-ice horizon & ocean glint on TRAPPIST-1e twilight shore
-    const sea = ctx.createLinearGradient(0, horizonY, 0, h);
-    sea.addColorStop(0, '#3a1a18');
-    sea.addColorStop(0.35, '#190e14');
-    sea.addColorStop(1, '#09070c');
-    ctx.fillStyle = sea;
-    ctx.fillRect(0, horizonY, w, h - horizonY);
-
-    // Sub-stellar shimmer on dark liquid ocean
-    for (let row = 0; row < 18; row++) {
-      const y = horizonY + 4 + row * ((h - horizonY) / 20);
-      const spread = (1.1 + row * 0.22) * starR;
-      ctx.fillStyle = `rgba(255, 146, 86, ${(0.28 * (1 - row / 20)).toFixed(3)})`;
-      ctx.fillRect(cx - spread * 0.5, y, spread, 2.2);
+    g.drawImage(this.coastline,0,0,w,h);
+    const labels:{x:number;y:number}[]=[];
+    const bodies=[...sky.neighbors,{p:null,x:0,y:0,radius:sky.starRadius,depth:sky.distance,degrees:0}];
+    for(const obj of bodies.sort((a,b)=>b.depth-a.depth)){
+      if(!obj.p){
+        this.glow(x,y,r*3.4,'#ffbb59');
+        this.disk(9,x,y,r);
+        const hot=g.createRadialGradient(x,y,0,x,y,r);
+        hot.addColorStop(0,'#fff7c8ef');hot.addColorStop(.91,'#ffdb89d9');hot.addColorStop(1,'#ffac55ab');
+        g.fillStyle=hot;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();continue;
+      }
+      const px=x+obj.x*f, py=y-obj.y*f, pr=obj.radius*f;
+      if(px<0||px>w||Math.hypot(px-x,py-y)+pr<r&&obj.depth>sky.distance)continue;
+      const near=obj.depth<sky.distance;
+      g.fillStyle=near?'#2c1315':obj.p.accent;
+      g.beginPath();g.arc(px,py,pr,0,TAU);g.fill();
+      this.hitTargets.push({id:obj.p.id,x:px,y:py,r:pr});
+      if(h<176)continue;
+      const tx=clamp(px,42,w-42);
+      let ty=py-r-18;
+      while(labels.some(l=>Math.abs(l.x-tx)<84&&Math.abs(l.y-ty)<16))ty-=17;
+      if(ty<48)continue;
+      labels.push({x:tx,y:ty});
+      g.strokeStyle='#fff1d998';g.beginPath();g.moveTo(px,py-pr-3);g.lineTo(tx,ty+8);g.stroke();
+      this.text('1'+obj.p.id+'  '+obj.degrees.toFixed(2)+'°',tx,ty,'#fff1d6',11);
     }
-
-    // Jagged volcanic-ice coastal ridges
-    ctx.fillStyle = '#0c080c';
-    ctx.beginPath();
-    ctx.moveTo(0, horizonY + 12);
-    ctx.lineTo(w * 0.14, horizonY - 26);
-    ctx.lineTo(w * 0.27, horizonY - 6);
-    ctx.lineTo(w * 0.36, horizonY + 3);
-    ctx.lineTo(w * 0.68, horizonY + 4);
-    ctx.lineTo(w * 0.81, horizonY - 30);
-    ctx.lineTo(w * 0.93, horizonY - 12);
-    ctx.lineTo(w, horizonY + 6);
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Honest disclosure caption at bottom of sky view
-    ctx.font = '500 11px ui-monospace, Consolas, monospace';
-    ctx.fillStyle = 'rgba(240, 212, 196, 0.82)';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      w < 770 ? `1e 晨昏带 · 艺术模拟 · 主星视径 ${starDiamDeg.toFixed(2)}°` :
-      `TRAPPIST-1e 潮汐锁定晨昏带艺术模拟 · 主星视径 ${starDiamDeg.toFixed(2)}°（约 4× 地球太阳）· 邻近行星 1d 最大达 ${trappistMaxNeighborAngularDeg('e', 'd').toFixed(2)}°`,
-      cx,
-      h - 15,
-    );
+    if(h>155){
+      const moonR=f*Math.tan(.518*Math.PI/360);
+      g.strokeStyle='#ffedd8bb';g.setLineDash([3,3]);g.beginPath();g.arc(w-94-moonR,21,moonR,0,TAU);g.stroke();g.setLineDash([]);
+      this.text('地球满月 0.52°',w-9,21,'#f2dbcd',11,'right');
+      this.text('1e  /  晨昏带',15,21,'#ffebce',12,'left');
+    }
+    this.text('海岸为艺术设想 · 主星视径 '+(Math.atan(sky.starRadius)*360/Math.PI).toFixed(2)+'°',w/2,h-13,'#ffdfbe',11);
   }
 }

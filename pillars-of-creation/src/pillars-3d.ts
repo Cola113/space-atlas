@@ -1,220 +1,266 @@
-import {
-  AdditiveBlending,
-  BufferAttribute,
-  BufferGeometry,
-  Mesh,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Points,
-  PointsMaterial,
-  Scene,
-  ShaderMaterial,
-  SRGBColorSpace,
-  Texture,
-  TextureLoader,
-  WebGLRenderer,
-} from 'three';
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { skyVertex, skyFragment, starVertex, starFragment } from './volume-shaders';
 
-const PILLARS_VERT = `
-  uniform sampler2D uDust;
-  uniform float uDepthScale;
-  varying vec2 vUv;
-  varying float vRelief;
-  void main() {
-    vUv = uv;
-    vec4 dust = texture2D(uDust, uv);
-    // R = optical extinction pillar thickness, G = bright ionization rims, B = NIR revealed protostars
-    float relief = dust.r * 0.95 + dust.g * 0.35;
-    vRelief = relief;
-    vec3 displaced = position + vec3(0.0, 0.0, relief * uDepthScale);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
-  }
-`;
+type XYZ = [number, number, number];
+const viewpoints: Record<string, [XYZ, XYZ]> = {
+  overview: [[-7, 4, 164], [7, 3, 0]],
+  side: [[184, 29, 31], [0, 0, 0]],
+  tip: [[2, 25, 38], [19, 15, -3]],
+  channel: [[7, 1, 37], [-8, 5, -38]],
+};
 
-const PILLARS_FRAG = `
-  uniform sampler2D uHubble;
-  uniform sampler2D uWebb;
-  uniform sampler2D uDust;
-  uniform float uBlend;
-  uniform float uTime;
-  varying vec2 vUv;
-  varying float vRelief;
-  void main() {
-    vec3 vis = texture2D(uHubble, vUv).rgb;
-    vec3 nir = texture2D(uWebb, vUv).rgb;
-    vec4 dust = texture2D(uDust, vUv);
-    vec3 base = mix(vis, nir, uBlend);
-    // Subtle volumetric edge glow on ionization ridges + gentle NIR protostar pulse
-    float pulse = 0.5 + 0.5 * sin(uTime * 1.4 + vUv.x * 9.0 + vUv.y * 7.0);
-    vec3 rimGlow = mix(vec3(0.22, 0.72, 0.84), vec3(1.0, 0.36, 0.16), uBlend) * dust.g * (0.08 + 0.04 * pulse);
-    vec3 color = base + rimGlow * (0.4 + 0.6 * vRelief);
-    // Soft vignette toward plate borders for floating 3D diorama feel
-    vec2 edge = smoothstep(vec2(0.0), vec2(0.06), vUv) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - vUv);
-    float fade = edge.x * edge.y;
-    gl_FragColor = vec4(color * (0.35 + 0.65 * fade), 1.0);
-  }
-`;
+// Paired control points keep the gaze on the cloud edges as the camera
+// clears the middle pillar to the west and curves round behind it.
+const path = (points: XYZ[]) => new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
+const tourEye = path([
+  viewpoints.overview[0], [-1, 4, 103], [6, 4, 57], [1, 13, 30],
+  [-11, 23, 4], [-5, 26, -28], [31, 25, -46], [94, 32, -21], viewpoints.side[0],
+]);
+const tourFocus = path([
+  viewpoints.overview[1], [7, 2, 0], [1, 4, -22], [12, 15, -6],
+  [18, 19, -4], [17, 16, -2], [13, 7, 0], [7, 2, 0], viewpoints.side[1],
+]);
+const duration = 30;
 
-/**
- * WebGL2 3D Volumetric Dust Pillar Parallax Viewer.
- * Uses optical/NIR dust extinction contrast (`dust-field.webp`) as an illustrative relief
- * field so observers can gently orbit around the Pillars while morphing Hubble <-> JWST.
- */
+function fieldTexture(data: Uint8Array, w: number, h: number, d: number, noise = false) {
+  const tex = new T.Data3DTexture(data, w, h, d);
+  tex.format = noise ? T.RGBAFormat : T.RedFormat;
+  tex.minFilter = tex.magFilter = T.LinearFilter;
+  if (noise) tex.wrapS = tex.wrapT = tex.wrapR = T.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export class Pillars3DViewer {
-  private readonly renderer: WebGLRenderer;
-  private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(42, 1, 0.1, 100);
-  private material: ShaderMaterial | null = null;
-  private mesh: Mesh | null = null;
-  private stars: Points | null = null;
-  private textures: Texture[] = [];
-  private yaw = 0;
-  private pitch = 0.04;
-  private zoom = 1.0;
-  private blend = 0.55;
-  private autoOrbit = true;
-  private elapsed = 0;
+  private renderer: T.WebGLRenderer;
+  private scene = new T.Scene();
+  private camera = new T.PerspectiveCamera(36, 1, .1, 1500);
+  private controls: OrbitControls;
+  private readonly uniforms = {
+    infrared: { value: .55 },
+    volume: { value: null as T.Data3DTexture | null },
+    grain: { value: null as T.Data3DTexture | null },
+    lens: { value: new T.Vector2() },
+    basis: { value: new T.Matrix3() },
+    eye: { value: this.camera.position },
+    pointScale: { value: 1 },
+    stepSize: { value: .68 },
+  };
+  private flight: { from: T.Vector3; pivot: T.Vector3; to: T.Vector3; target: T.Vector3; time: number } | null = null;
+  private tourTime = 0;
+  private touring = false;
+  private keys = new Set<string>();
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  private width = 1;
+  private height = 1;
+  private moving = false;
   private ready = false;
+  private manual = false;
+  private factor = 1;
+  private slowFrames = 0;
   private disposed = false;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, alpha: false, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.setClearColor(0x04060c, 1);
-    this.buildStarfield();
-  }
-
-  private buildStarfield() {
-    const count = 900;
-    const pos = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const rx = ((Math.sin(i * 12.9898 + 1.1) * 43758.5453) % 1 + 1) % 1;
-      const ry = ((Math.sin(i * 78.233 + 2.3) * 29481.2317) % 1 + 1) % 1;
-      const rz = ((Math.sin(i * 45.164 + 3.7) * 18341.9123) % 1 + 1) % 1;
-      pos[i * 3] = (rx - 0.5) * 16;
-      pos[i * 3 + 1] = (ry - 0.5) * 14;
-      pos[i * 3 + 2] = -2.2 - rz * 8.5;
-    }
-    const geo = new BufferGeometry();
-    geo.setAttribute('position', new BufferAttribute(pos, 3));
-    const mat = new PointsMaterial({
-      color: 0xdce8ff,
-      size: 0.045,
-      transparent: true,
-      opacity: 0.65,
-      blending: AdditiveBlending,
-      depthWrite: false,
+  constructor(canvas: HTMLCanvasElement, private wake: () => void, private onChange: () => void) {
+    this.renderer = new T.WebGLRenderer({ canvas, powerPreference:'high-performance', alpha:false });
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.minDistance = 1.8;
+    this.controls.maxDistance = 510;
+    this.controls.zoomToCursor = true;
+    this.controls.rotateSpeed = .52;
+    this.controls.panSpeed = .76;
+    this.controls.autoRotateSpeed = .48;
+    this.controls.addEventListener('start', () => {
+      this.manual = true;
+      this.stop();
     });
-    this.stars = new Points(geo, mat);
-    this.scene.add(this.stars);
+    this.controls.addEventListener('change', () => { if (this.manual) this.wake(); });
+    this.controls.addEventListener('end', () => { this.manual = false; this.wake(); });
   }
 
   async init() {
-    if (this.ready || this.disposed) return;
-    const loader = new TextureLoader();
-    const [hubble, webb, dust] = await Promise.all([
-      loader.loadAsync('/pillars-of-creation/hubble-vis.webp'),
-      loader.loadAsync('/pillars-of-creation/webb-nircam.webp'),
-      loader.loadAsync('/pillars-of-creation/dust-field.webp'),
-    ]);
-    if (this.disposed) {
-      hubble.dispose(); webb.dispose(); dust.dispose();
-      return;
-    }
-    hubble.colorSpace = SRGBColorSpace;
-    webb.colorSpace = SRGBColorSpace;
-    this.textures = [hubble, webb, dust];
-
-    const geo = new PlaneGeometry(4.4, 4.4, 160, 160);
-    this.material = new ShaderMaterial({
-      vertexShader: PILLARS_VERT,
-      fragmentShader: PILLARS_FRAG,
-      uniforms: {
-        uHubble: { value: hubble },
-        uWebb: { value: webb },
-        uDust: { value: dust },
-        uDepthScale: { value: 0.72 },
-        uBlend: { value: this.blend },
-        uTime: { value: 0 },
-      },
-    });
-    this.mesh = new Mesh(geo, this.material);
-    this.scene.add(this.mesh);
-    this.ready = true;
-  }
-
-  setBlend(value: number) {
-    this.blend = Math.max(0, Math.min(1, value));
-    if (this.material) this.material.uniforms.uBlend.value = this.blend;
-  }
-
-  setAutoOrbit(enabled: boolean) {
-    this.autoOrbit = enabled;
-  }
-
-  drag(dx: number, dy: number) {
-    this.autoOrbit = false;
-    this.yaw = Math.max(-0.46, Math.min(0.46, this.yaw - dx * 0.0032));
-    this.pitch = Math.max(-0.32, Math.min(0.32, this.pitch + dy * 0.0032));
-  }
-
-  zoomBy(factor: number) {
-    this.zoom = Math.max(0.85, Math.min(2.4, this.zoom * factor));
-  }
-
-  pose() {
-    return [this.yaw, this.pitch, this.zoom, this.elapsed, Number(this.autoOrbit)];
-  }
-
-  restore([yaw, pitch, zoom, elapsed, auto]: number[]) {
-    if (![yaw, pitch, zoom, elapsed, auto].every(Number.isFinite)) return;
-    this.yaw = Math.max(-0.46, Math.min(0.46, yaw));
-    this.pitch = Math.max(-0.32, Math.min(0.32, pitch));
-    this.zoom = Math.max(.85, Math.min(2.4, zoom));
-    this.elapsed = Math.max(0, Math.min(elapsed, 1e8));
-    this.autoOrbit = auto === 1;
-  }
-
-  reset() {
-    this.yaw = 0;
-    this.pitch = 0.04;
-    this.zoom = 1.0;
-    this.autoOrbit = true;
-  }
-
-  resize(width: number, height: number) {
-    const w = Math.max(1, width);
-    const h = Math.max(1, height);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-  }
-
-  render(dtSec: number) {
-    if (!this.ready || this.disposed) return;
-    this.elapsed += Math.min(0.07, Math.max(0, dtSec));
-    if (this.material) this.material.uniforms.uTime.value = this.elapsed;
-    const yaw = this.autoOrbit ? Math.sin(this.elapsed * 0.24) * 0.30 : this.yaw;
-    const pitch = this.autoOrbit ? Math.cos(this.elapsed * 0.17) * 0.12 : this.pitch;
-    const baseDist = (this.camera.aspect < 0.85 ? 7.6 : 5.6) / this.zoom;
-    this.camera.position.set(
-      Math.sin(yaw) * Math.cos(pitch) * baseDist,
-      Math.sin(pitch) * baseDist,
-      Math.cos(yaw) * Math.cos(pitch) * baseDist,
-    );
-    this.camera.lookAt(0, 0, 0.22);
-    this.renderer.render(this.scene, this.camera);
-  }
-
-  dispose() {
+    const response = await fetch('/pillars-of-creation/volume.bin');
+    if (!response.ok || !response.body) throw Error('M16 volume unavailable');
+    const unpacked = response.body.pipeThrough(new DecompressionStream('gzip'));
+    const data = new Uint8Array(await new Response(unpacked).arrayBuffer());
+    if (data.length !== 192*192*320) throw Error('Invalid M16 field');
     if (this.disposed) return;
+    let seed = 57631;
+    const random = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296);
+    const noise = new Uint8Array(64**3*4);
+    for (let i=0; i<noise.length; i++) noise[i] = random()*256;
+    this.uniforms.volume.value = fieldTexture(data, 192, 192, 320);
+    this.uniforms.grain.value = fieldTexture(noise, 64, 64, 64, true);
+    // This full-screen pass integrates a new ray per pixel. No photograph is
+    // mapped to geometry, and rotating past the silhouette reveals the back.
+    const pass = new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
+      uniforms: this.uniforms, vertexShader: skyVertex, fragmentShader: skyFragment,
+      depthWrite:false, depthTest:false,
+    }));
+    pass.frustumCulled = false;
+    this.scene.add(pass);
+
+    const geometry = new T.BufferGeometry();
+    const positions = [], powers = [], colors = [];
+    for (let i=0; i<56000; i++) {
+      const r = i<800 ? 120*Math.cbrt(random()) : 280+random()*220;
+      const z = random()*2-1, t = random()*Math.PI*2, a = Math.sqrt(1-z*z);
+      positions.push(r*a*Math.cos(t),r*z,r*a*Math.sin(t));
+      powers.push(.24 + .39*random() + .51*Math.pow(random(), 22));
+      const warmth = random();
+      colors.push(.68+warmth*.42,.78+random()*.18,1.1-warmth*.36);
+    }
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('power',new T.Float32BufferAttribute(powers,1));
+    geometry.setAttribute('tint',new T.Float32BufferAttribute(colors,3));
+    const stars = new T.Points(geometry, new T.ShaderMaterial({
+      uniforms:this.uniforms, vertexShader:starVertex, fragmentShader:starFragment,
+      blending:T.AdditiveBlending, transparent:true, depthWrite:false, depthTest:false,
+    }));
+    this.scene.add(stars);
+    this.ready = true;
+    this.reset();
+  }
+
+  setBlend(value:number) { this.uniforms.infrared.value = T.MathUtils.clamp(value,0,1); }
+  get orbiting() { return this.controls.autoRotate; }
+  get animating() { return this.touring || this.orbiting || !!this.flight || this.keys.size > 0; }
+  get tourProgress() { return this.tourTime / duration; }
+  get tourPlaying() { return this.touring; }
+  toggleTour() {
+    if (!this.tourTime && !this.touring) this.reset();
+    this.touring = !this.touring;
+    this.onChange();
+    this.wake();
+  }
+  setAutoOrbit(enabled:boolean) {
+    this.flight = null;
+    this.tourTime = 0;
+    this.touring = false;
+    this.controls.autoRotate = enabled;
+    this.onChange();
+    this.wake();
+  }
+  private stop() {
+    this.setAutoOrbit(false);
+    this.keys.clear();
+  }
+  release() {
+    this.keys.clear();
+    this.manual = false;
+  }
+  key(key:string, down:boolean) {
+    if (!down) { if (this.keys.delete(key)) this.wake(); return; }
+    if (this.orbiting || this.flight || this.touring || this.tourTime) this.setAutoOrbit(false);
+    this.keys.add(key);
+    this.wake();
+  }
+  zoomBy(factor:number) {
+    this.stop();
+    const target = this.controls.target;
+    this.camera.position.sub(target).multiplyScalar(1/factor).add(target);
+    this.controls.update();
+  }
+  go(name:string, instant = false) {
+    if (!Object.hasOwn(viewpoints,name)) return;
+    this.stop();
+    const [pos, focus] = viewpoints[name];
+    const to = new T.Vector3(...pos);
+    const target = new T.Vector3(...focus);
+    if (name === 'overview' || name === 'side') {
+      to.sub(target).multiplyScalar(Math.max(1, .78/this.camera.aspect)).add(target);
+    }
+    if (instant || this.reduced.matches) {
+      this.camera.position.copy(to);
+      this.controls.target.copy(target);
+      this.controls.update();
+    } else {
+      this.flight = { from:this.camera.position.clone(), pivot:this.controls.target.clone(), to, target, time:0 };
+    }
+    this.wake();
+  }
+  reset() { this.go('overview',true); }
+  pose() {
+    return [...this.camera.position.toArray(), ...this.controls.target.toArray(), Number(this.orbiting)];
+  }
+  restore(pose:number[]) {
+    if (pose.length !== 7 || !pose.every(n=> Number.isFinite(n) && Math.abs(n)<800)) return;
+    const from = new T.Vector3().fromArray(pose);
+    const target = new T.Vector3().fromArray(pose,3);
+    if (from.distanceTo(target)<1 || target.length()>260) return;
+    this.camera.position.copy(from);
+    this.controls.target.copy(target);
+    this.controls.update();
+    this.setAutoOrbit(pose[6] === 1 && !this.reduced.matches);
+  }
+  resize(w:number,h:number) {
+    this.width = w;
+    this.height = h;
+    this.camera.aspect = w/h;
+    this.camera.fov = w<h ? 45 : 36;
+    this.camera.updateProjectionMatrix();
+    const k = Math.tan(this.camera.fov*Math.PI/360);
+    this.uniforms.lens.value.set(k*w/h,k);
+  }
+
+  render(dt:number) {
+    if (!this.ready || this.disposed) return;
+    if (this.touring) {
+      this.tourTime = Math.min(duration, this.tourTime + dt);
+      const t = this.tourProgress;
+      // Constant pace through the middle, soft take-off and landing.
+      const u = t < .1 ? 5*t*t : t > .9 ? .9-5*(1-t)**2 : t-.05;
+      tourEye.getPoint(u/.9,this.camera.position);
+      tourFocus.getPoint(u/.9,this.controls.target);
+      const pullback = Math.max(0,.78/this.camera.aspect-1) * T.MathUtils.smoothstep(Math.abs(t-.5),.27,.5);
+      this.camera.position.lerp(this.controls.target,-pullback);
+      if (t === 1) this.setAutoOrbit(false);
+    } else if (this.flight) {
+      const f = this.flight;
+      f.time += dt;
+      const t = T.MathUtils.smootherstep(f.time,0,1.45);
+      this.camera.position.lerpVectors(f.from,f.to,t);
+      this.controls.target.lerpVectors(f.pivot,f.target,t);
+      if (t===1) this.flight = null;
+    }
+    if (this.keys.size) {
+      const held = (k:string) => Number(this.keys.has(k));
+      const delta = new T.Vector3(held('d')-held('a'),held('e')-held('q'),held('s')-held('w'))
+        .normalize().applyQuaternion(this.camera.quaternion).multiplyScalar(dt*(held('shift')?60:20));
+      this.camera.position.add(delta);
+      this.controls.target.add(delta);
+    }
+    const excess = this.controls.target.clone().clampLength(0,260).sub(this.controls.target);
+    this.controls.target.add(excess);
+    this.camera.position.add(excess);
+    this.controls.update(dt);
+    this.camera.updateMatrixWorld();
+    this.uniforms.basis.value.setFromMatrix4(this.camera.matrixWorld);
+    const moving = this.animating || this.manual;
+    if (moving && this.moving && dt>.043 && ++this.slowFrames > 8 && this.factor>.55) {
+      this.factor *= .82;
+      this.slowFrames = 0;
+    }
+    this.moving = moving;
+    const pixels = moving ? 840000*this.factor*this.factor : 2200000;
+    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(pixels/(this.width*this.height)));
+    const w = Math.round(this.width*scale), h = Math.round(this.height*scale);
+    if (this.renderer.domElement.width!==w || this.renderer.domElement.height!==h) this.renderer.setSize(w,h,false);
+    this.uniforms.pointScale.value = Math.min(w*1.4,h)/755;
+    this.uniforms.stepSize.value = moving ? (this.factor < .9 ? 1.13 : .82) : .64;
+    this.renderer.render(this.scene,this.camera);
+  }
+  dispose() {
     this.disposed = true;
-    this.mesh?.geometry.dispose();
-    this.material?.dispose();
-    this.stars?.geometry.dispose();
-    (this.stars?.material as PointsMaterial | undefined)?.dispose();
-    this.textures.forEach((t) => t.dispose());
+    this.controls.dispose();
+    this.scene.traverse(obj=>{
+      if (obj instanceof T.Mesh || obj instanceof T.Points) {
+        obj.geometry.dispose();
+        obj.material.dispose();
+      }
+    });
+    this.uniforms.volume.value?.dispose();
+    this.uniforms.grain.value?.dispose();
     this.renderer.dispose();
   }
 }

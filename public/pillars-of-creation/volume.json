@@ -1,0 +1,29 @@
+{
+  "object": "Pillars of Creation, M16",
+  "source": {
+    "publisher": "NASA",
+    "credits": "Leah Hustak and Ralf Crawford (STScI)",
+    "url": "https://science.nasa.gov/3d-resources/pillars-of-creation/",
+    "interpretation": "https://science.nasa.gov/asset/hubble/the-pillars-of-creation-a-3d-multiwavelength-exploration/",
+    "download": "https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/pillars-of-creation/Pillars%20of%20Creation%20(full).stl",
+    "sha256": "d6c9f77a9b5f9a9c7c60a1f8ed7d2dc875d70ba205ae4896bad4f98da594f522",
+    "triangles": 1040838
+  },
+  "processing": {
+    "script": "scripts/build-pillars-volume.py",
+    "axes": ["STL x", "STL z - 60", "-STL y"],
+    "steps": [
+      "Voxelize the combined printable model by ray intersection and signed winding count at half-unit spacing.",
+      "Trim print base, fill cavities, approximate lower support of third pillar with horizontal convex envelopes.",
+      "Calculate signed distance, smooth with a Gaussian kernel of sigma 0.95 voxels, quantize and gzip."
+    ]
+  },
+  "output": {
+    "file": "volume.bin",
+    "sha256": "22bf9471b647d272f05e59ab953f9b7153d20096aa7dd3631e029650e61d38a6",
+    "bytes": 1235513,
+    "sizeXYZ": [192, 192, 320],
+    "format": "gzip, uint8, x fastest, (value - 128) / 12 in model units, positive inside"
+  },
+  "limitations": "The printable model is an interpretation of cloud structure. The render adds a synthetic base, irregular edges, density, scattering colors and stars. No measured distance scale, measured volume density or star-by-star registration with the 2D plates."
+}

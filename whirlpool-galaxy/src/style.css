@@ -300,7 +300,3 @@ dd, .description .note { color: var(--nasa-text-soft); font-size: 12px; }
   #brief .kicker { display:none; }
   #brief p { margin:0; }
 }
-
-@media(max-width:420px) {
-  #app #scene-switcher .space-atlas-mark { display:none; }
-}

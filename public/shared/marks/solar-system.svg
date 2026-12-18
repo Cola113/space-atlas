@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>太阳系</title>
+  <defs>
+    <linearGradient id="fire" x1="0" y1="0" x2="0.25" y2="1">
+      <stop stop-color="#fff4cc"/>
+      <stop offset=".5" stop-color="#ffb568"/>
+      <stop offset="1" stop-color="#dc593d"/>
+    </linearGradient>
+  </defs>
+  <circle cx="48" cy="48" r="44" fill="#0b1a30"/>
+  <g transform="rotate(-29 48 48)">
+    <ellipse cx="48" cy="48" rx="41" ry="20" stroke="#91b7ce" stroke-width="2.6"/>
+    <ellipse cx="48" cy="48" rx="31" ry="12" stroke="#d4eff7" stroke-width="2"/>
+    <circle cx="48" cy="48" r="17" fill="url(#fire)"/>
+    <path d="M33 50Q47 62 64 49Q53 70 33 56Z" fill="#d76541"/>
+    <path d="M17 48C17 64 79 64 79 48M7 48C7 74 89 74 89 48" stroke="#f5e7ca" stroke-width="2.4"/>
+    <circle cx="75" cy="58" r="7.5" fill="#9adaff" stroke="#0b1a30" stroke-width="2.4"/>
+    <circle cx="14" cy="37" r="4.8" fill="#ed9457"/>
+  </g>
+  <path fill="#fff5df" d="M40 10Q41 18 48 19 41 20 40 28 39 20 32 19 39 18 40 10Z"/>
+  <circle cx="48" cy="48" r="44" stroke="#a6d8eb" stroke-width="3"/>
+</svg>

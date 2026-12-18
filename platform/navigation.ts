@@ -1,15 +1,12 @@
 import { mountAppearance } from './appearance';
-import { createElement, Search, Keyboard, Ruler, Moon, Share2, Orbit, Aperture, Sparkles, LoaderPinwheel, Layers, ChevronDown, Check } from 'lucide';
+import { createElement, Search, Keyboard, Ruler, Moon, Share2, ChevronDown, Check } from 'lucide';
 import { scenes, sceneById } from './scenes.js';
 import './tokens.css';
 import './style.css';
 import './observatory-theme.css';
 
-const BRAND_MARK_SVG = `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
-  <circle cx="14" cy="14" r="9.2" stroke="currentColor" stroke-opacity="0.34" stroke-width="1.2" />
-  <ellipse cx="14" cy="14" rx="12.4" ry="4.3" transform="rotate(-24 14 14)" stroke="currentColor" stroke-width="1.35" />
-  <circle cx="22.8" cy="9.7" r="2.1" fill="var(--nasa-signal, #fc3d21)" />
-</svg>`;
+const sceneMark = (path: string, size: number) =>
+  `<img src="${path}" width="${size}" height="${size}" alt="" style="display:block">`;
 
 export function mountNavigation(id: string) {
   const host = document.getElementById('scene-navigation');
@@ -19,7 +16,7 @@ export function mountNavigation(id: string) {
   const options = { signal: events.signal };
   document.documentElement.dataset.scene = id;
   host.innerHTML = `<button id="scene-switcher" type="button" popovertarget="scene-menu" aria-label="切换探索场景，当前${scene.name}" aria-expanded="false" aria-controls="scene-menu">
-    <span class="space-atlas-mark" aria-hidden="true">${BRAND_MARK_SVG}</span><span class="space-atlas-title">星际图鉴<small>${scene.name} · ${scene.english}</small></span><span class="space-atlas-chevron" aria-hidden="true"></span>
+    <span class="space-atlas-mark" aria-hidden="true">${sceneMark(scene.icon, 38)}</span><span class="space-atlas-title">星际图鉴<small>${scene.name} · ${scene.english}</small></span><span class="space-atlas-chevron" aria-hidden="true"></span>
   </button>`;
   const button = host.querySelector<HTMLButtonElement>('button')!;
   host.querySelector('.space-atlas-chevron')!.append(createElement(ChevronDown));
@@ -41,8 +38,7 @@ export function mountNavigation(id: string) {
     const link = document.createElement('a');
     link.href = item.path;
     link.dataset.sceneLink = item.id;
-    link.innerHTML = `<span class="space-atlas-destination-icon" aria-hidden="true"></span><span>${item.name}<small>${item.english}</small></span>`;
-    link.querySelector('.space-atlas-destination-icon')!.append(createElement(item.icon === 'aperture' ? Aperture : item.icon === 'sparkles' ? Sparkles : item.icon === 'spiral' ? LoaderPinwheel : item.icon === 'layers' ? Layers : Orbit));
+    link.innerHTML = `<span class="space-atlas-destination-icon" aria-hidden="true">${sceneMark(item.icon, 24)}</span><span>${item.name}<small>${item.english}</small></span>`;
     if (item.id === id) { link.setAttribute('aria-current', 'page'); link.append(createElement(Check)); }
     menu.append(link);
   }
@@ -96,7 +92,9 @@ export function mountNavigation(id: string) {
     const tp = document.getElementById('mode-trappist')?.getAttribute('aria-selected') === 'true';
     const keys = id === 'black-hole'
       ? [['1–4','切换视角'],['C','自动巡游'],['空格','暂停或继续时间'],['+ / −','靠近或远离'],['R','返回全景']]
-      : tp ? [['空格','画布上暂停或继续公转'],['Tab','选择行星或视图按钮'],['Enter','执行当前按钮']]
+      : tp ? [['空格','暂停或继续公转'],['R','复位取景'],['Tab','选择行星或视图按钮']]
+      : id==='pillars-of-creation' && !document.getElementById('flight')?.hidden
+        ? [['W / S','前后飞行'],['A / D','左右移动'],['Q / E','升降'],['Shift','加速'],['+ / −','拉近或拉远'],['空格','自动环绕'],['H','纯净视图'],['R','返回全景']]
       : [['M','投影测距'],['L','满月参照'],['R','返回全景'],
         ...(id === 'orion-nebula' ? [['S','认证亮星'],['I','切换波段'],['空格','巡游']] :
           id === 'whirlpool-galaxy' ? [['方向键','平移'],['+ / −','缩放']] : [['← / →','聚焦拉帘后微调']])];

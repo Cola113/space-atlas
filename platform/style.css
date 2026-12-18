@@ -8,7 +8,7 @@
 #scene-switcher:hover { color: #ffffff; }
 #scene-switcher:hover .space-atlas-chevron svg { color: var(--nasa-text, #f5f7fa); transform: translateY(1px); }
 #scene-switcher:focus-visible { outline: 2px solid var(--nasa-focus-color, #f5f7fa); outline-offset: 6px; border-radius: var(--nasa-radius, 6px); }
-.space-atlas-mark svg { display: block; width: 28px; height: 28px; }
+.space-atlas-mark img { width: 38px; height: 38px; }
 .space-atlas-title { font-size: 17px; font-weight: 600; line-height: 1.25; letter-spacing: 0; white-space: nowrap; }
 .space-atlas-title small {
   display: block; font-family: var(--nasa-font-mono); font-size: 9px;
@@ -72,9 +72,6 @@
   font-family: var(--nasa-font-mono); font-size: 9px; letter-spacing: 0.08em;
 }
 #scene-menu svg { width: 18px; height: 18px; flex: none; stroke-width: 1.5; }
-#scene-menu .space-atlas-destination-icon svg { display: block; width: 24px; height: 24px; color: var(--nasa-text-soft, #aeb7c4); }
-#scene-menu a[aria-current] .space-atlas-destination-icon svg,
-#scene-menu a:hover .space-atlas-destination-icon svg { color: var(--nasa-text, #f5f7fa); }
 #scene-menu a > svg:last-child { color: var(--nasa-signal, #fc3d21); }
 html[data-scene="black-hole"] .brand-name { letter-spacing: 0; }
 html[data-scene-ready="true"] #universe { animation: atlas-fade-in 380ms ease-out both; }
@@ -83,7 +80,7 @@ html[data-scene-ready="true"] #universe { animation: atlas-fade-in 380ms ease-ou
   #scene-switcher { gap: 8px; min-height: 44px; }
   .space-atlas-title { font-size: 15px; }
   .space-atlas-title small { font-size: 8px; margin-top: 3px; }
-  .space-atlas-mark svg { width: 24px; height: 24px; }
+  .space-atlas-mark img { width: 31px; height: 31px; }
   .space-atlas-chevron svg { width: 12px; height: 12px; }
 }
 @media (max-height: 540px) {
@@ -91,5 +88,5 @@ html[data-scene-ready="true"] #universe { animation: atlas-fade-in 380ms ease-ou
   .space-atlas-menu-title { padding: 4px 10px 8px; margin-bottom: 4px; }
   #scene-menu a { min-height: 52px; padding: 8px 10px; }
 }
-@media (max-width: 380px) { #scene-switcher { gap: 6px; } .space-atlas-mark { display: none; } }
+@media (max-width: 380px) { #scene-switcher { gap: 6px; } }
 @media (prefers-reduced-motion: reduce) { html[data-scene-ready="true"] #universe { animation: none; } }
