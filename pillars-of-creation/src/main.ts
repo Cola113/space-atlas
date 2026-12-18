@@ -2,7 +2,12 @@ import '../../platform/tokens.css';
 import './style.css';
 import {
   createElement,
+  Blend,
+  Box,
   ChevronsLeftRight,
+  Columns2,
+  MapPin,
+  Waves,
   Info,
   Minus,
   Moon,
@@ -19,7 +24,7 @@ import { mountNavigation } from '../../platform/navigation';
 import { mountSceneLoader } from '../../platform/loader';
 import { copyObservationLink } from '../../platform/share-state';
 import { PILLARS_RULER_SPEC, measureDeepSkySpan } from '../../platform/deep-sky-ruler';
-import { Pillars3DViewer } from './pillars-3d';
+import type { Pillars3DViewer } from './pillars-3d';
 import {
   TRAPPIST1_PLANETS,
   TRAPPIST1_STAR,
@@ -30,6 +35,7 @@ import {
 
 const SCENE_ID = 'pillars-of-creation';
 const FULL_MOON_ARCMIN = 31.1;
+const plateWidthLy = measureDeepSkySpan(PILLARS_RULER_SPEC, [0, 0], [1, 0]).lightYears;
 
 type MainMode = 'pillars' | 'trappist1';
 type PillarsView = 'compare' | 'blend' | '3d' | 'miri';
@@ -37,6 +43,7 @@ type PillarsView = 'compare' | 'blend' | '3d' | 'miri';
 interface PillarLandmark {
   id: string;
   name: string;
+  label: string;
   u: number;
   v: number;
   detail: string;
@@ -47,14 +54,16 @@ const PILLAR_LANDMARKS: readonly PillarLandmark[] = Object.freeze([
   {
     id: 'pillar2-tip',
     name: '中柱顶端 · 原恒星喷流',
+    label: '中柱顶端',
     u: 0.815,
     v: 0.145,
-    detail: '第二尘柱顶端聚集着刚诞生仅数十万年的原恒星。它们喷射出的超音速双极外流撞击致密分子氢，在韦布近红外波段点亮炽热的“熔岩红”弓形激波。',
-    bandNote: '建议对比：拉帘向右切入韦布 NIRCam，可见哈勃可见光中昏暗的柱顶骤然浮现鲜红新生星体。',
+    detail: '年轻恒星喷出的气体撞上周围的气体和尘埃，激起弓形激波。韦布的近红外影像把这片区域呈现为熔岩般的红色。',
+    bandNote: '向左拖动拉帘，用韦布近红外观察柱尖附近的红色弧线。',
   },
   {
     id: 'pillar1-shaft',
-    name: '主柱 · 电离光蒸发前沿',
+    name: '主柱 · 电离前沿',
+    label: '电离前沿',
     u: 0.285,
     v: 0.210,
     detail: '上方年轻星团 NGC 6611 倾泻的强烈极紫外辐射正在缓慢蒸发这座数光年高的冷分子云柱，边缘泛起蓝绿色电离氢与双电离氧辉光。',
@@ -63,6 +72,7 @@ const PILLAR_LANDMARKS: readonly PillarLandmark[] = Object.freeze([
   {
     id: 'eggs-finger',
     name: '蒸发气态小球（EGGs）',
+    label: '气态小球',
     u: 0.415,
     v: 0.475,
     detail: '尘柱侧翼伸出的致密“指状”云节比周围更抗光致蒸发，像保护茧一样庇护内部正在坍缩的胚胎恒星。',
@@ -70,15 +80,17 @@ const PILLAR_LANDMARKS: readonly PillarLandmark[] = Object.freeze([
   },
   {
     id: 'bright-star',
-    name: '前景亮星 · 衍射芒对照',
-    u: 0.440,
-    v: 0.326,
-    detail: '夹在主柱与中柱之间的前景亮星提供了直观的望远镜光学指纹：哈勃四支架副镜产生十字四芒，韦布六边形主镜则呈现标志性的六主芒加二水平副芒。',
-    bandNote: '拖动拉帘扫过此星即可验证哈勃与韦布 0.49 px 级高精度配准。',
+    name: '亮星 · 衍射星芒',
+    label: '衍射星芒',
+    u: 0.436,
+    v: 0.319,
+    detail: '两根尘柱之间的这颗亮星，在两幅影像中呈现出不同的星芒。星芒来自望远镜的光学结构。',
+    bandNote: '来回拖动拉帘扫过亮星，比较星芒的方向和数量。',
   },
   {
     id: 'pillar1-base',
     name: '尘埃云座 · 红外穿透区',
+    label: '尘埃云座',
     u: 0.235,
     v: 0.720,
     detail: '底部厚重分子云脊在可见光中几乎完全遮蔽星光；长波近红外绕过微米级尘粒散射，使深藏云底的红宝石色幼星清晰现身。',
@@ -89,6 +101,11 @@ const PILLAR_LANDMARKS: readonly PillarLandmark[] = Object.freeze([
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const iconMap = {
+  blend: Blend,
+  compare: Columns2,
+  cube: Box,
+  miri: Waves,
+  pin: MapPin,
   drag: ChevronsLeftRight,
   info: Info,
   minus: Minus,
@@ -123,7 +140,7 @@ const pillarsCanvas = $<HTMLCanvasElement>('pillars-canvas');
 const pillarsCtx = pillarsCanvas.getContext('2d', { alpha: false })!;
 const pillars3dCanvas = $<HTMLCanvasElement>('pillars-3d-canvas');
 const trappistCanvas = $<HTMLCanvasElement>('trappist-canvas');
-const trappist = new TrappistRenderer(trappistCanvas);
+const trappist = new TrappistRenderer(trappistCanvas, requestRender);
 let viewer3d: Pillars3DViewer | null = null;
 let viewer3dLoading = false;
 let savedPose: number[] | undefined;
@@ -137,6 +154,8 @@ let blendWeight = 0.55;
 let camU = 0.5;
 let camV = 0.5;
 let camZoom = 1.0;
+// MIRI is an independent field. Never reuse a Hubble/NIRCam point as a MIRI coordinate.
+let otherCamera = { u: 0.5, v: 0.5, zoom: 1 };
 let pinsVisible = true;
 let activeLandmark: PillarLandmark | null = null;
 let rulerActive = false;
@@ -184,15 +203,26 @@ function constrainCamera() {
 
 function buildPins() {
   const host = $('pillars-pins');
-  host.replaceChildren();
-  for (const lm of PILLAR_LANDMARKS) {
+  const list = $('landmark-list');
+  for (const [i, lm] of PILLAR_LANDMARKS.entries()) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'pillar-pin';
     btn.dataset.pillarPin = lm.id;
     btn.setAttribute('aria-pressed', 'false');
-    btn.innerHTML = `<span class="pillar-pin-dot" aria-hidden="true"></span><span>${lm.name}</span>`;
-    btn.addEventListener('click', () => selectLandmark(lm.id));
+    const number = String(i + 1).padStart(2, '0');
+    btn.setAttribute('aria-label', lm.name);
+    btn.innerHTML = `<span class="pin-target"></span><span class="pin-label"><b>${number}</b><span>${lm.label}</span></span>`;
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.innerHTML = `<b>${number}</b>${lm.label}`;
+    for (const el of [item, btn]) {
+      const peer = el === item ? btn : item;
+      el.addEventListener('click', () => selectLandmark(lm.id));
+      for (const event of ['pointerenter', 'focus']) el.addEventListener(event, () => peer.classList.add('highlight'));
+      for (const event of ['pointerleave', 'blur']) el.addEventListener(event, () => peer.classList.remove('highlight'));
+    }
+    list.append(item);
     host.append(btn);
   }
 }
@@ -208,10 +238,12 @@ function selectLandmark(id: string | null) {
     camU = activeLandmark.u;
     camV = activeLandmark.v;
     camZoom = Math.max(camZoom, 2.3);
+    if (pillarsView === 'compare') splitFrac = 0.32;
     constrainCamera();
     $('brief-title').textContent = activeLandmark.name;
     $('brief-text').textContent = activeLandmark.detail;
     $('brief-band').textContent = activeLandmark.bandNote;
+    card.scrollTop = 0;
     card.hidden = false;
   } else {
     card.hidden = true;
@@ -222,45 +254,59 @@ function selectLandmark(id: string | null) {
 
 function updateCaptionVisibility() {
   const hideCaption = mainMode === 'pillars'
-    && (camZoom > 1.08 || Boolean(activeLandmark) || rulerActive || moonRefActive);
+    && (pillarsView === '3d' || camZoom > 1.08 || Boolean(activeLandmark) || rulerActive || moonRefActive);
   $('scene-caption').hidden = hideCaption;
 }
 
-function placePins(box: { x: number; y: number; w: number; h: number }) {
-  const show = mainMode === 'pillars' && (pillarsView === 'compare' || pillarsView === 'blend') && pinsVisible;
+type Plate = ReturnType<typeof getBox>;
+
+function placePins(box: Plate, split: number) {
   const host = $('pillars-pins');
+  const show = pinsVisible && !rulerActive && !moonRefActive;
   host.hidden = !show;
+  const margin = Math.min(box.x, width - box.x - box.w);
+  const indexed = show && (height >= 550 ? margin >= 210 : margin >= 136 && height >= 350);
+  $('landmark-index').hidden = !indexed;
+  host.classList.toggle('indexed', indexed);
   if (!show) return;
-  const placed: DOMRect[] = [];
+
   const header = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
   const bottom = $('pillars-dock').getBoundingClientRect().top;
-  const split = pillarsView === 'compare' ? width * splitFrac : -100;
-  const reserved = [...document.querySelectorAll('.split-tag, .floating-card:not([hidden]), .scene-caption:not([hidden])')]
+  const obstacles = [...document.querySelectorAll('.split-tag, .floating-card:not([hidden]), .scene-caption:not([hidden]), #plate-scale, #landmark-index, #blend-control')]
     .map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
-  // Reserve the entire central grab handle. Move only the label, never the image coordinate.
-  reserved.push(new DOMRect(split - 28, height / 2 - 28, 56, 56));
-  for (const lm of PILLAR_LANDMARKS) {
-    const btn = host.querySelector<HTMLButtonElement>(`[data-pillar-pin="${lm.id}"]`)!;
-    const px = box.x + lm.u * box.w;
-    const py = box.y + lm.v * box.h;
-    btn.hidden = true;
-    if (rulerActive || moonRefActive || px < 4 || px > width - 4 || py < header || py > bottom) continue;
-    btn.hidden = false;
+  // Keep the full track draggable. Only captions move, their rings stay on the image.
+  const reserved = [...obstacles, new DOMRect(split - 23, 0, 46, height)];
+  const intersects = (r: DOMRect, p: DOMRect) => r.left < p.right + 2 && r.right > p.left - 2 &&
+    r.top < p.bottom + 2 && r.bottom > p.top - 2;
+  const anchors = PILLAR_LANDMARKS.map(lm => new DOMRect(box.x + lm.u * box.w - 8, box.y + lm.v * box.h - 8, 16, 16));
+  for (const [i, lm] of PILLAR_LANDMARKS.entries()) {
+    const btn = host.children[i] as HTMLButtonElement;
+    btn.setAttribute('aria-pressed', String(activeLandmark?.id === lm.id));
+    const px = anchors[i].x + 8, py = anchors[i].y + 8;
+    btn.hidden = px < 6 || px > width - 6 || py < header || py > bottom || obstacles.some(r => intersects(anchors[i], r));
+    if (btn.hidden) continue;
     const w = btn.offsetWidth, h = btn.offsetHeight;
-    const x = clamp(px, 8 + w / 2, width - 8 - w / 2);
-    const options = [0, -52, 52, -92, 92].map(offset =>
-      new DOMRect(x - w / 2, py + offset - h / 2, w, h));
-    const label = options.find(r => r.top > header + 4 && r.bottom < bottom - 4 &&
-      ![...reserved, ...placed].some(p => r.left < p.right + 4 && r.right > p.left - 4 &&
-        r.top < p.bottom + 4 && r.bottom > p.top - 4));
+    const side = lm.u > 0.5 ? 1 : -1;
+    const gap = w / 2 + (indexed ? 26 : 12);
+    const offsets = [[side * gap, -26], [side * gap, 26], [side * gap, 0],
+      [side * (gap + 80), -16], [side * (gap + 67), 14],
+      [-side * gap, -28], [-side * gap, 28], [0, -50], [0, 50], [side * gap, 64], [-side * gap, 64],
+      [side * (gap + 40), 0], [side * (gap + 40), -30], [side * (gap + 40), 30]];
+    // Search the outer edge last, so a tight group can fan out on a phone.
+    for (let dy = 0; dy <= 80; dy += 8) {
+      const dx = side * Math.min(138, gap + 90);
+      offsets.push([dx, -dy], [dx, dy]);
+    }
+    const label = offsets.map(([dx,dy]) => new DOMRect(clamp(px + dx - w / 2, 5, width - w - 5), py + dy - h / 2, w, h))
+      .find(r => r.top > header + 2 && r.bottom < bottom - 2 &&
+        !anchors.some(a => intersects(r, a)) && !reserved.some(p => intersects(r, p)));
     if (!label) { btn.hidden = true; continue; }
-    placed.push(label);
-    const y = label.y + h / 2;
+    reserved.push(label);
+    const x = label.x + w / 2, y = label.y + h / 2;
     btn.style.left = x + 'px';
     btn.style.top = y + 'px';
     btn.style.setProperty('--leader', Math.hypot(px - x, py - y) + 'px');
     btn.style.setProperty('--bearing', Math.atan2(py - y, px - x) + 'rad');
-    btn.setAttribute('aria-pressed', String(activeLandmark?.id === lm.id));
   }
 }
 
@@ -317,7 +363,8 @@ function drawMoonOverlay(box: { x: number; y: number; w: number; h: number }) {
   if (!moonRefActive || pillarsView === 'miri' || pillarsView === '3d') return;
   const pxPerArcmin = box.w / PILLARS_RULER_SPEC.fovWidthArcmin;
   if (!(pxPerArcmin > 0)) return;
-  const viewWidthArcmin = width / pxPerArcmin;
+  const visible = Math.min(width, box.x + box.w) - Math.max(0, box.x);
+  const viewWidthArcmin = visible / pxPerArcmin;
   $('moon-live').textContent = `当前可见视场宽约 ${viewWidthArcmin.toFixed(2)}′（约为满月直径的 ${(viewWidthArcmin / FULL_MOON_ARCMIN * 100).toFixed(1)}%）`;
 
   // Draw a 1/16 Moon (1.94') scale circle inside the frame for intuitive reference
@@ -353,18 +400,18 @@ function drawPillars2D() {
   pillarsCtx.fillStyle = '#04060b';
   pillarsCtx.fillRect(0, 0, width, height);
 
+  $('zoom-readout').textContent = `${camZoom.toFixed(1)}×`;
   if (pillarsView === 'miri') {
     if (imgMiri && imgMiri.complete && imgMiri.naturalWidth > 0) {
       const box = getBox(imgMiri.naturalWidth / imgMiri.naturalHeight);
       pillarsCtx.drawImage(imgMiri, box.x, box.y, box.w, box.h);
     }
-    placePins({ x: 0, y: 0, w: 0, h: 0 });
     return;
   }
 
   const box = getBox(1);
+  const splitX = pillarsView === 'compare' ? updateSplitHandlePosition(box) : -100;
   if (pillarsView === 'compare') {
-    const splitX = width * splitFrac;
     pillarsCtx.save();
     pillarsCtx.beginPath();
     pillarsCtx.rect(0, 0, splitX, height);
@@ -388,10 +435,15 @@ function drawPillars2D() {
 
   drawMoonOverlay(box);
   drawRulerOverlay(box);
-  placePins(box);
-  $('zoom-readout').textContent = `${camZoom.toFixed(1)}×`;
+  const scale = $('plate-scale');
+  scale.hidden = rulerActive || moonRefActive || Boolean(activeLandmark);
+  const pixelsPerLy = box.w / plateWidthLy;
+  const length = [1, 0.5, 0.2, 0.1, 0.05].find(v => v * pixelsPerLy <= 140) ?? 0.02;
+  scale.style.setProperty('--scale-width', length * pixelsPerLy + 'px');
+  $('scale-value').textContent = String(length);
+  placePins(box, splitX);
   $('btn-pins').setAttribute('aria-pressed', String(pinsVisible));
-  if (camZoom > 1.25 && !hiResLoaded) void loadHiRes();
+  if (box.w * pillarsCanvas.width > imgVis.naturalWidth * width && !hiResLoaded) void loadHiRes();
 }
 
 async function loadHiRes() {
@@ -426,18 +478,28 @@ async function ensureMiri() {
 async function ensure3D() {
   if (viewer3d || viewer3dLoading) return;
   viewer3dLoading = true;
+  $('flight-loading').hidden = false;
+  let v: Pillars3DViewer | undefined;
   try {
-    const v = new Pillars3DViewer(pillars3dCanvas);
+    const { Pillars3DViewer } = await import('./pillars-3d');
+    v = new Pillars3DViewer(pillars3dCanvas, requestRender, syncOrbitButton);
     v.resize(width, height);
-    v.setBlend(blendWeight);
     await v.init();
     viewer3d = v;
+    v.setBlend(blendWeight);
+    v.resize(width, height);
     if (savedPose) v.restore(savedPose);
+    syncOrbitButton();
     requestRender();
   } catch {
-    notice('当前环境不支持 WebGL 三维尘柱视图，已切回双波段对照。');
-    setPillarsView('compare');
+    v?.dispose();
+    viewer3d = null;
+    if (pillarsView === '3d') {
+      notice('三维资源或 WebGL 2 不可用，已返回实拍。');
+      setPillarsView('compare');
+    }
   } finally {
+    $('flight-loading').hidden = true;
     viewer3dLoading = false;
   }
 }
@@ -472,6 +534,11 @@ function syncToolsUi() {
 }
 
 function setPillarsView(next: PillarsView) {
+  if ((next === 'miri') !== (pillarsView === 'miri')) {
+    const previous = { u: camU, v: camV, zoom: camZoom };
+    ({ u: camU, v: camV, zoom: camZoom } = otherCamera);
+    otherCamera = previous;
+  }
   pillarsView = next;
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-pillars-view]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.pillarsView === next));
@@ -484,22 +551,39 @@ function setPillarsView(next: PillarsView) {
   $('split-handle').hidden = mainMode !== 'pillars' || !isCompare;
   $('blend-control').hidden = !(next === 'blend' || is3D);
   $('pillars-zoom-group').hidden = is3D;
+  $('btn-pins').hidden = isMiri;
+  $('plate-field').hidden = is3D || isMiri;
+  $('credit-hubble').hidden = isMiri;
+  $<HTMLAnchorElement>('credit-webb').href = isMiri ? 'https://esawebb.org/images/weic2218a/' : 'https://esawebb.org/images/weic2216b/';
   if (is3D || isMiri) {
     $('pillars-pins').hidden = true;
+    $('landmark-index').hidden = true;
+    $('plate-scale').hidden = true;
     rulerActive = false;
     moonRefActive = false;
     activeLandmark = null;
     $('landmark-brief').hidden = true;
     syncToolsUi();
   }
+  updateCaptionVisibility();
+  $('flight').hidden = mainMode !== 'pillars' || !is3D;
+  $('credit-line').hidden = mainMode !== 'pillars' || is3D;
+  if (!is3D) { viewer3d?.release(); setCleanFlight(false); }
+  $('orbit-controls').hidden = !is3D;
+  $('blend-range').setAttribute('aria-label',is3D ? '三维模拟配色，哈勃至韦布' : '韦布近红外权重');
   if (is3D) void ensure3D();
   if (isMiri) void ensureMiri();
-  const sub = isMiri
-    ? '韦布 JWST MIRI 7.7–15 μm 中红外热尘埃辉光（独立视场参考）'
-    : is3D
-      ? '基于光学消光与近红外穿透对比度的三维尘柱视差重建（非实测断层）'
-      : '哈勃 WFC3 可见光 × 韦布 JWST 近红外精准配准（RMS 0.49 px）';
-  if (mainMode === 'pillars') $('caption-sub').textContent = sub;
+  const descriptions = {
+    miri: '韦布 MIRI 中红外 · 独立视场',
+    '3d': '三维漫游 · 体积重建',
+    compare: '拖动分界线，对比两种波段下的尘柱与星光。',
+    blend: '调节两幅影像的比例，观察尘埃背后的星光。',
+  };
+  if (mainMode === 'pillars') {
+    $('caption-sub').textContent = descriptions[next];
+    $('view-note').hidden = !isMiri;
+    $('view-note').textContent = descriptions.miri;
+  }
   requestRender();
 }
 
@@ -526,6 +610,8 @@ function syncTrappistCard() {
   const playBtn = $('tp-play');
   playBtn.setAttribute('aria-pressed', String(!trappist.isPlaying));
   playBtn.querySelector('span')!.textContent = trappist.isPlaying ? '暂停' : '继续';
+  playBtn.querySelector('svg')!.replaceWith(createElement(trappist.isPlaying ? Pause : Play));
+  $('trappist-card').style.setProperty('--tp-accent',p.accent);
 }
 
 function setTrappistView(view: TrappistViewMode) {
@@ -533,29 +619,37 @@ function setTrappistView(view: TrappistViewMode) {
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-trappist-view]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.trappistView === view));
   }
-  if (mainMode === 'trappist1') {
-    $('caption-sub').textContent = view === 'sky'
-      ? '潮汐锁定宜居带行星 TRAPPIST-1e 晨昏带艺术模拟（主星视径约 2.17° ≈ 4× 地球太阳）'
-      : view === 'size'
-        ? '七颗地球尺度岩质系外行星与地球、月球 1:1 直径对照（Agol 等 2021）'
-        : `${TRAPPIST1_STAR.spectralType} · 距离 40.66 光年 · 七颗紧密轨道共振岩质行星`;
-  }
+  $('tp-reset').hidden = view !== 'orbit' && view !== 'portrait';
+  $('tp-play').hidden = $('tp-speed').hidden = view !== 'orbit' && view !== 'sky';
+  $('tp-portrait').hidden = view === 'portrait';
+  trappistCanvas.dataset.view = view;
   requestRender();
 }
 
 function setMainMode(next: MainMode) {
   mainMode = next;
   const isPillars = next === 'pillars';
+  const mark = '/pillars-of-creation/' + (isPillars ? 'mark.svg' : 'trappist-mark.svg');
+  document.querySelector<HTMLImageElement>('#scene-switcher img')!.src = mark;
+  document.querySelector<HTMLLinkElement>('link[rel=icon]')!.href = mark;
+  $('scene-switcher').setAttribute('aria-label', '切换探索场景，当前' + (isPillars ? '创生之柱' : 'TRAPPIST-1'));
+  $('credit-line').hidden = !isPillars;
+  if (!isPillars) {
+    viewer3d?.release();
+    $('flight').hidden = true;
+    setCleanFlight(false);
+  }
   $('mode-pillars').setAttribute('aria-selected', String(isPillars));
   $('mode-trappist').setAttribute('aria-selected', String(!isPillars));
   $('pillars-dock').hidden = !isPillars;
   $('trappist-dock').hidden = isPillars;
   $('trappist-card').hidden = isPillars;
+  $('tp-controls').hidden = isPillars;
   $('btn-ruler').hidden = !isPillars;
   $('btn-moon').hidden = !isPillars;
   trappistCanvas.hidden = isPillars;
   if (isPillars) {
-    $('caption-kicker').textContent = 'M16 / NGC 6611 · EAGLE NEBULA';
+    $('caption-kicker').textContent = 'M16 · 鹰状星云';
     $('caption-title').textContent = '创生之柱';
     $('landmark-brief').hidden = !activeLandmark;
     setPillarsView(pillarsView);
@@ -565,9 +659,12 @@ function setMainMode(next: MainMode) {
     pillars3dCanvas.hidden = true;
     $('split-handle').hidden = true;
     $('pillars-pins').hidden = true;
+    $('landmark-index').hidden = true;
+    $('plate-scale').hidden = true;
     $('landmark-brief').hidden = true;
     $('ruler-hud').hidden = true;
     $('moon-hud').hidden = true;
+    $('view-note').hidden = true;
     $('scene-caption').hidden = false;
     $('caption-kicker').textContent = 'EXOPLANET SYSTEM · 40.66 LIGHT-YEARS';
     $('caption-title').textContent = 'TRAPPIST-1 七行星系统';
@@ -603,16 +700,31 @@ function resize() {
   viewer3d?.resize(width, height);
   const header = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
   document.documentElement.style.setProperty('--m16-top', header + 8 + 'px');
-  updateSplitHandlePosition();
   requestRender();
 }
 
-function updateSplitHandlePosition() {
+function splitBounds(box: Plate) {
+  const left = Math.max(0, box.x);
+  return { left, span: Math.min(width, box.x + box.w) - left };
+}
+
+function updateSplitHandlePosition(box: Plate) {
   const handle = $('split-handle');
-  handle.style.left = `${(splitFrac * 100).toFixed(2)}%`;
-  handle.classList.toggle('near-left', splitFrac * width < 126);
-  handle.classList.toggle('near-right', (1 - splitFrac) * width < 126);
-  handle.setAttribute('aria-valuenow', String(Math.round(splitFrac * 100)));
+  const { left, span } = splitBounds(box);
+  const split = left + span * splitFrac;
+  const top = Math.max(0, box.y);
+  handle.style.left = split + 'px';
+  handle.style.top = top + 'px';
+  handle.style.bottom = Math.max(0, height - box.y - box.h) + 'px';
+  handle.style.setProperty('--image-top', top + 'px');
+  handle.style.setProperty('--knob-offset', (clamp(split, 23, width - 23) - split) + 'px');
+  handle.classList.toggle('near-left', split - left < 118);
+  handle.classList.toggle('near-right', left + span - split < 118);
+  const pct = Math.round(splitFrac * 100);
+  handle.classList.toggle('tool-open', Boolean(activeLandmark) || rulerActive || moonRefActive);
+  handle.setAttribute('aria-valuenow', String(pct));
+  handle.setAttribute('aria-valuetext', `哈勃 ${pct}%，韦布 ${100 - pct}%`);
+  return split;
 }
 
 function requestRender() {
@@ -630,16 +742,62 @@ function frame(now: number) {
   if (mainMode === 'trappist1') {
     trappist.step(dt);
     trappist.render();
-    if (trappist.isPlaying) requestRender();
+    if (trappist.dynamic) requestRender();
   } else if (pillarsView === '3d') {
     viewer3d?.render(dt);
-    requestRender();
+    if (viewer3d?.tourPlaying) syncTour();
+    if (viewer3d?.animating) requestRender();
   } else {
     drawPillars2D();
   }
 }
 
+function setCleanFlight(clean:boolean) {
+  $('app').classList.toggle('clean-flight',clean);
+  $('clean-flight').setAttribute('aria-pressed', String(clean));
+  $('clean-flight').textContent = clean ? '显示界面' : '纯净';
+}
+
+const flightGuide = $('flight-guide').textContent;
+function syncTour() {
+  const button = $<HTMLButtonElement>('flight-tour');
+  const t = viewer3d?.tourProgress ?? 0;
+  const playing = !!viewer3d?.tourPlaying;
+  const label = playing ? '暂停飞越' : t ? '继续飞越' : '飞越导览';
+  if (button.disabled !== !viewer3d) button.disabled = !viewer3d;
+  if (button.textContent !== label) {
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(playing));
+  }
+  button.style.setProperty('--progress', String(t));
+  const guide = !t && !playing ? flightGuide
+    : t < .26 ? '从正面看，三根尘柱彼此相邻。'
+    : t < .43 ? '越过前景，向中柱顶端靠近。'
+    : t < .72 ? '绕到中柱背面，留意星光的遮挡。'
+    : '从侧面看，左柱分成前后两团。';
+  if ($('flight-guide').textContent !== guide) $('flight-guide').textContent = guide;
+}
+
+function syncOrbitButton() {
+  syncTour();
+  const playing = viewer3d?.orbiting;
+  const btn = $('btn-orbit');
+  btn.setAttribute('aria-label', playing ? '暂停自动环绕' : '开始自动环绕');
+  btn.replaceChildren(createElement(playing ? Pause : Play));
+}
+
 function bindEvents() {
+  $('flight-tour').addEventListener('click', () => viewer3d?.toggleTour());
+  $('btn-orbit').addEventListener('click', () => {
+    viewer3d?.setAutoOrbit(!viewer3d.orbiting);
+    syncOrbitButton();
+    requestRender();
+  });
+  $('btn-recenter').addEventListener('click', () => {
+    viewer3d?.reset();
+    syncOrbitButton();
+    requestRender();
+  });
   $('mode-pillars').addEventListener('click', () => setMainMode('pillars'));
   $('mode-trappist').addEventListener('click', () => setMainMode('trappist1'));
 
@@ -654,6 +812,17 @@ function bindEvents() {
   compactView.addEventListener('change', () => setCardExpanded(!compactView.matches));
   $('tp-toggle').addEventListener('click', () => setCardExpanded($('tp-details').hidden));
 
+  $('btn-share').before($('tp-controls'));
+  $('tp-portrait').addEventListener('click', () => {
+    setTrappistView('portrait');
+    if (compactView.matches) setCardExpanded(false);
+  });
+  $('tp-reset').addEventListener('click', () => { trappist.reset(); requestRender(); });
+  $('tp-speed').addEventListener('click', () => {
+    trappist.speed = trappist.speed===.18 ? .72 : trappist.speed===.72 ? .045 : .18;
+    $('tp-speed').textContent = (trappist.speed/.18)+'×';
+    requestRender();
+  });
   const tpHost = $('tp-planet-pills');
   for (const p of TRAPPIST1_PLANETS) {
     const btn = document.createElement('button');
@@ -683,8 +852,7 @@ function bindEvents() {
   $('btn-zoom-in').addEventListener('click', () => { camZoom *= 1.45; constrainCamera(); updateCaptionVisibility(); requestRender(); });
   $('btn-zoom-out').addEventListener('click', () => { camZoom /= 1.45; constrainCamera(); updateCaptionVisibility(); requestRender(); });
   $('btn-reset').addEventListener('click', () => {
-    camU = 0.5; camV = 0.5; camZoom = 1; activeLandmark = null; $('landmark-brief').hidden = true;
-    viewer3d?.reset();
+    camU = 0.5; camV = 0.5; camZoom = 1; splitFrac = 0.5; activeLandmark = null; $('landmark-brief').hidden = true;
     updateCaptionVisibility();
     requestRender();
   });
@@ -742,25 +910,28 @@ function bindEvents() {
 
   // Split curtain dragging
   const splitEl = $('split-handle');
-  let draggingSplit = false;
+  let dragSplit: { id: number; offset: number } | null = null;
   splitEl.addEventListener('pointerdown', (e) => {
-    draggingSplit = true;
+    if (e.button !== 0 || dragSplit) return;
     splitEl.setPointerCapture(e.pointerId);
-    splitFrac = clamp(e.clientX / width, 0.04, 0.96);
-    updateSplitHandlePosition();
-    requestRender();
+    const { left, span } = splitBounds(getBox());
+    dragSplit = { id: e.pointerId, offset: e.clientX - left - splitFrac * span };
   });
   splitEl.addEventListener('pointermove', (e) => {
-    if (!draggingSplit) return;
-    splitFrac = clamp(e.clientX / width, 0.04, 0.96);
-    updateSplitHandlePosition();
+    if (dragSplit?.id !== e.pointerId) return;
+    const { left, span } = splitBounds(getBox());
+    splitFrac = clamp((e.clientX - left - dragSplit.offset) / span, 0, 1);
     requestRender();
   });
-  splitEl.addEventListener('pointerup', () => { draggingSplit = false; });
-  splitEl.addEventListener('pointercancel', () => { draggingSplit = false; });
+  splitEl.addEventListener('lostpointercapture', () => { dragSplit = null; });
   splitEl.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') { splitFrac = clamp(splitFrac - 0.04, 0.04, 0.96); updateSplitHandlePosition(); requestRender(); }
-    if (e.key === 'ArrowRight') { splitFrac = clamp(splitFrac + 0.04, 0.04, 0.96); updateSplitHandlePosition(); requestRender(); }
+    if (e.key === 'ArrowLeft') splitFrac = Math.max(0, splitFrac - 0.04);
+    else if (e.key === 'ArrowRight') splitFrac = Math.min(1, splitFrac + 0.04);
+    else if (e.key === 'Home') splitFrac = 0;
+    else if (e.key === 'End') splitFrac = 1;
+    else return;
+    e.preventDefault();
+    requestRender();
   });
 
   // 2D pillars pan/zoom/ruler tap
@@ -811,29 +982,62 @@ function bindEvents() {
     requestRender();
   }, { passive: false });
 
-  // 3D pillars drag/zoom
-  let drag3d: { id: number; x: number; y: number } | null = null;
-  pillars3dCanvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    pillars3dCanvas.setPointerCapture(e.pointerId);
-    drag3d = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  });
-  pillars3dCanvas.addEventListener('pointermove', (e) => {
-    if (!drag3d || drag3d.id !== e.pointerId) return;
-    viewer3d?.drag(e.clientX - drag3d.x, e.clientY - drag3d.y);
-    drag3d.x = e.clientX;
-    drag3d.y = e.clientY;
-  });
-  pillars3dCanvas.addEventListener('pointerup', () => { drag3d = null; });
-  pillars3dCanvas.addEventListener('wheel', (e) => {
+  $('clean-flight').addEventListener('click', () => setCleanFlight(!$('app').classList.contains('clean-flight')));
+  $('fly-near').addEventListener('click', () => viewer3d?.zoomBy(1.3));
+  $('fly-far').addEventListener('click', () => viewer3d?.zoomBy(1/1.3));
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-flight]')) {
+    button.addEventListener('click', () => viewer3d?.go(button.dataset.flight!));
+  }
+  window.addEventListener('blur', () => viewer3d?.release());
+  window.addEventListener('keyup', e => viewer3d?.key(e.key.toLowerCase(), false));
+  pillars3dCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    viewer3d?.zoomBy(Math.exp(-clamp(e.deltaY, -240, 240) * 0.0018));
-  }, { passive: false });
+    viewer3d?.dispose();
+    viewer3d = null;
+    if (pillarsView === '3d') {
+      setPillarsView('compare');
+      notice('三维图形连接中断，已返回实拍。');
+    }
+  });
 
-  // TRAPPIST-1 planet hit-testing
-  trappistCanvas.addEventListener('pointerup', (e) => {
+  // Canvas gestures move the view without changing epoch or orbital phases.
+  const pointers = new Map<number, {x:number; y:number}>();
+  let tap: {x:number; y:number} | null = null;
+  const span = () => {
+    const [a,b] = [...pointers.values()];
+    return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+  };
+  trappistCanvas.addEventListener('pointerdown', e => {
+    if (e.button!==0) return;
+    trappistCanvas.setPointerCapture(e.pointerId);
+    const point = {x:e.clientX,y:e.clientY};
+    pointers.set(e.pointerId,point);
+    tap = pointers.size===1 ? point : null;
+  });
+  trappistCanvas.addEventListener('pointermove', e => {
+    const prev=pointers.get(e.pointerId);
+    if (!prev) return;
+    const distance=pointers.size===2 ? span() : 0;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (tap && Math.hypot(tap.x-e.clientX,tap.y-e.clientY)<5) return;
+    tap=null;
+    if (distance && trappist.viewMode==='orbit') trappist.zoomBy(span()/distance);
+    else if (pointers.size===1) trappist.drag(e.clientX-prev.x,e.clientY-prev.y);
+    requestRender();
+  });
+  trappistCanvas.addEventListener('lostpointercapture', e => { pointers.delete(e.pointerId); });
+  trappistCanvas.addEventListener('wheel', e => {
+    if (trappist.viewMode!=='orbit') return;
+    e.preventDefault();
+    trappist.zoomBy(Math.exp(-clamp(e.deltaY,-240,240)*.002));
+    requestRender();
+  },{passive:false});
+  trappistCanvas.addEventListener('pointerup', e => {
+    pointers.delete(e.pointerId);
+    if (!tap) return;
+    tap=null;
     const rect = trappistCanvas.getBoundingClientRect();
-    const hit = trappist.hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    const hit = trappist.hitTest(e.clientX - rect.x, e.clientY - rect.y);
     if (hit) {
       trappist.setSelected(hit);
       syncTrappistCard();
@@ -847,6 +1051,21 @@ function bindEvents() {
     if ((e.target as HTMLElement)?.closest('input,select,textarea')) return;
     const k = e.key.toLowerCase();
     if (e.code === 'Space' && (e.target as HTMLElement).closest('button,a,[role=slider],[contenteditable]')) return;
+    if (mainMode === 'pillars' && pillarsView === '3d') {
+      if (['w','a','s','d','q','e','shift'].includes(k)) {
+        if (k !== 'shift') e.preventDefault();
+        viewer3d?.key(k, true);
+        return;
+      }
+      if (k === 'h') { $('clean-flight').click(); return; }
+      if (k === 'escape') {
+        if ($('app').classList.contains('clean-flight')) setCleanFlight(false);
+        else setPillarsView('compare');
+        return;
+      }
+      if (k === '+' || k === '=' || k === '-') { viewer3d?.zoomBy(k==='-' ? 1/1.25 : 1.25); return; }
+      if (e.code === 'Space') { e.preventDefault(); $('btn-orbit').click(); return; }
+    }
     if (k === 'escape') {
       if (mainMode === 'trappist1') {
         if (!$('tp-details').hidden) { setCardExpanded(false); $('tp-toggle').focus(); }
@@ -860,8 +1079,10 @@ function bindEvents() {
     } else if (k === 'l' && mainMode === 'pillars') {
       $('btn-moon').click();
     } else if (k === 'r' && mainMode === 'pillars') {
-      $('btn-reset').click();
-    } else if (e.code === 'Space' && mainMode === 'trappist1') {
+      $(pillarsView === '3d' ? 'btn-recenter' : 'btn-reset').click();
+    } else if (k === 'r' && mainMode === 'trappist1') {
+      $('tp-reset').click();
+    } else if (e.code === 'Space' && mainMode === 'trappist1' && !$('tp-play').hidden) {
       e.preventDefault();
       $('tp-play').click();
     }
@@ -885,6 +1106,7 @@ function observationParams() {
     mode: mainMode, view: pillarsView, split: String(splitFrac * 100), blend: String(blendWeight * 100),
     zoom: String(camZoom), u: String(camU), v: String(camV), pins: String(Number(pinsVisible)),
     tpview: trappist.viewMode, planet: trappist.selectedPlanet.id,
+    tpCam: trappist.pose().join(','), speed: String(trappist.speed),
     days: trappist.elapsedDays.toFixed(6), playing: String(Number(trappist.isPlaying)),
   });
   if (activeLandmark) params.set('landmark', activeLandmark.id);
@@ -911,7 +1133,6 @@ function restoreObservation(params: URLSearchParams): MainMode {
   };
   const view = params.get('view') as PillarsView;
   if (['compare', 'blend', '3d', 'miri'].includes(view)) pillarsView = view;
-  splitFrac = value('split', 4, 96, 50) / 100;
   blendWeight = value('blend', 0, 100, 55) / 100;
   $<HTMLInputElement>('blend-range').value = String(blendWeight * 100);
   pinsVisible = params.get('pins') !== '0';
@@ -921,15 +1142,20 @@ function restoreObservation(params: URLSearchParams): MainMode {
     if (rulerActive) { rulerA = point('a'); rulerB = rulerA && point('b'); }
     if (!rulerActive && !moonRefActive) selectLandmark(params.get('landmark'));
   }
+  splitFrac = value('split', 0, 100, splitFrac * 100) / 100;
   camZoom = value('zoom', 1, 6, camZoom);
   camU = value('u', 0, 1, camU);
   camV = value('v', 0, 1, camV);
   constrainCamera();
-  savedPose = params.get('pose')?.split(',').slice(0, 5).map(Number);
+  savedPose = params.get('pose')?.split(',').slice(0, 7).map(Number);
   const mode = params.get('tpview') as TrappistViewMode;
-  if (['orbit','size','sky'].includes(mode)) trappist.setViewMode(mode);
+  if (['orbit','size','sky','portrait'].includes(mode)) trappist.setViewMode(mode);
   const selected = TRAPPIST1_PLANETS.find(p => p.id === params.get('planet'));
   if (selected) trappist.setSelected(selected.id);
+  trappist.restore(params.get('tpCam')?.split(',').map(Number) ?? []);
+  const speed = value('speed',.045,.72,.18);
+  trappist.speed = [.045,.18,.72].includes(speed) ? speed : .18;
+  $('tp-speed').textContent = (trappist.speed/.18)+'×';
   trappist.setElapsedDays(value('days', 0, 1e8, 0));
   trappist.setPlaying(params.get('playing') !== '0');
   return params.get('mode') === 'trappist1' ? 'trappist1' : 'pillars';
@@ -944,6 +1170,11 @@ async function start() {
   const saved = history.state?.pillarsObservation ?? readSession<{ observation: string }>(SCENE_ID)?.observation;
   const params = explicit || typeof saved !== 'string' ? query : new URLSearchParams(saved);
   const initialMode = restoreObservation(params);
+  if (initialMode === 'trappist1') {
+    $('loading').querySelector('image')?.setAttribute('href','/pillars-of-creation/trappist-mark.svg');
+    const status = $('loading').querySelector('.atlas-loader-status');
+    if (status) status.textContent = '准备 TRAPPIST-1 七行星系统';
+  }
 
   imgVis.src = '/pillars-of-creation/preview-vis.webp';
   imgNir.src = '/pillars-of-creation/preview-nircam.webp';
@@ -986,6 +1217,10 @@ async function start() {
         activeLandmark: activeLandmark?.id ?? null,
         trappistView: trappist.viewMode,
         trappistPlanet: trappist.selectedPlanet.id,
+        trappistPose: trappist.pose(),
+        trappistDays: trappist.elapsedDays,
+        flightPose: viewer3d?.pose(),
+        flying: viewer3d?.animating,
       }),
     },
   });
@@ -996,6 +1231,7 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     cancelAnimationFrame(raf);
     viewer3d?.dispose();
+    trappist.dispose();
     loader.dispose();
     detachSession?.();
     detachNavigation();

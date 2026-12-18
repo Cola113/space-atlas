@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>猎户座星云</title>
+  <defs>
+    <clipPath id="field"><circle cx="48" cy="48" r="44"/></clipPath>
+  </defs>
+  <circle cx="48" cy="48" r="44" fill="#0b1a30"/>
+  <g clip-path="url(#field)">
+    <path fill="#773965" d="M3 34Q23 19 31 36T57 30Q81 19 91 30Q75 36 77 57T55 86Q19 92 27 69Q-2 80 3 34Z"/>
+    <path fill="#ed918f" d="M6 31Q19 25 31 45C42 57 52 31 73 29Q58 35 66 46T82 74Q55 67 50 88Q54 68 29 66T6 31Z"/>
+    <path fill="#724678" d="M16 41Q22 53 42 51L59 41Q53 57 71 66Q46 59 43 79Q42 60 30 61Z"/>
+    <path fill="#b9e5ff" d="M13 69Q31 65 30 80T68 85L52 96 12 86ZM55 15Q81 19 73 39T88 80Q79 68 86 47T81 16Z"/>
+    <path fill="#fff2d9" d="M43 22Q45 45 64 48 46 50 43 69 40 51 24 48 40 45 43 22Z"/>
+    <path fill="#d3f2ff" d="M59 51Q60 58 67 59 60 60 59 68 58 60 51 59 58 58 59 51Z"/>
+    <circle cx="29" cy="22" r="3.2" fill="#fff5df"/>
+  </g>
+  <circle cx="48" cy="48" r="44" stroke="#a6d8eb" stroke-width="3"/>
+</svg>

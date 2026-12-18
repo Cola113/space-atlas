@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { PILLARS_RULER_SPEC, measureDeepSkySpan } from '../platform/deep-sky-ruler';
 import { scenes } from '../platform/scenes.js';
 import {
@@ -9,7 +10,46 @@ import {
   TRAPPIST1_STAR,
   trappistMaxNeighborAngularDeg,
   trappistStarAngularDegFrom,
+  twilightGeometry,
 } from '../pillars-of-creation/src/trappist1';
+
+test('each destination reuses the same distinct badge in its page and navigation', () => {
+  assert.equal(new Set(scenes.map(s=>s.icon)).size, scenes.length);
+  for (const scene of scenes) {
+    const icon = readFileSync(new URL('../public'+scene.icon, import.meta.url), 'utf8');
+    assert.ok(icon.includes('viewBox="0 0 96 96"') && icon.includes(scene.name));
+    const page = readFileSync(new URL('..'+scene.path+'index.html', import.meta.url), 'utf8');
+    assert.ok(page.includes('href="'+scene.icon+'"'));
+  }
+});
+
+test('STScI model contains four separate clouds along the depth axis and no pedestal', () => {
+  const url = new URL('../public/pillars-of-creation/volume.json', import.meta.url);
+  const { output } = JSON.parse(readFileSync(url,'utf8'));
+  const packed = readFileSync(new URL(output.file,url));
+  assert.equal(packed.length, output.bytes);
+  assert.equal(createHash('sha256').update(packed).digest('hex'), output.sha256);
+  const data = gunzipSync(packed);
+  assert.equal(data.length, 320*192*192);
+  for (const [z, expected] of [[36,true],[72,false],[100,true],[128,false],[155,true],[235,false],[285,true]]) {
+    const slice = data.subarray(192*192*z,192*192*(z+1));
+    assert.equal(slice.some(v=>v>128),expected,'depth slice '+z);
+    assert.ok(slice.subarray(0,192*12).every(v=>v<128));
+  }
+});
+
+test('synchronous e keeps its star fixed while neighboring directions evolve', () => {
+  const first = twilightGeometry(0), next = twilightGeometry(1.35);
+  assert.equal(first.altitude, next.altitude);
+  assert.equal(first.starRadius, next.starRadius);
+  assert.ok(first.altitude*180/Math.PI>3.9 && first.altitude*180/Math.PI<4);
+  assert.ok(Math.abs(Math.atan(first.starRadius)*360/Math.PI-trappistStarAngularDegFrom('e'))<.001);
+  assert.notDeepEqual(first.neighbors,next.neighbors);
+  for (const n of first.neighbors) {
+    assert.notEqual(n.p.id,'e');
+    assert.ok(n.depth>0 && n.radius>0 && n.degrees<=trappistMaxNeighborAngularDeg('e',n.p.id));
+  }
+});
 
 test('M16 Pillars of Creation assets verify SHA-256 hashes and sub-pixel Hubble/JWST registration', () => {
   assert.equal(scenes[0].id, 'solar-system');

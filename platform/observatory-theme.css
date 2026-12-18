@@ -101,9 +101,8 @@ html[data-theme] #app :is(.explorer-bottom) { background:linear-gradient(0deg,va
 html[data-theme] #app .planet-choice.selected { background:var(--ui-selected); border-color:var(--nasa-border); border-radius:var(--nasa-radius); }
 html[data-theme] #app .planet-choice.selected::after { background:var(--nasa-signal); }
 html[data-theme] #app .planet-choice .choice-name { color:var(--nasa-text); }
-html[data-theme] #app :is(.landing-badge,.pillar-pin,.orion-pin,.pin span) { border-color:var(--nasa-border-strong); color:var(--nasa-text); background:var(--nasa-surface); }
-html[data-theme] #app .pillar-pin-dot { background:var(--nasa-signal); box-shadow:0 0 8px var(--nasa-signal-soft); }
-html[data-theme] #app :is(.pillar-pin[aria-pressed=true],.atlas-item:hover,.observatory-card:hover,#display-settings-panel .icon-button.active) { border-color:var(--nasa-border-strong); background:var(--ui-selected); }
+html[data-theme] #app :is(.landing-badge,.orion-pin,.pin span) { border-color:var(--nasa-border-strong); color:var(--nasa-text); background:var(--nasa-surface); }
+html[data-theme] #app :is(.atlas-item:hover,.observatory-card:hover,#display-settings-panel .icon-button.active) { border-color:var(--nasa-border-strong); background:var(--ui-selected); }
 html[data-theme] #app #display-settings-panel .icon-button.active { box-shadow:inset 2px 0 var(--nasa-signal); }
 html[data-theme] :is(button,summary,input,select,a):focus-visible { outline:2px solid var(--nasa-focus-color); outline-offset:2px; }
 html[data-theme] input[type=range] { accent-color:var(--nasa-signal); }
@@ -155,8 +154,8 @@ html[data-theme=mono] #app :is(.dock,.view-switch,.mode-switch) { border-radius:
   html[data-theme] #app .top-actions { gap:8px; }
 }
 @media(max-width:380px), (max-width:650px) and (max-height:520px) {
-  html[data-theme] #scene-switcher .space-atlas-mark { display:none; }
-  html[data-theme] #scene-switcher .space-atlas-title { font-size:13px; }
+  html[data-theme] #scene-switcher .space-atlas-mark img { width: 28px; height: 28px; }
+  html[data-theme] #app:not(:has(#mode-pillars)) #scene-switcher .space-atlas-title { display:none; }
 }
 @media(max-width:359px) {
   html[data-theme] #app .topbar { gap:8px; }
@@ -165,7 +164,7 @@ html[data-theme=mono] #app :is(.dock,.view-switch,.mode-switch) { border-radius:
 
 html[data-theme] #app .view-switch button { min-width:44px; }
 @media(max-width:420px) {
-  html[data-scene=orion-nebula] #app #scene-switcher .space-atlas-mark { display:none; }
+  html:is([data-scene=orion-nebula],[data-scene=whirlpool-galaxy]) #app #scene-switcher .space-atlas-title { display:none; }
   html[data-scene=orion-nebula] #app .topbar { gap:8px; }
 }
 html[data-theme] #app .solar-actions { gap:8px; }
@@ -208,11 +207,11 @@ html[data-theme] #app #display-settings-panel .icon-button:hover { background:va
   --nasa-highlight:inset 0 1px 0 #ffffff1c,inset 0 0 16px #ffffff06;
   --nasa-border:#ffffff1c;
 }
-html[data-theme=mono] #app :is(.atlas-action,.top-actions button,.solar-actions summary,.scene-toolbar button,.follow-button,.observation-settings summary,.time-settings summary,.intro-actions .text-action-secondary,.planet-navigation button,.planet-info-actions button:not(.primary-action),.gr-top button,.dock,.mode-switch,.zoom-control,.tool-strip,.view-switch,.pillar-pin,.orion-pin,.pin span,.split-knob,#zoom-in,#zoom-out,#play-toggle) {
+html[data-theme=mono] #app :is(.atlas-action,.top-actions button,.solar-actions summary,.scene-toolbar button,.follow-button,.observation-settings summary,.time-settings summary,.intro-actions .text-action-secondary,.planet-navigation button,.planet-info-actions button:not(.primary-action),.gr-top button,.dock,.mode-switch,.zoom-control,.tool-strip,.view-switch,.orion-pin,.pin span,.split-knob,#zoom-in,#zoom-out,#play-toggle) {
   -webkit-backdrop-filter:blur(var(--glass-blur)) var(--glass-filter);
   backdrop-filter:blur(var(--glass-blur)) var(--glass-filter);
 }
-html[data-theme=mono] #app :is(.pillar-pin,.orion-pin,.pin span,.split-knob,#zoom-in,#zoom-out,#play-toggle):not(:hover):not([aria-pressed=true]) {
+html[data-theme=mono] #app :is(.orion-pin,.pin span,.split-knob,#zoom-in,#zoom-out,#play-toggle):not(:hover):not([aria-pressed=true]) {
   background:var(--ui-glass);
   border-color:var(--nasa-border-strong);
   box-shadow:var(--nasa-highlight),0 2px 12px #0003;

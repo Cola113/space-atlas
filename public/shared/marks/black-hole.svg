@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>黑洞</title>
+  <defs>
+    <linearGradient id="fire" x1="0" y1="0" x2="0.25" y2="1">
+      <stop stop-color="#fff4cc"/>
+      <stop offset=".5" stop-color="#ffb568"/>
+      <stop offset="1" stop-color="#dc593d"/>
+    </linearGradient>
+  </defs>
+  <circle cx="48" cy="48" r="44" fill="#0b1a30"/>
+  <g transform="rotate(-17 48 48)">
+    <circle cx="48" cy="48" r="24" fill="#02050a" stroke="#bc4c47" stroke-width="3"/>
+    <path fill="url(#fire)" d="M7 49C8 42 18 42 23 38A27 27 0 0 1 73 38C78 42 88 42 89 49L74 47C65 46 70 28 48 28S31 46 22 47Z"/>
+    <path fill="#f4894f" d="M8 50Q47 57 88 50L74 57Q48 68 22 57Z"/>
+    <path fill="#ffebbc" d="M6 48Q48 45 90 48 83 57 6 50Z"/>
+    <path d="M31 60Q48 78 65 60" stroke="#ffb061" stroke-width="2.5"/>
+  </g>
+  <path fill="#fff5df" d="M26 15Q27 22 33 23 27 24 26 31 25 24 19 23 25 22 26 15Z"/>
+  <circle cx="48" cy="48" r="44" stroke="#a6d8eb" stroke-width="3"/>
+</svg>

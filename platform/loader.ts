@@ -1,3 +1,4 @@
+import { sceneById } from './scenes.js';
 import './loader.css';
 
 export type LoaderTheme = 'solar-system' | 'black-hole' | 'orion-nebula' | 'whirlpool-galaxy' | 'pillars-of-creation' | 'surface';
@@ -156,8 +157,8 @@ function buildFacts(theme: LoaderTheme): LoaderFact[] {
   }
   if (theme === 'pillars-of-creation') {
     return [
-      { tag: 'M16 · 创生之柱', text: '哈勃可见光勾勒出致密冷尘柱的剪影，而韦布近红外穿透尘幕揭示出数百颗新生恒星与红宝石色原恒星喷流。', vignette: 'orion-birth' },
-      { tag: 'TRAPPIST-1 · 系外行星', text: '距地球仅 40.7 光年的超冷红矮星周围挤着七颗地球尺度岩质行星，站在 TRAPPIST-1e 上抬头，邻近行星比地球满月还大。', vignette: 'light-beam' },
+      { tag: 'M16 · 创生之柱', text: '在哈勃的可见光照片上，左侧像是一根高耸的尘柱。把三维模型转向侧面，就能看到前后错开的两团尘云。', vignette: 'orion-birth' },
+      { tag: 'TRAPPIST-1 · 系外行星', text: '从 TRAPPIST-1e 望去，邻近的 d 和 f 在最接近时，视直径可超过地球上看到的满月。', vignette: 'light-beam' },
     ];
   }
   return [
@@ -190,88 +191,6 @@ export function heroEmblemMarkup(theme: LoaderTheme): string {
     <line x1="154" y1="80" x2="157" y2="80" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
   `;
 
-  if (theme === 'black-hole') {
-    return `<svg viewBox="0 0 160 160" aria-hidden="true">
-      <defs>
-        <radialGradient id="al-bh-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="35%" stop-color="#ffb86c" stop-opacity="0.34"/>
-          <stop offset="72%" stop-color="#fc3d21" stop-opacity="0.1"/>
-          <stop offset="100%" stop-color="#05070b" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="al-bh-arc" x1="0%" y1="50%" x2="100%" y2="50%">
-          <stop offset="0%" stop-color="#fff4db"/>
-          <stop offset="55%" stop-color="#f2a25c"/>
-          <stop offset="100%" stop-color="#80351f" stop-opacity="0.35"/>
-        </linearGradient>
-      </defs>
-      ${outer}
-      <circle cx="80" cy="80" r="46" fill="url(#al-bh-glow)" class="al-bh-lensing"/>
-      <g class="al-bh-lensing">
-        <ellipse cx="80" cy="80" rx="28" ry="27" fill="none" stroke="rgba(255,204,132,0.45)" stroke-width="1.3"/>
-      </g>
-      <g transform="rotate(-14 80 80)">
-        <ellipse cx="80" cy="80" rx="52" ry="13.5" fill="none" stroke="url(#al-bh-arc)" stroke-width="3" opacity="0.88"/>
-        <ellipse cx="80" cy="80" rx="44" ry="10.5" fill="none" stroke="rgba(255,244,218,0.5)" stroke-width="1"/>
-      </g>
-      <circle cx="80" cy="80" r="20.5" fill="#05070b" stroke="rgba(255,222,173,0.85)" stroke-width="1.4"/>
-      <circle cx="80" cy="80" r="24" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.9" stroke-dasharray="10 18" class="al-bh-photon"/>
-      <g transform="rotate(-14 80 80)">
-        <path d="M29 81.5c13 10.5 89 10.5 102 0" fill="none" stroke="url(#al-bh-arc)" stroke-width="3.2" stroke-linecap="round"/>
-      </g>
-    </svg>`;
-  }
-
-  if (theme === 'orion-nebula') {
-    return `<svg viewBox="0 0 160 160" aria-hidden="true">
-      <defs>
-        <radialGradient id="al-orion-core" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#a8dcff" stop-opacity="0.46"/>
-          <stop offset="48%" stop-color="#c95b90" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#05070b" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      ${outer}
-      <circle cx="80" cy="80" r="52" fill="url(#al-orion-core)"/>
-      <g class="al-orion-cloud-a" fill="none">
-        <path d="M44 76c8-24 44-34 66-16 14 12 10 38-12 48-24 10-58-6-54-32Z" stroke="rgba(222,116,162,0.46)" stroke-width="1.4"/>
-        <path d="M54 78c6-16 32-24 46-12 10 8 8 28-8 34-18 6-42-4-38-22Z" stroke="rgba(122,202,255,0.42)" stroke-width="1.1"/>
-      </g>
-      <g class="al-orion-cloud-b" fill="none">
-        <path d="M48 90c-6-22 14-46 38-44 26 2 38 28 24 48-12 18-56 16-62-4Z" stroke="rgba(106,169,255,0.34)" stroke-width="1.2" stroke-dasharray="4 4"/>
-      </g>
-      <path d="M75 76l10-3 4 11-12 3Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.9"/>
-      <circle class="al-orion-star" cx="75" cy="76" r="2.7" fill="#ffffff"/>
-      <circle class="al-orion-star" cx="85" cy="73" r="2.1" fill="#bfe2ff"/>
-      <circle class="al-orion-star" cx="89" cy="84" r="2.4" fill="#ffffff"/>
-      <circle class="al-orion-star" cx="77" cy="87" r="1.8" fill="#ffd8b4"/>
-      <line x1="75" y1="69" x2="75" y2="83" stroke="rgba(255,255,255,0.45)" stroke-width="0.8"/>
-      <line x1="68" y1="76" x2="82" y2="76" stroke="rgba(255,255,255,0.45)" stroke-width="0.8"/>
-    </svg>`;
-  }
-
-  if (theme === 'whirlpool-galaxy') {
-    return `<svg viewBox="0 0 160 160" aria-hidden="true">
-      ${outer}
-      <g transform="rotate(-25 80 80)" fill="none" stroke-width="2" stroke-linecap="round">
-        <path d="M80 80C59 54 24 89 54 113S133 105 136 70" stroke="#a9cdec"/>
-        <path d="M80 80C101 106 136 71 106 47S27 55 24 90" stroke="#eef4ff"/>
-      </g>
-      <circle cx="80" cy="80" r="5" fill="#fff1d3"/>
-      <circle cx="129" cy="48" r="4" fill="#ffba91"/>
-    </svg>`;
-  }
-
-  if (theme === 'pillars-of-creation') {
-    return `<svg viewBox="0 0 160 160" aria-hidden="true">
-      ${outer}
-      <path d="M46 122 C44 92 50 64 58 46 C64 58 67 82 68 122 Z" fill="rgba(222,164,96,0.34)" stroke="#f2c482" stroke-width="1.3"/>
-      <path d="M74 122 C76 92 84 62 96 42 C102 56 102 84 96 122 Z" fill="rgba(252,96,64,0.28)" stroke="#ffae7a" stroke-width="1.3"/>
-      <path d="M104 122 C106 98 112 78 120 66 C122 82 120 102 118 122 Z" fill="rgba(122,190,235,0.26)" stroke="#9ed3f5" stroke-width="1.2"/>
-      <circle cx="95" cy="46" r="2.6" fill="#fc3d21"/>
-      <circle cx="72" cy="64" r="2.2" fill="#ffffff"/>
-    </svg>`;
-  }
-
   if (theme === 'surface') {
     return `<svg viewBox="0 0 160 160" aria-hidden="true">
       ${outer}
@@ -284,53 +203,9 @@ export function heroEmblemMarkup(theme: LoaderTheme): string {
     </svg>`;
   }
 
-  // Default: Solar System Dynamic Orrery
   return `<svg viewBox="0 0 160 160" aria-hidden="true">
-    <defs>
-      <radialGradient id="al-sun-grad" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#fff8e3"/>
-        <stop offset="48%" stop-color="#ffd074"/>
-        <stop offset="100%" stop-color="#ff9438" stop-opacity="0"/>
-      </radialGradient>
-      <linearGradient id="al-trail-blue" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#6aa9ff" stop-opacity="0"/>
-        <stop offset="100%" stop-color="#6aa9ff" stop-opacity="0.9"/>
-      </linearGradient>
-    </defs>
     ${outer}
-    <circle class="al-orbit-track" data-orbit="1" cx="80" cy="80" r="20"/>
-    <circle class="al-orbit-track" data-orbit="2" cx="80" cy="80" r="32"/>
-    <circle class="al-orbit-track" data-orbit="3" cx="80" cy="80" r="44"/>
-    <circle class="al-orbit-track" data-orbit="4" cx="80" cy="80" r="56"/>
-
-    <circle class="al-sun-halo" cx="80" cy="80" r="14" fill="url(#al-sun-grad)"/>
-    <circle cx="80" cy="80" r="6.2" fill="#fff3cf"/>
-
-    <g class="al-planet-arm al-arm-1">
-      <path d="M80 60a20 20 0 0 1 18.5 12.4" fill="none" stroke="rgba(230,181,102,0.55)" stroke-width="1.2" stroke-linecap="round"/>
-      <circle cx="100" cy="80" r="2.2" fill="#d9c6a3"/>
-    </g>
-
-    <g class="al-planet-arm al-arm-2">
-      <path d="M80 48a32 32 0 0 1 32 32" fill="none" stroke="url(#al-trail-blue)" stroke-width="1.4" stroke-linecap="round"/>
-      <circle cx="112" cy="80" r="3.4" fill="#6aa9ff"/>
-      <g class="al-moon-arm">
-        <circle cx="118.5" cy="80" r="1.2" fill="#e5ebf3"/>
-      </g>
-    </g>
-
-    <g class="al-planet-arm al-arm-3">
-      <path d="M108 46.5a44 44 0 0 1 16 33.5" fill="none" stroke="rgba(232,126,86,0.5)" stroke-width="1.2" stroke-linecap="round"/>
-      <circle cx="124" cy="80" r="2.8" fill="#df7a57"/>
-    </g>
-
-    <g class="al-planet-arm al-arm-4">
-      <path d="M119.6 40.4a56 56 0 0 1 16.4 39.6" fill="none" stroke="rgba(232,206,154,0.45)" stroke-width="1.2" stroke-linecap="round"/>
-      <g transform="translate(136 80) rotate(-22)">
-        <ellipse cx="0" cy="0" rx="6.6" ry="2.1" fill="none" stroke="#ecd6a8" stroke-width="1.2"/>
-        <circle cx="0" cy="0" r="3.1" fill="#d9ba80"/>
-      </g>
-    </g>
+    <image href="${sceneById(theme)!.icon}" x="22" y="22" width="116" height="116"/>
   </svg>`;
 }
 
@@ -411,7 +286,6 @@ export function mountSceneLoader(
   const statusEl = host.querySelector<HTMLElement>('.atlas-loader-status')!;
   const percentEl = host.querySelector<HTMLElement>('.atlas-loader-percent')!;
   const dialProgress = host.querySelector<SVGCircleElement>('.al-dial-progress');
-  const orbits = [...host.querySelectorAll<SVGElement>('.al-orbit-track')];
   const dispatchBtn = host.querySelector<HTMLButtonElement>('.atlas-dispatch')!;
   const dispatchIcon = host.querySelector<HTMLElement>('.atlas-dispatch-icon')!;
   const dispatchTag = host.querySelector<HTMLElement>('.atlas-dispatch-tag')!;
@@ -468,9 +342,6 @@ export function mountSceneLoader(
     if (dialProgress) {
       dialProgress.style.strokeDashoffset = `${(CIRCUMFERENCE * (1 - clamped)).toFixed(1)}`;
     }
-    orbits.forEach((orbit, idx) => {
-      orbit.classList.toggle('is-lit', clamped >= (idx + 1) * 0.2);
-    });
     if (status) statusEl.textContent = status;
   };
 

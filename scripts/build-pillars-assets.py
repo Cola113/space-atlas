@@ -291,7 +291,7 @@ def main():
         "distanceLy": 6500,
         "distanceSource": "Kuhn et al. (2019) Gaia DR2 / Guarcello et al. (~2.0 kpc ≈ 6,500 ly)",
         "alignedFieldArcmin": reg["cropArcmin"],
-        "alignedFieldNote": f"Mutual Hubble WFC3 & JWST NIRCam aligned square crop (~{reg['cropArcmin']}′ ≈ {round(reg['cropArcmin']/60*math.pi/180*6500, 1)} ly at 6,500 ly); 3D pillar depth is a volumetric artistic reconstruction informed by optical/NIR dust extinction contrast, not a measured 3D tomography.",
+        "alignedFieldNote": f"Mutual Hubble WFC3 & JWST NIRCam aligned square crop (~{reg['cropArcmin']}′ ≈ {round(reg['cropArcmin']/60*math.pi/180*6500, 1)} ly at 6,500 ly). The 2D dust field is a legacy derivative. See volume.json for the separate STScI model used in the 3D view.",
         "sources": {
             "hubbleOptical": {
                 "id": "heic1501a",

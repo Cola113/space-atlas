@@ -66,11 +66,11 @@ export function buildPaletteIndex({ bodies = [], landingSites = {}, moments = []
       href: scene.path,
       title: `前往「${scene.name}」观测站`,
       subtitle: `${scene.english} · 切换场景目的地`,
-      keywords: `${scene.name} ${scene.english} ${scene.id} 场景 目的地`,
+      keywords: `${scene.name} ${scene.english} ${scene.id} 场景 目的地 ${scene.id === 'pillars-of-creation' ? '创世之柱 M16 鹰状星云' : ''}`,
     });
   }
   items.push(
-    { id: 'portal:trappist', group: 'portal', kind: 'href', href: '/pillars-of-creation/?mode=trappist1', title: 'TRAPPIST-1 七行星系统', subtitle: '共振轨道、行星尺寸与 1e 地表天空', keywords: 'trappist trappist1 系外行星' },
+    { id: 'portal:trappist', group: 'portal', kind: 'href', href: '/pillars-of-creation/?mode=trappist1', title: 'TRAPPIST-1 七行星系统', subtitle: '共振轨道、行星近景、尺寸对比与 1e 地表天空', keywords: 'trappist trappist1 系外行星' },
     { id: 'portal:sgra', group: 'portal', kind: 'href', href: '/black-hole/?v=1&spin=0.9&mass=sgr', title: '人马座 A*（银河中心黑洞）', subtitle: '430 万倍太阳质量标尺 · Kerr 自旋黑洞', keywords: 'sgr a* galactic center black hole 人马座 银心 黑洞' },
     { id: 'portal:m87', group: 'portal', kind: 'href', href: '/black-hole/?v=1&spin=0.94&mass=m87', title: 'M87*（室女座超大质量黑洞）', subtitle: '65 亿倍太阳质量标尺 · EHT 首次成像目标', keywords: 'm87 virgo black hole eht 室女座 黑洞' },
     { id: 'portal:m51-3d', group: 'portal', kind: 'href', href: '/whirlpool-galaxy/?explore=1', title: '涡状星系 M51 · 三维空间探索', subtitle: '由哈勃实拍引导的 3D 旋臂体积与差速演示', keywords: 'm51 whirlpool 3d flight galaxy 涡状星系 三维 探索' },
