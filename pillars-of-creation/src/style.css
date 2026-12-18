@@ -534,3 +534,81 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
   #app #trappist-dock { padding-inline: 3px; }
   #app #trappist-dock button { padding-inline:4px; }
 }
+
+/* Transit experiment keeps the signal and its controls in separate regions. */
+#transit-layout {
+  position:absolute; top:var(--m16-top,84px); bottom:calc(108px + var(--safe-bottom));
+  left:calc(var(--edge) + var(--safe-left)); right:calc(var(--edge) + var(--safe-right));
+  display:grid; grid-template-columns:minmax(0,1fr) 342px; gap:20px; min-height:0;
+}
+.transit-visual { min-width:0; min-height:0; overflow:hidden; border:1px solid var(--nasa-border); border-radius:16px; background:#050a12; }
+#transit-canvas { display:block; width:100%; height:100%; touch-action:none; }
+#transit-panel { overflow:auto; min-height:0; padding:20px; color:var(--nasa-text); background:var(--ui-glass); border:1px solid var(--nasa-border); border-radius:16px; backdrop-filter:blur(18px); }
+#transit-panel h2 { font-size:20px; font-weight:550; margin:8px 0 20px; letter-spacing:.02em; }
+#transit-panel button,#transit-panel select { min-height:44px; min-width:44px; border:1px solid var(--nasa-border); color:var(--nasa-text); background:var(--ui-glass); border-radius:8px; padding:8px 12px; font-size:12px; }
+#transit-panel select { width:100%; margin-top:8px; background:var(--nasa-surface-solid); }
+#transit-panel label { display:block; font-size:12px; color:var(--nasa-text-soft); }
+.transit-selectors { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+.transit-select { min-width:0; }
+#transit-panel .transit-select select { min-width:0; padding-inline:8px; font-size:11px; }
+.transit-transport { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 18px; }
+.transit-transport button:first-child { min-width:74px; background:var(--nasa-text)!important; color:var(--nasa-bg,#070b13)!important; }
+.transit-rate { margin:-6px 0 16px; font-size:10px; line-height:1.6; color:var(--nasa-text-soft); }
+#transit-panel input[type=range] { width:100%; height:44px; margin:0; accent-color:#ebc297; cursor:pointer; }
+#transit-panel output { float:right; font-family:var(--nasa-font-mono); color:var(--nasa-text); }
+.transit-readouts { display:grid; grid-template-columns:1fr 1fr; gap:15px 14px; border-block:1px solid var(--nasa-border); padding:18px 0; margin:14px 0 18px; }
+.transit-readouts dt { font-size:11px; color:var(--nasa-text-soft); margin-bottom:7px; }
+.transit-readouts dd { margin:0; font:13px var(--nasa-font-mono); color:var(--nasa-text); }
+.transit-settings summary { min-height:44px; cursor:pointer; font-size:12px; line-height:1.7; }
+.transit-settings p { font-size:11px; line-height:1.85; color:var(--nasa-text-soft); margin:10px 0; }
+.transit-settings a { display:flex; align-items:center; min-height:44px; font-size:11px; color:var(--nasa-text); }
+#app:has(#transit-layout:not([hidden])) #scene-caption { display:none; }
+#app #trappist-dock { max-width:calc(100vw - 24px - var(--safe-left) - var(--safe-right)); }
+#trappist-dock .dock-seg { min-width:0; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin; }
+#trappist-dock button { flex-shrink:0; }
+@media (max-width:1020px), (max-height:600px) {
+  #transit-layout { left:12px;right:12px;bottom:calc(80px + var(--safe-bottom));grid-template-columns:minmax(0,1fr) 284px;gap:12px; }
+  #transit-panel { padding:14px; }
+  #transit-panel h2 { font-size:17px; margin-bottom:13px; }
+  .transit-readouts { gap:12px; padding:13px 0; }
+}
+@media (max-width:650px) and (orientation:portrait) {
+  #transit-layout { display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(190px,1fr) minmax(0,42%);gap:10px;bottom:calc(82px + var(--safe-bottom)); }
+  #transit-panel { padding:12px; }
+  #transit-panel header { display:none; }
+  .transit-selectors { gap:8px; }
+  .transit-select { display:grid!important;align-content:start;gap:5px; }
+  #transit-panel .transit-select select { width:100%!important;margin:0!important; }
+  .transit-transport { margin:10px 0; }
+  .transit-readouts { margin-top:6px; }
+  #app #trappist-dock { left:12px;right:12px;transform:none;width:auto; }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  #transit-layout { grid-template-columns:minmax(0,1fr) 240px;gap:10px;bottom:calc(68px + var(--safe-bottom)); }
+  #transit-panel { padding:10px; }
+  #transit-panel header { display:none; }
+  #transit-panel .transit-select { display:grid;align-content:start;gap:3px; }
+  #transit-panel select { width:100%;margin:0;min-width:0; }
+  .transit-transport { margin:8px 0;gap:8px; }
+}
+
+#structure-toggle { position:absolute;right:calc(var(--safe-right) + var(--edge));top:calc(var(--m16-top) + 56px);min-height:44px;padding:0 14px;border:1px solid var(--nasa-border);border-radius:8px;background:var(--ui-glass);color:var(--nasa-text);font-size:12px;backdrop-filter:blur(15px); }
+#structure-panel { position:absolute;z-index:1;pointer-events:auto;right:calc(var(--safe-right) + var(--edge));top:calc(var(--m16-top) + 112px);bottom:var(--m16-dock-inset,110px);width:310px;padding:18px;overflow:auto;scroll-padding-top:96px;color:var(--nasa-text);background:var(--ui-glass);border:1px solid var(--nasa-border);border-radius:12px;backdrop-filter:blur(22px);font-size:12px; }
+#structure-panel header { position:sticky;z-index:1;top:-18px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-18px -18px 14px;padding:14px 18px;background:var(--nasa-bg-elevated);border-bottom:1px solid var(--nasa-border); }
+#structure-panel h2 { font-size:17px;font-weight:550;margin:7px 0; }
+#structure-panel button,#structure-panel select { min-height:44px;border:1px solid var(--nasa-border);border-radius:8px;background:var(--ui-glass);color:var(--nasa-text);padding:8px 10px;font-size:12px; }
+#structure-panel select { display:block;width:100%;margin:8px 0 12px;background:var(--nasa-surface-solid); }
+#structure-panel input[type=range] { display:block;width:100%;min-height:44px;accent-color:#efcfaa;cursor:pointer; }
+#structure-panel label { display:block;line-height:1.6; }
+#structure-panel label:has(input[type=checkbox]) { display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer; }
+#structure-panel input[type=checkbox] { width:18px;height:18px;accent-color:#efcfaa; }
+#structure-panel .structure-actions { display:flex;align-items:center;gap:12px; }
+#structure-panel p { font-size:11px;line-height:1.8;color:var(--nasa-text-soft); }
+#structure-note { min-height:60px; }
+#structure-panel output { float:right;font-family:var(--nasa-font-mono); }
+#structure-panel .structure-disclaimer { border-top:1px solid var(--nasa-border);margin-top:16px;padding-top:12px; }
+#structure-panel a { display:flex;align-items:center;min-height:44px;color:inherit;font-size:11px; }
+#structure-panel button:disabled { opacity:.45;cursor:default; }
+.clean-flight #structure-toggle,.clean-flight #structure-panel { display:none; }
+@media(max-width:800px) { #structure-panel { right:12px;width:min(310px,calc(100vw - 24px));top:var(--m16-top);padding:14px; } #structure-panel header { top:-14px;margin:-14px -14px 14px;padding:10px 14px; } }
+@media(max-height:520px) and (orientation:landscape) { #structure-toggle { top:calc(var(--m16-top) + 56px); } #structure-panel { top:var(--m16-top);right:12px;width:280px; } }

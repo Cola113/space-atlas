@@ -8,10 +8,16 @@ import { scenes } from '../platform/scenes.js';
 import {
   TRAPPIST1_PLANETS,
   TRAPPIST1_STAR,
+  ORBIT_PLANET_RADIUS_BOOST,
+  ORBIT_STAR_RADIUS_BOOST,
+  trappistOrbitStarRadius,
+  trappistOrbitPlanetRadius,
   trappistMaxNeighborAngularDeg,
+  trappistOrbitState,
   trappistStarAngularDegFrom,
   twilightGeometry,
 } from '../pillars-of-creation/src/trappist1';
+import { AU_KM, EARTH_RADIUS_KM } from '../pillars-of-creation/src/astronomical-units';
 
 test('each destination reuses the same distinct badge in its page and navigation', () => {
   assert.equal(new Set(scenes.map(s=>s.icon)).size, scenes.length);
@@ -38,12 +44,25 @@ test('STScI model contains four separate clouds along the depth axis and no pede
   }
 });
 
-test('synchronous e keeps its star fixed while neighboring directions evolve', () => {
+test('fixed synchronous-e site sees the fitted eccentric-orbit libration and star-distance change', () => {
   const first = twilightGeometry(0), next = twilightGeometry(1.35);
-  assert.equal(first.altitude, next.altitude);
-  assert.equal(first.starRadius, next.starRadius);
+  assert.ok(Math.abs(first.altitude-next.altitude)<1e-5);
   assert.ok(first.altitude*180/Math.PI>3.9 && first.altitude*180/Math.PI<4);
-  assert.ok(Math.abs(Math.atan(first.starRadius)*360/Math.PI-trappistStarAngularDegFrom('e'))<.001);
+  assert.ok(Math.abs(first.starAzimuth)<1e-12);
+  assert.ok(Math.abs(next.starAzimuth)>1e-3&&Math.abs(next.starAzimuth)<.02,'eccentricity creates a small optical libration at a fixed site');
+  assert.ok(Math.abs(twilightGeometry(TRAPPIST1_PLANETS[3].periodDays).starAzimuth)<1e-12,'the star returns to the initial meridian after one orbit');
+  assert.ok(Math.atan(first.starRadius)*360/Math.PI>2.0 && Math.atan(first.starRadius)*360/Math.PI<2.35);
+  const e=TRAPPIST1_PLANETS[3],latitude=86*Math.PI/180,bodyRadius=e.radiusEarth*EARTH_RADIUS_KM/AU_KM;
+  const reference=trappistOrbitState(e,0);
+  for(const [days,view] of [[0,first],[1.35,next]] as const) {
+    const state=trappistOrbitState(e,days),meanAdvance=state.meanAnomalyRad-reference.meanAnomalyRad;
+    const raw=state.trueAnomalyRad-reference.trueAnomalyRad-meanAdvance;
+    const libration=Math.atan2(Math.sin(raw),Math.cos(raw));
+    const radius=state.radiusAu;
+    const distance=Math.hypot(radius*Math.cos(libration)-bodyRadius*Math.cos(latitude),radius*Math.sin(libration),bodyRadius*Math.sin(latitude));
+    const expected=Math.tan(Math.asin(TRAPPIST1_STAR.radiusKm/AU_KM/distance));
+    assert.ok(Math.abs(view.starRadius-expected)<1e-14,'star angular radius follows the current eccentric orbit');
+  }
   assert.notDeepEqual(first.neighbors,next.neighbors);
   for (const n of first.neighbors) {
     assert.notEqual(n.p.id,'e');
@@ -101,4 +120,17 @@ test('TRAPPIST-1 system obeys Agol et al. (2021) Keplerian scaling and exact sky
   const fMax = trappistMaxNeighborAngularDeg('e', 'f');
   assert.ok(dMax > 0.55 && dMax < 0.85, `unexpected 1d max size from 1e: ${dMax}°`);
   assert.ok(fMax > 0.55 && fMax < 0.85, `unexpected 1f max size from 1e: ${fMax}°`);
+});
+
+test('TRAPPIST-1 orbit view discloses stellar scale and preserves planetary radius ratios', () => {
+  const starPixelRadius = 24;
+  const outerOrbitPixelRadius=1000;
+  assert.equal(trappistOrbitStarRadius(outerOrbitPixelRadius),
+    outerOrbitPixelRadius*(TRAPPIST1_STAR.radiusKm/AU_KM)/TRAPPIST1_PLANETS[6].semiMajorAu*ORBIT_STAR_RADIUS_BOOST);
+  for (const planet of TRAPPIST1_PLANETS) {
+    const displayedRatio = starPixelRadius / trappistOrbitPlanetRadius(starPixelRadius, planet.radiusEarth);
+    const physicalRatio = TRAPPIST1_STAR.radiusKm / (planet.radiusEarth * 6378.1);
+    assert.ok(Math.abs(displayedRatio / physicalRatio - 1 / ORBIT_PLANET_RADIUS_BOOST) < 1e-9,
+      `${planet.name} radius ratio should reflect the shared ${ORBIT_PLANET_RADIUS_BOOST}x display boost`);
+  }
 });

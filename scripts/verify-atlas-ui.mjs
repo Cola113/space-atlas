@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { launchBrowser } from './browser-launch.mjs';
 import { experiments } from '../solar-system/src/experiment-catalog.js';
 import { scenes } from '../platform/scenes.js';
+import { verifyNavigationKeyboard } from './navigation-keyboard-checks.mjs';
 
 const base = process.env.ATLAS_URL || 'http://127.0.0.1:5389';
 const output = 'test-results/atlas-ui/';
@@ -64,6 +65,7 @@ try {
         }
       }
     }
+    await verifyNavigationKeyboard(p);
     await click('#atlas-help');
     await p.locator('dialog[open]').first().waitFor();
     await key('Escape');

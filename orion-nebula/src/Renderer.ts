@@ -76,7 +76,7 @@ void main(){
  private material=new ShaderMaterial({
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:fragment.replace('// FIELD_FUNCTIONS',fieldShader),depthTest:false,depthWrite:false,
-  uniforms:{uField:{value:null},uNoise:{value:null},uDetail:{value:null},uInfrared:{value:null},uBand:{value:0},uSplit:{value:false},uCameraMatrix:{value:new Matrix4()},uEye:{value:new Vector3()},uAspect:{value:1},uFov:{value:1},uImageFootprint:{value:1},uSteps:{value:96},uNoiseLayers:{value:3},uStarSteps:{value:48},uShadowSteps:{value:3},uCluster:{value:new Vector3(...referencePosition(...TRAPEZIUM))}},
+  uniforms:{uField:{value:null},uNoise:{value:null},uDetail:{value:null},uInfrared:{value:null},uBand:{value:0},uSplit:{value:false},uCameraMatrix:{value:new Matrix4()},uEye:{value:new Vector3()},uAspect:{value:1},uFov:{value:1},uSteps:{value:96},uNoiseLayers:{value:3},uStarSteps:{value:48},uShadowSteps:{value:3},uCluster:{value:new Vector3(...referencePosition(...TRAPEZIUM))}},
  });
  readonly errors:string[]=[];
  readonly adaptive:AutoQuality;
@@ -219,7 +219,6 @@ void main(){
   this.material.uniforms.uAspect.value=camera.aspect;this.material.uniforms.uFov.value=Math.tan(camera.fov*Math.PI/360);
   const m=this.material.uniforms,s=this.starMaterial.uniforms;
   m.uBand.value=s.uBand.value=this.band;m.uSplit.value=s.uSplit.value=this.split;
-  m.uImageFootprint.value=2*m.uFov.value*2048/(REFERENCE_WIDTH*this.sceneTarget.height);
   this.starMaterial.uniforms.uEye.value.copy(camera.position);this.starMaterial.uniforms.uBrightness.value=this.starBrightness;
   this.quad.material=this.material;
   this.renderer.setRenderTarget(this.sceneTarget);

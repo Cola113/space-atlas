@@ -19,6 +19,9 @@ test('command palette indexes bodies, regular landing sites, moments, labs and d
   assert.deepEqual(index.filter(item => item.labId).map(item => item.labId), experiments.map(([id]) => id));
   assert.ok(searchPalette(index, '引力平衡处的太空望远镜', 'lab').some(item => item.labId === 'lagrange-jwst'));
   assert.ok(index.some(item => item.href === '/pillars-of-creation/?mode=trappist1'));
+  for (const query of ['凌星','transit','光变']) {
+    assert.ok(searchPalette(index, query).some(item => item.id === 'portal:trappist-transit'), query);
+  }
   assert.equal(searchPalette(index, '创世之柱')[0].href, '/pillars-of-creation/');
   assert.ok(buildPaletteIndex({ scenes, includeSolar: true }).some(item => item.href === '/solar-system/'));
 

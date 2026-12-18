@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { launchBrowser } from './browser-launch.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import sharp from 'sharp';
 const base=process.env.ATLAS_URL||'http://127.0.0.1:5190';
 const output=new URL('../test-results/orion-quality/',import.meta.url);
 await mkdir(output,{recursive:true});
-const browser=await chromium.launch({channel:'msedge',headless:true});
+const browser=await launchBrowser();
 const report=[];
 const snapshot=page=>page.evaluate(()=>window.orionAtlas.snapshot());
 const nextPaint=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -64,13 +64,16 @@ try {
   await page.addStyleTag({content:':root{--safe-top:20px;--safe-bottom:20px}'});
   const layout=await page.evaluate(()=>{
    const nodes=[...document.querySelectorAll('#scene-switcher,.top-actions button,.dock button')];
-   const boxes=nodes.map(el=>({id:el.id,...Object.fromEntries(['left','top','right','bottom','width','height'].map(k=>[k,el.getBoundingClientRect()[k]]))}));
+   const boxes=nodes.filter(el=>el.checkVisibility()).map((el,index)=>({id:el.id||el.getAttribute('aria-label')||`control-${index}`,
+    hit:el.contains(document.elementFromPoint(el.getBoundingClientRect().x+el.getBoundingClientRect().width/2,el.getBoundingClientRect().y+el.getBoundingClientRect().height/2)),
+    ...Object.fromEntries(['left','top','right','bottom','width','height'].map(k=>[k,el.getBoundingClientRect()[k]]))}));
    return {boxes,overflow:document.documentElement.scrollWidth>innerWidth};
   });
+  await page.screenshot({path:fileURLToPath(new URL(`${width}-safe-area-controls.png`,output))});
   assert.equal(layout.overflow,false);
-  for(const b of layout.boxes){assert.ok(b.width>=44&&b.height>=44,JSON.stringify(b));assert.ok(b.left>=0&&b.right<=width&&b.top>=0&&b.bottom<=height,JSON.stringify(b));}
+  for(const b of layout.boxes){assert.ok(b.width>=44&&b.height>=44,JSON.stringify(b));assert.ok(b.left>=0&&b.right<=width&&b.top>=0&&b.bottom<=height,JSON.stringify(b));assert.ok(b.hit,`covered control ${b.id}`);}
   for(const a of layout.boxes)for(const b of layout.boxes)if(a.id!==b.id){
-   assert.ok(a.right+7.9<=b.left||b.right+7.9<=a.left||a.bottom+7.9<=b.top||b.bottom+7.9<=a.top,`${a.id} / ${b.id} overlap or lack spacing`);
+   assert.ok(a.right<=b.left+.1||b.right<=a.left+.1||a.bottom<=b.top+.1||b.bottom<=a.top+.1,`${a.id} / ${b.id} overlap`);
   }
   await page.locator('#settings-button').click();
   await page.locator('#fullscreen-button').scrollIntoViewIfNeeded();

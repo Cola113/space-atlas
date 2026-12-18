@@ -19,12 +19,14 @@ import {
   Share2,
   X,
 } from 'lucide';
-import { readSession, rememberScene } from '../../platform/session';
+import { readSession, rememberScene, writeSession } from '../../platform/session';
 import { mountNavigation } from '../../platform/navigation';
 import { mountSceneLoader } from '../../platform/loader';
 import { copyObservationLink } from '../../platform/share-state';
 import { PILLARS_RULER_SPEC, measureDeepSkySpan } from '../../platform/deep-sky-ruler';
 import type { Pillars3DViewer } from './pillars-3d';
+import { TransitExperiment } from './transit-experiment';
+import { defaultStructure, PILLAR_PARTS, validateStructure, type PillarStructure } from './pillar-structure';
 import {
   TRAPPIST1_PLANETS,
   TRAPPIST1_STAR,
@@ -141,9 +143,20 @@ const pillarsCtx = pillarsCanvas.getContext('2d', { alpha: false })!;
 const pillars3dCanvas = $<HTMLCanvasElement>('pillars-3d-canvas');
 const trappistCanvas = $<HTMLCanvasElement>('trappist-canvas');
 const trappist = new TrappistRenderer(trappistCanvas, requestRender);
+const transit = new TransitExperiment($<HTMLCanvasElement>('transit-canvas'), requestRender, {
+  planets: TRAPPIST1_PLANETS,
+  starKm: TRAPPIST1_STAR.radiusKm,
+  starTempK: TRAPPIST1_STAR.teffK,
+  select: id => { trappist.setSelected(id); syncTrappistCard(); },
+  toggle: () => { trappist.setPlaying(!trappist.isPlaying); syncTrappistCard(); },
+  speed: () => { $('tp-speed').click(); },
+});
 let viewer3d: Pillars3DViewer | null = null;
+let loadingViewer3d: Pillars3DViewer | null = null;
 let viewer3dLoading = false;
+let viewer3dContextLost = false;
 let savedPose: number[] | undefined;
+let savedStructure = defaultStructure();
 let detachSession: (() => void) | undefined;
 const compactView = matchMedia('(max-width: 1020px), (max-height: 600px)');
 
@@ -165,6 +178,8 @@ let moonRefActive = false;
 let width = 1;
 let height = 1;
 let ready = false;
+let disposed = false;
+let disconnectLayout = () => {};
 let frames = 0;
 let raf = 0;
 let lastFrameMs = 0;
@@ -476,29 +491,40 @@ async function ensureMiri() {
 }
 
 async function ensure3D() {
-  if (viewer3d || viewer3dLoading) return;
+  if (disposed || viewer3d || viewer3dLoading) return;
+  if (viewer3dContextLost) {
+    setPillarsView('compare');
+    notice('正在等待三维图形连接恢复，实拍仍可使用。');
+    return;
+  }
   viewer3dLoading = true;
   $('flight-loading').hidden = false;
   let v: Pillars3DViewer | undefined;
   try {
     const { Pillars3DViewer } = await import('./pillars-3d');
+    if (disposed || viewer3dContextLost) return;
     v = new Pillars3DViewer(pillars3dCanvas, requestRender, syncOrbitButton);
+    loadingViewer3d = v;
     v.resize(width, height);
     await v.init();
+    if (disposed || viewer3dContextLost) { v.dispose(); return; }
     viewer3d = v;
     v.setBlend(blendWeight);
     v.resize(width, height);
     if (savedPose) v.restore(savedPose);
+    v.setStructure(savedStructure);
+    syncStructure();
     syncOrbitButton();
     requestRender();
   } catch {
     v?.dispose();
     viewer3d = null;
-    if (pillarsView === '3d') {
+    if (!disposed && !viewer3dContextLost && pillarsView === '3d') {
       notice('三维资源或 WebGL 2 不可用，已返回实拍。');
       setPillarsView('compare');
     }
   } finally {
+    loadingViewer3d = null;
     $('flight-loading').hidden = true;
     viewer3dLoading = false;
   }
@@ -616,6 +642,11 @@ function syncTrappistCard() {
 
 function setTrappistView(view: TrappistViewMode) {
   trappist.setViewMode(view);
+  const inTransit = mainMode === 'trappist1' && view === 'transit';
+  transit.show(inTransit);
+  $('trappist-card').hidden = mainMode !== 'trappist1' || inTransit;
+  trappistCanvas.hidden = mainMode !== 'trappist1' || inTransit;
+  $('tp-controls').hidden = mainMode !== 'trappist1' || inTransit;
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-trappist-view]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.trappistView === view));
   }
@@ -629,6 +660,7 @@ function setTrappistView(view: TrappistViewMode) {
 function setMainMode(next: MainMode) {
   mainMode = next;
   const isPillars = next === 'pillars';
+  transit.show(!isPillars && trappist.viewMode === 'transit');
   const mark = '/pillars-of-creation/' + (isPillars ? 'mark.svg' : 'trappist-mark.svg');
   document.querySelector<HTMLImageElement>('#scene-switcher img')!.src = mark;
   document.querySelector<HTMLLinkElement>('link[rel=icon]')!.href = mark;
@@ -728,7 +760,7 @@ function updateSplitHandlePosition(box: Plate) {
 }
 
 function requestRender() {
-  if (!ready || document.hidden || raf) return;
+  if (disposed || !ready || document.hidden || raf) return;
   raf = requestAnimationFrame(frame);
 }
 
@@ -740,9 +772,15 @@ function frame(now: number) {
   frames++;
 
   if (mainMode === 'trappist1') {
-    trappist.step(dt);
-    trappist.render();
-    if (trappist.dynamic) requestRender();
+    if (trappist.viewMode === 'transit') {
+      transit.step(dt, trappist.speed/.18, trappist.isPlaying);
+      transit.render(trappist.selectedPlanet, trappist.isPlaying, trappist.speed/.18);
+      if (trappist.isPlaying) requestRender();
+    } else {
+      trappist.step(dt);
+      trappist.render();
+      if (trappist.dynamic) requestRender();
+    }
   } else if (pillarsView === '3d') {
     viewer3d?.render(dt);
     if (viewer3d?.tourPlaying) syncTour();
@@ -753,9 +791,44 @@ function frame(now: number) {
 }
 
 function setCleanFlight(clean:boolean) {
+  if (clean) setStructureOpen(false);
   $('app').classList.toggle('clean-flight',clean);
   $('clean-flight').setAttribute('aria-pressed', String(clean));
   $('clean-flight').textContent = clean ? '显示界面' : '纯净';
+}
+
+function setStructureOpen(open: boolean, returnFocus = false) {
+  $('structure-panel').hidden = !open;
+  $('structure-toggle').setAttribute('aria-expanded', String(open));
+  if (open) $('structure-close').focus({ preventScroll: true });
+  else if (returnFocus) $('structure-toggle').focus({ preventScroll: true });
+}
+
+function syncStructure() {
+  const s = viewer3d?.structureState() ?? savedStructure;
+  savedStructure = s;
+  $<HTMLSelectElement>('structure-part').value = String(s.selected);
+  $<HTMLInputElement>('structure-isolate').checked = s.isolated;
+  $<HTMLInputElement>('structure-isolate').disabled = s.selected < 0;
+  $<HTMLButtonElement>('structure-focus').disabled = s.selected < 0;
+  $<HTMLInputElement>('structure-opacity').value = String(Math.round(s.opacity*100));
+  $('structure-opacity').setAttribute('aria-valuetext',Math.round(s.opacity*100)+'%');
+  $('structure-opacity-value').textContent = Math.round(s.opacity*100)+'%';
+  $<HTMLInputElement>('structure-clip').checked = s.clipping;
+  $('structure-cut-tools').hidden = !s.clipping;
+  $<HTMLSelectElement>('structure-axis').value = s.axis;
+  const span = s.axis === 'height' ? 48 : 80;
+  const percent = Math.round((s.cut/span+1)*50);
+  $<HTMLInputElement>('structure-cut').value = String(percent);
+  $('structure-cut').setAttribute('aria-valuetext',percent+'%');
+  $('structure-cut-value').textContent = percent+'%';
+  $('structure-note').textContent = PILLAR_PARTS[s.selected]?.note ?? '四个云团在正面投影中相互叠合。选择云团可高亮，并从侧望查看深度关系。';
+}
+
+function updateStructure(change: Partial<PillarStructure>) {
+  savedStructure = validateStructure({ ...savedStructure, ...change });
+  viewer3d?.setStructure(savedStructure);
+  syncStructure(); requestRender();
 }
 
 const flightGuide = $('flight-guide').textContent;
@@ -983,6 +1056,24 @@ function bindEvents() {
   }, { passive: false });
 
   $('clean-flight').addEventListener('click', () => setCleanFlight(!$('app').classList.contains('clean-flight')));
+  $('structure-toggle').addEventListener('click', () => setStructureOpen($('structure-panel').hidden));
+  $('structure-close').addEventListener('click', () => setStructureOpen(false, true));
+  for (const [index,part] of PILLAR_PARTS.entries()) {
+    const option = document.createElement('option'); option.value=String(index); option.textContent=part.name;
+    $('structure-part').append(option);
+  }
+  $('structure-part').addEventListener('change', () => updateStructure({ selected: Number($<HTMLSelectElement>('structure-part').value) }));
+  $('structure-focus').addEventListener('click', () => { viewer3d?.focusPart(savedStructure.selected); if (compactView.matches) setStructureOpen(false, true); });
+  $('structure-isolate').addEventListener('change', () => updateStructure({ isolated: $<HTMLInputElement>('structure-isolate').checked }));
+  $('structure-opacity').addEventListener('input', () => updateStructure({ opacity: Number($<HTMLInputElement>('structure-opacity').value)/100 }));
+  $('structure-clip').addEventListener('change', () => updateStructure({ clipping: $<HTMLInputElement>('structure-clip').checked }));
+  $('structure-axis').addEventListener('change', () => {
+    const axis = $<HTMLSelectElement>('structure-axis').value === 'height' ? 'height' : 'depth';
+    const percent = Number($<HTMLInputElement>('structure-cut').value)/100;
+    updateStructure({ axis, cut: (percent*2-1)*(axis === 'height' ? 48 : 80) });
+  });
+  $('structure-cut').addEventListener('input', () => updateStructure({ cut: (Number($<HTMLInputElement>('structure-cut').value)/50-1)*(savedStructure.axis === 'height' ? 48 : 80) }));
+  $('structure-reset').addEventListener('click', () => updateStructure(defaultStructure()));
   $('fly-near').addEventListener('click', () => viewer3d?.zoomBy(1.3));
   $('fly-far').addEventListener('click', () => viewer3d?.zoomBy(1/1.3));
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-flight]')) {
@@ -992,12 +1083,28 @@ function bindEvents() {
   window.addEventListener('keyup', e => viewer3d?.key(e.key.toLowerCase(), false));
   pillars3dCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
+    viewer3dContextLost = true;
+    if (viewer3d) {
+      savedPose = viewer3d.pose();
+      savedStructure = viewer3d.structureState();
+    }
     viewer3d?.dispose();
+    loadingViewer3d?.dispose();
     viewer3d = null;
+    const button = document.querySelector<HTMLButtonElement>('[data-pillars-view="3d"]')!;
+    button.disabled = true;
+    button.title = '正在等待图形连接恢复';
     if (pillarsView === '3d') {
       setPillarsView('compare');
       notice('三维图形连接中断，已返回实拍。');
     }
+  });
+  pillars3dCanvas.addEventListener('webglcontextrestored', () => {
+    viewer3dContextLost = false;
+    const button = document.querySelector<HTMLButtonElement>('[data-pillars-view="3d"]')!;
+    button.disabled = false;
+    button.removeAttribute('title');
+    if (!disposed && mainMode === 'pillars') notice('三维图形连接已恢复，可以重新进入原取景。');
   });
 
   // Canvas gestures move the view without changing epoch or orbital phases.
@@ -1008,6 +1115,7 @@ function bindEvents() {
     return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
   };
   trappistCanvas.addEventListener('pointerdown', e => {
+    if (trappist.viewMode === 'transit') return;
     if (e.button!==0) return;
     trappistCanvas.setPointerCapture(e.pointerId);
     const point = {x:e.clientX,y:e.clientY};
@@ -1048,8 +1156,8 @@ function bindEvents() {
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open], :popover-open')) return;
-    if ((e.target as HTMLElement)?.closest('input,select,textarea')) return;
     const k = e.key.toLowerCase();
+    if (k !== 'escape' && (e.target as HTMLElement)?.closest('input,select,textarea')) return;
     if (e.code === 'Space' && (e.target as HTMLElement).closest('button,a,[role=slider],[contenteditable]')) return;
     if (mainMode === 'pillars' && pillarsView === '3d') {
       if (['w','a','s','d','q','e','shift'].includes(k)) {
@@ -1059,7 +1167,8 @@ function bindEvents() {
       }
       if (k === 'h') { $('clean-flight').click(); return; }
       if (k === 'escape') {
-        if ($('app').classList.contains('clean-flight')) setCleanFlight(false);
+        if (!$('structure-panel').hidden) setStructureOpen(false, true);
+        else if ($('app').classList.contains('clean-flight')) setCleanFlight(false);
         else setPillarsView('compare');
         return;
       }
@@ -1081,10 +1190,10 @@ function bindEvents() {
     } else if (k === 'r' && mainMode === 'pillars') {
       $(pillarsView === '3d' ? 'btn-recenter' : 'btn-reset').click();
     } else if (k === 'r' && mainMode === 'trappist1') {
-      $('tp-reset').click();
-    } else if (e.code === 'Space' && mainMode === 'trappist1' && !$('tp-play').hidden) {
+      $(trappist.viewMode === 'transit' ? 'transit-replay' : 'tp-reset').click();
+    } else if (e.code === 'Space' && mainMode === 'trappist1' && (trappist.viewMode === 'transit' || !$('tp-play').hidden)) {
       e.preventDefault();
-      $('tp-play').click();
+      $(trappist.viewMode === 'transit' ? 'transit-play' : 'tp-play').click();
     }
   });
 
@@ -1092,11 +1201,13 @@ function bindEvents() {
   const layout = new ResizeObserver(() => {
     const header = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
     document.documentElement.style.setProperty('--m16-top', header + 8 + 'px');
+    const dock = [...document.querySelectorAll<HTMLElement>('.dock')].find(el => !el.hidden);
+    if (dock) document.documentElement.style.setProperty('--m16-dock-inset', innerHeight - dock.getBoundingClientRect().top + 8 + 'px');
     resizePlanetView();
     requestRender();
   });
   for (const el of document.querySelectorAll('.topbar, .dock, .floating-card')) layout.observe(el);
-  import.meta.hot?.dispose(() => layout.disconnect());
+  disconnectLayout = () => layout.disconnect();
   document.addEventListener('visibilitychange', () => { lastFrameMs = 0; requestRender(); });
 }
 
@@ -1108,6 +1219,7 @@ function observationParams() {
     tpview: trappist.viewMode, planet: trappist.selectedPlanet.id,
     tpCam: trappist.pose().join(','), speed: String(trappist.speed),
     days: trappist.elapsedDays.toFixed(6), playing: String(Number(trappist.isPlaying)),
+    transit: String(transit.progress), impact: String(transit.impact), band: transit.band,
   });
   if (activeLandmark) params.set('landmark', activeLandmark.id);
   if (moonRefActive) params.set('moon', '1');
@@ -1118,6 +1230,10 @@ function observationParams() {
   }
   const pose = viewer3d?.pose() ?? savedPose;
   if (pose) params.set('pose', pose.join(','));
+  const structure = viewer3d?.structureState() ?? savedStructure;
+  if (JSON.stringify(structure) !== JSON.stringify(defaultStructure())) {
+    params.set('structure', [structure.selected, Number(structure.isolated), structure.opacity, Number(structure.clipping), structure.cut, Number(structure.axis === 'height')].join(','));
+  }
   return params;
 }
 
@@ -1148,8 +1264,14 @@ function restoreObservation(params: URLSearchParams): MainMode {
   camV = value('v', 0, 1, camV);
   constrainCamera();
   savedPose = params.get('pose')?.split(',').slice(0, 7).map(Number);
+  const structure = params.get('structure')?.split(',').map(Number);
+  if (structure?.length === 6 && structure.every(Number.isFinite)) {
+    savedStructure = validateStructure({ selected: structure[0], isolated: structure[1] === 1, opacity: structure[2], clipping: structure[3] === 1, cut: structure[4], axis: structure[5] === 1 ? 'height' : 'depth' });
+  }
+  syncStructure();
   const mode = params.get('tpview') as TrappistViewMode;
-  if (['orbit','size','sky','portrait'].includes(mode)) trappist.setViewMode(mode);
+  if (['orbit','size','sky','portrait','transit'].includes(mode)) trappist.setViewMode(mode);
+  transit.restore(value('transit', 0, 1, .32), value('impact', 0, 1.2, .191), params.get('band'));
   const selected = TRAPPIST1_PLANETS.find(p => p.id === params.get('planet'));
   if (selected) trappist.setSelected(selected.id);
   trappist.restore(params.get('tpCam')?.split(',').map(Number) ?? []);
@@ -1165,10 +1287,11 @@ async function start() {
   buildPins();
   bindEvents();
   const query = new URLSearchParams(location.search);
-  const explicit = ['mode','view','split','blend','tpview','planet','landmark','zoom'].some(k => query.has(k));
+  const explicit = ['mode','view','split','blend','tpview','planet','landmark','zoom','band'].some(k => query.has(k));
   // Back/forward entries may predate a more recent visit in this same tab.
-  const saved = history.state?.pillarsObservation ?? readSession<{ observation: string }>(SCENE_ID)?.observation;
-  const params = explicit || typeof saved !== 'string' ? query : new URLSearchParams(saved);
+  const entry = history.state?.pillarsObservation;
+  const saved = typeof entry === 'string' ? entry : readSession<{ observation: string }>(SCENE_ID)?.observation;
+  const params = typeof entry === 'string' || !explicit && typeof saved === 'string' ? new URLSearchParams(saved) : query;
   const initialMode = restoreObservation(params);
   if (initialMode === 'trappist1') {
     $('loading').querySelector('image')?.setAttribute('href','/pillars-of-creation/trappist-mark.svg');
@@ -1181,21 +1304,19 @@ async function start() {
   try {
     await Promise.all([imgVis.decode(), imgNir.decode()]);
   } catch {
+    if (disposed) return;
     loader.hideImmediate();
     $('fatal').hidden = false;
     return;
   }
 
+  if (disposed) return;
+
   ready = true;
   document.documentElement.dataset.sceneReady = 'true';
   resize();
   setMainMode(initialMode);
-  detachSession = rememberScene(SCENE_ID, () => {
-    const observation = observationParams().toString();
-    try { history.replaceState({ ...history.state, pillarsObservation: observation }, ''); }
-    catch { /* Some browsers suspend history writes during pagehide. */ }
-    return { observation };
-  });
+  detachSession = rememberScene(SCENE_ID, captureObservation);
   loader.finish();
 
   Object.assign(window, {
@@ -1206,6 +1327,7 @@ async function start() {
       selectLandmark,
       snapshot: () => ({
         ready,
+        disposed,
         frames,
         mainMode,
         pillarsView,
@@ -1219,21 +1341,42 @@ async function start() {
         trappistPlanet: trappist.selectedPlanet.id,
         trappistPose: trappist.pose(),
         trappistDays: trappist.elapsedDays,
+        transit: { progress: transit.progress, impact: transit.impact, band: transit.band },
         flightPose: viewer3d?.pose(),
+        structure: viewer3d?.structureState() ?? savedStructure,
         flying: viewer3d?.animating,
+        contextLost: viewer3dContextLost,
       }),
     },
   });
 }
 
-void start();
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    cancelAnimationFrame(raf);
-    viewer3d?.dispose();
-    trappist.dispose();
-    loader.dispose();
-    detachSession?.();
-    detachNavigation();
-  });
+function captureObservation() {
+  const observation = observationParams().toString();
+  try { history.replaceState({ ...history.state, pillarsObservation: observation }, ''); }
+  catch { /* Some browsers suspend history writes during pagehide. */ }
+  return { observation };
 }
+
+function dispose() {
+  if (disposed) return;
+  if (ready) writeSession(SCENE_ID, captureObservation());
+  disposed = true;
+  ready = false;
+  cancelAnimationFrame(raf);
+  clearTimeout(noticeTimer);
+  viewer3d?.dispose();
+  loadingViewer3d?.dispose();
+  viewer3d = loadingViewer3d = null;
+  trappist.dispose();
+  transit.dispose();
+  loader.dispose();
+  disconnectLayout();
+  detachSession?.();
+  detachNavigation();
+}
+
+window.addEventListener('pagehide', dispose, { once: true });
+window.addEventListener('pageshow', event => { if (event.persisted && disposed) location.reload(); });
+void start();
+import.meta.hot?.dispose(dispose);

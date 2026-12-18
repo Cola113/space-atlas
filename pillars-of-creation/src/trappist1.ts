@@ -1,11 +1,9 @@
 import { TrappistArt } from './trappist-art';
+import { AU_KM, EARTH_RADIUS_KM, SOLAR_RADIUS_KM } from './astronomical-units';
 
 // TRAPPIST-1 seven-planet resonant system grounded in Agol et al. (2021) PSJ 2, 1
 // (Refining the Transit-timing and Photometric Analysis of TRAPPIST-1: Masses, Radii, Densities, Dynamics, and Ephemerides).
 
-const AU_KM = 149_597_870.7;
-const EARTH_RADIUS_KM = 6_371.0;
-const SOLAR_RADIUS_KM = 695_700.0;
 const MOON_RADIUS_KM = 1_737.4;
 
 export interface TrappistPlanet {
@@ -13,6 +11,10 @@ export interface TrappistPlanet {
   name: string;
   periodDays: number;
   semiMajorAu: number;
+  impactParameter: number;
+  transitEpochOffsetDays: number;
+  eccentricityCosPeriastron: number;
+  eccentricitySinPeriastron: number;
   radiusEarth: number;
   massEarth: number;
   densityGcm3: number;
@@ -21,7 +23,6 @@ export interface TrappistPlanet {
   habitableZone: 'inner' | 'optimistic' | 'conservative' | 'outer';
   color: string;
   accent: string;
-  phaseRad: number;
   summary: string;
 }
 
@@ -45,8 +46,12 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
   {
     id: 'b',
     name: 'TRAPPIST-1b',
-    periodDays: 1.51087,
+    periodDays: 1.5108213441174134,
     semiMajorAu: 0.01154,
+    impactParameter: 0.095,
+    transitEpochOffsetDays: 0.05048441553,
+    eccentricityCosPeriastron: -0.004950153033419474,
+    eccentricitySinPeriastron: 0.00467126250393393,
     radiusEarth: 1.116,
     massEarth: 1.374,
     densityGcm3: 5.45,
@@ -55,14 +60,17 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     habitableZone: 'inner',
     color: '#c97b58',
     accent: '#f0b08a',
-    phaseRad: 0.35,
     summary: '最内侧行星，JWST MIRI 2023 热发射观测显示其昼面温度接近约 500 K，几乎无厚重大气层，更似灼热裸露玄武岩世界。',
   },
   {
     id: 'c',
     name: 'TRAPPIST-1c',
-    periodDays: 2.42193,
+    periodDays: 2.421950583840937,
     semiMajorAu: 0.01580,
+    impactParameter: 0.109,
+    transitEpochOffsetDays: 1.087230338007,
+    eccentricityCosPeriastron: -0.001188890157219945,
+    eccentricitySinPeriastron: 0.0014051732775753234,
     radiusEarth: 1.097,
     massEarth: 1.308,
     densityGcm3: 5.45,
@@ -71,14 +79,17 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     habitableZone: 'inner',
     color: '#d49a6a',
     accent: '#f3cfa4',
-    phaseRad: 1.62,
     summary: '与 b 呈近似 8:5 轨道共振，JWST 15 μm 测光排除金星式稠密 CO₂ 大气，可能仅存稀薄氧气/二氧化碳大气或裸岩地表。',
   },
   {
     id: 'd',
     name: 'TRAPPIST-1d',
-    periodDays: 4.04922,
+    periodDays: 4.049193371169735,
     semiMajorAu: 0.02227,
+    impactParameter: 0.063,
+    transitEpochOffsetDays: -0.431937266761,
+    eccentricityCosPeriastron: -0.006470823275335406,
+    eccentricitySinPeriastron: 0.003529480457118055,
     radiusEarth: 0.788,
     massEarth: 0.388,
     densityGcm3: 4.35,
@@ -87,14 +98,17 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     habitableZone: 'optimistic',
     color: '#b78a7c',
     accent: '#e2beb2',
-    phaseRad: 2.95,
     summary: '七颗行星中较小的一颗，接收到的恒星辐照与地球接近。仅凭辐照量还不能确定地表温度。',
   },
   {
     id: 'e',
     name: 'TRAPPIST-1e',
-    periodDays: 6.10101,
+    periodDays: 6.101020579535407,
     semiMajorAu: 0.02925,
+    impactParameter: 0.191,
+    transitEpochOffsetDays: 0.32769863432,
+    eccentricityCosPeriastron: 0.003217590577487166,
+    eccentricitySinPeriastron: -0.003935834285571877,
     radiusEarth: 0.920,
     massEarth: 0.692,
     densityGcm3: 4.90,
@@ -103,14 +117,17 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     habitableZone: 'conservative',
     color: '#5fa3c7',
     accent: '#9bd8f5',
-    phaseRad: 4.25,
     summary: '半径约为地球的 92%，接收的辐照约为地球的 65%。能否留住大气、地表能否存在液态水仍待确认。',
   },
   {
     id: 'f',
     name: 'TRAPPIST-1f',
-    periodDays: 9.20754,
+    periodDays: 9.207561404953193,
     semiMajorAu: 0.03849,
+    impactParameter: 0.312,
+    transitEpochOffsetDays: -0.426341616959,
+    eccentricityCosPeriastron: -0.009581969418508413,
+    eccentricitySinPeriastron: -0.0001650110990404257,
     radiusEarth: 1.045,
     massEarth: 1.039,
     densityGcm3: 5.02,
@@ -119,14 +136,17 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     habitableZone: 'conservative',
     color: '#7da5b8',
     accent: '#bbd9e8',
-    phaseRad: 5.15,
     summary: '尺寸几乎与地球相同（1.05 R⊕、1.04 M⊕），处于宜居带中部，在富含 CO₂ 或水冰外壳模型中具冰下海洋潜力。',
   },
   {
     id: 'g',
     name: 'TRAPPIST-1g',
-    periodDays: 12.35245,
+    periodDays: 12.352405680384926,
     semiMajorAu: 0.04683,
+    impactParameter: 0.379,
+    transitEpochOffsetDays: 0.215102777636,
+    eccentricityCosPeriastron: 0.0028862672958939115,
+    eccentricitySinPeriastron: 0.001643427388652258,
     radiusEarth: 1.129,
     massEarth: 1.321,
     densityGcm3: 5.06,
@@ -135,14 +155,17 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     habitableZone: 'conservative',
     color: '#8e9eb8',
     accent: '#c5d4ec',
-    phaseRad: 0.95,
     summary: '系统中半径最大的行星。它绕主星转三圈的时间，大致相当于内侧的 f 转四圈。',
   },
   {
     id: 'h',
     name: 'TRAPPIST-1h',
-    periodDays: 18.76795,
+    periodDays: 18.772977044536184,
     semiMajorAu: 0.06189,
+    impactParameter: 0.378,
+    transitEpochOffsetDays: -7.8943133154235,
+    eccentricityCosPeriastron: -0.004439911393286992,
+    eccentricitySinPeriastron: 0.0002702881180137556,
     radiusEarth: 0.755,
     massEarth: 0.326,
     densityGcm3: 4.16,
@@ -151,12 +174,47 @@ export const TRAPPIST1_PLANETS: readonly TrappistPlanet[] = Object.freeze([
     habitableZone: 'outer',
     color: '#9ea8be',
     accent: '#d5deef',
-    phaseRad: 2.25,
-    summary: '最外侧行星公转一周约 18.77 天，轨道半径也只有水星的约六分之一。冰层是对其外观的一种设想。',
+    summary: '按所用历元轨道参数，最外侧行星公转一周约 18.77 天，轨道半径也只有水星的约六分之一。冰层是对其外观的一种设想。',
   },
 ]);
 
-export type TrappistViewMode = 'orbit' | 'size' | 'portrait' | 'sky';
+/** Orbit-view planet disks are enlarged uniformly by this factor for legibility. */
+export const ORBIT_PLANET_RADIUS_BOOST = 5;
+/** The host-star disk is scaled uniformly so its radius is still readable against the AU-scale orbit view. */
+export const ORBIT_STAR_RADIUS_BOOST = 6;
+const TRAPPIST_STAR_RADIUS_EARTH = TRAPPIST1_STAR.radiusKm / EARTH_RADIUS_KM;
+export function trappistOrbitStarRadius(outerOrbitDisplayRadius: number) {
+  return outerOrbitDisplayRadius*(TRAPPIST1_STAR.radiusKm/AU_KM)/TRAPPIST1_PLANETS[6].semiMajorAu*ORBIT_STAR_RADIUS_BOOST;
+}
+export function trappistOrbitPlanetRadius(starDisplayRadius: number, planetRadiusEarth: number) {
+  return Math.max(.75, starDisplayRadius * planetRadiusEarth / TRAPPIST_STAR_RADIUS_EARTH * ORBIT_PLANET_RADIUS_BOOST);
+}
+
+export const TRAPPIST1_REFERENCE_EPOCH_BJD = 2457257.5;
+export type TrappistOrbitState = Readonly<{
+  xAu:number; yAu:number; radiusAu:number; longitudeRad:number; meanAnomalyRad:number; trueAnomalyRad:number; eccentricity:number; periastronRad:number;
+}>;
+/** Keplerian state from Agol et al. (2021) transit epochs and eccentricity vectors. */
+export function trappistOrbitState(p:TrappistPlanet, daysSinceReference:number):TrappistOrbitState {
+  const ec=p.eccentricityCosPeriastron, es=p.eccentricitySinPeriastron;
+  const eccentricity=Math.hypot(ec,es), periastronRad=Math.atan2(es,ec);
+  const transitTrueAnomaly=Math.PI/2-periastronRad;
+  const transitEccentricAnomaly=2*Math.atan2(Math.sqrt(1-eccentricity)*Math.sin(transitTrueAnomaly/2),
+    Math.sqrt(1+eccentricity)*Math.cos(transitTrueAnomaly/2));
+  const transitMeanAnomaly=transitEccentricAnomaly-eccentricity*Math.sin(transitEccentricAnomaly);
+  const meanAnomaly=transitMeanAnomaly+TAU*(daysSinceReference-p.transitEpochOffsetDays)/p.periodDays;
+  let eccentricAnomaly=meanAnomaly+eccentricity*Math.sin(meanAnomaly);
+  for(let i=0;i<8;i++) eccentricAnomaly-=(eccentricAnomaly-eccentricity*Math.sin(eccentricAnomaly)-meanAnomaly)/(1-eccentricity*Math.cos(eccentricAnomaly));
+  const xOrb=p.semiMajorAu*(Math.cos(eccentricAnomaly)-eccentricity);
+  const yOrb=p.semiMajorAu*Math.sqrt(1-eccentricity*eccentricity)*Math.sin(eccentricAnomaly);
+  const cosOmega=Math.cos(periastronRad),sinOmega=Math.sin(periastronRad);
+  const xAu=xOrb*cosOmega-yOrb*sinOmega,yAu=xOrb*sinOmega+yOrb*cosOmega;
+  const radiusAu=Math.hypot(xAu,yAu);
+  const trueAnomalyRad=Math.atan2(Math.sqrt(1-eccentricity*eccentricity)*Math.sin(eccentricAnomaly),Math.cos(eccentricAnomaly)-eccentricity);
+  return Object.freeze({xAu,yAu,radiusAu,longitudeRad:Math.atan2(yAu,xAu),meanAnomalyRad:meanAnomaly,trueAnomalyRad,eccentricity,periastronRad});
+}
+
+export type TrappistViewMode = 'orbit' | 'size' | 'portrait' | 'sky' | 'transit';
 
 /** Exact angular diameter (degrees) of a sphere of radiusKm viewed from distanceAu. */
 export function trappistAngularDiameterDeg(radiusKm: number, distanceAu: number): number {
@@ -181,33 +239,46 @@ export function trappistMaxNeighborAngularDeg(observerId: TrappistPlanet['id'], 
 
 const TAU = 2*Math.PI;
 const clamp = (v:number,lo:number,hi:number) => Math.max(lo, Math.min(hi,v));
-const phase = (p:TrappistPlanet, days:number) => p.phaseRad + TAU*(days%p.periodDays)/p.periodDays;
 
-// Circular, coplanar illustration. The observer is four degrees inside the
-// dayside from the north pole of synchronous e. Use the same orbital phases
-// as the orbit view, subtract the observer's radius and project onto the
-// tangent plane at the host. There is no per-planet screen-space offset.
+// Coplanar Keplerian approximation. The observer is four degrees inside the
+// dayside from the north pole of synchronous e at the reference phase. The
+// fixed site retains the mean synchronous spin, so fitted eccentricity creates
+// a small optical libration of the star and neighboring planets in its sky.
+// Mutual perturbations and measured pole offsets are not integrated.
 export function twilightGeometry(days:number) {
   const e = TRAPPIST1_PLANETS[3];
+  const eState=trappistOrbitState(e,days);
+  const reference=trappistOrbitState(e,0);
+  const meanAdvance=eState.meanAnomalyRad-reference.meanAnomalyRad;
+  const rawLibration=eState.trueAnomalyRad-reference.trueAnomalyRad-meanAdvance;
+  const libration=Math.atan2(Math.sin(rawLibration),Math.cos(rawLibration));
+  const cosSpin=Math.cos(reference.longitudeRad+Math.PI+meanAdvance);
+  const sinSpin=Math.sin(reference.longitudeRad+Math.PI+meanAdvance);
   const latitude = 86*Math.PI/180;
   const r = e.radiusEarth * EARTH_RADIUS_KM/AU_KM;
-  const toStar = e.semiMajorAu - r*Math.cos(latitude);
-  const z = -r*Math.sin(latitude);
-  const distance = Math.hypot(toStar,z);
+  const eX=-eState.radiusAu*Math.cos(libration),eY=-eState.radiusAu*Math.sin(libration);
+  const observerX=r*Math.cos(latitude),observerZ=r*Math.sin(latitude);
+  const project=(dx:number,dy:number,dz:number)=>{
+    const east=dy,north=-Math.sin(latitude)*dx+Math.cos(latitude)*dz;
+    const up=Math.cos(latitude)*dx+Math.sin(latitude)*dz,depth=-north;
+    return {east,north,up,depth,distance:Math.hypot(dx,dy,dz)};
+  };
+  const star=project(-eX-observerX,-eY,-observerZ);
+  const distance=star.distance;
   const starRadius = Math.tan(Math.asin(TRAPPIST1_STAR.radiusKm/AU_KM/distance));
-  const altitude = Math.PI/2-latitude+Math.atan2(z,toStar);
+  const altitude = Math.atan2(star.up,Math.hypot(star.east,star.north));
+  const starAzimuth=Math.atan2(star.east,star.depth);
   const neighbors = TRAPPIST1_PLANETS.filter(p=>p!==e).map(p=>{
-    const angle = phase(p,days)-phase(e,days);
-    const f = toStar-p.semiMajorAu*Math.cos(angle);
-    const side = -p.semiMajorAu*Math.sin(angle);
-    const depth = (f*toStar + z*z)/distance;
-    const up = (toStar*z-z*f)/distance;
-    const dist = Math.hypot(f,side,z);
+    const state=trappistOrbitState(p,days);
+    const px=state.xAu*cosSpin+state.yAu*sinSpin;
+    const py=-state.xAu*sinSpin+state.yAu*cosSpin;
+    const view=project(px-eX-observerX,py-eY,-observerZ);
     const radius = p.radiusEarth*EARTH_RADIUS_KM/AU_KM;
-    return { p, x:side/depth, y:up/depth, depth, radius:radius/depth,
-      degrees:trappistAngularDiameterDeg(p.radiusEarth*EARTH_RADIUS_KM,dist) };
-  }).filter(n=>n.depth>0).sort((a,b)=>b.depth-a.depth);
-  return { distance, starRadius, altitude, neighbors };
+    return { p, x:view.east/view.depth, y:view.up/view.depth, depth:view.depth,
+      radius:Math.tan(Math.asin(Math.min(1,radius/view.distance))),
+      degrees:trappistAngularDiameterDeg(p.radiusEarth*EARTH_RADIUS_KM,view.distance) };
+  }).filter(n=>n.depth>0 && Number.isFinite(n.radius)).sort((a,b)=>b.depth-a.depth);
+  return { distance, starRadius, starAzimuth, starX:Math.tan(starAzimuth), altitude, libration, neighbors };
 }
 
 export class TrappistRenderer {
@@ -222,6 +293,7 @@ export class TrappistRenderer {
   private art?: TrappistArt;
   private backdrop?: HTMLCanvasElement;
   private coastline?: HTMLCanvasElement;
+  private coastlineSun?: [number,number,number];
   private cardBody = '';
   private azimuth = 0;
   private tilt = .57;
@@ -272,7 +344,7 @@ export class TrappistRenderer {
     this.width=width;this.height=height;
     this.canvas.width=Math.round(width*dpr);this.canvas.height=Math.round(height*dpr);
     this.ctx.setTransform(this.canvas.width/width,0,0,this.canvas.height/height,0,0);
-    this.backdrop=this.coastline=undefined;
+    this.backdrop=this.coastline=undefined;this.coastlineSun=undefined;
   }
   step(dtSec:number){
     if(this.dynamic)this.simDays+=clamp(dtSec,0,.1)*this.speed;
@@ -387,16 +459,25 @@ export class TrappistRenderer {
     for(const [a,b] of [[hzInnerAu,hzOuterAu],[hzConservativeInnerAu,hzConservativeOuterAu]]){
       g.fillStyle='#45cfac12';g.beginPath();ellipse(b);ellipse(a);g.fill('evenodd');
     }
-    const starR=clamp(radius*.052,small?9:15,29);
-    this.glow(cx,cy,starR*9,'#cc4421');
+    const starR=trappistOrbitStarRadius(radius);
+    this.glow(cx,cy,starR*6,'#cc4421');
     const bodies=TRAPPIST1_PLANETS.map((p,i)=>{
-      const t=phase(p,this.simDays)+this.azimuth;
-      const r=p.semiMajorAu*scale;
+      const state=trappistOrbitState(p,this.simDays);
+      const cosAz=Math.cos(this.azimuth),sinAz=Math.sin(this.azimuth);
       const selected=this.selectedId===p.id;
       g.strokeStyle=selected?'#ffe3bcd6':'#a1bce352';g.lineWidth=selected?1.45:.9;
-      g.beginPath();ellipse(p.semiMajorAu);g.stroke();
-      const x=cx+Math.cos(t)*r,y=cy+Math.sin(t)*r*this.tilt;
-      return {x,y,pr:p.radiusEarth*clamp(radius*.036,5,16),p,i,selected};
+      g.beginPath();
+      for(let step=0;step<=180;step++){
+        const anomaly=TAU*step/180;
+        const orbitRadius=p.semiMajorAu*(1-state.eccentricity*state.eccentricity)/(1+state.eccentricity*Math.cos(anomaly));
+        const angle=anomaly+state.periastronRad+this.azimuth;
+        const ox=cx+Math.cos(angle)*orbitRadius*scale,oy=cy+Math.sin(angle)*orbitRadius*scale*this.tilt;
+        if(step===0)g.moveTo(ox,oy);else g.lineTo(ox,oy);
+      }
+      g.closePath();g.stroke();
+      const x=cx+(state.xAu*cosAz-state.yAu*sinAz)*scale;
+      const y=cy+(state.xAu*sinAz+state.yAu*cosAz)*scale*this.tilt;
+      return {x,y,pr:trappistOrbitPlanetRadius(starR,p.radiusEarth),p,i,selected};
     });
     this.glow(cx,cy,starR*2.1,'#ffd098');
     this.disk(9,cx,cy,starR);
@@ -418,8 +499,8 @@ export class TrappistRenderer {
     }
     if(h>160){
       this.text('TRAPPIST-1   /   40.66 LY',16,18,'#ffc28f',small?11:13,'left');
-      this.text('T + '+this.simDays.toFixed(2)+' d',w-16,18,'#c7d3e4',11,'right');
-      this.text(small?'青色环带 · 宜居带估计   /   星体放大':'青色环带 · 宜居带估计      轨道半径等比 · 星体放大      拖动改变视角',w/2,h-15,'#b8d4d9',11);
+      this.text('BJD_TDB '+(TRAPPIST1_REFERENCE_EPOCH_BJD+this.simDays).toFixed(2),w-16,18,'#c7d3e4',11,'right');
+      this.text(small?'宜居带估计 · 拟合偏心轨道 · 恒星圆面 ×6 / 行星 ×5':'宜居带估计 · 拟合偏心 Kepler 轨道（未积分行星互扰） · 恒星圆面按轨道比例 ×6、行星相对恒星半径 ×5 展示',w/2,h-15,'#b8d4d9',small?10:11);
     }
   }
 
@@ -472,13 +553,16 @@ export class TrappistRenderer {
     const {ctx:g,width:w,height:h}=this;
     const sky=twilightGeometry(this.simDays);
     const f=Math.min(w,h*1.42)/(2*Math.tan(11*Math.PI/180));
-    const x=w*.5,y=h*.67-f*Math.tan(sky.altitude);
+    const horizonY=h*.67,x=w*.5+f*sky.starX,y=horizonY-f*Math.tan(sky.altitude);
     const r=f*sky.starRadius;
-    if(!this.coastline){
+    const sun:[number,number,number]=[x/w,y/h,r*this.canvas.width/w];
+    const oldSun=this.coastlineSun;
+    const sunMoved=!oldSun||Math.abs(sun[0]-oldSun[0])*w>3||Math.abs(sun[1]-oldSun[1])*h>3||Math.abs(sun[2]-oldSun[2])>1;
+    if(!this.coastline||sunMoved){
       const c=document.createElement('canvas');
       c.width=this.canvas.width;c.height=this.canvas.height;
       const bg=c.getContext('2d')!;
-      const shore=this.art!.coast(c.width,c.height,[x/w,y/h,r*c.width/w]);
+      const shore=this.art!.coast(c.width,c.height,sun);
       if(shore)bg.drawImage(shore,0,0);
       else{
         const sunset=bg.createLinearGradient(0,0,0,c.height);
@@ -487,19 +571,21 @@ export class TrappistRenderer {
         bg.fillStyle=sunset;bg.fillRect(0,0,c.width,c.height);
       }
       this.coastline=c;
+      this.coastlineSun=sun;
     }
     g.drawImage(this.coastline,0,0,w,h);
     const labels:{x:number;y:number}[]=[];
-    const bodies=[...sky.neighbors,{p:null,x:0,y:0,radius:sky.starRadius,depth:sky.distance,degrees:0}];
+    const bodies=[...sky.neighbors,{p:null,x:sky.starX,y:Math.tan(sky.altitude),radius:sky.starRadius,depth:sky.distance,degrees:0}];
     for(const obj of bodies.sort((a,b)=>b.depth-a.depth)){
       if(!obj.p){
-        this.glow(x,y,r*3.4,'#ffbb59');
-        this.disk(9,x,y,r);
-        const hot=g.createRadialGradient(x,y,0,x,y,r);
+        const sx=w*.5+obj.x*f,sy=horizonY-obj.y*f;
+        this.glow(sx,sy,r*3.4,'#ffbb59');
+        this.disk(9,sx,sy,r);
+        const hot=g.createRadialGradient(sx,sy,0,sx,sy,r);
         hot.addColorStop(0,'#fff7c8ef');hot.addColorStop(.91,'#ffdb89d9');hot.addColorStop(1,'#ffac55ab');
-        g.fillStyle=hot;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();continue;
+        g.fillStyle=hot;g.beginPath();g.arc(sx,sy,r,0,TAU);g.fill();continue;
       }
-      const px=x+obj.x*f, py=y-obj.y*f, pr=obj.radius*f;
+      const px=w*.5+obj.x*f, py=horizonY-obj.y*f, pr=obj.radius*f;
       if(px<0||px>w||Math.hypot(px-x,py-y)+pr<r&&obj.depth>sky.distance)continue;
       const near=obj.depth<sky.distance;
       g.fillStyle=near?'#2c1315':obj.p.accent;

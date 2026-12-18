@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { skyVertex, skyFragment, starVertex, starFragment } from './volume-shaders';
+import { defaultStructure, PILLAR_PARTS, validateStructure, type PillarStructure } from './pillar-structure';
 
 type XYZ = [number, number, number];
 const viewpoints: Record<string, [XYZ, XYZ]> = {
@@ -46,6 +47,12 @@ export class Pillars3DViewer {
     eye: { value: this.camera.position },
     pointScale: { value: 1 },
     stepSize: { value: .68 },
+    selectedPart: { value: -1 },
+    isolated: { value: false },
+    densityScale: { value: 1 },
+    clipEnabled: { value: false },
+    clipHeight: { value: false },
+    cutPosition: { value: 80 },
   };
   private flight: { from: T.Vector3; pivot: T.Vector3; to: T.Vector3; target: T.Vector3; time: number } | null = null;
   private tourTime = 0;
@@ -60,6 +67,8 @@ export class Pillars3DViewer {
   private factor = 1;
   private slowFrames = 0;
   private disposed = false;
+  private loading = new AbortController();
+  private structure = defaultStructure();
 
   constructor(canvas: HTMLCanvasElement, private wake: () => void, private onChange: () => void) {
     this.renderer = new T.WebGLRenderer({ canvas, powerPreference:'high-performance', alpha:false });
@@ -79,7 +88,7 @@ export class Pillars3DViewer {
   }
 
   async init() {
-    const response = await fetch('/pillars-of-creation/volume.bin');
+    const response = await fetch('/pillars-of-creation/volume.bin', { signal: this.loading.signal });
     if (!response.ok || !response.body) throw Error('M16 volume unavailable');
     const unpacked = response.body.pipeThrough(new DecompressionStream('gzip'));
     const data = new Uint8Array(await new Response(unpacked).arrayBuffer());
@@ -123,6 +132,35 @@ export class Pillars3DViewer {
   }
 
   setBlend(value:number) { this.uniforms.infrared.value = T.MathUtils.clamp(value,0,1); }
+  structureState() { return { ...this.structure }; }
+  setStructure(value: Partial<PillarStructure>) {
+    this.structure = validateStructure({ ...this.structure, ...value });
+    const s = this.structure;
+    this.uniforms.selectedPart.value = s.selected;
+    this.uniforms.isolated.value = s.isolated;
+    this.uniforms.densityScale.value = s.opacity;
+    this.uniforms.clipEnabled.value = s.clipping;
+    this.uniforms.clipHeight.value = s.axis === 'height';
+    this.uniforms.cutPosition.value = s.cut;
+    this.wake();
+  }
+  focusPart(index: number) {
+    const part = PILLAR_PARTS[index];
+    if (!part) return;
+    this.setStructure({ selected: index });
+    this.stop();
+    const to = new T.Vector3(...part.eye), target = new T.Vector3(...part.center);
+    // Frame the source-model bounds with room for the reconstructed diffuse
+    // base. A fixed close-up distance cuts off the tallest cloud on phones.
+    const halfFov = this.camera.fov*Math.PI/360;
+    const halfAngle = Math.min(halfFov,Math.atan(Math.tan(halfFov)*this.camera.aspect));
+    const radius = Math.hypot(...part.span)/2;
+    to.sub(target).setLength(radius/Math.sin(halfAngle)*1.12).add(target);
+    if (this.reduced.matches) {
+      this.camera.position.copy(to); this.controls.target.copy(target); this.controls.update();
+    } else this.flight = { from: this.camera.position.clone(), pivot: this.controls.target.clone(), to, target, time: 0 };
+    this.wake();
+  }
   get orbiting() { return this.controls.autoRotate; }
   get animating() { return this.touring || this.orbiting || !!this.flight || this.keys.size > 0; }
   get tourProgress() { return this.tourTime / duration; }
@@ -251,7 +289,9 @@ export class Pillars3DViewer {
     this.renderer.render(this.scene,this.camera);
   }
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
+    this.loading.abort();
     this.controls.dispose();
     this.scene.traverse(obj=>{
       if (obj instanceof T.Mesh || obj instanceof T.Points) {
