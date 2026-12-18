@@ -1,5 +1,17 @@
 # 2026-09-14 改造验收与发布（含 2026-11-28 / 11-30 主线扩展追认）
 
+## 2026-12-18 本地分支追加验收
+
+| 项目 | 本地证据 | 结论 |
+| --- | --- | --- |
+| TRAPPIST-1 轨道、凌星与地表天空，以及 M16 | `test-results/observatory-experiments/report.json` 覆盖桌面、手机、320 px 窄屏和短横屏，检查拟合偏心轨道、偏心凌星画布、地表参考相位与 1.35 天视运动截图、拖动、键盘、分享、隔离、剖切和暂停停绘 | 通过 |
+| M16 生命周期 | `test-results/observatory-lifecycle/report.json`，三种视口覆盖上下文丢失恢复、资源释放、历史返回、凌星状态和体积请求失败重试 | 通过 |
+| 猎户座质量与拖动 | `test-results/orion-quality/verification.json` 与 `test-results/orion-drag/report.json`，真实 Edge 硬件 GPU 覆盖画质、拖动、波段和点扩散回归 | 通过 |
+| 菜单和控件 | `test-results/solar-controls/report.json`，桌面、手机、平板、短横屏覆盖命中区域、安全区和主题菜单方向键 | 通过 |
+| 全站着陆回归 | `test-results/visual/report.json` 的既有全量运行已完成 9 / 10，唯一失败是修复前的太阳系控件菜单键盘断言。修复后受影响五组生产专项全部通过 | 受影响范围已复核，完整全站门禁需在最终生产包上重新运行 |
+
+本节记录的是本地工作分支。没有发布线上版本，也没有为本轮制作收藏夹。
+
 ## 2026-11-30 生产迁移与渲染/贴图优化补充（`c5f9e10`）
 
 在保留下方 2026-11-28 及 2026-09-14 / 09-15 / 09-16 历史逐项验收表的同时，主线于 2026-11-29 至 2026-11-30 推进至应用实现提交 `c5f9e10c90dd89dfdec4b46f311b8cbd58b38738`，完成 Panstar 零停机生产发布迁移、HTTP/3 同步、贴图分档压缩、环系按需加载、火星霜冻修复与地表连续变焦/共享日珥优化（线上核验与回退见[发布记录](https://github.com/Cola113/space-atlas/blob/main/RELEASE_RECEIPT.md)）：

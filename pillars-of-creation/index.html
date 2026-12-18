@@ -31,8 +31,65 @@
     <div id="flight-loading" role="status" hidden>正在载入三维尘云…</div>
     <button type="button" id="flight-tour" disabled aria-pressed="false" title="从全景起飞，穿过尘柱后绕到侧面">飞越导览</button>
     <button type="button" id="clean-flight" class="icon-btn" aria-pressed="false" title="切换纯净视图 (H)">纯净</button>
+    <button type="button" id="structure-toggle" aria-expanded="false" aria-controls="structure-panel">结构剖切</button>
+    <aside id="structure-panel" hidden aria-labelledby="structure-title">
+      <header><div><span class="kicker">M16 · 结构解释模型</span><h2 id="structure-title">尘柱的前后层次</h2></div><button type="button" id="structure-close" aria-label="关闭结构面板">关闭</button></header>
+      <label for="structure-part">选择云团</label>
+      <select id="structure-part"><option value="-1">全部云团</option></select>
+      <div class="structure-actions"><button type="button" id="structure-focus" disabled>定位所选</button><label><input id="structure-isolate" type="checkbox" disabled>只看所选</label></div>
+      <p id="structure-note">四个云团在正面投影中相互叠合。选择云团可高亮，并从侧望查看深度关系。</p>
+      <label for="structure-opacity">尘云不透明度 <output id="structure-opacity-value">100%</output></label>
+      <input id="structure-opacity" type="range" min="8" max="100" value="100" step="1" aria-label="尘云不透明度">
+      <label class="structure-check"><input id="structure-clip" type="checkbox">开启剖切</label>
+      <div id="structure-cut-tools" hidden>
+        <label for="structure-axis">剖切方向</label><select id="structure-axis"><option value="depth">从前向后</option><option value="height">从上向下</option></select>
+        <label for="structure-cut">保留范围 <output id="structure-cut-value">100%</output></label>
+        <input id="structure-cut" type="range" min="0" max="100" value="100" step="1" aria-label="保留的模型范围百分比">
+      </div>
+      <button type="button" id="structure-reset">恢复完整结构</button>
+      <p class="structure-disclaimer">剖切显示 STScI 的空间解释模型。密度、内部细节、边缘与配色由程序绘制，模型坐标不能用于量取真实距离。</p>
+      <a href="https://science.nasa.gov/3d-resources/pillars-of-creation/" target="_blank" rel="noreferrer">NASA / STScI 模型与来源 ↗</a>
+    </aside>
   </section>
   <canvas id="trappist-canvas" tabindex="0" hidden aria-label="TRAPPIST-1 七行星共振系统观测视图，点击行星查看参数"></canvas>
+  <section id="transit-layout" hidden aria-label="TRAPPIST-1 凌星观测实验">
+    <div class="transit-visual"><canvas id="transit-canvas" tabindex="0" aria-label="带临边昏暗的恒星圆面与凌星光变曲线。拖动曲线或按左右键调整时间，Shift 加速调整，Home 和 End 到两端，空格播放暂停，R 回到起点。"></canvas></div>
+    <aside id="transit-panel">
+      <header><div><span class="kicker">相对测光 · 教学模型</span><h2>从星光里发现行星</h2></div></header>
+      <div class="transit-selectors">
+        <label class="transit-select">观测行星<select id="transit-planet" aria-label="选择凌星行星"></select></label>
+        <label class="transit-select">Spitzer IRAC 波段<select id="transit-band" aria-label="选择 Spitzer 红外观测波段">
+          <option value="irac-36">3.6 μm · 通道 1</option>
+          <option value="irac-45">4.5 μm · 通道 2</option>
+        </select></label>
+      </div>
+      <div class="transit-transport">
+        <button type="button" id="transit-play" aria-pressed="false">暂停</button>
+        <button type="button" id="transit-replay">回到起点</button>
+        <button type="button" id="transit-speed" aria-label="切换凌星演示速率">1×</button>
+      </div>
+      <p id="transit-rate" class="transit-rate"></p>
+      <label class="transit-time-label" for="transit-time">相对合相时刻 <output id="transit-time-value">0.00 h</output></label>
+      <input id="transit-time" type="range" min="0" max="1000" value="320" step="1" aria-label="凌星相对时间">
+      <dl class="transit-readouts">
+        <div><dt>当前亮度下降</dt><dd id="transit-depth">0 ppm</dd></div>
+        <div><dt>首次至末次接触</dt><dd id="transit-duration">—</dd></div>
+        <div><dt>经过阶段</dt><dd id="transit-stage">凌星外</dd></div>
+        <div><dt>最大亮度下降</dt><dd id="transit-max-depth">—</dd></div>
+      </dl>
+      <details class="transit-settings" open>
+        <summary>调整观测方向与模型说明</summary>
+        <label for="transit-impact">投影偏移 b <output id="transit-impact-value">0.191 R★</output></label>
+        <input id="transit-impact" type="range" min="0" max="120" step="0.1" value="19.1" aria-label="凌星投影偏移，恒星半径为单位">
+        <p>默认投影偏移采用 Agol 等（2021）测得的中值。调整滑块可把路径推向恒星边缘，观察完整凌星变成掠过，最后消失。</p>
+        <p>圆面按真实半径比绘制。曲线使用对应 Spitzer 红外波段的二次临边昏暗系数，并对 2.15 分钟曝光积分。恒星纹理用于表现表面层次，不是表面测绘。未加入星斑经过和轨道摄动。</p>
+        <p>零时刻人为设在所选行星的合相，1× 用 22 秒播完当前时间窗。这里不提供真实日期的凌星预报。</p>
+        <a href="https://arxiv.org/abs/2010.01074" target="_blank" rel="noreferrer">Agol 等（2021）参数 ↗</a>
+        <a href="https://iopscience.iop.org/article/10.3847/PSJ/abd022/meta" target="_blank" rel="noreferrer">Agol 等 · 凌星与临边昏暗 ↗</a>
+        <a href="https://science.nasa.gov/exoplanets/how-we-find-and-characterize/" target="_blank" rel="noreferrer">NASA · 凌星测光 ↗</a>
+      </details>
+    </aside>
+  </section>
 
   <header class="topbar">
     <div id="scene-navigation"></div>
@@ -188,6 +245,7 @@
       <button type="button" data-trappist-view="portrait" aria-pressed="false">行星近景</button>
       <button type="button" data-trappist-view="size" aria-pressed="false">行星尺寸</button>
       <button type="button" data-trappist-view="sky" aria-pressed="false">1e 地表天空</button>
+      <button type="button" data-trappist-view="transit" aria-pressed="false">凌星实验</button>
     </div>
   </nav>
   <div id="tp-controls" hidden>

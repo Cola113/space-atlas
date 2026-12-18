@@ -31,12 +31,6 @@ vec4 field(vec3 p){
 float extinction(vec4 cell,float band){
  return cell.r*mix(.39,.22,band)+cell.g*mix(3.3,.56,band);
 }
-vec3 cloudColor(vec3 p,float lod,float band){
- vec2 uv=referenceUv(p);
- if(band<=0.)return textureLod(uDetail,uv,lod).rgb;
- if(band>=1.)return textureLod(uInfrared,uv,lod).rgb;
- return mix(textureLod(uDetail,uv,lod).rgb,textureLod(uInfrared,uv,lod).rgb,band);
-}
 float starTransmission(vec3 eye,vec3 star,float band){
  vec3 offset=star-eye;float distance=length(offset);vec3 ray=offset/max(distance,.0001);
  vec2 range=intersectCloud(eye,ray);range.y=min(range.y,distance);

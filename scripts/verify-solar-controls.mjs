@@ -1,5 +1,5 @@
-import {chromium} from 'playwright';
 import {launchBrowser} from './browser-launch.mjs';
+import {verifyNavigationKeyboard} from './navigation-keyboard-checks.mjs';
 
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -84,7 +84,10 @@ try{for(const [caseName,width,height,dpr] of controlViewports){
  await page.waitForFunction(text => document.getElementById('month-value').textContent === text,'2032 年 1 月 1 日',{timeout:5000});
  await page.keyboard.press('Escape');
  const display=await checkDisplay();
- await page.locator('#scene-switcher').click();for(const id of ['solar-system','black-hole','orion-nebula','whirlpool-galaxy'])await control(`#scene-menu a[data-scene-link="${id}"]`,{scroll:true});await page.keyboard.press('ArrowDown');assert.equal(await page.locator('#scene-menu a').evaluateAll(a=>a.some(e=>e===document.activeElement)),true);await page.keyboard.press('Escape');assert.equal(await page.locator('#scene-switcher').evaluate(e=>e===document.activeElement),true);
+ await page.locator('#scene-switcher').click();
+ for(const id of ['solar-system','black-hole','orion-nebula','whirlpool-galaxy','pillars-of-creation'])await control(`#scene-menu a[data-scene-link="${id}"]`,{scroll:true});
+ const navigationKeyboard=await verifyNavigationKeyboard(page);
+ await page.keyboard.press('Escape');assert.equal(await page.locator('#scene-switcher').evaluate(e=>e===document.activeElement),true);
  await select('earth');await page.locator('#body-details-button').click();for(const sel of ['#cloud-mode','#activity-rate','#layer-toggle'])await control(sel,{scroll:true});const checked=await page.locator('#layer-toggle').isChecked();await page.locator('#layer-toggle').setChecked(!checked);await page.locator('#layer-toggle').setChecked(checked);await page.keyboard.press('Escape');
  await page.locator('#observation-settings summary').click();const obs=[];for(const sel of ['#family-select','#landmark-select','#night-view','#night-toggle','#shadow-toggle'])if(await page.locator(sel).isVisible())obs.push(await control(sel,{scroll:true}));
  await page.locator('#landmark-select').selectOption({index:1});await settle();await page.locator('#observation-settings summary').click();await control('#landmark-clear',{scroll:true});await page.locator('#landmark-clear').click();await settle();
@@ -94,6 +97,6 @@ try{for(const [caseName,width,height,dpr] of controlViewports){
  // Simulated cutouts reserve the same CSS geometry as native env() values; this is not a hardware notch test.
  await page.addStyleTag({content:'#app{--safe-top:20px;--safe-bottom:20px;--safe-left:24px;--safe-right:24px}'});await page.evaluate(()=>window.dispatchEvent(new Event('resize')));await settle();const safe=await directControls();await page.screenshot({path:`${out}/${name}-safe.png`,animations:'disabled',timeout:60000});
  await page.locator('#back-button').click();await settle();assert.equal((await snap()).selected,null);await control('#explore-earth',{scroll:true});await page.locator('#explore-earth').click();await settle();assert.equal((await snap()).selected,'earth');
- assert.deepEqual(errors,[]);results.push({name,dpr,normal,display,observation:obs,safe,passed:true,errors});console.log(name,'controls passed');await context.close();
+ assert.deepEqual(errors,[]);results.push({name,dpr,normal,display,navigationKeyboard,observation:obs,safe,passed:true,errors});console.log(name,'controls passed');await context.close();
 }await writeFile(`${out}/report.json`,JSON.stringify(results,null,2));}
 catch(error){if(page&&!page.isClosed()){await page.screenshot({path:`${out}/failure-${name}.png`});await writeFile(`${out}/failure.json`,JSON.stringify({name,error:error.stack,snapshot:await snap()},null,2));}throw error;}finally{await browser.close();}

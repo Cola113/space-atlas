@@ -1,7 +1,7 @@
 // The release gate for what the visitor actually sees.
 //
 // The browser checks already existed one at a time, run by hand. This runs them as a single command
-// against the built app, so CI and a local run do the same thing, and so "the screenshots were
+// against the built app on a local GPU, and so "the screenshots were
 // written" is never the evidence: every check must exit 0 *and* leave a numeric report that parses
 // and contains no failure. Failure screenshots and reports are kept for upload.
 //
@@ -22,6 +22,14 @@ const CHECKS=[
    what:'key screenshots, scene switching and asset loading'},
   {id:'whirlpool',script:'verify-whirlpool.mjs',reports:['test-results/whirlpool/report.json'],
    what:'M51 landmarks, deferred assets, comparison pixels, share links and retry'},
+  {id:'observatory-experiments',script:'verify-observatory-experiments.mjs',reports:['test-results/observatory-experiments/report.json'],
+   what:'seven transit curves, canvas photometry, M16 structure, focus, clipping and shared state'},
+  {id:'observatory-lifecycle',script:'verify-observatory-lifecycle.mjs',reports:['test-results/observatory-lifecycle/report.json'],
+   what:'M16 GPU-context recovery, resource disposal, history restoration, transit state and volume retry'},
+  {id:'orion-quality',script:'verify-orion-quality.mjs',reports:['test-results/orion-quality/verification.json'],
+   what:'Orion quality presets, paused rendering, GPU resources, capture and safe areas'},
+  {id:'orion-drag',script:'verify-orion-drag.mjs',reports:['test-results/orion-drag/report.json'],
+   what:'Orion oblique views, pointer dragging, wavebands and synthetic point-spread regression on a hardware GPU'},
   {id:'saturn-shadows',script:'verify-saturn-shadows.mjs',reports:['test-results/saturn-shadows/report.json'],
    what:'Saturn ring-shadow toggle and four viewports'},
   {id:'controls',script:'verify-solar-controls.mjs',reports:['test-results/solar-controls/report.json'],

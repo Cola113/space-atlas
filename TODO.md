@@ -136,10 +136,10 @@
 
 ## 把视觉检查接入自动验收
 
-2026-09-16 实施，不再是暂缓项。
+2026-09-16 实施。2026-12-11 起按用户约定在本地真实 GPU 环境运行，CI 保留 `test-and-build` 和 `Deploy to Panstar`。下方历史轮次的 CI 分片记录保留为当时状态。
 
-- [x] 将已有浏览器专项接入 CI 与发布门槛。`npm run test:visual` 一条命令跑五个专项：关键截图与场景切换（verify-integration）、土星环影开关四屏（verify-saturn-shadows）、手机/平板/短横屏布局与命中区（verify-solar-controls）、落点天空的环与天空像素（verify-sky-bodies）、二十三处落点 × 四屏与 canvas 像素（verify-landings，拆分为 10 个 CI 并行分片）。CI 的 `visual-gate` 作业在 `test-and-build` 之后运行它，失败时上传 `test-results/`。本门槛之外另有若干专项脚本不在其中，它们的既存失败见本文件末尾的「未入门槛的专项脚本」。
-- [x] 为自动运行配置可用浏览器、稳定日期与视角、合理的像素差异阈值，并保存失败截图及报告。浏览器通道由 `ATLAS_BROWSER_CHANNEL` 选择：本机默认用 Edge，CI 用 `npx playwright install --with-deps chromium` 装好的 Playwright 自带 Chromium（版本由 playwright 包锁定，不随 runner 漂移）；断言都是容差判断而不是与金标图逐像素比较，因为两种构建并不逐像素相同。门槛判定要求**每个专项退出码为 0，并且它自己写的数值报告存在、可解析、不含 `passed: false`**——只写出截图不算通过，专项在写报告前崩掉会被判失败。运行目标是被测应用的生产构建（`npm run build` 后由 `server/index.js` 在空闲端口提供 `dist/`），不是 dev server。
+- [x] 将浏览器专项汇总为 `npm run test:visual`。当前十一组覆盖场景切换、M51、凌星与 M16 剖切、M16 生命周期、猎户座画质与拖动、土星环影、太阳系控件、地表天空、推荐奇观和全部落点。该命令在本地构建并启动生产服务，截图与数值报告写入 `test-results/`。其它专项按受影响范围补跑。
+- [x] 统一浏览器、固定日期与镜头、像素差异阈值以及失败报告。浏览器通道由 `ATLAS_BROWSER_CHANNEL` 选择，本机默认 Edge。每个专项须退出码为 0，且报告存在、可解析并没有失败项。画布像素与交互断言同时验收，截图另行目视检查。猎户座拖动专项显式检查硬件 GPU，手机尺寸仍由桌面显卡模拟。
 - [x] 整理待办与验收记录中的过时状态，使当前能力、已完成项和后续计划一致。2026-11-28 已将 `TODO.md`、`IMPLEMENTATION_STATUS.md`、`RELEASE_ACCEPTANCE.md`、`public/ephemeris/README.md`、`public/surface/README.md`、`solar-system/GROUND_AUDIT.md`、`solar-system/BODY_MODELS.md`、`outputs/landing-candidates/README.md`、`public/release.json` 与 `RELEASE_RECEIPT.md` 同步至 23 处常规落点 / 905 样本 / 6 套星历 / 13 个推荐观测时刻基线；2026-12-01 进一步将 `public/release.json`、`RELEASE_RECEIPT.md`、`IMPLEMENTATION_STATUS.md`、`RELEASE_ACCEPTANCE.md` 与 `TODO.md` 同步至 `c5f9e10`（Panstar 零停机发布、HTTP/3、贴图分档、按需环系与连续地表观景基线），保留各历史轮次记录。
 
 ## 可加入的太阳系天体

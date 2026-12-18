@@ -134,7 +134,8 @@ export function mountNavigation(id: string) {
     if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); menu.hidePopover(); button.focus(); }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault(); event.stopImmediatePropagation();
-      const links = [...menu.querySelectorAll<HTMLElement>('button, a')];
+      const links = [...menu.querySelectorAll<HTMLElement>('button, a')]
+        .filter(link => link.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !link.matches(':disabled'));
       const current = links.indexOf(document.activeElement as HTMLElement);
       const next = event.key === 'ArrowDown' ? current + 1 : (current < 0 ? -1 : current - 1);
       links[(next + links.length) % links.length].focus();

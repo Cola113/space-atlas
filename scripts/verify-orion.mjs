@@ -7,10 +7,14 @@ const base=process.env.ATLAS_URL||'http://127.0.0.1:5194';
 const output='test-results/orion-cruise';
 const screens=[['desktop',1440,900],['phone',390,844],['short',800,450],['compact',640,360]];
 await mkdir(output,{recursive:true});
-const browser=await launchBrowser({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await launchBrowser(process.env.ATLAS_FORCE_SOFTWARE==='1'
+ ? {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {});
 const results=[];
 const read=page=>page.evaluate(()=>window.orionAtlas.snapshot());
-const ready=page=>page.waitForFunction(()=>window.orionAtlas?.snapshot().ready&&window.orionAtlas.snapshot().frames>0,null,{timeout:60000});
+const ready=async page=>{
+ await page.waitForFunction(()=>window.orionAtlas?.snapshot().ready&&window.orionAtlas.snapshot().frames>0,null,{timeout:60000});
+ await page.locator('#loading').waitFor({state:'hidden'});
+};
 const ids=['trapezium','bar','dark-bay','m43','proplyds','overview'];
 const controls=['#scene-switcher','#settings-button','#science-button','#cruise-button','#capture-button','#quality-button','#bands-button','#landmarks-button'];
 const shot=(page,path)=>page.screenshot({path:`${output}/${path}.png`,animations:'disabled'});
