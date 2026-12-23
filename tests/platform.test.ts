@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { scenes } from '../platform/scenes.js';
@@ -68,5 +68,34 @@ test('production server serves both routes, assets and cloud API without SPA fal
     clouds.stop();
     await new Promise<void>(resolve => server.close(() => resolve()));
     await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test('scene loaders use dynamic inline SVG animations rather than static emblem images', async () => {
+  const loaderSource = await readFile(new URL('../platform/loader.ts', import.meta.url), 'utf8');
+  const loaderCss = await readFile(new URL('../platform/loader.css', import.meta.url), 'utf8');
+  const emblemBlock = loaderSource.slice(
+    loaderSource.indexOf('export function heroEmblemMarkup'),
+    loaderSource.indexOf('export function surfaceFactForSite'),
+  );
+  assert.ok(emblemBlock.length > 0);
+  assert.doesNotMatch(emblemBlock, /<image\b/i, 'heroEmblemMarkup must not substitute static <image> icons');
+  for (const selector of [
+    '.al-sun-halo',
+    '.al-orbit-track',
+    '.al-planet-arm',
+    '.al-moon-arm',
+    '.al-bh-lensing',
+    '.al-bh-photon',
+    '.al-orion-cloud-a',
+    '.al-orion-cloud-b',
+    '.al-orion-star',
+    '.al-galaxy-arms',
+    '.al-descent-pulse',
+  ]) {
+    assert.ok(loaderCss.includes(selector), `platform/loader.css missing ${selector}`);
+  }
+  for (const keyframe of ['al-spin', 'al-spin-reverse', 'al-pulse', 'al-bh-breathe', 'al-drift-a', 'al-drift-b', 'al-twinkle', 'al-radar-ring']) {
+    assert.ok(loaderCss.includes(`@keyframes ${keyframe}`), `platform/loader.css missing @keyframes ${keyframe}`);
   }
 });

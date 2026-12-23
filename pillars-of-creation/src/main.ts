@@ -1294,9 +1294,8 @@ async function start() {
   const params = typeof entry === 'string' || !explicit && typeof saved === 'string' ? new URLSearchParams(saved) : query;
   const initialMode = restoreObservation(params);
   if (initialMode === 'trappist1') {
-    $('loading').querySelector('image')?.setAttribute('href','/pillars-of-creation/trappist-mark.svg');
-    const status = $('loading').querySelector('.atlas-loader-status');
-    if (status) status.textContent = '准备 TRAPPIST-1 七行星系统';
+    loader.setTheme('trappist1');
+    loader.setStatus('准备 TRAPPIST-1 七行星系统');
   }
 
   imgVis.src = '/pillars-of-creation/preview-vis.webp';
